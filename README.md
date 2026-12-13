@@ -45,7 +45,8 @@ From a clone:
 
 ```bash
 git clone https://github.com/Ibrahem-al/loadcap && cd loadcap
-python3 -m venv .venv && .venv/bin/pip install -e .
+python3 -m venv .venv && .venv/bin/pip install --upgrade pip   # macOS system Python ships an old pip
+.venv/bin/pip install -e .
 .venv/bin/loadcap init
 ```
 

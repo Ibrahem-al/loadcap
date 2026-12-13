@@ -22,7 +22,8 @@ requests are all welcome. [docs/ROADMAP.md](docs/ROADMAP.md) lists work that is 
 ```bash
 git clone https://github.com/Ibrahem-al/loadcap
 cd loadcap
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+python3 -m venv .venv && .venv/bin/pip install --upgrade pip   # pip >= 21.3 is needed for editable installs
+.venv/bin/pip install -e '.[dev]'
 ```
 
 Run the coordinator you are working on in the foreground, isolated from your real one:
