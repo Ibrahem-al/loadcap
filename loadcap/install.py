@@ -1,0 +1,225 @@
+"""`loadcap install` / `loadcap uninstall`: the home folder, the macOS helpers and the background service.
+
+Idempotent: running install again rewrites the same files and reloads the service. Nothing here needs
+root. uninstall leaves the data in the loadcap home unless --purge is given.
+"""
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+from xml.sax.saxutils import escape
+
+from . import service
+
+HELPERS = ("sleepwatch", "fanwatch")
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers")
+
+
+def bin_dir():
+    return os.path.join(service.home(), "bin")
+
+
+def make_home():
+    for d in ("", "logs", "run", "bin"):
+        os.makedirs(os.path.join(service.home(), d), exist_ok=True)
+
+
+def compile_helpers(say=print, force=False):
+    """Build the Swift helpers into $LOADCAP_HOME/bin with swiftc. Skipped (with a message) when this is
+    not macOS or swiftc is missing: the coordinator then runs without sleep/wake handling and fan readings.
+    -> {name: "built" | "up to date" | "skipped: why" | "failed: why"}"""
+    out = {}
+    if platform.system() != "Darwin":
+        return {h: "skipped: macOS only" for h in HELPERS}
+    swiftc = shutil.which("swiftc")
+    if not swiftc:
+        say("swiftc not found (install the Xcode Command Line Tools: xcode-select --install); "
+            "skipping the sleep/wake and fan helpers")
+        return {h: "skipped: no swiftc" for h in HELPERS}
+    procs = {}
+    for h in HELPERS:
+        src, dst = os.path.join(SRC, h + ".swift"), os.path.join(bin_dir(), h)
+        if not force and os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+            out[h] = "up to date"
+            continue
+        tmp = dst + ".tmp%d" % os.getpid()
+        procs[h] = (subprocess.Popen([swiftc, "-O", "-o", tmp, src], stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, text=True), tmp, dst)
+    for h, (p, tmp, dst) in procs.items():       # both compile at once: init stays well under a minute
+        log, _ = p.communicate(timeout=300)
+        if p.returncode == 0 and os.path.exists(tmp):
+            os.replace(tmp, dst)
+            out[h] = "built"
+        else:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            out[h] = "failed: " + (log or "").strip().splitlines()[-1:][0] if (log or "").strip() else "failed"
+    return out
+
+
+def _path_env():
+    dirs = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin",
+            os.path.dirname(sys.executable)]
+    seen, keep = set(), []
+    for d in dirs:
+        if d not in seen:
+            seen.add(d)
+            keep.append(d)
+    return ":".join(keep)
+
+
+def _service_env():
+    env = {"PATH": _path_env(), "PYTHONUNBUFFERED": "1"}
+    pp = service.package_parent()
+    if not any(pp == p for p in sys.path if "site-packages" in p):
+        env["PYTHONPATH"] = pp           # a source checkout, not an installed package
+    for k in ("LOADCAP_HOME", "LOADCAP_PORT"):
+        if os.environ.get(k):
+            env[k] = os.environ[k]
+    return env
+
+
+def plist_text():
+    log = os.path.join(service.home(), "logs", "coordinator.log")
+    args = "".join("\n    <string>%s</string>" % escape(a) for a in service.server_argv())
+    env = "".join("\n    <key>%s</key><string>%s</string>" % (escape(k), escape(v)) for k, v in sorted(_service_env().items()))
+    return """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{label}</string>
+  <key>ProgramArguments</key>
+  <array>{args}
+  </array>
+  <key>WorkingDirectory</key><string>{home}</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>AbandonProcessGroup</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>EnvironmentVariables</key>
+  <dict>{env}
+  </dict>
+  <key>StandardOutPath</key><string>{log}</string>
+  <key>StandardErrorPath</key><string>{log}</string>
+</dict>
+</plist>
+""".format(label=service.LABEL, args=args, home=escape(service.home()), env=env, log=escape(log))
+
+
+def unit_text():
+    env = "".join('Environment="%s=%s"\n' % (k, v) for k, v in sorted(_service_env().items()))
+    argv = " ".join(service.server_argv())
+    return """[Unit]
+Description=loadcap compute coordinator (127.0.0.1:{port})
+
+[Service]
+ExecStart={argv}
+WorkingDirectory={home}
+{env}Restart=always
+RestartSec=10
+# a job loadcap launched keeps running when the coordinator restarts
+KillMode=process
+
+[Install]
+WantedBy=default.target
+""".format(port=service.port(), argv=argv, home=service.home(), env=env)
+
+
+def _write_if_changed(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    try:
+        with open(path) as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.replace(tmp, path)
+    return True
+
+
+def install_service(say=print, load=True):
+    """-> a short description of what was done."""
+    if os.environ.get("LOADCAP_PORT") and int(os.environ["LOADCAP_PORT"]) != service.DEFAULT_PORT:
+        return "skipped: the background service is only installed for the default port 7777"
+    if os.environ.get("LOADCAP_HOME"):
+        return "skipped: the background service is only installed for the default home (~/.loadcap)"
+    if platform.system() == "Darwin":
+        path = service.plist_path()
+        changed = _write_if_changed(path, plist_text())
+        if not load:
+            return "wrote %s (not loaded)" % path
+        target = "gui/%d/%s" % (os.getuid(), service.LABEL)
+        if service.launchd_loaded():
+            if changed:     # reload so launchd picks up the new file
+                service._launchctl("bootout", target)
+                time.sleep(0.5)
+                service._launchctl("bootstrap", "gui/%d" % os.getuid(), path)
+            else:
+                service._launchctl("kickstart", target)
+        else:
+            r = service._launchctl("bootstrap", "gui/%d" % os.getuid(), path)
+            if r.returncode != 0 and not service.launchd_loaded():
+                return "wrote %s but launchctl bootstrap failed: %s" % (path, (r.stderr or r.stdout).strip())
+        return "launchd agent %s (%s)" % (service.LABEL, path)
+    if shutil.which("systemctl"):
+        path = service.unit_path()
+        _write_if_changed(path, unit_text())
+        if not load:
+            return "wrote %s (not enabled)" % path
+        if not service.systemd_available():
+            return "wrote %s, but no systemd user session is available; start with `loadcap start`" % path
+        subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, timeout=20)
+        r = subprocess.run(["systemctl", "--user", "enable", "--now", service.UNIT], capture_output=True, text=True,
+                           timeout=30)
+        if r.returncode != 0:
+            return "wrote %s but `systemctl --user enable --now` failed: %s" % (path, r.stderr.strip())
+        subprocess.run(["systemctl", "--user", "restart", service.UNIT], capture_output=True, timeout=30)
+        return "systemd user unit %s (%s)" % (service.UNIT, path)
+    return "skipped: no launchd or systemd; start the coordinator with `loadcap start`"
+
+
+def install(say=print, load=True, helpers=True):
+    make_home()
+    say("home:     %s" % service.home())
+    if helpers:
+        for h, st in compile_helpers(say).items():
+            say("helper:   %-10s %s" % (h, st))
+    say("service:  %s" % install_service(say, load=load))
+    if load:
+        up = service.start(quiet=True, wait=15)
+        say("running:  %s" % ("yes, " + service.url() if up else "no (see %s)" %
+                               os.path.join(service.home(), "logs", "coordinator.log")))
+        return up
+    return True
+
+
+def uninstall(say=print, purge=False):
+    if platform.system() == "Darwin":
+        if service.launchd_loaded():
+            service._launchctl("bootout", "gui/%d/%s" % (os.getuid(), service.LABEL))
+            say("unloaded launchd agent %s" % service.LABEL)
+        if os.path.exists(service.plist_path()):
+            os.remove(service.plist_path())
+            say("removed %s" % service.plist_path())
+    elif os.path.exists(service.unit_path()):
+        if shutil.which("systemctl"):
+            subprocess.run(["systemctl", "--user", "disable", "--now", service.UNIT], capture_output=True, timeout=30)
+        os.remove(service.unit_path())
+        if shutil.which("systemctl"):
+            subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, timeout=20)
+        say("removed %s" % service.unit_path())
+    service.stop(quiet=True)
+    if purge:
+        shutil.rmtree(service.home(), ignore_errors=True)
+        say("removed %s" % service.home())
+    else:
+        say("kept %s (job history and settings); `loadcap uninstall --purge` removes it" % service.home())
+    return True

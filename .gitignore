@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+loadcap/dashboard/
+relay/dist/
+.DS_Store
+*.db
+*.db-shm
+*.db-wal
+bench/results/*.raw.json

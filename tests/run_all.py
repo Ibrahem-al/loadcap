@@ -1,0 +1,98 @@
+"""Run every test suite, each against its own isolated coordinator (temp home, a free port, never 7777).
+
+    python tests/run_all.py                 # everything that runs on this platform
+    python tests/run_all.py smoke e2e       # only these suites
+    python tests/run_all.py --list
+
+Exit code 0 only if every selected suite passed. `make test` runs this plus the pytest unit tests.
+"""
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from instance import Instance, clean_env  # noqa: E402
+
+PY = sys.executable
+PKG = os.path.join(ROOT, "loadcap")
+MAC = platform.system() == "Darwin"
+
+# name: (argv, needs an instance, runs on Linux, needs node)
+SUITES = {
+    "review-fixes": ([PY, os.path.join(HERE, "test_review_fixes.py")], False, True, False),
+    "fast-throttle": ([PY, os.path.join(HERE, "test_fast_throttle.py")], False, True, False),
+    "smoke": ([PY, os.path.join(HERE, "smoke_api.py")], True, True, False),
+    "e2e": ([PY, os.path.join(HERE, "e2e_local.py")], True, True, False),
+    "selftest": ([PY, os.path.join(PKG, "selftest.py")], True, True, False),
+    "client-items": ([PY, os.path.join(HERE, "harness", "test_mlp_items.py"), PKG], False, True, False),
+    "client-items-urllib": ([PY, os.path.join(HERE, "harness", "test_mlp_items_urllib.py"), PKG], False, True, False),
+    "client-items3": ([PY, os.path.join(HERE, "harness", "test_mlp_items3.py"), PKG], False, True, False),
+    "client-items4": ([PY, os.path.join(HERE, "harness", "test_mlp_items4.py"), PKG], False, True, False),
+    "client-items5": ([PY, os.path.join(HERE, "harness", "test_mlp_items5.py"), PKG], False, True, False),
+    "client-items6": ([PY, os.path.join(HERE, "harness", "test_mlp_items6.py"), PKG], False, True, False),
+    "relaunch-stale": ([PY, os.path.join(HERE, "harness", "harness_relaunch_stale.py"), PKG], False, True, False),
+    "smoke-leak": ([PY, os.path.join(HERE, "harness", "harness_smoke_leak.py")], False, True, False),
+    "relay-compat": ([PY, os.path.join(HERE, "harness", "test_relay_compat.py"), PKG], False, True, True),
+}
+
+
+def run(name, argv, needs_instance):
+    t0 = time.time()
+    inst = None
+    env = clean_env()
+    try:
+        if needs_instance:
+            inst = Instance().start()
+            env = clean_env(LOADCAP_URL=inst.url, LOADCAP_HOME=inst.home)
+        p = subprocess.run(argv, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        out, rc = p.stdout, p.returncode
+    finally:
+        if inst is not None:
+            inst.cleanup()
+    tail = "\n".join(out.strip().splitlines()[-3:])
+    return rc, time.time() - t0, out, tail
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if "--list" in sys.argv:
+        for n in SUITES:
+            print(n)
+        return 0
+    chosen = []
+    for n, (argv, inst, linux, node) in SUITES.items():
+        if args and not any(a == n or a in n for a in args):
+            continue
+        if not MAC and not linux:
+            print("skip  %-20s (macOS only)" % n)
+            continue
+        if node and not shutil.which("node"):
+            print("skip  %-20s (needs node)" % n)
+            continue
+        chosen.append((n, argv, inst))
+    failed = []
+    logdir = os.environ.get("LOADCAP_TEST_LOGS")
+    for n, argv, inst in chosen:
+        rc, secs, out, tail = run(n, argv, inst)
+        print("%s  %-20s %5.1fs  %s" % ("PASS" if rc == 0 else "FAIL", n, secs, tail.splitlines()[-1] if tail else ""),
+              flush=True)
+        if logdir:
+            os.makedirs(logdir, exist_ok=True)
+            with open(os.path.join(logdir, n + ".log"), "w") as f:
+                f.write(out)
+        if rc != 0:
+            failed.append(n)
+            if "-v" in sys.argv or not logdir:
+                print(out[-4000:])
+    print("\n%d/%d suites passed%s" % (len(chosen) - len(failed), len(chosen),
+                                      "" if not failed else "; FAILED: " + ", ".join(failed)))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

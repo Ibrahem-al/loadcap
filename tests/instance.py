@@ -1,0 +1,126 @@
+"""An isolated coordinator for tests: a temporary LOADCAP_HOME and database on a port that is never 7777.
+
+    python tests/instance.py [--port N]      # start one in the foreground (Ctrl-C stops it)
+
+From Python:
+
+    from instance import Instance
+    with Instance() as inst:
+        requests.get(inst.url + "/health")
+
+A test instance never reads the relay token, never calls the kaggle CLI, never runs the sleep watcher or
+the fan monitor and never asks a peer throttler (see ISOLATED in loadcap/core.py).
+"""
+import argparse
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LIVE_PORT = 7777
+# variables a parent `loadcap run` sets for its child: inherited by a test, they would make the training
+# client attach to a job that does not exist on the test instance
+WRAPPER_VARS = ("LOADCAP_JOB_ID", "LOADCAP_SESSION_ID", "LOADCAP_URL", "MLP_JOB_ID", "MLP_SESSION_ID", "MLP_URL")
+
+
+def free_port():
+    while True:
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        if port != LIVE_PORT:
+            return port
+
+
+def clean_env(**extra):
+    env = {k: v for k, v in os.environ.items() if k not in WRAPPER_VARS}
+    for k in ("LOADCAP_ALLOW_RELAY_TOKEN", "LOADCAP_ALLOW_KAGGLE", "LOADCAP_DEV", "LOADCAP_ISOLATED"):
+        env.pop(k, None)
+    env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env.update(extra)
+    return env
+
+
+class Instance(object):
+    def __init__(self, port=None, home=None, python=None):
+        self.port = int(port or os.environ.get("LOADCAP_TEST_PORT") or free_port())
+        if self.port == LIVE_PORT:
+            raise SystemExit("refusing: 7777 is the default (live) coordinator port")
+        self._own_home = home is None
+        self.home = home or tempfile.mkdtemp(prefix="loadcap-test-")
+        self.python = python or sys.executable
+        self.url = "http://127.0.0.1:%d" % self.port
+        self.proc = None
+
+    def env(self, **extra):
+        return clean_env(LOADCAP_PORT=str(self.port), LOADCAP_HOME=self.home,
+                         LOADCAP_DB=os.path.join(self.home, "test.db"), LOADCAP_NO_SLEEPWATCH="1", **extra)
+
+    def start(self, timeout=20):
+        s = socket.socket()
+        try:
+            if s.connect_ex(("127.0.0.1", self.port)) == 0:
+                raise RuntimeError("port %d is already in use" % self.port)
+        finally:
+            s.close()
+        self.log = open(os.path.join(self.home, "coordinator.log"), "ab")
+        self.proc = subprocess.Popen([self.python, "-m", "loadcap.server"], cwd=ROOT, env=self.env(),
+                                     stdout=self.log, stderr=subprocess.STDOUT)
+        t0 = time.time()
+        while time.time() - t0 < timeout:
+            if self.proc.poll() is not None:
+                break
+            try:
+                with urllib.request.urlopen(self.url + "/health", timeout=1) as r:
+                    if r.read().decode().strip() == "ok":
+                        return self
+            except Exception:
+                time.sleep(0.2)
+        self.stop()
+        with open(os.path.join(self.home, "coordinator.log")) as f:
+            raise RuntimeError("test instance did not start:\n" + f.read()[-2000:])
+
+    def stop(self):
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=5)
+        self.proc = None
+
+    def cleanup(self):
+        self.stop()
+        if self._own_home:
+            shutil.rmtree(self.home, ignore_errors=True)
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *a):
+        self.cleanup()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--port", type=int, default=None)
+    a = ap.parse_args()
+    inst = Instance(port=a.port).start()
+    print("test instance up: %s (home %s)" % (inst.url, inst.home), flush=True)
+    try:
+        inst.proc.wait()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        inst.cleanup()
+
+
+if __name__ == "__main__":
+    main()

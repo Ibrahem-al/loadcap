@@ -1,0 +1,74 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "loadcap"
+dynamic = ["version"]
+description = "A local compute governor that keeps parallel AI coding agents and heavy dev builds from melting your laptop."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.9"
+authors = [{ name = "the loadcap authors" }]
+keywords = ["ai-agents", "codex", "claude-code", "scheduler", "resource-governor", "throttle", "swap", "macos", "linux"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: System :: Monitoring",
+    "Topic :: Software Development :: Build Tools",
+]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+# the training client works with the standard library alone; requests is used when present
+client = ["requests>=2.28"]
+dev = ["pytest>=7", "requests>=2.28", "ruff>=0.6"]
+
+[project.urls]
+Homepage = "https://github.com/Ibrahem-al/loadcap"
+Issues = "https://github.com/Ibrahem-al/loadcap/issues"
+Changelog = "https://github.com/Ibrahem-al/loadcap/blob/main/CHANGELOG.md"
+
+[project.scripts]
+loadcap = "loadcap.cli:main"
+loadcap-coordinator = "loadcap.server:main"
+
+[tool.hatch.version]
+path = "loadcap/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["loadcap"]
+# the dashboard is built by `npm run build` in web/ (CI and the release workflow do this) and is not in git
+artifacts = ["loadcap/dashboard/**"]
+
+[tool.hatch.build.targets.sdist]
+include = ["loadcap", "tests", "web", "docs", "bench", "relay", "packaging", "README.md", "LICENSE", "NOTICE",
+           "CHANGELOG.md", "Makefile", "pyproject.toml"]
+exclude = ["web/node_modules", "relay/node_modules"]
+artifacts = ["loadcap/dashboard/**"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py39"
+extend-exclude = ["web", "relay", "tests/harness/vercel"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501", "E731", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# the regression suites are written in a dense one-check-per-line style
+"tests/**" = ["E701", "E702", "E401", "E402", "F841"]
