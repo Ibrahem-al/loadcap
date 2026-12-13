@@ -179,14 +179,16 @@ def test_0_mlp_home_holds_logs_and_run():
 
 def test_0_test_instance_never_reads_the_relay_token():
     a = app_mod()
-    rec = Recorder(stdout="REAL-TOKEN\n")
-    old = a.subprocess.run
-    a.subprocess.run = rec
+    os.makedirs(os.path.dirname(a.RELAY_TOKEN_FILE), exist_ok=True)
+    with open(a.RELAY_TOKEN_FILE, "w") as f:
+        f.write("REAL-TOKEN-FROM-FILE\n")
+    os.environ["LOADCAP_RELAY_TOKEN"] = "REAL-TOKEN-FROM-ENV"
     try:
         tok = a.relay_token()
     finally:
-        a.subprocess.run = old
-    assert not rec.calls and tok is None, "the relay token was read on a test instance: %s" % rec.calls
+        os.environ.pop("LOADCAP_RELAY_TOKEN", None)
+        os.remove(a.RELAY_TOKEN_FILE)
+    assert tok is None, "the relay token was read on a test instance"
 
 
 def test_0_test_instance_never_calls_kaggle():
