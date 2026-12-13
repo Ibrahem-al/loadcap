@@ -53,3 +53,11 @@ def test_service_is_not_loaded_onto_a_port_someone_else_uses(home, monkeypatch):
         assert msg.startswith("skipped: port") and "already used" in msg, msg
     finally:
         srv.close()
+
+
+def test_unit_file_keeps_a_path_with_spaces_as_one_argument(home, monkeypatch):
+    import shlex
+    monkeypatch.setattr(service, "server_argv", lambda: ["/opt/my venv/bin/python", "-m", "loadcap.server"])
+    line = next(ln for ln in install.unit_text().splitlines() if ln.startswith("ExecStart="))
+    assert shlex.split(line[len("ExecStart="):]) == ["/opt/my venv/bin/python", "-m", "loadcap.server"]
+    assert install._sd_quote("50%") == '"50%%"' and install._sd_quote("a$b") == '"a$$b"'

@@ -77,7 +77,7 @@ def _service_env():
     pp = service.package_parent()
     if not any(pp == p for p in sys.path if "site-packages" in p):
         env["PYTHONPATH"] = pp           # a source checkout, not an installed package
-    for k in ("LOADCAP_HOME", "LOADCAP_PORT"):
+    for k in ("LOADCAP_HOME", "LOADCAP_PORT", "LOADCAP_ALLOW_RELAUNCH"):
         if os.environ.get(k):
             env[k] = os.environ[k]
     return env
@@ -111,9 +111,24 @@ def plist_text():
 """.format(label=service.LABEL, args=args, home=escape(service.home()), env=env, log=escape(log))
 
 
+def _sd_escape(s):
+    """A value for a systemd unit file: % starts a specifier there (%h, %u, ...), so it is doubled."""
+    return str(s).replace("%", "%%")
+
+
+def _sd_quote(arg):
+    """One ExecStart= word: quoted (with \\ and \" escaped) unless it is plain, so a path with spaces stays
+    one argument. $ would expand an environment variable, so it is doubled."""
+    s = _sd_escape(arg).replace("$", "$$")
+    if s and all(c.isalnum() or c in "/._-+=:,@" for c in s):
+        return s
+    return '"%s"' % s.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def unit_text():
-    env = "".join('Environment="%s=%s"\n' % (k, v) for k, v in sorted(_service_env().items()))
-    argv = " ".join(service.server_argv())
+    env = "".join('Environment="%s=%s"\n' % (k, _sd_escape(v).replace("\\", "\\\\").replace('"', '\\"'))
+                  for k, v in sorted(_service_env().items()))
+    argv = " ".join(_sd_quote(a) for a in service.server_argv())
     return """[Unit]
 Description=loadcap compute coordinator (127.0.0.1:{port})
 
@@ -129,8 +144,8 @@ KillMode=process
 
 [Install]
 WantedBy=default.target
-""".format(port=service.port(), argv=argv, home=service.home(), env=env,
-           log=os.path.join(service.home(), "logs", "coordinator.log"))
+""".format(port=service.port(), argv=argv, home=_sd_escape(service.home()), env=env,
+           log=_sd_escape(os.path.join(service.home(), "logs", "coordinator.log")))
 
 
 def _write_if_changed(path, text):
