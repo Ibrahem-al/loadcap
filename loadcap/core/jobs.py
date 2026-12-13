@@ -1,0 +1,633 @@
+"""Jobs: creation, liveness, signal authority, pause / stop / resume requests, cancel, the job checks."""
+import hashlib
+import os
+import secrets
+
+from .config import (CONFIRM_STOPPED, DETACHED_REASON, LINGER_FLAG_S, LOG, MAX_CWD, PAUSE_REASONS, PAUSING_FREEZE_S,
+    PID_START_TOLERANCE_S, SILENT_S)
+from .procs import (group_members, job_descendants, now, proc_started, proc_state)
+from .validate import (ApiError, fnum, new_id, src, text)
+
+
+class JobsMixin(object):
+    """Jobs: creation, liveness, signal authority, pause / stop / resume requests, cancel, the job checks."""
+
+    # ------------------------------------------------------------------ jobs
+    def create_job(self, b):
+        sid = b.get("session_id")
+        if sid:
+            self.session(sid)
+        backend = b.get("backend") or "mac"
+        if backend not in ("mac", "colab", "kaggle"):
+            raise ApiError(400, "backend must be mac, colab or kaggle")
+        jid = new_id("j")
+        pid = int(b["pid"]) if fnum(b.get("pid")) else None
+        started = proc_started(pid) if pid else None
+        # "self_pid": true = client.py (or `loadcap run`) reporting its own process (see _authority).
+        # "self_pgid": true = the process called setsid() and owns its own isolated process group.
+        is_self = bool(pid) and b.get("self_pid") is True and backend == "mac"
+        is_pgid = False
+        if is_self and b.get("self_pgid") is True and started is not None:
+            try:
+                is_pgid = (os.getpgid(pid) == pid and pid != os.getpgrp() and pid not in (os.getpid(), os.getppid()))
+            except OSError:
+                is_pgid = False
+        token = th = None
+        if backend != "mac":
+            token = secrets.token_urlsafe(24)
+            th = hashlib.sha256(token.encode()).hexdigest()
+        self.db.insert("jobs", {
+            "id": jid, "session_id": sid, "tab_id": b.get("tab_id"), "backend": backend,
+            "label": text(b.get("label") or jid, 200), "state": "running", "desired": "running",
+            "needs_mac": bool(b.get("needs_mac")) if backend != "mac" else True,
+            "resume_cmd": b.get("resume_cmd"), "checkpoint_dir": b.get("checkpoint_dir"), "cwd": self.clean_cwd(b.get("cwd")),
+            "pid": pid, "pid_started": started, "pid_self": is_self and not is_pgid,
+            "launch_pgid": pid if is_pgid else None, "launch_started": started if is_pgid else None,
+            "job_token": token, "token_hash": th,
+            "total_steps": int(fnum(b.get("total_steps"))) if fnum(b.get("total_steps")) else None,
+            "step": 0, "compute_s": 0, "created_at": now(), "updated_at": now(), "running_since": now(),
+            "last_progress_at": now(), "source": src(b.get("source")), "private": bool(b.get("private"))})
+        if token:
+            self.relay_dirty.add(jid)
+        if is_pgid:
+            self.groups[jid] = {"pgid": pid, "started": started, "child": None, "adopted": True}
+        elif is_self and started is not None:
+            self._self_pids[jid] = (pid, started)
+            self._attached(jid, pid, started)
+        self.event("Job '%s' started on %s" % (text(b.get("label") or jid, 200), backend), session_id=sid, tab_id=b.get("tab_id"),
+                   private=bool(b.get("private")), job_id=jid)
+        out = {"job_id": jid, "state": "running"}
+        if token:
+            out["job_token"] = token
+        return out
+
+    @staticmethod
+    def clean_cwd(v):
+        """A job's launch directory as it is recorded: an absolute path, or nothing."""
+        return v if isinstance(v, str) and 0 < len(v) <= MAX_CWD and os.path.isabs(v) else None
+
+    def control(self, j):
+        # expected_step: the last step the coordinator knows of. A process that starts and finds no
+        # checkpoint although this is above 0 reports resumed_from_step 0 and waits (progress holds the
+        # job) until the user's Resume sets fresh_start. One that resumes from a checkpoint far behind it
+        # is held the same way until Resume sets accept_older (_check_resume).
+        # throttle: how far the fan limit slows the job right now (0-5): client.py leaves the time it spent
+        # slowed out of its step timing.
+        return {"job_id": j["id"], "state": j["state"], "desired": j["desired"] or "running",
+                "reason": j["reason"], "exit_after_save": bool(j["exit_after_save"]),
+                "stop_after_epoch": bool(j["stop_after_epoch"]), "stop_after_save": bool(j["stop_after_epoch"]),
+                "cancel": bool(j["cancel_requested"]),
+                "expected_step": int(j["step"] or 0), "fresh_start": bool(j.get("fresh_start")),
+                "accept_older": bool(j.get("accept_older")), "throttle": self.throttle_of(j["id"]),
+                "min_restore_step": self.min_restore_step(j)}
+
+    def _job_update(self, j, fields, note=None, level="info", source="agent", private=False):
+        fields["updated_at"] = now()
+        # (for the dashboard: when it finished, and since when its relaunch has been waiting for admission)
+        if fields.get("state") == "finished" and j["state"] != "finished":
+            fields["ended_at"] = now()
+            if j["backend"] != "mac":
+                # what the relay still holds for it (reports it accepted before the end) is collected and applied
+                # until a drain finds its lists empty (app.cloud_jobs_live, final_drained)
+                fields["final_drain"] = 1
+        elif fields.get("state", "finished") != "finished" and j["state"] == "finished":
+            fields["ended_at"] = None
+        if "relaunch_wait" in fields:
+            if not fields["relaunch_wait"]:
+                fields["waiting_since"] = None
+            elif not j.get("relaunch_wait") or not j.get("waiting_since"):
+                fields["waiting_since"] = now()
+        self.db.update("jobs", "id", j["id"], fields)
+        nj = self.job(j["id"])
+        if nj["backend"] != "mac":
+            self.relay_dirty.add(nj["id"])
+        if ("state" in fields and fields["state"] != j["state"]) or \
+           ("desired" in fields and fields["desired"] != j["desired"]):
+            self.outbox(nj["session_id"], "job_change", {
+                "job_id": nj["id"], "label": nj["label"], "backend": nj["backend"], "state": nj["state"],
+                "desired": nj["desired"], "reason": nj["reason"], "at": now()})
+        if note:
+            # (a line about a pause for the fan limit says so: it stays on the Mac, like everything about the limit)
+            self.event(note, level=level, source=source, session_id=nj["session_id"], tab_id=nj["tab_id"],
+                       private=bool(nj["private"]) or bool(private) or "heat" in (j.get("reason"), nj.get("reason")),
+                       job_id=nj["id"])
+        if nj["id"] in self._throttled and not self._throttle_ok(nj):
+            self._throttle_release(nj["id"])    # paused, cancelled, stopped, finished: never left slowed or stopped
+        self.changed()
+        return nj
+
+    def _liveness(self, j):
+        """"alive" / "dead" / "unknown" for the process on record for a Mac job (see proc_state), or
+        None when there is none. The same pid with another creation time is another process: the
+        job's own is gone and the pid was given out again."""
+        if j["backend"] != "mac" or not j["pid"]:
+            return None
+        return proc_state(j["pid"], j.get("pid_started"))
+
+    def _alive(self, j):
+        """True / False for a Mac job's process. None: no pid on record, or the process could not be
+        inspected. Unknown is not dead: nothing marks a job as stopped or releases its lease on None."""
+        return {"alive": True, "dead": False}.get(self._liveness(j))
+
+    def _adopt_running_jobs(self):
+        """Re-adopt live coordinator-launched process groups and client.py self-reported PIDs from state.db
+        after a coordinator restart (verified by creation time so reused PIDs are never adopted)."""
+        my_pg = os.getpgrp()
+        for j in self.db.q("SELECT id, pid, pid_started, pid_self, launch_pgid, launch_started FROM jobs "
+                           "WHERE backend='mac' AND state IN ('running','pausing','resuming','paused') AND COALESCE(exited,0)=0"):
+            jid = j["id"]
+            lpg, lst = j.get("launch_pgid"), j.get("launch_started")
+            if lpg and lst is not None and int(lpg) > 1 and int(lpg) != my_pg:
+                lpg = int(lpg)
+                st = proc_state(lpg, lst)
+                left = group_members(lpg)
+                if st == "alive" and left and os.getpid() not in left:
+                    self.groups[jid] = {"pgid": lpg, "started": lst, "child": None, "adopted": True}
+                    LOG.info("adopted live process group %d for job %s", lpg, jid)
+                    continue
+            pid, pst = j.get("pid"), j.get("pid_started")
+            if j.get("pid_self") and pid and pst is not None and proc_state(pid, pst) == "alive":
+                self._self_pids[jid] = (int(pid), pst)
+                LOG.info("adopted live client.py pid %d for job %s", int(pid), jid)
+
+    def _group_state(self, jid):
+        """The process group this coordinator started (or adopted via setsid/restart) for the job:
+        "alive" while any member still runs, "unknown" if the process table cannot be read, "dead" when
+        no member is left, None if there is no such group."""
+        g = self.groups.get(jid)
+        if g is None:
+            return None
+        left = group_members(g["pgid"])
+        if left is None:
+            return "unknown"
+        child_alive = g["child"] is not None and g["child"].poll() is None
+        if left or child_alive:
+            return "alive"
+        self.groups.pop(jid, None)
+        self.children.pop(g["pgid"], None)
+        self.db.x("UPDATE jobs SET launch_pgid=NULL, launch_started=NULL WHERE id=? AND launch_pgid=?", (jid, g["pgid"]))
+        return "dead"
+
+    def _gone(self, j):
+        """The job's process is verifiably gone. For a group the coordinator started: no member is left
+        (not just its leader). Otherwise: the job said it exited, or its process is dead. Unknown is
+        not gone."""
+        gs = self._group_state(j["id"])
+        if gs is not None:
+            return gs == "dead"
+        return (bool(j["exited"]) and not self._lingering(j)) or self._liveness(j) == "dead"
+
+    def _lingering(self, j):
+        """The job said that it exited (its training loop has stopped) while its process, the one on record
+        by pid and start time, was still there: in a notebook the kernel is that process, and it keeps the
+        model in memory after the cell has ended. Until that process has gone (check_jobs) the job's lease
+        stays, a stop request for it is not complete, and a Resume waits."""
+        return bool(j.get("linger_since")) and j["backend"] == "mac" and bool(j["pid"]) and self._liveness(j) != "dead"
+
+    def _linger_fields(self, j, b, f):
+        """Fields for a report that says the job exited (`exited`): is its process verifiably gone? Looked at
+        when the coordinator can tell: the pid on record is client.py's own ("self_pid"), or the report says
+        itself that the process stays ("process_alive": true, a notebook kernel). A pid registered by hand
+        may be anything (a shell that runs on): an exit report about it is taken as it is."""
+        if j["backend"] != "mac" or not b.get("exited"):
+            return {}
+        pid, started = f.get("pid", j["pid"]), f.get("pid_started", j.get("pid_started"))
+        own = f.get("pid_self", j.get("pid_self"))
+        if not pid or started is None or not (own or b.get("process_alive") is True):
+            return {}
+        if proc_state(pid, started) == "dead":
+            return {"linger_since": None}
+        return {"linger_since": j.get("linger_since") or now()}
+
+    def _linger_flag(self, j):
+        self.flag("lingering", "%s|lingering" % j["id"],
+                  "'%s': the job's process is still alive after it reported exiting, e.g. a notebook kernel; its memory "
+                  "stays reserved, and a Resume waits, until that process ends" % j["label"],
+                  session_id=j["session_id"], job_id=j["id"], tab_id=j["tab_id"], cooldown=0)
+
+    def _linger_tick(self):
+        """check_jobs: a job whose process stayed after it said it exited. Gone now: the lease goes and the
+        flag is resolved. Still there LINGER_FLAG_S later: flagged (at once when the job said so itself)."""
+        for j in self.db.q("SELECT * FROM jobs WHERE linger_since IS NOT NULL"):
+            if j["backend"] == "mac" and j["pid"] and self._liveness(j) != "dead":
+                if now() - (j["linger_since"] or 0) >= LINGER_FLAG_S:
+                    self._linger_flag(j)
+                continue
+            self.db.update("jobs", "id", j["id"], {"linger_since": None})
+            self.resolve_flags(job_id=j["id"], rule="lingering")
+            if j["exited"] or j["state"] in ("finished", "needs_relaunch"):
+                self.release_job_leases(j["id"], "job stopped")
+            self.changed()
+
+    def _proc_stopped(self, j):
+        """The job's process is verifiably gone and no group the coordinator started for it still runs (a
+        wrapper that started its worker in its group and exited: the worker holds the job's memory)."""
+        return self._alive(j) is False and self._group_state(j["id"]) not in ("alive", "unknown")
+
+    def _pid_fields(self, j, b):
+        """Fields that record the pid in report `b` as the job's process, with that process's creation
+        time. The time is read when the pid is first recorded for the job: a new pid, a process
+        attaching to a job whose process had stopped, or a row from before the column existed. Later
+        reports with the same pid leave it alone, unless the report is client.py's own ("self_pid": true):
+        that process is the one reporting, so its creation time is read every time and remembered in
+        this coordinator's memory (see _authority)."""
+        pid = int(fnum(b.get("pid"), 0) or 0) or None
+        is_self = bool(pid) and b.get("self_pid") is True and j["backend"] == "mac"
+        is_pgid = False
+        if is_self and b.get("self_pgid") is True:
+            try:
+                is_pgid = (os.getpgid(pid) == pid and pid != os.getpgrp() and pid not in (os.getpid(), os.getppid()))
+            except OSError:
+                is_pgid = False
+        f = {"pid": pid, "pid_self": is_self and not is_pgid}
+        if pid is None:
+            f["pid_started"] = None
+        elif is_self or pid != j["pid"] or j.get("pid_started") is None or j["exited"]:
+            f["pid_started"] = proc_started(pid)
+        started = f.get("pid_started", j.get("pid_started"))
+        if is_pgid and started is not None:
+            f["launch_pgid"] = pid
+            f["launch_started"] = started
+            self.groups[j["id"]] = {"pgid": pid, "started": started, "child": None, "adopted": True}
+            self._self_pids.pop(j["id"], None)
+        elif is_self and started is not None:
+            new = self._self_pids.get(j["id"]) != (pid, started)
+            self._self_pids[j["id"]] = (pid, started)
+            if new:
+                self._attached(j["id"], pid, started)
+        else:
+            self._self_pids.pop(j["id"], None)
+        if j.get("resume_owed") and j["desired"] == "running" and (pid != j["pid"] or started != j.get("pid_started")):
+            f["resume_owed"] = 0        # another process: the relaunch owed to the one that got the SIGTERM is void
+        return f
+
+    def _attached(self, jid, pid, started):
+        """client.py's own process (pid, creation time) reports for job `jid`: from now on that process is
+        this job's and nobody else's. A notebook kernel that calls mlp.init() again for another job keeps
+        its pid, and the first job's poller is gone: every other job that still holds that identity (it
+        reported the same process as its own, has it on record, or was launched as the group the process
+        is in) is detached, so that a guard stop or the fan limit can never reach this job's process
+        through the other job's record."""
+        try:
+            pg = os.getpgid(pid)
+        except OSError:
+            pg = None
+        same = lambda p, s: p == pid and s is not None and abs(s - started) <= PID_START_TOLERANCE_S  # noqa
+        others = {o for o, me in self._self_pids.items() if o != jid and same(me[0], me[1])}
+        others.update(o for o, g in self.groups.items() if o != jid and pg is not None and g["pgid"] == pg)
+        others.update(r["id"] for r in self.db.q("SELECT id, pid_started FROM jobs WHERE id != ? AND backend='mac' AND pid=?",
+                                                 (jid, pid)) if same(pid, r["pid_started"]))
+        for other in sorted(others):
+            self._detach(other, jid, pid)
+
+    def _detach(self, other, jid, pid):
+        """Job `other` no longer has the process that now runs job `jid`: its signal and throttle
+        authority go, what the fan limit did to the process under its record is undone, a stop request
+        bound to the process through it is void, and the job is marked as what it is: stopped (its leases
+        released), to be relaunched by Resume. A finished job only loses the authority."""
+        self._self_pids.pop(other, None)
+        g = self.groups.get(other)
+        if g is not None:
+            g["revoked"] = True         # (still tracked until its last member is gone, see _group_state)
+        self._throttle_release(other)
+        self._stops.pop(other, None)
+        if self._target == other:
+            self._target = None         # the guard asks again, this time the job the process belongs to
+        j, by = self.job(other, must=False), self.job(jid, must=False)
+        if j is None or j["state"] == "finished":
+            return
+        f = {"pid": None, "pid_started": None, "pid_self": 0, "exited": 1, "relaunch_wait": 0, "relaunch_lease": None, "linger_since": None,
+             "resume_owed": 0, "exit_after_save": 0}
+        if j["desired"] == "paused" and j["reason"] == "user":
+            # held by the user: it stays held (and is not relaunched by anything but the user's Resume)
+            f.update(state="paused", paused_at=j["paused_at"] if j["state"] == "paused" else now())
+        else:
+            # running, or paused by the coordinator (sleep, guard, fan limit), which would resume it by itself
+            # later: nothing starts it again but Resume
+            f.update(state="needs_relaunch", desired="running", reason=DETACHED_REASON)
+        self._relaunch_why.pop(other, None)
+        self._job_update(j, f, "'%s' detached: the process that ran it (pid %d) now reports as '%s'. Nothing is signalled or "
+                               "slowed for '%s' through that process any more; Resume relaunches it"
+                         % (j["label"], pid, (by or {}).get("label") or jid, j["label"]), level="warn",
+                         private=bool((by or {}).get("private")) or self._private_owner(job_id=jid))
+        self.release_job_leases(other, "job stopped")
+
+    def _authority(self, j):
+        """What the coordinator may signal for this job, as (kind, pid, start time). There are exactly
+        two cases. ("group", pgid, leader's start time): a process group this running coordinator
+        created for the job in launch_mac_job and has tracked ever since. ("pid", pid, start time): a
+        process that client.py reported as its own ("self_pid": true) to this running coordinator, and
+        that is still the pid and creation time on record for the job. Anything else (a pid registered
+        by hand or reported by a session, a job read from a database this process never heard from) is
+        (None, 0, None): cooperative only, never signalled."""
+        me = self._self_pids.get(j["id"])
+        if not (me and j["pid"] and j.get("pid_self") and me == (int(j["pid"]), j.get("pid_started"))):
+            me = None
+        g = self.groups.get(j["id"])
+        if g is not None and (g["child"] is None or g["child"].returncode is None) and not g.get("revoked"):
+            try:
+                moved = me is not None and os.getpgid(me[0]) != g["pgid"]
+            except OSError:
+                moved = False
+            if not moved:       # (client.py started somewhere else has taken the job over: then only that process)
+                if g["child"] is not None or proc_state(g["pgid"], g["started"]) == "alive":
+                    return ("group", g["pgid"], g["started"])
+        return ("pid", me[0], me[1]) if me else (None, 0, None)
+
+    @staticmethod
+    def reporterless(j):
+        """No client.py process (no pid) and nothing has ever reported progress/state for it: the
+        coordinator can't wait for a confirmation, so pause/resume take effect immediately and the
+        owning session is told via its heartbeat (job_changes)."""
+        return not j["pid"] and not j.get("reported")
+
+    def request_pause(self, jid, reason="user", exit_after_save=False):
+        j = self.job(jid)
+        reason = reason if reason in PAUSE_REASONS else "user"
+        src_ = "user" if reason == "user" else "agent"
+        if j["state"] == "finished":
+            raise ApiError(409, "job already finished")
+        self.pending_kaggle.discard(jid)       # a queued Kaggle re-push must not start it again
+        if j.get("resume_owed") and (reason == "user" or j["desired"] != "paused"):
+            # the user wants it stopped after all; or a relaunch owed after a SIGTERM (desired was
+            # running) is overtaken by a new pause. A Resume kept during a guard trip (desired is
+            # paused) stays through the guard's own requests.
+            self.db.update("jobs", "id", jid, {"resume_owed": 0})
+        if reason == "user" and j["state"] != "needs_relaunch" and not j["exited"] and self._nobody_there(j) and \
+                (j["state"] != "paused" or (self._stops.get(jid) or {}).get("unconfirmed")):
+            # No process on record and a session that has gone quiet or ended: nothing would ever confirm
+            # this Pause (it used to hang in 'pausing', and a job the guard had asked kept the guard
+            # tripped). It completes at once; the job is taken to be stopped, as check_silent does. If it
+            # reports after all, it is asked to pause properly (_heard, progress).
+            j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": "user", "paused_at": now(),
+                                     "exited": 1, "presumed_gone": 1, "relaunch_wait": 0, "relaunch_lease": None},
+                                 "'%s' marked paused (requested by you); it has no process on record and its session has "
+                                 "gone quiet, so it is taken to be stopped" % j["label"], source=src_)
+            self._relaunch_why.pop(jid, None)
+            self.release_job_leases(jid, "job stopped")
+            return self.control(j)
+        if j["state"] in ("paused", "needs_relaunch", "pausing"):
+            f = {}
+            if reason == "user" and j["reason"] != "user":
+                f["reason"] = "user"   # a user pause overrides sleep/guard: won't auto-resume
+            if reason == "user" and j["desired"] != "paused":
+                # e.g. a Colab job waiting to be relaunched, or a cloud job that paused itself for
+                # sleep: without this it starts again as soon as it reports in
+                f["desired"] = "paused"
+            if exit_after_save and not j["exit_after_save"]:
+                f["exit_after_save"] = 1
+            if f:
+                j = self._job_update(j, f, "Job '%s' now held paused by %s" % (j["label"], reason), source=src_)
+            return self.control(j)
+        if self.reporterless(j):
+            j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": reason, "paused_at": now(),
+                                     "exit_after_save": 1 if exit_after_save else 0},
+                                 "'%s' marked paused (%s); its session was told to stop it" % (j["label"], self.reason_words(reason)),
+                                 source=src_)
+            return self.control(j)
+        if self._proc_stopped(j) or (j["exited"] and not self._lingering(j)) or j["released"]:
+            # nothing is running that could confirm (process gone, or a cloud runtime that was released
+            # and is only now being relaunched)
+            j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": reason,
+                                     "exited": 1, "paused_at": now(), "relaunch_wait": 0, "relaunch_lease": None},
+                                 "Job '%s' marked paused (%s); its process had already stopped" % (j["label"], reason),
+                                 source=src_)
+            self._relaunch_why.pop(jid, None)
+            self.release_job_leases(jid, "job stopped")
+            return self.control(j)
+        # Coordinator-owned non-client.py process groups (e.g. run.sh, SimRNA, `loadcap run`): freeze in place
+        # with SIGSTOP on Pause so CPU drops to 0 immediately with 0 work lost (RAM stays held; Resume
+        # continues instantly with SIGCONT; Stop or memory guard escalates to SIGTERM + SIGCONT).
+        kind, pid, started = self._authority(j)
+        if not exit_after_save and reason in ("user", "heat") and kind == "group" and not j.get("pid_self"):
+            if self._freeze_job(j, kind, pid, started):
+                j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": reason,
+                                         "paused_at": now(), "exit_after_save": 0},
+                                     "Paused '%s' (%s; frozen in place — 0 work lost, Resume continues instantly)"
+                                     % (j["label"], self.reason_words(reason)), source=src_)
+                return self.control(j)
+        j = self._job_update(j, {"state": "pausing", "desired": "paused", "reason": reason,
+                                 "exit_after_save": 1 if exit_after_save else 0},
+                             "Pausing '%s' (%s)%s" % (j["label"], self.reason_words(reason),
+                                                     ", will save and stop" if exit_after_save else ""),
+                             source=src_)
+        return self.control(j)
+
+    def request_stop(self, jid, reason="user"):
+        """Stop a Mac job cleanly and release its RAM (SIGTERM, then SIGCONT if frozen; SIGKILL after
+        STOP_TERM_GRACE_S if it doesn't exit). Distinct from Pause, which freezes non-client.py jobs in place."""
+        j = self.job(jid)
+        if j["state"] == "finished":
+            raise ApiError(409, "job already finished")
+        if j["backend"] != "mac":
+            return self.request_pause(jid, reason=reason, exit_after_save=True)
+        if (j["exited"] and not self._lingering(j)) or j["state"] == "needs_relaunch":
+            return self.request_pause(jid, reason=reason)
+        prev = dict(j)
+        j = self._job_update(j, {"state": "pausing", "desired": "paused", "reason": reason,
+                                 "exit_after_save": 1},
+                             "Stopping '%s' (%s; releasing RAM)" % (j["label"], self.reason_words(reason)),
+                             source="user" if reason == "user" else "agent")
+        r = self._stop_open(j, prev=prev)
+        r["force_now"] = True
+        self._stops_tick(False)
+        return self.control(self.job(jid))
+
+    @staticmethod
+    def reason_words(r):
+        return {"user": "requested by you", "sleep": "Mac going to sleep", "guard": "swap/RAM guard",
+                "quota": "out of quota", "heat": "fans over your limit"}.get(r, r or "")
+
+    def request_resume(self, jid, actor="user"):
+        j = self.job(jid)
+        src_ = "user" if actor == "user" else "agent"
+        if j["state"] == "finished":
+            raise ApiError(409, "job already finished")
+        why = "" if actor == "user" else " (%s)" % actor
+        r = self._stops.get(jid)
+        if r is not None and self.guard["status"] == "tripped" and not j["exited"] and j["exit_after_save"] and \
+                j["desired"] == "paused":
+            # The guard asked this job to stop and memory is still short: the Resume does not cancel
+            # that (it used to, and the job then ran on through the rest of the trip, never asked again).
+            # It is kept and carried out when the trip is over (_owed_resumes). The job stays the
+            # guard's target, with its deadlines.
+            if not j.get("resume_owed"):
+                j = self._job_update(j, {"resume_owed": 1},
+                                     "Resume of '%s' noted%s: the swap/RAM guard still needs it stopped; it will resume "
+                                     "when memory is free" % (j["label"], why), source=src_)
+            self._owed = True
+            return self.control(j)
+        if j["state"] in ("running", "resuming"):
+            return self.control(j)
+        base = {"desired": "running", "exit_after_save": 0}
+        if j.get("fresh_pending"):
+            # held because its relaunch found no checkpoint (progress): this Resume is the user's word
+            # that it may start from step 0. fresh_start goes out with the control doc.
+            base.update(fresh_pending=0, fresh_start=1)
+        if j.get("older_pending"):
+            # held because its relaunch resumed from a checkpoint far behind the last known step: this
+            # Resume is the user's word that it may go on from there. accept_older goes out with the
+            # control doc, and only now does the older step replace the last known one.
+            base.update(older_pending=0, accept_older=1)
+            if j.get("older_step") is not None:
+                base["step"] = int(j["older_step"])
+        if r is not None and r["stage"] in ("term", "kill") and not j["exited"]:
+            # The process has already had its SIGTERM and client.py will save and exit on it whatever is
+            # asked now. The Resume is not lost: when that process is gone the job is relaunched, once
+            # (report_state, check_jobs, _stops_tick).
+            base["resume_owed"] = 1
+        if j["exited"] or j["released"] or j["state"] == "needs_relaunch":
+            # A Mac job that was only taken to be gone (silent, no process on record): nothing proves
+            # that its first copy has stopped, and resume_cmd would start a second one beside it. With
+            # its session there, the session is asked to relaunch it (it can look). With nobody there,
+            # the first Resume only asks; the second one is the user's word that the old run is gone.
+            ghost = j["backend"] == "mac" and bool(j.get("presumed_gone")) and not j["pid"] and self._group_state(jid) is None
+            ses = self.session(j["session_id"], must=False) if j["session_id"] else None
+            live = ses is not None and ses["status"] == "active"
+            if ghost and j["resume_cmd"] and not live and not j.get("relaunch_confirm"):
+                j = self._job_update(j, {"relaunch_confirm": 1, "reason": CONFIRM_STOPPED},
+                                     "'%s' was taken to be gone because it went silent; nothing confirms that it has stopped, "
+                                     "and its session is not there to ask. Check that the old run is not still going, then "
+                                     "press Resume again to relaunch it" % j["label"], level="warn", source=src_)
+                return self.control(j)
+            base.update(relaunch_confirm=0)
+            if j["backend"] == "mac" and j["resume_cmd"] and not (ghost and live):
+                # Never started from here: the relaunch waits (state resuming) until relaunch_tick
+                # admits it, which it tries at once.
+                base.update(presumed_gone=0)
+                heat = j["reason"] == "heat"    # (its lines stay on the Mac, also the ones written after it has waited)
+                j = self._job_update(j, dict(base, state="resuming", relaunch_wait=1, relaunch_lease=None, resume_owed=0))
+                self._relaunch_why[jid] = {"actor": why, "src": src_, "key": None, "private": heat}
+                self.relaunch_tick(only=jid)
+                j = self.job(jid)
+            elif j["backend"] == "kaggle" and j["resume_cmd"]:
+                # every Resume that queues a push is a launch of its own (durable): the push checks, right
+                # before it goes out, that it still is the latest one (kaggle_push). It is queued by
+                # relaunch_tick, once the Kaggle backend is on and (if the job had a GPU lease) a lease
+                # of the same size is granted again.
+                j = self._job_update(j, dict(base, state="resuming", reason=None, relaunch_wait=1, relaunch_lease=None,
+                                             resume_owed=0, launch_gen=int(j.get("launch_gen") or 0) + 1))
+                self._relaunch_why[jid] = {"actor": why, "src": src_, "key": None}
+                self.relaunch_tick(only=jid)
+                j = self.job(jid)
+            else:
+                # (every such Resume is a launch of its own, as for Kaggle: a command that an older one
+                # left in the outbox is not delivered any more, see _superseded)
+                j = self._job_update(j, dict(base, state="needs_relaunch", launch_gen=int(j.get("launch_gen") or 0) + 1,
+                                             relaunches=int(j.get("relaunches") or 0) + 1),
+                                     "'%s' needs an agent session to relaunch it (%s)" % (
+                                         j["label"], "Colab notebook" if j["backend"] == "colab" else
+                                         "it was only taken to be gone: its session has to check that the old run has stopped"
+                                         if ghost and j["resume_cmd"] else "no resume command"),
+                                     source=src_)
+                self.outbox(j["session_id"], "command", {"kind": "relaunch", "job_id": j["id"], "label": j["label"],
+                                                         "backend": j["backend"], "launch_gen": j["launch_gen"], "at": now()})
+                self.release_job_leases(jid, "job stopped")     # nothing runs until a session relaunches it
+            return self.control(j)
+        if jid in self._frozen:
+            self._unfreeze_job(jid)
+            j = self._job_update(j, dict(base, state="running", reason=None, running_since=now()),
+                                 "Resuming '%s' (unfrozen)%s" % (j["label"], why), source=src_)
+            return self.control(j)
+        j = self._job_update(j, dict(base, state="running" if self.reporterless(j) else "resuming", reason=None,
+                                     running_since=now()),
+                             "Resuming '%s'%s" % (j["label"], why), source=src_)
+        return self.control(j)
+
+    def stop_after_epoch(self, jid):
+        """"Stop after next save" (the stop_after_epoch column and command kind keep their old name for older
+        clients). client.py pauses itself right after its next checkpoint lands and exits (state paused, reason user,
+        exited: RAM freed, Resume relaunches it); any other Mac job is stopped by the coordinator as soon as it
+        reports a newer last_checkpoint_at (progress)."""
+        j = self.job(jid)
+        j = self._job_update(j, {"stop_after_epoch": 1}, "'%s' will stop after its next save" % j["label"], source="user")
+        self.outbox(j["session_id"], "command", {"kind": "stop_after_epoch", "job_id": jid, "at": now()})
+        return self.control(j)
+
+    def stop_after_save(self, jid):
+        return self.stop_after_epoch(jid)
+
+    def cancel(self, jid):
+        j = self.job(jid)
+        if j["state"] == "finished":
+            return self.control(j)
+        self.pending_kaggle.discard(jid)
+        quiet = self._silent_for(j, auto=False)
+        if j["exited"] or j["released"] or j["state"] == "needs_relaunch" or self._proc_stopped(j) or self.reporterless(j) \
+                or (quiet is not None and quiet >= SILENT_S):
+            # no process (or nothing that ever reported, or nothing that has said a word for 10 minutes)
+            # that could confirm: finished at once, as pause/resume do for such jobs; its session is told
+            # through the command below (and a cloud job that is there after all gets 410 from the relay)
+            if not self._lingering(j):      # (a process that stays after it exited keeps it until it has gone: check_jobs)
+                self.release_job_leases(jid, "job cancelled")     # same as a job that reports 'finished'
+            j = self._job_update(j, {"state": "finished", "end_reason": "cancelled", "cancel_requested": 1,
+                                     "relaunch_wait": 0, "relaunch_lease": None, "resume_owed": 0},
+                                 "'%s' cancelled" % j["label"], source="user")
+            self._relaunch_why.pop(jid, None)
+        else:
+            j = self._job_update(j, {"cancel_requested": 1, "desired": "running" if j["state"] == "running" else j["desired"],
+                                     "resume_owed": 0},
+                                 "Cancelling '%s' (it will save and stop)" % j["label"], source="user")
+        self.outbox(j["session_id"], "command", {"kind": "cancel", "job_id": jid, "at": now()})
+        return self.control(j)
+
+    def pause_all(self):
+        n = 0
+        for j in self.db.q("SELECT id FROM jobs WHERE state IN ('running','resuming','pausing','paused','needs_relaunch')"):
+            self.request_pause(j["id"], "user")
+            n += 1
+        return {"ok": True, "jobs": n}
+
+    def resume_all(self):
+        n = 0
+        for j in self.db.q("SELECT id FROM jobs WHERE state IN ('paused','pausing','needs_relaunch')"):
+            self.request_resume(j["id"])
+            n += 1
+        return {"ok": True, "jobs": n}
+
+    def check_jobs(self):
+        """Detect Mac job processes that died without saying so."""
+        # The leader of a group this coordinator started is reaped here, once no member of the group is
+        # left (see _group_state): not before, or its pid could be reused while the group lives.
+        groups = {jid: self._group_state(jid) for jid in list(self.groups)}
+        self._linger_tick()
+        for j in self.active_jobs(cloud=False):
+            if j["exited"] or j["state"] in ("needs_relaunch",):
+                continue
+            if j["state"] == "resuming" and now() - (j["updated_at"] or 0) < 60 and not j.get("resume_owed"):
+                continue
+            if groups.get(j["id"]) in ("alive", "unknown"):
+                # 90 s fallback: if a job is still stuck in 'pausing' without confirming, freeze it so it stops burning CPU
+                if j["state"] == "pausing" and j["desired"] == "paused" and j["id"] not in self._frozen and \
+                        not j["exit_after_save"] and now() - (j["updated_at"] or 0) >= PAUSING_FREEZE_S:
+                    kind, pid, started = self._authority(j)
+                    if kind is not None and self._freeze_job(j, kind, pid, started):
+                        self._job_update(j, {"state": "paused", "paused_at": now()},
+                                         "'%s' did not confirm pause within %d s; frozen in place (checkpoint pending)"
+                                         % (j["label"], PAUSING_FREEZE_S), level="warn")
+                continue                    # a member of its group still runs (and holds its memory)
+            if j["state"] == "pausing" and j["desired"] == "paused" and j["id"] not in self._frozen and \
+                    not j["exit_after_save"] and self._alive(j) is True and now() - (j["updated_at"] or 0) >= PAUSING_FREEZE_S:
+                kind, pid, started = self._authority(j)
+                if kind is not None and self._freeze_job(j, kind, pid, started, extra_pids=job_descendants(pid) if kind == "pid" else ()):
+                    self._job_update(j, {"state": "paused", "paused_at": now()},
+                                     "'%s' did not confirm pause within %d s; frozen in place (checkpoint pending)"
+                                     % (j["label"], PAUSING_FREEZE_S), level="warn")
+                    continue
+            if self._alive(j) is False:     # verifiably gone; a process that cannot be inspected is left alone
+                if (self._stops.get(j["id"]) or {}).get("force_now") and j["reason"] == "user" and j["desired"] == "paused":
+                    self._stops.pop(j["id"], None)      # the user's Stop, seen here before _stops_tick saw it
+                    self._land_user_stop(j)
+                    continue
+                self._frozen.pop(j["id"], None)
+                ck = j["last_checkpoint_at"]
+                age = "%d min ago" % ((now() - ck) / 60) if ck else "never"
+                owed = j.get("resume_owed") and j["desired"] == "running"
+                self._job_update(j, {"state": "needs_relaunch", "exited": 1},
+                                 "'%s' stopped unexpectedly (process gone); last checkpoint %s. %s"
+                                 % (j["label"], age, "It is relaunched: Resume was pressed while it was being force-stopped."
+                                    if owed else "Resume relaunches it."), level="warn")
+                self.release_job_leases(j["id"], "job stopped")
+                if owed:
+                    self.request_resume(j["id"], actor="Resume was pressed while it was being force-stopped")
+        self.check_silent()

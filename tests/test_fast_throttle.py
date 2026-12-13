@@ -22,6 +22,19 @@ from loadcap import core as core_mod  # noqa: E402
 from loadcap.core import ApiError, Core  # noqa: E402
 from loadcap.db import DB  # noqa: E402
 
+# the two signal gates, and the module of the core package each one lives in
+GATE_FILES = {"_signal_job": os.path.join("core", "guard.py"), "_throttle_signal": os.path.join("core", "throttle.py")}
+
+
+def _coordinator_sources(src_dir):
+    """The coordinator's modules, relative to the package folder: loadcap/*.py (minus CLIENT_SIDE) and loadcap/core/*.py."""
+    names = [n for n in sorted(os.listdir(src_dir)) if n.endswith(".py") and n not in CLIENT_SIDE]
+    core = os.path.join(src_dir, "core")
+    if os.path.isdir(core):
+        names += [os.path.join("core", n) for n in sorted(os.listdir(core)) if n.endswith(".py")]
+    return names
+
+
 # modules of the loadcap package that run in the user's or agent's own process, not in the coordinator:
 # the "signals only from the gates" invariant is about the coordinator
 CLIENT_SIDE = {"cli.py", "client.py", "selftest.py", "service.py", "install.py", "agents.py", "external_cap.py",
@@ -87,9 +100,7 @@ def sample(cpu_pct=50.0, cores=10, avail_gb=24.0):
 def test_01_signal_gate_ast_invariant():
     src_dir = os.path.join(ROOT, "loadcap")
     found = []
-    for name in sorted(os.listdir(src_dir)):
-        if not name.endswith(".py") or name in CLIENT_SIDE:
-            continue
+    for name in _coordinator_sources(src_dir):
         tree = ast.parse(open(os.path.join(src_dir, name)).read())
         funcs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
         for n in ast.walk(tree):
@@ -98,9 +109,9 @@ def test_01_signal_gate_ast_invariant():
                 inside = [f.name for f in funcs if f.lineno <= n.lineno <= f.end_lineno]
                 found.append((name, inside[-1] if inside else "<module>", n.func.attr))
     gates = ("_signal_job", "_throttle_signal")
-    assert found and all(f[0] == "core.py" and f[1] in gates for f in found), f"signals outside gates: {found}"
+    assert found and all(GATE_FILES.get(f[1]) == f[0] for f in found), f"signals outside gates: {found}"
     assert sorted(f[2] for f in found) == sorted(["kill", "killpg"] * 2), found
-    core_src = open(os.path.join(src_dir, "core.py")).read()
+    core_src = "\n".join(open(os.path.join(src_dir, n)).read() for n in _coordinator_sources(src_dir) if n.startswith("core"))
     assert core_src.count("self._signal_job(") == 2, f"expected 2 _signal_job calls, got {core_src.count('self._signal_job(')}"
 
 
