@@ -176,9 +176,9 @@ def _spawn_detached():
     try:
         with open(os.path.join(lock, "pid"), "w") as f:
             f.write(str(os.getpid()))
-        log = open(os.path.join(log_dir, "coordinator.log"), "ab")
-        p = subprocess.Popen(server_argv(), cwd=home(), env=server_env(), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                             start_new_session=True, close_fds=True)
+        with open(os.path.join(log_dir, "coordinator.log"), "ab") as log:     # (the child keeps its own copy)
+            p = subprocess.Popen(server_argv(), cwd=home(), env=server_env(), stdin=subprocess.DEVNULL, stdout=log,
+                                 stderr=log, start_new_session=True, close_fds=True)
         with open(pid_file(), "w") as f:
             f.write(str(p.pid))
         with open(os.path.join(lock, "pid"), "w") as f:

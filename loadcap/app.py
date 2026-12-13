@@ -1,6 +1,7 @@
 """FastAPI app: HTTP API, SSE, background loops, sleep watcher bridge, publisher + relay."""
 import asyncio
 import atexit
+import contextlib
 import hashlib
 import json
 import logging
@@ -45,10 +46,40 @@ SECURITY_HEADERS = {"X-Frame-Options": "DENY", "Content-Security-Policy": "frame
 # what malformed input raises deep in the code (wrong JSON types, numbers SQLite cannot hold): a 400
 BAD_INPUT = (TypeError, ValueError, OverflowError, sqlite3.InterfaceError)
 
-core_mod.check_instance()
-db = DB(DB_PATH)
-core = Core(db)
-app = FastAPI(title="loadcap coordinator", docs_url=None, redoc_url=None, openapi_url=None)
+# The database and the Core are made by init(), not at import: importing this module opens nothing. The
+# server calls init() before it starts; anything else that reads app.db or app.core gets them made then.
+db: "DB"
+core: "Core"
+
+
+def init():
+    """Open the database and build the Core, once. A test instance refuses the live database first."""
+    global db, core
+    if "core" not in globals():
+        core_mod.check_instance()
+        db = DB(DB_PATH)
+        core = Core(db)
+    return core
+
+
+def __getattr__(name):
+    if name in ("db", "core"):
+        init()
+        return globals()[name]
+    raise AttributeError("module %r has no attribute %r" % (__name__, name))
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app):
+    init()
+    await startup()
+    try:
+        yield
+    finally:
+        await shutdown()
+
+
+app = FastAPI(title="loadcap coordinator", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 clients = set()
 # On the way out (see request_shutdown): the SSE streams end, and nothing is slowed for the fan limit any more.
 _stopping = {"v": False}
@@ -228,11 +259,11 @@ async def stream(request: Request):
 
 
 def request_shutdown():
-    """The exit signal has arrived (loadcap/__main__.py calls this from the signal handler, before
-    uvicorn starts waiting for open connections). A dashboard's SSE stream never ends by itself: the
-    server used to close its port and then wait for the streams for good, still slowing jobs for the
-    fan limit, while stop.sh said "stopped". Only a flag is set here (a signal handler must not take
-    locks); the rest runs on the event loop."""
+    """The exit signal has arrived (loadcap/server.py calls this from the signal handler, before
+    uvicorn starts waiting for open connections). A dashboard's SSE stream never ends by itself, so
+    without this the server would close its port and then wait for the streams for good, still slowing
+    jobs for the fan limit. Only a flag is set here (a signal handler must not take locks); the rest
+    runs on the event loop."""
     _stopping["v"] = True
     loop = _loop["v"]
     if loop is not None:
@@ -1079,9 +1110,9 @@ async def loop_sleepwatch():
             continue
         try:
             os.makedirs(LOG_DIR, exist_ok=True)
-            proc = await asyncio.create_subprocess_exec(SLEEPWATCH, str(os.getpid()), str(PORT),
-                                                        stdout=open(os.path.join(LOG_DIR, "sleepwatch.log"), "ab"),
-                                                        stderr=asyncio.subprocess.STDOUT)
+            with open(os.path.join(LOG_DIR, "sleepwatch.log"), "ab") as log:    # (the child keeps its own copy)
+                proc = await asyncio.create_subprocess_exec(SLEEPWATCH, str(os.getpid()), str(PORT),
+                                                            stdout=log, stderr=asyncio.subprocess.STDOUT)
             await proc.wait()
         except Exception:
             LOG.exception("sleepwatch")
@@ -1150,6 +1181,8 @@ def throttle_kick():
 def heat_stop():
     """On the way out: everything the fan limit slowed is continued and back at normal priority, and the
     slicing thread has finished its slice (it continues what it stopped) before the process goes."""
+    if "core" not in globals():      # never initialised (an import only): nothing was slowed
+        return
     try:
         core.heat_shutdown()
         t = _throttler["thread"]
@@ -1188,7 +1221,6 @@ async def loop_fanwatch():
         await asyncio.sleep(max(1.0, FANWATCH_RESTART_S - (time.monotonic() - t0)))
 
 
-@app.on_event("shutdown")
 async def shutdown():
     heat_stop()
 
@@ -1196,7 +1228,6 @@ async def shutdown():
 atexit.register(heat_stop)
 
 
-@app.on_event("startup")
 async def startup():
     db.x("UPDATE sessions SET last_heartbeat=? WHERE status='active'", (now(),))  # restart grace
     core.on_startup()       # relay marks and queued Kaggle pushes only lived in memory

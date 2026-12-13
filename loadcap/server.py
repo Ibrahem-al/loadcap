@@ -20,6 +20,7 @@ def main():
     logging.getLogger("loadcap").setLevel(logging.INFO)
 
     import loadcap.app as app_mod
+    app_mod.init()
 
     class Server(uvicorn.Server):
         """SIGTERM / SIGINT: the app hears of it first (its SSE streams end and the fan limit lets go of
