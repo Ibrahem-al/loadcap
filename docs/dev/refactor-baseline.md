@@ -43,8 +43,20 @@ test_135_the_guard_stops_a_launched_group_whose_leader_has_exited
 ```
 
 Each later refactoring step is checked against this baseline: the same checks must pass, and no
-check that passed before may fail. How the stale checks were handled is described in
-`tests/README.md`.
+check that passed before may fail.
+
+## After the extraction and the split
+
+| Step | `test_review_fixes.py` | Other suites |
+|---|---|---|
+| Original layout (above) | 194 / 212 | all pass |
+| Renamed and de-personalized package (5 checks of removed shell scripts and 1 of a removed private integration dropped) | 190 / 207, the same 17 stale checks failing | all pass |
+| `core.py` split into the `loadcap.core` package | 190 / 207, identical failing set | all pass |
+| 15 stale checks updated to the current behaviour, 1 bug fixed (see below) | 207 / 207 | all pass |
+
+The bug: `_group_state` reaped the leader of a launched process group while other members were still
+running, after which the guard could no longer signal that group. Two of the stale checks
+(`test_30_..._until_no_member_is_left`, `test_135_..._whose_leader_has_exited`) were failing because of it.
 
 One thing the baseline turned up: a test run under a parent `loadcap run` / `mlp run` wrapper inherits
 that wrapper's job id environment variable, and the training client then tries to attach to a job that

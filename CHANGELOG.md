@@ -59,3 +59,11 @@ Linux with the macOS-only parts disabled.
 - Local-only API protections: Host and Origin checks, refusal of cross-site browser requests, framing and
   content-type headers, request size and nesting limits.
 - Regression suites that run against isolated coordinators, never the default instance.
+
+### Fixed
+
+- The leader of a process group loadcap launched was reaped while other members of the group were still
+  running, after which the guard could no longer SIGKILL a worker that ignores SIGTERM and the group id
+  could be reused. (This bug was in the code loadcap was extracted from.)
+- `loadcap run` interrupted or refused while its lease was queued no longer leaves a job stuck in
+  `running`.

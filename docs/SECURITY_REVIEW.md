@@ -17,10 +17,14 @@ in the fix plans (for example `test_30_...` for the signal-authority rules). Fix
 and the relay are covered by the suites in `tests/harness/` (client item suites, relay compatibility, a
 public-bundle leak check). All suites run against isolated instances, never against port 7777.
 
-When the code was moved into the `loadcap` package, 18 checks in `tests/test_review_fixes.py` that were
-written for an earlier version of the fan-limit and throttling code were already failing, because that
-behaviour was changed on purpose later; `docs/dev/refactor-baseline.md` lists them, and
-`tests/test_fast_throttle.py` covers the current behaviour.
+When the code was moved into the `loadcap` package, 18 checks in `tests/test_review_fixes.py` were
+already failing (`docs/dev/refactor-baseline.md` lists them). Fifteen were written for an earlier version
+of the fan-limit and throttling code whose timings were later changed on purpose; they were updated to
+check the same properties against the current behaviour. Two exposed a real bug that was still in the
+code: the leader of a process group the coordinator launched could be reaped while workers of that group
+were still running, which took away the guard's ability to SIGKILL a worker that ignores SIGTERM and let
+the group id be reused. It was fixed before release. The last one tested a private integration that was
+removed.
 
 ## Classes of issues found and fixed
 
