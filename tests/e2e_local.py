@@ -143,7 +143,7 @@ def core_checks():
     time.sleep(0.01)
     j2 = core.create_job({"session_id": sid, "backend": "mac", "label": "newer", "pid": os.getpid()})["job_id"]
     core.guard_tick(sample(5000))
-    core.guard_tick(sample(5000, avail=5))                       # RAM under the 8 GB headroom
+    core.guard_tick(sample(5000, avail=5))                       # RAM under the 8 GB headroom (of a 64 GB machine)
     core.guard_tick(sample(5000, avail=5))                       # 2nd bad sample in a row: trips and acts
     first = core.job(j2)["state"], core.job(j2)["reason"], core.job(j1)["state"]
     core.report_state(j2, {"state": "paused", "reason": "guard", "exited": True})   # saved; about to exit
@@ -168,7 +168,7 @@ def core_checks():
           raised == ["checkpoint"] and kept == ["checkpoint"] and open_() == [], "%s, %s, %s" % (raised, kept, open_()))
 
 
-def mlp_checks(sid, tid):
+def client_checks(sid, tid):
     """client.py against the coordinator: restart after cancel, stale job file, late registration, relaunch shells."""
     # re-running a cancelled job (same label + checkpoint dir) must run, not cancel itself again
     p, jid = start_job(sid, tid, "e2e-recancel")
@@ -208,7 +208,7 @@ def mlp_checks(sid, tid):
     api("POST", "/jobs/%s/cancel" % z)
     wait(lambda: job(z)["state"] == "finished", "cancel", timeout=20)
     port = U.rsplit(":", 1)[1]
-    cpid = subprocess.check_output(["/usr/sbin/lsof", "-nP", "-t", "-iTCP:" + port, "-sTCP:LISTEN"]).split()[0].decode()
+    cpid = str(api("GET", "/state")["server"]["pid"])      # (portable: no lsof, whose path differs by OS)
 
     def zombies():
         out = subprocess.check_output(["/bin/ps", "-axo", "ppid=,stat="]).decode()
@@ -358,7 +358,7 @@ def main():
     api("POST", "/jobs/%s/resume" % jid2)
     wait(lambda: job(jid2)["state"] == "running", "job2 running")
     old = api("GET", "/settings")["ram_headroom_gb"]
-    api("PUT", "/settings", {"ram_headroom_gb": 63})
+    api("PUT", "/settings", {"ram_headroom_gb": int(api("GET", "/state")["mac"]["ram_total_gb"]) + 10})
     try:
         wait(lambda: job(jid2)["reason"] == "guard" and job(jid2)["state"] == "paused", "guard pause", timeout=30)
         wait(lambda: p2.poll() is not None, "guard exit", timeout=20)
@@ -419,7 +419,7 @@ def main():
 
     # 6d. regression checks for fixed bugs
     core_checks()
-    mlp_checks(sid, tid)
+    client_checks(sid, tid)
 
     # 7. public snapshot has no private fields
     snap = json.dumps(api("GET", "/publish/preview"))

@@ -1,8 +1,6 @@
-"""Regression tests for the fixes in reviews/FIX_PLAN.md (items 0-19, coordinator), for the decisions the
-user made afterwards (items 25-29: guard force-stop, lease reaping, retention, e2e guard checks, UI test port)
-and for reviews/FIX_PLAN_2.md (items 30-38, coordinator) and reviews/FIX_PLAN_3.md (items 42-55, coordinator),
-and for what the real relay test found afterwards (item 65: a relaunch right after Resume), and for the later
-rounds up to reviews/FIX_PLAN_6.md (items 130-140, coordinator side).
+"""Coordinator regression checks. Each test is named after the numbered issue it pins down (test_<n>_...):
+a bug that was found and fixed, or a behaviour that was decided on purpose, so that it cannot come back
+unnoticed. docs/SECURITY_REVIEW.md lists the classes of issue these cover.
 
     python tests/test_review_fixes.py            # everything
     python tests/test_review_fixes.py 4 11       # only the tests of items 4 and 11
@@ -63,11 +61,13 @@ TMP = tempfile.mkdtemp(prefix="loadcap-review-")
 LIVE = os.path.realpath(os.path.expanduser("~/.loadcap"))
 assert PORT != 7777, "never run these tests against the live coordinator"
 assert not os.path.realpath(TMP).startswith(LIVE + os.sep), "temp dir must not be inside the live home"
-# set before any coordinator import: loadcap.app opens its DB at import time
+# set before any coordinator import: the config is read at import time
 for k in ("LOADCAP_ALLOW_RELAY_TOKEN", "LOADCAP_ALLOW_KAGGLE", "LOADCAP_DEV"):
     os.environ.pop(k, None)
+# LOADCAP_ALLOW_RELAUNCH: these checks exercise the coordinator's own relaunches (off by default, see
+# tests/unit/test_relaunch_gate.py for that)
 os.environ.update(LOADCAP_HOME=os.path.join(TMP, "home"), LOADCAP_DB=os.path.join(TMP, "app.db"), LOADCAP_PORT=str(PORT),
-                  LOADCAP_NO_SLEEPWATCH="1")
+                  LOADCAP_NO_SLEEPWATCH="1", LOADCAP_ALLOW_RELAUNCH="1")
 sys.path.insert(0, CODE)
 import requests  # noqa: E402
 import loadcap.core as core_mod  # noqa: E402
@@ -106,6 +106,7 @@ def mk():
 def app_mod():
     """loadcap.app imported in-process (its DB is LOADCAP_DB in the temp dir; no loops are started)."""
     import loadcap.app as a
+    a.init()
     assert os.path.realpath(a.db.conn.execute("PRAGMA database_list").fetchone()[2]).startswith(os.path.realpath(TMP))
     return a
 
@@ -183,7 +184,7 @@ class Recorder(object):
 
 
 # ============================================================================ item 0: isolation
-def test_0_mlp_home_holds_logs_and_run():
+def test_0_home_holds_logs_and_run():
     home = os.path.realpath(os.environ["LOADCAP_HOME"])
     assert os.path.realpath(core_mod.LOG_DIR) == os.path.join(home, "logs"), core_mod.LOG_DIR
     assert os.path.realpath(getattr(core_mod, "RUN_DIR", "")) == os.path.join(home, "run")
@@ -227,14 +228,15 @@ def test_0_other_port_refuses_live_db():
     code = ("import sqlite3\n"
             "def no(*a, **k): raise SystemExit('OPENED ' + str(a[0]))\n"
             "sqlite3.connect = no\n"
-            "import loadcap.app\n")
+            "import loadcap.app\n"
+            "loadcap.app.init()\n")
     r = subprocess.run([PY, "-c", code], cwd=CODE, env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode != 0 and "refusing to start" in r.stderr and "OPENED" not in r.stderr, r.stderr[-300:]
 
 
 
 
-def test_0_instance_writes_only_under_mlp_home():
+def test_0_instance_writes_only_under_its_home():
     api("GET", "/health")
     home = os.path.join(TMP, "inst")
     assert os.path.isdir(os.path.join(home, "logs")) and os.path.isdir(os.path.join(home, "run"))
@@ -1087,7 +1089,7 @@ def test_11_guard_asks_each_job_once_and_only_live_processes():
     a = asked()
     assert len(a) >= 2 and "running-older" in a[1], "the guard kept choosing the same job / skipped the other: %s" % a
     assert c.job(other)["reason"] == "guard", c.job(other)["reason"]
-    # Round 3, item 42 (changed on purpose): this test used to require that the job without a pid is
+    # Item 42 (changed on purpose): this test used to require that the job without a pid is
     # never asked (2 requests, 'no-process' still running). That was the regression: most real jobs are
     # registered without a pid. Its turn comes like any other job's, and its session is told at once.
     if hasattr(c, "_stop_tell"):
@@ -1216,7 +1218,7 @@ def test_14_snapshot_coerces_rows_stored_before_the_fix():
                            "private": 0, "updated_at": time.time()})
     c.db.insert("baselines", {"tab_id": tid, "data": {"metric": obj_, "value": 1, "title": obj_}, "source": "research",
                               "private": 0, "created_at": time.time()})
-    # (round 5, item 96: a plan or health list nothing has dated is from before the visibility boundary, and is
+    # (item 96: a plan or health list nothing has dated is from before the visibility boundary, and is
     # published only when the user has said so)
     c.update_settings({"publish_pre_2026_11_30": True}) if "publish_pre_2026_11_30" in c.settings() else None
     snap = c.public_snapshot()
@@ -1523,6 +1525,18 @@ def test_19_auto_publish_hash_ignores_volatile_fields():
 # ============================================================================ items 25-29: the user's decisions
 CLIENT = os.path.join(CODE, "loadcap")
 PLAIN = "import time; print('ready', flush=True); time.sleep(300)"
+
+
+def _crash(p):
+    """A relaunched job's command dies (SIGKILL) and the coordinator has not looked yet. The whole process group
+    goes, as when the command itself crashes: /bin/sh (dash on Linux) may run the command as its child instead
+    of exec'ing it, and killing only that shell would leave the command running in the group."""
+    import signal
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except OSError:
+        pass
+    p.wait(timeout=5)
 STUBBORN = ("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('ready', flush=True); "
             "time.sleep(300)")
 FAMILY = ("import subprocess, sys, time; k = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)']); "
@@ -1582,7 +1596,7 @@ def _grace_over(c, jid, s=None):
     at = time.time() - (core_mod.GUARD_GRACE_S + 5 if s is None else s)
     if hasattr(c, "_stops"):
         c._stops[jid]["asked_at"] = at
-    else:                                   # code from before round 2 (LOADCAP_TEST_CODE)
+    else:                                   # older code (LOADCAP_TEST_CODE)
         c._guard_target = (jid, at)
 
 
@@ -1776,7 +1790,7 @@ def test_25_force_stop_never_signals_the_wrong_process():
             # process the coordinator did not start)
             c, jid, _l = _unresponsive_job(lead.pid)
             assert sig.calls == [("kill", lead.pid, term)], sig.calls
-            # (changed for round 3, item 48: a Resume pressed while the guard is still tripped no longer
+            # (changed for item 48: a Resume pressed while the guard is still tripped no longer
             # cancels the stop, see test_48; the trip is over here before the user resumes)
             for _ in range(4 if hasattr(c, "_owed_resumes") else 0):
                 c.guard_tick(sample())
@@ -1842,7 +1856,7 @@ def test_25_force_stop_waits_start_again_after_a_wake():
         _reap_kids()
 
 
-def _mlp_train(d, label, env, extra=()):
+def _client_train(d, label, env, extra=()):
     cmd = [PY, os.path.join(CLIENT, "selftest.py"), "train", "--dir", d, "--steps", "1000000", "--sleep", "0.01",
            "--label", label] + list(extra)
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
@@ -1865,12 +1879,12 @@ def _until(pred, what, timeout=20):
     raise AssertionError("timeout waiting for " + what)
 
 
-def test_25_mlp_sigterm_saves_and_exits_cleanly():
+def test_25_client_sigterm_saves_and_exits_cleanly():
     import signal
     try:
         # no coordinator at all (offline): SIGTERM -> checkpoint at the next step, exit code 0
         d = os.path.join(TMP, "term-offline")
-        p = _mlp_train(d, "term-offline", dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1", LOADCAP_CKPT_SECONDS="600"))
+        p = _client_train(d, "term-offline", dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1", LOADCAP_CKPT_SECONDS="600"))
         _until(lambda: os.path.exists(os.path.join(d, "loadcap_job.json")), "the job to start")
         time.sleep(0.5)
         p.send_signal(signal.SIGTERM)
@@ -1886,7 +1900,7 @@ def test_25_mlp_sigterm_saves_and_exits_cleanly():
         find = lambda label: next((j for j in api("GET", "/jobs") if j["label"] == label and (j["step"] or 0) > 20), None)  # noqa
         d = os.path.join(TMP, "term-running")
         marker = os.path.join(TMP, "term-relaunched")
-        p = _mlp_train(d, "term-running", env, ["--session-id", sid, "--resume-cmd", "touch %s" % marker])
+        p = _client_train(d, "term-running", env, ["--session-id", sid, "--resume-cmd", "touch %s" % marker])
         jid = _until(lambda: find("term-running"), "term-running to report")["id"]
         p.send_signal(signal.SIGTERM)
         _out, err = p.communicate(timeout=20)
@@ -1897,7 +1911,7 @@ def test_25_mlp_sigterm_saves_and_exits_cleanly():
         assert not os.path.exists(marker) and api("GET", "/jobs/" + jid)["state"] == "needs_relaunch", "the job was started again"
         # asked to pause by the coordinator, then terminated while it waits: stays paused (same reason), process gone
         d = os.path.join(TMP, "term-paused")
-        p = _mlp_train(d, "term-paused", env, ["--session-id", sid])
+        p = _client_train(d, "term-paused", env, ["--session-id", sid])
         jid2 = _until(lambda: find("term-paused"), "term-paused to report")["id"]
         api("POST", "/jobs/%s/pause" % jid2, {"reason": "user"})
         _until(lambda: api("GET", "/jobs/" + jid2)["state"] == "paused", "pause")
@@ -1909,7 +1923,7 @@ def test_25_mlp_sigterm_saves_and_exits_cleanly():
             api("POST", "/jobs/%s/cancel" % x)
         api("DELETE", "/sessions/" + sid)
         # a process that never reaches its next step: a second SIGTERM ends it the usual way
-        code = ("import sys, time; sys.path.insert(0, %r); import client as mlp; mlp.init(label='stuck', checkpoint_dir=%r, offline=True); "
+        code = ("import sys, time; sys.path.insert(0, %r); import client as lc; lc.init(label='stuck', checkpoint_dir=%r, offline=True); "
                 "print('ready', flush=True); time.sleep(300)" % (CLIENT, os.path.join(TMP, "term-stuck")))
         p, _w = _child(code, env=dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1"))
         p.send_signal(signal.SIGTERM)
@@ -1921,12 +1935,12 @@ def test_25_mlp_sigterm_saves_and_exits_cleanly():
         _reap_kids()
 
 
-def test_25_force_stopped_mlp_job_saves_before_it_exits():
+def test_25_force_stopped_client_job_saves_before_it_exits():
     """Guard and client.py together, with a real signal: a training job that cannot hear the save request
     (here: it runs offline) is force-stopped, and its SIGTERM handler saves the step it stopped at."""
     try:
         d = os.path.join(TMP, "force-client")
-        p = _mlp_train(d, "force-client", dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1", LOADCAP_CKPT_SECONDS="600"))
+        p = _client_train(d, "force-client", dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1", LOADCAP_CKPT_SECONDS="600"))
         _until(lambda: os.path.exists(os.path.join(d, "loadcap_job.json")), "the job to start")
         c, jid, lid = _unresponsive_job(p.pid, label="force-client")
         assert len(_forced(c)) == 1, _forced(c)
@@ -1940,13 +1954,13 @@ def test_25_force_stopped_mlp_job_saves_before_it_exits():
         _reap_kids()
 
 
-def test_25_mlp_sigterm_handler_is_not_inherited_by_forked_children():
-    """A process forked after mlp.init() (a DataLoader worker, multiprocessing with the fork start
+def test_25_client_sigterm_handler_is_not_inherited_by_forked_children():
+    """A process forked after lc.init() (a DataLoader worker, multiprocessing with the fork start
     method) must still die on its first SIGTERM: the handler belongs to the training process only."""
     import psutil
     import signal
-    code = ("import os, sys, time; sys.path.insert(0, %r); import client as mlp; "
-            "mlp.init(label='forker', checkpoint_dir=%r, offline=True); k = os.fork(); "
+    code = ("import os, sys, time; sys.path.insert(0, %r); import client as lc; "
+            "lc.init(label='forker', checkpoint_dir=%r, offline=True); k = os.fork(); "
             "k or time.sleep(300); print('ready %%d' %% k, flush=True); time.sleep(300)"
             % (CLIENT, os.path.join(TMP, "term-fork")))
     p, (kid,) = _child(code, env=dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1"))
@@ -1973,18 +1987,18 @@ def test_25_mlp_sigterm_handler_is_not_inherited_by_forked_children():
         _reap_kids()
 
 
-def test_25_mlp_sigterm_handler_is_only_installed_where_it_is_safe():
+def test_25_client_sigterm_handler_is_only_installed_where_it_is_safe():
     import importlib.util
     import signal
     old_env, os.environ["LOADCAP_URL"] = os.environ.get("LOADCAP_URL"), U       # never the default (live) address
-    spec = importlib.util.spec_from_file_location("mlp_under_test", os.path.join(CLIENT, "client.py"))
-    mlp = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mlp)
+    spec = importlib.util.spec_from_file_location("client_under_test", os.path.join(CLIENT, "client.py"))
+    lc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lc)
     before = signal.getsignal(signal.SIGTERM)
     made = []
 
     def make(name):
-        ctl = mlp.Controller(label=name, checkpoint_dir=os.path.join(TMP, "handler-" + name), offline=True, url=U)
+        ctl = lc.Controller(label=name, checkpoint_dir=os.path.join(TMP, "handler-" + name), offline=True, url=U)
         made.append(ctl)
         return ctl
     try:
@@ -2141,7 +2155,7 @@ def test_28_e2e_local_guard_checks_follow_the_two_sample_rule():
 
 
 
-# ============================================================================ round 2 (reviews/FIX_PLAN_2.md)
+# ============================================================================ items 30-38
 # ---------------------------------------------------------------------------- item 30: force-stop only the job
 DEAF_KID = ("import subprocess, sys, time; k = subprocess.Popen([sys.executable, '-c', 'import signal, time; "
             "signal.signal(signal.SIGTERM, signal.SIG_IGN); print(1, flush=True); time.sleep(300)'], stdout=subprocess.PIPE); "
@@ -2200,7 +2214,7 @@ def test_30_a_pid_registered_by_hand_is_cooperative_only():
         _reap_kids()
 
 
-def test_30_mlp_own_pid_is_signalled_alone_never_its_group():
+def test_30_client_own_pid_is_signalled_alone_never_its_group():
     import signal
     term, kill = int(signal.SIGTERM), int(signal.SIGKILL)
     lead, (kid,) = _child(FAMILY)                   # leads a group that holds another process
@@ -2571,12 +2585,12 @@ def test_30_signal_authority_is_never_read_from_the_database():
         _reap_kids()
 
 
-def test_30_mlp_reports_its_own_pid_over_http():
+def test_30_client_reports_its_own_pid_over_http():
     """The two halves together: the real client.py, a real coordinator, and what ends up on record."""
     try:
         sid = api("POST", "/sessions", {"name": "self-pid"})["session_id"]
         env = dict(os.environ, LOADCAP_URL=instance(), LOADCAP_CKPT_SECONDS="600", LOADCAP_POLL_SECONDS="1")
-        p = _mlp_train(os.path.join(TMP, "self-pid"), "self-pid", env, ["--session-id", sid])
+        p = _client_train(os.path.join(TMP, "self-pid"), "self-pid", env, ["--session-id", sid])
         j = _until(lambda: next((j for j in api("GET", "/jobs") if j["label"] == "self-pid" and (j["step"] or 0) > 20), None),
                    "the job to report")
         import psutil
@@ -2594,7 +2608,7 @@ def test_30_mlp_reports_its_own_pid_over_http():
 
 
 def test_30_signals_are_sent_from_one_place_only():
-    """Two gates since round 4: _signal_job (the guard's SIGTERM and SIGKILL) and _throttle_signal (the
+    """Two gates: _signal_job (the guard's SIGTERM and SIGKILL) and _throttle_signal (the
     fan limit's SIGSTOP and SIGCONT, nothing else). Nothing in the coordinator kills, terminates or
     signals anything anywhere else (helpers are ended by closing their pipe)."""
     import ast
@@ -2642,7 +2656,7 @@ def _adopt(c):
 
 def _crashed_job(c, sid, label, lease=None, cwd=TMP):
     """A Mac job with a resume command whose process is gone (needs relaunch). -> (job id, lease id)"""
-    # (round 4, item 78: a relaunch needs the job's launch directory on record; client.py sends it)
+    # (item 78: a relaunch needs the job's launch directory on record; client.py sends it)
     jid = c.create_job({"session_id": sid, "backend": "mac", "label": label, "pid": 999999, "resume_cmd": _py(PLAIN), "cwd": cwd})["job_id"]
     lid = None
     if lease:
@@ -2656,7 +2670,7 @@ def _crashed_job(c, sid, label, lease=None, cwd=TMP):
 
 def _waiting(c, jid):
     j = c.job(jid)
-    # (round 6, item 136: the reason can say what it waits for after these words, "...: the old process is still running")
+    # (item 136: the reason can say what it waits for after these words, "...: the old process is still running")
     return (j["state"], j["desired"]) == ("resuming", "running") and (j["reason"] or "").startswith("waiting for resources") \
         and bool(j["exited"])
 
@@ -2664,7 +2678,7 @@ def _waiting(c, jid):
 def test_31_resume_after_sigterm_is_not_lost():
     import signal
     try:
-        # trip_on (round 3, item 48, changed on purpose): a Resume pressed while the guard is still tripped
+        # trip_on (item 48, changed on purpose): a Resume pressed while the guard is still tripped
         # is kept and carried out when memory is free; before, it withdrew the stop request at once.
         new = hasattr(Core, "_owed_resumes")
         for trip_on, how in [(t, h) for t in ((True, False) if new else (True,))
@@ -3490,7 +3504,7 @@ def test_38_scrubber_paths_digits_and_names():
 
 
 
-# ============================================================================ round 3 (reviews/FIX_PLAN_3.md), item 42: guard and jobs without a pid
+# ============================================================================ item 42: guard and jobs without a pid
 def _stop_cmds(c, sid):
     """The stop_job commands the session's next heartbeat delivers."""
     return [x for x in c.heartbeat(sid, {})["commands"] if x.get("kind") == "stop_job"]
@@ -3565,7 +3579,7 @@ def test_42_swap_growth_is_not_absorbed_while_a_job_without_a_pid_still_runs():
         assert c.guard["swap_baseline_mb"] == 5200 and c.guard["status"] != "tripped", \
             (reported, c.guard["swap_baseline_mb"], c.guard["status"])
     # ...and while one that was not asked (the user resumed it during the trip) is running
-    # (round 5, item 103: with its session there. A job with no session at all is like one whose session has
+    # (item 103: with its session there. A job with no session at all is like one whose session has
     # gone quiet: it is not waited for when nobody was asked, see test_70 and test_103.)
     c = mk()
     c.guard_tick(sample(swap=5000))
@@ -3753,14 +3767,14 @@ def _aged(c, jid, minutes):
     """The job last said anything `minutes` ago (and the coordinator has been up at least that long)."""
     t = time.time() - minutes * 60
     c.db.update("jobs", "id", jid, {"last_progress_at": t, "running_since": t, "created_at": t})
-    # (round 4, item 76: a cloud job's silence counts from the grant of its lease, so that is as old)
+    # (item 76: a cloud job's silence counts from the grant of its lease, so that is as old)
     c.db.x("UPDATE leases SET granted_at=? WHERE job_id=? AND status='granted' AND granted_at > ?", (t, jid, t))
     c.started_at = min(c.started_at, t - 1)
     c.last_wake_at = min(c.last_wake_at or t, t - 1)
 
 
 def _drained(c, ok=True):
-    """One complete pass over the relay buffers has worked (or failed). (Code from before round 3 has no
+    """One complete pass over the relay buffers has worked (or failed). (Older code has no
     such notion: there the tests go on and fail where the behaviour is wrong.)"""
     if hasattr(c, "drain_pass"):
         c.drain_pass(ok)
@@ -3833,7 +3847,7 @@ def test_43_a_silent_cloud_job_is_marked_and_can_be_relaunched():
         assert c.kaggle_push(jid)[0] is True
     c.check_jobs()
     assert c.job(jid)["state"] == "resuming", "marked silent right after its push"
-    # (round 4, item 78: a re-pushed notebook gets 30 minutes for its first report, not 10)
+    # (item 78: a re-pushed notebook gets 30 minutes for its first report, not 10)
     c.db.update("jobs", "id", jid, {"last_progress_at": time.time() - 1900, "running_since": time.time() - 1900})
     c.check_jobs()
     assert c.job(jid)["state"] == "needs_relaunch"
@@ -4423,7 +4437,7 @@ def test_47_a_granted_lease_keeps_its_unallocated_ram():
     age(c, a, 130)
     b = ask(c, sid)
     assert b["status"] == "queued", "the same 12 GB were promised twice: second lease %s (%s)" % (b["status"], b["reason"])
-    # without a pid: in full until the lease is released (round 5, item 98: a report says that the job is alive,
+    # without a pid: in full until the lease is released (item 98: a report says that the job is alive,
     # not that it has allocated its memory; there used to be a "10 minutes after its first report" rule)
     age(c, a, 9 * 60)
     c.progress(jid, {"step": 1})
@@ -4442,7 +4456,7 @@ def test_47_a_granted_lease_keeps_its_unallocated_ram():
     c.db.update("jobs", "id", jid, {"reported": 1, "last_progress_at": time.time() - 26 * 60})      # a report from before the grant does not count
     c.schedule()
     assert not c.db.q("SELECT id FROM leases WHERE status='granted' AND id != ?", (a,))
-    # (round 4, item 74: there is no 30-minute cap any more; see test_74)
+    # (item 74: there is no 30-minute cap any more; see test_74)
     c, sid, jid, a = setup()                                     # a lease without a job: the same rule (nothing can report)
     free = c.request_lease({"session_id": sid, "backend": "mac", "ram_gb": 2, "cpu_cores": 1})["lease_id"]
     age(c, a, 3600)
@@ -4450,7 +4464,7 @@ def test_47_a_granted_lease_keeps_its_unallocated_ram():
     c.guard_tick(sample(avail=21.9))
     assert ask(c, sid)["status"] == "queued" and "under the 8 GB headroom" in c.db.one("SELECT reason FROM leases WHERE status='queued'")["reason"]
     # with a process: ram_gb minus what its process tree holds, for as long as the lease is held
-    # (round 6, item 134: what is measured is the tree's private memory footprint, see test_134)
+    # (item 134: what is measured is the tree's private memory footprint, see test_134)
     p, _ = _child()
     try:
         c, sid, jid, a = setup(pid=p.pid, self_pid=True)
@@ -4746,7 +4760,7 @@ def test_53_drain_pages_through_every_job_and_stays_off_the_event_loop():
     rows = lambda: c.db.one("SELECT COUNT(*) AS n FROM metrics WHERE run LIKE 'page53-%'")["n"]  # noqa
     r = _DrainRelay(a, cap=3000)                                 # a few jobs per page
     where = {"p": set(), "m": set()}
-    real = getattr(c, "apply_relay_items", None)                 # (None: code from before round 3)
+    real = getattr(c, "apply_relay_items", None)                 # (None: older code)
     if real:
         c.apply_relay_items = lambda jid, items, which: (where[which].add(threading.current_thread() is threading.main_thread()),
                                                         real(jid, items, which))[1]
@@ -4824,7 +4838,7 @@ def test_53_drain_pages_through_every_job_and_stays_off_the_event_loop():
             # fail one run in five (its older relay answers for the first 50 jobs of a request only)
             c.cancel(j)
             c.report_state(j, {"state": "finished", "end_reason": "cancelled"}, via_relay=True)
-        # (round 6, item 137: a finished cloud job is drained until a drain finds its lists empty; this fake relay is
+        # (item 137: a finished cloud job is drained until a drain finds its lists empty; this fake relay is
         # gone and they hold nothing, so their final drain is over: they would stay in the next test's drains)
         if hasattr(c, "final_drained"):
             c.final_drained(jobs)
@@ -4847,7 +4861,7 @@ def test_53_an_older_relay_is_drained_as_before():
     finally:
         r.close()
         c.cancel(jid)
-    if not hasattr(Core, "apply_relay_items"):                   # code from before round 3: the fallback is all there is
+    if not hasattr(Core, "apply_relay_items"):                   # older code: the fallback is all there is
         return
     # a relay whose counter started over (its keys expired): later items are not mistaken for old ones
     c = mk()
@@ -5040,7 +5054,7 @@ def test_65_a_changed_control_doc_goes_to_the_relay_at_once():
         c.cancel(jid)
 
 
-# ============================================================================ round 4 (reviews/FIX_PLAN_4.md)
+# ============================================================================ items 70-81
 # ---------------------------------------------------------------------------- item 70: pid-less jobs of quiet sessions
 def _stale(c, sid, hours=1.0):
     """The session stopped sending heartbeats `hours` ago (reap has marked it stale)."""
@@ -5201,7 +5215,9 @@ def test_70_a_user_pause_of_a_job_whose_session_is_quiet_completes_at_once():
 # ---------------------------------------------------------------------------- item 80: fan limit and caps
 class _Heat(object):
     """For the fan limit tests: taskpolicy calls (subprocess.run) and signals (os.kill / os.killpg) are
-    recorded and nothing is run or sent."""
+    recorded and nothing is run or sent. Off macOS, where a process's priority cannot be read
+    (proc_backgrounded answers None, so the coordinator leaves priorities alone), every process reads as
+    not backgrounded, so that the same decisions are made and recorded as on a Mac."""
 
     def __enter__(self):
         self.fake = _FakeSignals()
@@ -5209,10 +5225,14 @@ class _Heat(object):
         self.calls = self.fake.calls
         self.run, self.old = Recorder(), core_mod.subprocess.run
         core_mod.subprocess.run = self.run
+        self.old_bg = core_mod.proc_backgrounded
+        if sys.platform != "darwin":
+            core_mod.proc_backgrounded = lambda pid: False
         return self
 
     def __exit__(self, *a):
         core_mod.subprocess.run = self.old
+        core_mod.proc_backgrounded = self.old_bg
         self.fake.__exit__()
 
     def policy(self):
@@ -5379,7 +5399,7 @@ def test_80_over_the_limit_slows_jobs_level_by_level():
             assert c.job(jid)["desired"] == "running", "paused for heat before 60 s at level 5"
             assert h.policy() == [("-b", p.pid)], "background priority was applied again and again: %s" % h.policy()
             assert len(ev()) == 1, "an event per level or per sample: %s" % ev()
-            # below limit - 300: one level down per 30 s. (Round 5, item 109: between limit - 300 and the limit it
+            # below limit - 300: one level down per 30 s. (Item 109: between limit - 300 and the limit it
             # is one level per HEAT_ATLIMIT_S = 60 s, see test_109; it used to be "nothing changes", for as long as the
             # fans stayed there. Kept short here so that the 60 s at the limit do not run out during the 30 s steps below.)
             t = _fan_time(c, 3300, t, 25)
@@ -5399,7 +5419,7 @@ def test_80_over_the_limit_slows_jobs_level_by_level():
             t = _fan_time(c, 3100, t, 30)
             assert c.heat["level"] == 0 and c.heat["status"] == "ok" and not c._throttled, c.heat
             assert h.policy() == [("-b", p.pid), ("-B", p.pid)], "background priority was not undone: %s" % h.policy()
-            # (round 5, item 102: nothing is stopped at this moment, so nothing is "continued" either)
+            # (item 102: nothing is stopped at this moment, so nothing is "continued" either)
             assert not h.calls, "a signal for a process that is not stopped: %s" % h.calls
             assert c.build_state()["jobs"][0]["throttle"] == 0 and len(ev()) == 2, ev()
             # no limit ("full"), no readings, or readings that stopped coming: nothing is slowed
@@ -5415,7 +5435,7 @@ def test_80_over_the_limit_slows_jobs_level_by_level():
             for _ in range(8):                                   # the monitor died: 40 s without a line
                 t += 5
                 c.heat_tick(t)
-            # (round 5, item 108: no readings is neither "quiet" nor a reason to let go at once: the level stays, and
+            # (item 108: no readings is neither "quiet" nor a reason to let go at once: the level stays, and
             # it is said. After 30 minutes the limit is suspended, see test_108.)
             assert c.heat["level"] == 5 and c.heat["status"] == "no_readings" and c._throttled, c.heat
             assert c.job(jid)["desired"] == "running", "paused for heat on readings that are not there"
@@ -5463,7 +5483,7 @@ def test_80_only_processes_the_coordinator_may_signal_are_slowed():
             del h.calls[:]
             c.peer_pgids = frozenset([os.getpgid(own.pid)])
             c.heat_tick(t + 1)
-            # (round 5, item 102: handed over. It is not stopped right now, so it gets no SIGCONT, and its
+            # (item 102: handed over. It is not stopped right now, so it gets no SIGCONT, and its
             # background priority is the peer throttler's to manage from here: no -B)
             assert set(c._throttled) == {j_peer, j_grp} and not [x for x in h.calls if x[1] == own.pid], h.calls
             assert ("-B", own.pid) not in h.policy(), h.policy()
@@ -5595,7 +5615,7 @@ def test_80_nothing_is_left_stopped():
                     c.on_wake("test")
                     c.heat_tick(t + 2)                           # the old reading and the old timers do not count after a wake
                     assert c.heat["level"] == 0 and c.heat["status"] in ("ok", "cooling", "no_readings")
-            # ...and while it is not stopped, nothing is sent at all (round 5, item 102: a SIGCONT of ours would undo
+            # ...and while it is not stopped, nothing is sent at all (item 102: a SIGCONT of ours would undo
             # somebody else's stop, a peer throttler's or the user's own)
             for what in ("pause", "cancel", "guard", "sleep", "finished", "exited", "shutdown", "session pause", "full"):
                 c, sid, jid, t = slowed()
@@ -5712,7 +5732,7 @@ def test_80_jobs_are_paused_for_heat_and_resumed_when_it_is_cool():
             c.on_wake("test")
             assert paused() == ["low-new", "low-old", "own"]
             # cool: after 2 minutes under limit - 300 they come back, the most important first, one per 2 minutes
-            # (round 5, item 109: fans that settle between limit - 300 and the limit let them come back too, see test_109)
+            # (item 109: fans that settle between limit - 300 and the limit let them come back too, see test_109)
             t = _fan_time(c, 3000, t, 115)
             assert len(paused()) == 3 and c.heat["status"] == "cooling", c.heat
             t = _fan_time(c, 3000, t, 10)
@@ -5741,7 +5761,7 @@ def test_80_jobs_are_paused_for_heat_and_resumed_when_it_is_cool():
             c3.update_settings({"fan_limit": "full"})
             c3.heat_tick(t + 1)
             assert c3.job(j_old)["desired"] == "running" and c3.heat["status"] == "ok"
-            # ...and so do 30 minutes without any reading (the limit cannot be checked; round 5, item 108: it used
+            # ...and so do 30 minutes without any reading (the limit cannot be checked; item 108: it used
             # to be 5 minutes, and an empty reading counted as quiet)
             c3.update_settings({"fan_limit": "quiet"})
             c3.db.update("jobs", "id", j_old, {"state": "paused", "desired": "paused", "reason": "heat"})
@@ -5844,7 +5864,7 @@ def test_80_one_mac_job_at_a_time():
         c.schedule()
         assert _adopt(c) == 0, "relaunched while another Mac job holds the only slot"
         assert _waiting(c, j_lease) and _waiting(c, j_bare), (c.job(j_lease)["state"], c.job(j_bare)["state"], c.job(j_bare)["reason"])
-        # (round 5, item 105: it waits with a lease of its own too, of 0 cores and 0 GB, in line behind the others)
+        # (item 105: it waits with a lease of its own too, of 0 cores and 0 GB, in line behind the others)
         msgs = [e["msg"] for e in c.db.q("SELECT msg FROM events WHERE job_id=? AND msg LIKE '%waiting:%'", (j_bare,))]
         assert msgs and "its lease is queued" in msgs[-1], msgs
         assert "one Mac job at a time" in status(b)["reason"], status(b)
@@ -5862,7 +5882,7 @@ def test_80_one_mac_job_at_a_time():
         # two at a time
         c.update_settings({"max_mac_jobs": 2})
         if c.db.q("SELECT id FROM leases WHERE job_id=? AND status='granted'", (j_bare,)):
-            x, z = ask(), ask()                                  # (round 5, item 105: the relaunched job holds one of the two slots)
+            x, z = ask(), ask()                                  # (item 105: the relaunched job holds one of the two slots)
             assert (x["status"], z["status"]) == ("granted", "queued") and "2 Mac jobs at a time" in z["reason"], z
         else:
             x, y, z = ask(), ask(), ask()
@@ -5881,8 +5901,8 @@ def test_80_a_watchdog_continues_what_was_stopped_if_the_coordinator_dies():
         assert c.heat_live is False, "an in-process Core must not start helpers by itself"
         status = lambda x: psutil.Process(x.pid).status()        # noqa
         # the coordinator goes away (its end of the pipe closes) while the process is stopped
-        ident = lambda x: core_mod.proc_started(x.pid)           # noqa  (round 5, item 104: pid and start time)
-        # (round 6, item 140, changed on purpose: a watchdog continues only what is marked as stopped by a slice)
+        ident = lambda x: core_mod.proc_started(x.pid)           # noqa  (item 104: pid and start time)
+        # (item 140, changed on purpose: a watchdog continues only what is marked as stopped by a slice)
         wd = c._watchdog_spawn([("pid", p.pid, ident(p))], [], stopped=[("pid", p.pid)])
         os.kill(p.pid, signal.SIGSTOP)                           # this test's own child
         _until(lambda: status(p) == psutil.STATUS_STOPPED or None, "the child to stop", 5)
@@ -6136,7 +6156,7 @@ def test_74_an_unmeasured_reservation_stays_charged_until_release():
     c, sid, jid, a = setup(job=False)
     age(c, a, 5 * 3600)
     assert ask(c, sid)["status"] == "queued"
-    # (round 5, item 98: the job's reports change nothing about it either, see test_98)
+    # (item 98: the job's reports change nothing about it either, see test_98)
 
 
 # ---------------------------------------------------------------------------- item 75: warm paused cloud jobs
@@ -6743,7 +6763,7 @@ def test_80_a_failure_in_the_fan_limit_lets_everything_go_and_never_stops_schedu
         c.heat_tick, c.heat_release_all = real_tick, real_release
 
 
-# ============================================================================ round 5 (reviews/FIX_PLAN_5.md), items 95-111
+# ============================================================================ items 95-111
 # ---------------------------------------------------------------------------- item 95: structured credentials
 def test_95_structured_input_is_redacted_before_it_becomes_text():
     c = mk()
@@ -6798,7 +6818,7 @@ def test_95_structured_input_is_redacted_before_it_becomes_text():
 
 # ---------------------------------------------------------------------------- item 96: records from before the visibility fix
 def _legacy96(path):
-    """A database as the version before round 4 left it: a public session and tab whose health, plan, facts, recaps and
+    """A database as an older version left it: a public session and tab whose health, plan, facts, recaps and
     metrics were sent in envelopes marked private, which that version stored without the mark. Then the upgrade."""
     c = Core(DB(path))
     sid = c.register_session({"name": "pub"})["session_id"]
@@ -6895,7 +6915,7 @@ def test_97_a_process_that_attaches_to_another_job_takes_its_authority_along():
                 t = _fan_time(c, 2500, time.time(), 15)                  # over the limit: level 3, job A is sliced
                 # (6 s over the limit cuts straight to level 3 now; it was level 2 after 95 s)
                 assert c.heat["level"] == 3 and a in c._throttled and c.throttle_plan, (c.heat, c._throttled)
-                # the same kernel calls mlp.init() again, for another job: same pid, same start time
+                # the same kernel calls lc.init() again, for another job: same pid, same start time
                 if attach == "create":
                     b = c.create_job({"session_id": sid, "backend": "mac", "label": "job-b", "pid": p.pid, "self_pid": True})["job_id"]
                 else:
@@ -7318,9 +7338,7 @@ def test_105_resume_all_respects_the_cap_for_jobs_that_never_had_a_lease():
         c2 = Core(c.db)
         c2.on_startup()
         assert _lease_status(c2, lid) == "granted", "a restart frees the slot of a job that is still running"
-        p = c.children[c.job(jid)["pid"]]
-        p.kill()
-        p.wait(timeout=5)
+        _crash(c.children[c.job(jid)["pid"]])
         c.db.update("jobs", "id", jid, {"last_progress_at": time.time() - 600, "updated_at": time.time() - 600})
         c.check_jobs()
         assert _lease_status(c, lid) == "released" and c.job(jid)["state"] == "needs_relaunch"
@@ -7614,7 +7632,7 @@ def test_104_the_plan_is_enabled_only_with_a_watchdog_that_knows_each_process():
         wd.wait(timeout=10)
         time.sleep(0.3)
         assert status(p) == psutil.STATUS_STOPPED, "the watchdog signalled a pid whose start time is another one's"
-        # (round 6, item 140, changed on purpose: it continues only what a slice had stopped at that moment)
+        # (item 140, changed on purpose: it continues only what a slice had stopped at that moment)
         wd = c._watchdog_spawn([("pid", p.pid, started)], [], stopped=[("pid", p.pid)])
         wd.stdin.close()
         wd.wait(timeout=10)
@@ -7917,7 +7935,7 @@ def test_110_on_the_way_out_dashboards_are_let_go_and_nothing_stays_slowed():
 
 
 # ============================================================================ for the dashboard's board (asked for by
-# the fix after items 95-111; not items of FIX_PLAN_5): ended_at, waiting_since, a relaunch count, job history
+# the fix after items 95-111): ended_at, waiting_since, a relaunch count, job history
 def test_board_jobs_say_when_they_ended_and_how_often_they_were_relaunched():
     try:
         c = mk()
@@ -7948,8 +7966,7 @@ def test_board_jobs_say_when_they_ended_and_how_often_they_were_relaunched():
         assert view(mac)["relaunches"] == 0
         c.request_resume(mac)
         assert _adopt(c) == 1 and view(mac)["relaunches"] == 1
-        c.children[c.job(mac)["pid"]].kill()
-        c.children[c.job(mac)["pid"]].wait(timeout=5)
+        _crash(c.children[c.job(mac)["pid"]])
         c.db.update("jobs", "id", mac, {"updated_at": time.time() - 600})
         c.check_jobs()
         c.request_resume(mac)
@@ -8047,7 +8064,7 @@ def test_board_finished_jobs_can_be_paged_through():
     api("POST", "/jobs/%s/cancel" % live)
 
 
-# ============================================================================ round 6 (reviews/FIX_PLAN_6.md, items 130-140)
+# ============================================================================ items 130-140
 # ---------------------------------------------------------------------------- item 130: a detached job's reason
 def test_130_a_detached_jobs_reason_names_no_other_job():
     p, _ = _child()
@@ -8337,9 +8354,10 @@ def test_134_a_real_childs_footprint_is_read_and_credited():
     p, _ = _child(ALLOCATES)                                # it really holds 300 MiB of its own
     try:
         assert hasattr(core_mod, "proc_footprint"), "no private footprint reader"
-        fp = core_mod.proc_footprint(p.pid)
         want = 300 * 1048576
-        assert fp is not None and abs(fp - want) <= 0.2 * want, "footprint %r for a 300 MiB allocation" % fp
+        if sys.platform == "darwin":        # (the footprint is macOS's; elsewhere the job's USS is read instead, below)
+            fp = core_mod.proc_footprint(p.pid)
+            assert fp is not None and abs(fp - want) <= 0.2 * want, "footprint %r for a 300 MiB allocation" % fp
         c = mk()
         c.guard_tick(sample(avail=30))
         sid = c.register_session({"name": "s"})["session_id"]
@@ -8574,7 +8592,7 @@ def test_138_a_relay_outage_does_not_release_a_live_cloud_jobs_lease():
     assert _lease_status(c, lid) == "released"
 
 
-# ---------------------------------------------------------------------------- item 139 (N1): min_restore_step
+# ---------------------------------------------------------------------------- item 139: min_restore_step
 def test_139_control_docs_carry_the_lowest_step_a_job_may_resume_from():
     c = mk()
     for backend in ("mac", "kaggle"):

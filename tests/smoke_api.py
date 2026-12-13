@@ -59,7 +59,7 @@ assert "job_token" in cj
 SECRETS["job token"] = cj["job_token"]
 l = c("POST", "/leases", {"session_id": sid, "job_id": jid, "backend": "mac", "cpu_cores": 2, "ram_gb": 2, "gpu": False, "est_minutes": 10})
 print("lease", l)
-big = c("POST", "/leases", {"session_id": sid, "backend": "mac", "ram_gb": 60})
+big = c("POST", "/leases", {"session_id": sid, "backend": "mac", "ram_gb": int(c("GET", "/state")["mac"]["ram_total_gb"]) + 10})
 assert big["status"] == "refused", big
 c("POST", f"/jobs/{jid}/pause", {"reason": "user"})
 assert c("GET", f"/jobs/{jid}/control")["desired"] == "paused"

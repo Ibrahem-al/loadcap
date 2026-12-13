@@ -17,6 +17,7 @@ os.environ["LOADCAP_PORT"] = "7799"
 TMP = tempfile.mkdtemp(prefix="loadcap_fast_test_")
 os.environ["LOADCAP_HOME"] = TMP
 os.environ["LOADCAP_DB"] = os.path.join(TMP, "state.db")
+os.environ["LOADCAP_ALLOW_RELAUNCH"] = "1"         # these checks exercise the coordinator's own relaunches
 
 from loadcap import core as core_mod  # noqa: E402
 from loadcap.core import ApiError, Core  # noqa: E402
@@ -213,7 +214,7 @@ def test_05_pause_freeze_resume_stop_and_boot_readoption():
         db_path = tempfile.mktemp(suffix=".db", dir=TMP)
         c1 = mk(db_path)
         sid = c1.register_session({"name": "s"})["session_id"]
-        jid = c1.create_job({"session_id": sid, "backend": "mac", "label": "simrna",
+        jid = c1.create_job({"session_id": sid, "backend": "mac", "label": "solver",
                              "pid": p.pid, "self_pid": True, "self_pgid": True,
                              "resume_cmd": "echo hi", "cwd": TMP})["job_id"]
         assert c1._authority(c1.job(jid))[0] == "group"
@@ -257,7 +258,7 @@ def test_06_tier1_descendants_and_pausing_90s_freeze():
     try:
         c = mk()
         sid = c.register_session({"name": "s"})["session_id"]
-        jid = c.create_job({"session_id": sid, "backend": "mac", "label": "mlp-with-worker",
+        jid = c.create_job({"session_id": sid, "backend": "mac", "label": "client-with-worker",
                             "pid": p.pid, "self_pid": True})["job_id"]
         c.update_settings({"cpu_cap_pct": 30})
         c.guard_tick(sample(cpu_pct=90.0))
@@ -287,13 +288,13 @@ def test_06_tier1_descendants_and_pausing_90s_freeze():
 def test_07_keepalive_heartbeat_and_inbox_peek():
     c = mk()
     sid = c.register_session({"name": "rna"})["session_id"]
-    c.add_note(sid, "please lower SimRNA to 3 cores")
+    c.add_note(sid, "please lower the solver to 3 cores")
     # Background bridge sends keepalive=True -> does NOT consume note
-    hb1 = c.heartbeat(sid, {"keepalive": True, "holding": "simrna"})
+    hb1 = c.heartbeat(sid, {"keepalive": True, "holding": "solver"})
     assert hb1["notes"] == [] and hb1["unread_notes"] == 1
     # Peek does NOT consume note
     pk = c.inbox(sid, peek=True)
-    assert len(pk["notes"]) == 1 and "SimRNA" in pk["notes"][0]["text"]
+    assert len(pk["notes"]) == 1 and "the solver" in pk["notes"][0]["text"]
     # Real agent heartbeat consumes it
     hb2 = c.heartbeat(sid, {})
     assert len(hb2["notes"]) == 1
@@ -344,8 +345,8 @@ def test_09_stop_after_save_signal_authority_job():
     jid = None
     try:
         c.guard_tick(sample())
-        sid = c.register_session({"name": "simrna"})["session_id"]
-        jid = c.create_job({"session_id": sid, "backend": "mac", "label": "simrna-sas", "pid": p.pid,
+        sid = c.register_session({"name": "solver"})["session_id"]
+        jid = c.create_job({"session_id": sid, "backend": "mac", "label": "solver-sas", "pid": p.pid,
                             "self_pid": True, "self_pgid": True, "resume_cmd": "sleep 30", "cwd": TMP})["job_id"]
         lid = c.request_lease({"session_id": sid, "job_id": jid, "backend": "mac", "cpu_cores": 1, "ram_gb": 1})["lease_id"]
         assert _lease_status(c, lid) == "granted"
@@ -356,7 +357,7 @@ def test_09_stop_after_save_signal_authority_job():
         assert ctl["stop_after_save"] is True and ctl["stop_after_epoch"] is True
         assert c.relay_control_doc(c.job(jid))["stop_after_save"] is True
         assert any("will stop after its next save" in e["msg"] for e in c.db.q("SELECT msg FROM events"))
-        # same save reported again (mlp-style repeat): nothing happens
+        # same save reported again (client.py-style repeat): nothing happens
         c.progress(jid, {"step": 20, "last_checkpoint_at": t0})
         j = c.job(jid)
         assert j["state"] == "running" and j["stop_after_epoch"], dict(j)
@@ -388,7 +389,7 @@ def test_09_stop_after_save_signal_authority_job():
 
 
 def test_10_stop_after_save_cooperative_job():
-    """Non-client.py job the coordinator may not signal (cq / mlp_bridge.py): a NEW save asks its holder to save
+    """Non-client.py job the coordinator may not signal (cq / a bridge script): a NEW save asks its holder to save
     and stop (desired paused, exit_after_save, reason user) and clears the request."""
     c = mk()
     c.guard_tick(sample())
@@ -444,7 +445,7 @@ def test_11_direct_request_stop_lands_paused():
             cleanup_kids()
 
 
-def test_12_mlp_job_stop_after_save_is_client_side():
+def test_12_client_job_stop_after_save_is_client_side():
     """An client.py job (pid_self): the coordinator never signals it for stop-after-save and keeps the request
     until client.py reports paused + exited; that report lands paused (not relaunched, not finished)."""
     c = mk()
@@ -471,8 +472,8 @@ def test_12_mlp_job_stop_after_save_is_client_side():
 
 
 def _client(d):
-    from loadcap import client as mlp_client
-    ctl = mlp_client.Controller(label="sas", checkpoint_dir=d, offline=True)
+    from loadcap import client as client_mod
+    ctl = client_mod.Controller(label="sas", checkpoint_dir=d, offline=True)
     ctl._stop.set()
     sent, reports = [], []
     ctl._send = lambda state=None, extra=None, poller=False: sent.append((state, extra)) or ctl.control
@@ -480,7 +481,7 @@ def _client(d):
     return ctl, sent, reports
 
 
-def test_13_mlp_client_stop_after_save():
+def test_13_client_stop_after_save():
     base = tempfile.mkdtemp(dir=TMP)
     armed = {"desired": "running", "stop_after_save": True}
     # (a) timed checkpoint inside step()
@@ -632,7 +633,7 @@ def test_16_request_stop_edge_cases_m1_m2_m4():
     """M1 (does not advance unrelated guard stop), M2 (plain client.py pid stop lands paused), M4 (exited job)."""
     p_a, _ = spawn_sleeper(setsid=True)
     p_b, _ = spawn_sleeper(setsid=True)
-    p_mlp, _ = spawn_sleeper(setsid=True)
+    p_client, _ = spawn_sleeper(setsid=True)
     try:
         c = mk()
         sid = c.register_session({"name": "edge"})["session_id"]
@@ -649,10 +650,10 @@ def test_16_request_stop_edge_cases_m1_m2_m4():
         assert p_a.poll() is None and c._stops[ja]["stage"] == "asked", "M1 regression: job A was signalled!"
 
         # M2: plain client.py pid job receiving SIGTERM reports needs_relaunch -> lands paused, not needs_relaunch
-        jm = c.create_job({"session_id": sid, "backend": "mac", "label": "plain-mlp",
-                           "pid": p_mlp.pid, "self_pid": True})["job_id"]
+        jm = c.create_job({"session_id": sid, "backend": "mac", "label": "plain-client",
+                           "pid": p_client.pid, "self_pid": True})["job_id"]
         c.request_stop(jm, "user")
-        p_mlp.wait(timeout=4)
+        p_client.wait(timeout=4)
         c.report_state(jm, {"state": "needs_relaunch", "exited": True})
         assert c.job(jm)["state"] == "paused" and c.job(jm)["reason"] == "user", c.job(jm)
 
