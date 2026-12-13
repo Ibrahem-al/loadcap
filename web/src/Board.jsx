@@ -1,4 +1,4 @@
-// "What's running / what's waiting" board on the Overview (item 123): Running now (one lane per
+// "What's running / what's waiting" board on the Overview: Running now (one lane per
 // backend), the Queue (numbered, per backend, in scheduling order), Paused, Needs attention, History
 // and a job detail panel. Shared by both builds: nothing in here may name a local-only setting or a
 // control; local extras come in through `controls` (controls.jsx), which the public build drops.
@@ -33,7 +33,7 @@ function hashHue(s) {
   h ^= h >>> 16; h = Math.imul(h, 0x45d9f3b) >>> 0; h ^= h >>> 16;
   return (h >>> 0) % 6;
 }
-// r14 (A8b): two sessions never share a hue while there are free ones: sessions are taken oldest first (created_at, then id) and
+// two sessions never share a hue while there are free ones: sessions are taken oldest first (created_at, then id) and
 // each gets its hashed hue or, when an older session already has it, the next free one. The same list (and so the same colours)
 // in the local and public builds, everywhere a session dot appears.
 const HUES = new WeakMap();
@@ -73,7 +73,7 @@ export function whereText(state, backend) {
 export function WhereChip({ backend, queued, plain = false }) {
   const { state } = useApp();
   // plain: muted text next to the state pill (job cards, queue/paused/history rows); boxed chip in the drawer
-  // r4 QA: each part of the machine name stays whole; a line may only break at the "·"
+  // each part of the machine name stays whole; a line may only break at the "·"
   const parts = whereText(state, backend).split(' · ');
   return <span className={`${plain ? 'where-plain' : 'where'} where-${LANE_NAME[backend] ? backend : 'other'}`}><span className="where-k">{queued ? 'Will run on: ' : 'On: '}</span><b>{parts.map((p, i) => <Fragment key={i}>{i > 0 && ' '}<span className="nw">{p}{i < parts.length - 1 && ' ·'}</span></Fragment>)}</b></span>;
 }
@@ -93,8 +93,8 @@ export function describe(ctx, job, lease) {
     tabId: tab ? job.tab_id : null,
   };
 }
-// r7 (A1, LOCK): one line of provenance ("● session · tab link"), then the description clamped to 2 lines with an
-// inline text toggle "more" / "less" (r4 R4: never an ellipsis without a way to read the rest). clamp 0 = in full.
+// one line of provenance ("● session · tab link"), then the description clamped to 2 lines with an
+// inline text toggle "more" / "less" (never an ellipsis without a way to read the rest). clamp 0 = in full.
 export function WhatLine({ d, clamp = 2, where = null }) {
   const ctx = useApp();
   if (!d.session && !d.task && !d.tab && !where) return null;
@@ -103,7 +103,7 @@ export function WhatLine({ d, clamp = 2, where = null }) {
     <div className="what">
       {(d.session || d.tab || where) && (
         <p className="what-prov">
-          {/* r17 (A9): desktop running card: "On: Mac · ● session · tab" on one line (the phone card keeps the machine by its pill) */}
+          {/* desktop running card: "On: Mac · ● session · tab" on one line (the phone card keeps the machine by its pill) */}
           {where && <span className="what-where"><WhereChip backend={where} plain />{(d.session || d.tab) && <span className="what-sep" aria-hidden="true">·</span>}</span>}
           {d.session && (sessionName(ctx, d.sid) ? <SessionTag id={d.sid} /> : <b>{d.session}</b>)}
           {d.session && d.tab && <span className="what-sep" aria-hidden="true">·</span>}
@@ -126,14 +126,14 @@ export function leaseParts(l) {
   if (isNum(l.cpu_cores) && l.cpu_cores > 0) p.push(plural(+num(l.cpu_cores) || l.cpu_cores, 'core'));
   if (isNum(l.ram_gb) && l.ram_gb > 0) p.push(`${gb(l.ram_gb)} RAM`);
   if (l.gpu === true || l.gpu === 1) p.push(isNum(l.vram_gb) && l.vram_gb > 0 ? `GPU (${gb(l.vram_gb)})` : 'GPU');
-  // r8 fix (F9): est_minutes is the session's own estimate of the whole run, sent with the lease: say so
+  // est_minutes is the session's own estimate of the whole run, sent with the lease: say so
   if (isNum(l.est_minutes) && l.est_minutes > 0) p.push(`est. ${duration(l.est_minutes * 60)} run`);
   return p;
 }
 // "Stop after next save" requested (stop_after_save; older coordinators send stop_after_epoch only).
 export const stopArmed = (job) => !!job && (job.stop_after_save === true || job.stop_after_epoch === true);
 const STOP_PILL_TITLE = 'Right after its next save it stops, frees its CPU and RAM, and waits paused; Resume relaunches it from that save';
-// Modifiers of a job's state (r2, A3): "stops after next save", "slowed (fans) · level 2". One muted line with a
+// Modifiers of a job's state: "stops after next save", "slowed (fans) · level 2". One muted line with a
 // small icon under the progress bar, not pills, in every job template (cards, queue/paused/needs-you rows, jobs table).
 export function modifierTexts(job, controls) {
   if (!job || job.state === 'finished') return [];
@@ -157,22 +157,22 @@ export function Modifiers({ job }) {
     </p>
   );
 }
-// "Stops after next save" once, as a pill in the job drawer's State row (r13: neutral, no blue status anywhere)
+// "Stops after next save" once, as a pill in the job drawer's State row (neutral, no blue status anywhere)
 export function StopPill({ job }) {
   if (!stopArmed(job) || job.state === 'finished') return null;
   return <Pill tone="neutral" title={STOP_PILL_TITLE}>Stops after next save</Pill>;
 }
 
-// r13 (A2): ONE treatment for a job's modifiers: `JobFlags`, a row of small pills right under the title / state line, in the same
+// ONE treatment for a job's modifiers: `JobFlags`, a row of small pills right under the title / state line, in the same
 // place on every card, table row and drawer (desktop and phone). warning = amber ("Slowed (fans) · level 2", "Checkpoint overdue";
 // red once it is long overdue), info = neutral slate ("Stops after next save"). The saved time is said once, in the meta line.
 export function jobFlags(job, now, controls) {
   if (!job || job.state === 'finished') return [];
   const out = [];
-  // r16 (R6): "Stops after next save" shows in read-only views too (when the snapshot carries it); the fan slow-down stays local:
-  // fan, heat and throttle data are never shown publicly (the baseline privacy rule, item 90)
+  // "Stops after next save" shows in read-only views too (when the snapshot carries it); the fan slow-down stays local:
+  // fan, heat and throttle data are never shown publicly (the public-snapshot privacy rule)
   const heat = controls && controls.heatText ? controls.heatText(job) : null;
-  // r17 (A2): passive status (the coordinator is already handling it): a neutral pill with a small amber mark, not an amber pill
+  // passive status (the coordinator is already handling it): a neutral pill with a small amber mark, not an amber pill
   if (heat) out.push({ kind: 'warn', tone: 'passive', text: heat, title: controls.FROZEN_TEXT && heat === controls.FROZEN_TEXT ? controls.FROZEN_TITLE : 'Slowed down by the coordinator to keep the fans under your limit' });
   const ck = checkpointTone(job, now);
   if (ck) out.push({ kind: 'warn', tone: ck.tone, text: ck.label, title: isNum(job.last_checkpoint_at) ? `Last checkpoint saved ${ago(job.last_checkpoint_at, now)}` : 'No checkpoint yet' });
@@ -195,7 +195,7 @@ export function JobFlags({ job, className = '' }) {
   );
 }
 
-// r13 (A1): what paused a job, as a small leading icon on a NEUTRAL pill: person = you, moon = Mac sleep, memory chip = the memory
+// what paused a job, as a small leading icon on a NEUTRAL pill: person = you, moon = Mac sleep, memory chip = the memory
 // guard, fan = heat, hourglass = quota. Amber is kept for "you must act" (Needs relaunch, the Needs you count).
 const CAUSE_PATH = {
   user: <><circle cx="6" cy="3.8" r="2.1" /><path d="M1.8 10.6c.3-2.2 2-3.6 4.2-3.6s3.9 1.4 4.2 3.6" /></>,
@@ -210,7 +210,7 @@ export function CauseIcon({ cause }) {
   return <svg className={`cause-icon cause-${cause}`} width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">{CAUSE_PATH[cause] || CAUSE_PATH.other}</svg>;
 }
 // "Paused by: Mac sleep" with its cause icon: the same pill in Now, All jobs, tab Jobs, the drawer and the phone cards
-// r14 (A1): the pill is the cause in short words ("Paused · heat"); the full wording ("Paused by fans over your limit (heat)")
+// the pill is the cause in short words ("Paused · heat"); the full wording ("Paused by fans over your limit (heat)")
 // is its title and the drawer's Why. The line under it says only how the job resumes and its queue rank.
 const PILL_WORD = { sleep: 'Mac sleep', guard: 'memory guard', quota: 'quota' };
 export function pausedWord(j, controls) {
@@ -228,13 +228,13 @@ export function PausedPill({ job }) {
   const title = !controls && txt(job.reason) === 'heat' ? PAUSE_REASON.heat : by ? `Paused by ${by}` : 'Paused';
   return <span className={`pill pill-neutral pill-cause pill-paused`} title={title}><CauseIcon cause={cause} />{w ? `Paused · ${w}` : 'Paused'}</span>;
 }
-// r14 (A1): "#2 in Mac queue" (the Paused line's rank, All jobs, tab Jobs)
+// "#2 in Mac queue" (the Paused line's rank, All jobs, tab Jobs)
 export function rankText(pl) { return pl ? `#${pl.pos} in ${laneName(pl.backend)} queue` : null; }
 export function ResumeLine({ how, rank }) {
   // Seps: a wrapped line never starts or ends with the "·"
   return <span className="seps"><Seps><b className="c-how">{how}</b>{rank ? <span className="c-rank">{rank}</span> : null}</Seps></span>;
 }
-// r13 (A1): a pause that ends by itself (heat; Mac sleep while the Mac sleeps) gets a quiet "Resume now" that says what it overrides;
+// a pause that ends by itself (heat; Mac sleep while the Mac sleeps) gets a quiet "Resume now" that says what it overrides;
 // a guard pause a quiet "Resume" (the guard protects the Mac's memory); a pause by you keeps the normal Resume
 export function autoResumeWhen(j, state) {
   const r = txt(j && j.reason);
@@ -250,8 +250,8 @@ const CONFIRM_RE = /^confirm the old run has stopped/i;
 const DETACHED_RE = /^detached:/i;
 const COULD_NOT_RE = /^could not relaunch/i;
 export const waitingResume = (j) => j.state === 'resuming' && WAITING_RE.test(txt(j.reason));
-// r18 (A5): a job's progress bar is coloured by its state: running = accent, needs you = amber, paused / held / queued = slate,
-// finished = muted (capacity meters are not job bars: LOCK r3 unchanged)
+// a job's progress bar is coloured by its state: running = accent, needs you = amber, paused / held / queued = slate,
+// finished = muted (capacity meters are not job bars)
 export function barTone(j) {
   if (!j) return 'run';
   if (j.state === 'finished') return 'done';
@@ -303,12 +303,12 @@ export function buildBoard(state) {
     const why = holdText(r) ? 'hold' : CONFIRM_RE.test(r) ? 'confirm' : DETACHED_RE.test(r) ? 'detached'
       : j.state === 'needs_relaunch' ? 'relaunch' : unconfirmed.has(j.id) ? 'unconfirmed' : null;
     if (why) { attention.push({ job: j, why, flag: unconfirmed.get(j.id) || null }); continue; }
-    // r5 (LOCK): a paused job lives in Paused even when it keeps a place in a queue (the queue shows a placeholder)
+    // a paused job lives in Paused even when it keeps a place in a queue (the queue shows a placeholder)
     if (j.state === 'paused') { paused.push(j); continue; }
     if (queuedJob.has(j.id) || waitingResume(j)) continue;
     if (j.state === 'running' || j.state === 'pausing' || j.state === 'resuming') (running[j.backend] || (running[j.backend] = [])).push(j);
   }
-  // r5 (A3, LOCK): only rows that will start by themselves are full queue rows. A row whose job is paused, or waits for
+  // only rows that will start by themselves are full queue rows. A row whose job is paused, or waits for
   // the user in Needs you, is "held": it keeps its position (#n counts every row) but is shown as a muted placeholder.
   const attnIds = new Set(attention.map((a) => a.job.id));
   const place = new Map();
@@ -325,9 +325,9 @@ export function buildBoard(state) {
   const held = Object.fromEntries(LANES.map((b) => [b, []]));
   for (const l of granted) if (!(l.job_id != null && runningIds.has(l.job_id)) && held[l.backend]) held[l.backend].push(l);
   history.sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
-  // r13 (A1): Paused in one order everywhere (Now, All jobs, tab Jobs): most recently paused first
+  // Paused in one order everywhere (Now, All jobs, tab Jobs): most recently paused first
   paused.sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
-  // r17 (R2): a paused job that keeps a queue place comes first, by its rank (#1 before #2; lanes in Mac, Colab, Kaggle order),
+  // a paused job that keeps a queue place comes first, by its rank (#1 before #2; lanes in Mac, Colab, Kaggle order),
   // then the rest in the order above (most recently paused first). Now, All jobs and tab Jobs all read this order.
   const rankKey = (j) => { const pl = place.get(j.id); return pl ? [0, Math.max(0, LANES.indexOf(pl.backend)), pl.pos] : [1, 0, 0]; };
   paused.sort((a, b) => { const x = rankKey(a), y = rankKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; });
@@ -337,7 +337,7 @@ export function buildBoard(state) {
   return { running, held, queue, other, paused, attention, history, granted, byId, waiting, heldN, place };
 }
 
-// ---------------------------------------------------------------- one bucket per job (r4, A1)
+// ---------------------------------------------------------------- one bucket per job
 // Every live job is in exactly one bucket, in this order: Needs you > Running > Queued (a queued lease or a place in a
 // queue) > Paused (paused, not queued) > Finished. Now, the header counts, All jobs and the drawer all use this.
 // The held line says in plain words what keeps a queued job from starting.
@@ -351,7 +351,7 @@ export function heldLine(j, where, controls, state = null) {
   if (r === 'heat') return { tone: 'neutral', text: (!import.meta.env.VITE_PUBLIC && controls) ? 'Held: paused (fans over your limit) · starts when the Mac has cooled down' : 'Held: paused (cool-down) · starts when the Mac has cooled down' };
   return { tone: 'neutral', text: 'Held: paused' };
 }
-// r8 (A8b): is the Mac awake now (the coordinator's server.mac_awake, else the newest sleep/wake event)?
+// is the Mac awake now (the coordinator's server.mac_awake, else the newest sleep/wake event)?
 export function macAwake(state) {
   const sv = obj(state && state.server);
   if (typeof sv.mac_awake === 'boolean') return sv.mac_awake;
@@ -364,12 +364,12 @@ export function jobBucket(board, j, controls, state = null) {
   const a = board.attention.find((x) => x.job.id === j.id);
   if (a) {
     const at = attentionText(a, controls);
-    // r6 (A5): `state` is the job's own state label ("Needs relaunch"), which the drawer shows like every other place
+    // `state` is the job's own state label ("Needs relaunch"), which the drawer shows like every other place
     return { key: 'needs', label: controls ? 'Needs you' : 'Needs owner', state: ATTN[a.why], tone: 'watch', blocker: { tone: 'watch', text: dropPrefix(at, ATTN[a.why]) } };
   }
   if (Object.values(board.running).some((l) => l.some((x) => x.id === j.id))) return { key: 'running', label: jobStateText(j), tone: jobTone(j) };
   const pl = board.place && board.place.get(j.id);
-  // r5 (LOCK): a paused job is in Paused; its queue place is a note ("Keeps its place: #1 in the Mac queue")
+  // a paused job is in Paused; its queue place is a note ("Keeps its place: #1 in the Mac queue")
   if (board.paused.some((x) => x.id === j.id)) return { key: 'paused', label: 'Paused', tone: jobTone(j), place: pl ? placeText(pl) : null, rank: rankText(pl) };
   if (pl && !pl.row.held) {
     const where = pl.backend === 'mac' ? 'the Mac' : laneName(pl.backend);
@@ -377,7 +377,7 @@ export function jobBucket(board, j, controls, state = null) {
   }
   return { key: 'other', label: jobStateText(j), tone: jobTone(j) };
 }
-// r5 (A3): "Keeps its place: #1 in the Mac queue" (the Paused row's sub-line, All jobs, the drawer)
+// "Keeps its place: #1 in the Mac queue" (the Paused row's sub-line, All jobs, the drawer)
 export function placeText(pl) { return `Keeps its place: #${pl.pos} in the ${laneName(pl.backend)} queue`; }
 // the header counts, by bucket (no job is counted twice)
 export function bucketCounts(board) {
@@ -385,7 +385,7 @@ export function bucketCounts(board) {
     running: Object.values(board.running).reduce((n, l) => n + l.length, 0),
     needs: board.attention.length,
     queued: board.waiting,
-    held: board.heldN || 0,           // r6 (A3): places kept by paused / needs-you jobs ("Queued 0 · 2 held")
+    held: board.heldN || 0,           // places kept by paused / needs-you jobs ("Queued 0 · 2 held")
     paused: board.paused.length,
   };
 }
@@ -447,7 +447,7 @@ export function plainQueueReason(row, idx, group, ctx) {
   if ((m = /^swap\/RAM guard is active(?::\s*(.*))?$/i.exec(r))) return `Swap/RAM guard active${m[1] ? `: ${m[1]}` : ''}: Mac jobs wait until memory is free`;
   if ((m = /^waiting for CPU cores \(([\d.]+) of (\d+) in use\)$/.exec(r))) return `Waiting for ${isNum(l.cpu_cores) ? plural(l.cpu_cores, 'CPU core') : 'CPU cores'}: ${m[1]} of the Mac's ${m[2]} are leased`;
   if ((m = /^would leave (-?[\d.]+) GB free, under the ([\d.]+) GB headroom$/.exec(r))) return `Waiting for ${isNum(l.ram_gb) ? `${gb(l.ram_gb)} RAM` : 'RAM'}: only ${m[1]} GB would be left free (${m[2]} GB is kept spare)`;
-  if (/^Mac GPU is in use by another session$/.test(r)) return 'Waiting for the Mac GPU: another job is using it';
+  if (/^(?:Mac|the) GPU is in use by another session$/.test(r)) return 'Waiting for the GPU: another job is using it';
   if ((m = /^Kaggle weekly GPU quota too low \(([\d.]+) h left/.exec(r))) return `Waiting for Kaggle GPU quota: ${m[1]} h left this week${isNum(l.est_minutes) ? `, it needs about ${duration(l.est_minutes * 60)}` : ''}`;
   if ((m = /^no (Colab|Kaggle) GPU is reported/.exec(r))) return `Waiting for a ${m[1]} GPU: none is available right now`;
   if ((m = /^all reported (Colab|Kaggle) GPUs are leased$/.exec(r))) return `Waiting for a ${m[1]} GPU: all of them are in use`;
@@ -485,7 +485,7 @@ export function jobMetrics(state, j) {
     && arr(m.points).length);
 }
 // events about a job: by job_id (local state), else by its quoted label in the message (public snapshot has no job_id).
-// r7 (A8c): plus the events of the job's own session (the ones Activity lists) that name the job: its label, or its
+// plus the events of the job's own session (the ones Activity lists) that name the job: its label, or its
 // computer ("Colab session ended…") when it is that session's only unfinished job there.
 export function jobEvents(state, j, n = 6) {
   const label = txt(j.label);
@@ -537,7 +537,7 @@ function DetailPanel({ sel, close, opener }) {
     return () => { document.removeEventListener('keydown', onKey); if (prev && prev.focus) prev.focus(); };
   }, [close, opener]);
   const j = sel.job != null ? ctx.jobsById[sel.job] : null;
-  // r6 (R1): opened from a placeholder, a Paused / Needs-you row or a card, the drawer still finds the job's queued lease,
+  // opened from a placeholder, a Paused / Needs-you row or a card, the drawer still finds the job's queued lease,
   // so "Asked for" and "Waiting since" show for a job that keeps a queue place
   const lease = sel.lease != null ? arr(state.queue).concat(arr(state.leases)).find((l) => l && l.id === sel.lease)
     : j ? arr(state.queue).find((l) => l && l.job_id === j.id && l.status !== 'granted') || null : null;
@@ -548,7 +548,7 @@ function DetailPanel({ sel, close, opener }) {
   const why = j && ((controls && controls.heatPauseText(j)) || ownerWords(whyPaused(j), controls));
   const since = j && runningSince(j, jl);
   const metrics = j ? jobMetrics(state, j).slice(0, 4) : [];
-  // r16 (A8): the job's whole event list, newest first: 20, then "Show older"
+  // the job's whole event list, newest first: 20, then "Show older"
   const events = j ? jobEvents(state, j, 500).sort((a, b) => (b.created_at ?? 0) - (a.created_at ?? 0)) : [];
   const [evN, setEvN] = useState(20);
   const ck = j && checkpointTone(j, now);
@@ -556,11 +556,11 @@ function DetailPanel({ sel, close, opener }) {
   const rows = [];
   const kv = (k, v) => { if (v != null && v !== '' && v !== false) rows.push([k, v]); };
   if (j) {
-    // r4 (A1): the same bucket label as Now, the header and All jobs; the job's own state is in Why / While paused
+    // the same bucket label as Now, the header and All jobs; the job's own state is in Why / While paused
     const bk = jobBucket(buildBoard(state), j, controls, state);
-    // r13 (A1/A2): a paused job's pill names its cause (icon + word); the modifiers are the JobFlags pills right under it
+    // a paused job's pill names its cause (icon + word); the modifiers are the JobFlags pills right under it
     kv('State', <div className="drawer-state">{bk.key === 'paused' ? <PausedPill job={j} /> : <Pill tone={bk.tone}>{bk.state || bk.label}</Pill>}<JobFlags job={j} /></div>);
-    kv('Waiting for', bk.blocker && bk.key === 'queued' ? <span className={`held-why tone-${bk.blocker.tone}`}>{bk.blocker.text.replace(/^Held: /, '')}</span> : null);   // r18 (R7b): not "Held" (a third meaning)
+    kv('Waiting for', bk.blocker && bk.key === 'queued' ? <span className={`held-why tone-${bk.blocker.tone}`}>{bk.blocker.text.replace(/^Held: /, '')}</span> : null);   // not "Held" (a third meaning)
     kv('Why', why || null);
     kv('Started by', s ? <span className="seps"><Seps><SessionTag id={j.session_id} />{isNum(s.priority) ? priorityText(s.priority) : null}</Seps></span> : null);
     kv('Created', isNum(j.created_at) ? ago(j.created_at, now) : null);
@@ -570,9 +570,9 @@ function DetailPanel({ sel, close, opener }) {
     kv('Progress', stepText(j) ? <span className="seps"><Seps>{stepText(j)}{isNum(j.epoch) ? `epoch ${num(j.epoch)}` : null}{eta ? <span title={eta.title}>{eta.text}</span> : null}</Seps></span> : null);
     kv('Last checkpoint', isNum(j.last_checkpoint_at) ? <span className={ck ? `tone-${ck.tone}` : undefined}>{`saved ${ago(j.last_checkpoint_at, now)}`}</span> : 'not yet');
     kv('Resources', jl && leaseWants(jl) ? <span className="seps"><Seps>{leaseParts(jl)}</Seps></span> : null);
-    kv('Held since', jl && isNum(jl.granted_at) && j.state !== 'finished' ? ago(jl.granted_at, now) : null);    // r4 (R3)
+    kv('Held since', jl && isNum(jl.granted_at) && j.state !== 'finished' ? ago(jl.granted_at, now) : null);
   }
-  if (lease && lease.status === 'granted' && !j) {                    // r4 (R3): a slot held by a session, no job
+  if (lease && lease.status === 'granted' && !j) {                    // a slot held by a session, no job
     kv('Holds', leaseWants(lease) ? <span className="seps"><Seps>{leaseParts(lease)}</Seps></span> : null);
     kv('Held since', isNum(lease.granted_at) ? ago(lease.granted_at, now) : null);
   }
@@ -580,7 +580,7 @@ function DetailPanel({ sel, close, opener }) {
     kv('Asked for', leaseWants(lease) ? <span className="seps"><Seps>{leaseParts(lease)}</Seps></span> : null);
     kv('Waiting since', isNum(lease.created_at) ? ago(lease.created_at, now) : null);
   }
-  // r3 (A3): the queue rows are one line, so the long explanations live here
+  // the queue rows are one line, so the long explanations live here
   const q = queuePlace(ctx, j, lease);
   if (q) {
     kv('Place in line', `#${q.idx + 1} in the ${laneName(q.row.backend)} queue${q.row.held ? (q.row.needs ? ', kept while it waits for you' : ', kept while paused') : ''}`);
@@ -617,7 +617,7 @@ function DetailPanel({ sel, close, opener }) {
               <h3>Recent events</h3>
               {events.length ? (
                 <>
-                  {/* r16 (A8): a fixed muted time column (desktop 88 px), a muted top line on a phone */}
+                  {/* a fixed muted time column (desktop 88 px), a muted top line on a phone */}
                   <ul className="drawer-events ev-list">
                     {events.slice(0, evN).map((e, i) => <li key={e.id ?? i} className="ev-row"><time className="ev-time muted" dateTime={typeof e.created_at === 'number' ? new Date(e.created_at * 1000).toISOString() : undefined}>{ago(e.created_at, now)}</time> <span className="ev-msg">{txt(e.msg)}</span></li>)}
                   </ul>
@@ -625,7 +625,7 @@ function DetailPanel({ sel, close, opener }) {
                 </>
               ) : <Empty>No events for this job yet.</Empty>}
             </section>
-            {/* r3 (B4): the job's actions stay pinned to the bottom of the drawer while its details scroll */}
+            {/* the job's actions stay pinned to the bottom of the drawer while its details scroll */}
             {controls && j && j.state !== 'finished' && <div className="drawer-ctl"><controls.JobControls job={j} drawer /></div>}
           </>
         )}
@@ -635,7 +635,7 @@ function DetailPanel({ sel, close, opener }) {
 }
 
 // ---------------------------------------------------------------- Running now
-// r3 (A6): one hierarchy per card: title, state + where, the progress line ("58% · about 1 h 27 min left") as the
+// one hierarchy per card: title, state + where, the progress line ("58% · about 1 h 27 min left") as the
 // main number, then one muted line of facts, the leased resources as plain text, modifiers, actions.
 function JobCard({ j, lease }) {
   const ctx = useApp();
@@ -648,12 +648,12 @@ function JobCard({ j, lease }) {
   const since = runningSince(j, lease);
   const ck = checkpointTone(j, now);
   const sel = { job: j.id };
-  // r17 (A9): one meta line: step · epoch · saved, then the leased resources (desktop). How long it has run sits on the % line
+  // one meta line: step · epoch · saved, then the leased resources (desktop). How long it has run sits on the % line
   // (desktop only; the phone keeps "N% · about … left"); the run estimate is the resources' title and the drawer's Resources row.
   const facts = [
     stepText(j),
     isNum(j.epoch) ? `epoch ${num(j.epoch)}` : null,
-    // r13 (A2): the saved time is said once, here; a late checkpoint is a JobFlags pill under the state line
+    // the saved time is said once, here; a late checkpoint is a JobFlags pill under the state line
     isNum(j.last_checkpoint_at) ? `saved ${ago(j.last_checkpoint_at, now)}` : 'no checkpoint yet',
   ].filter(Boolean);
   const res = lease ? leaseParts(lease) : [];
@@ -663,12 +663,12 @@ function JobCard({ j, lease }) {
   return (
     <li className={`job-card is-${txt(j.state) || 'unknown'}`} {...openProps(open, sel)}>
       <div className="job-title"><OpenBtn sel={sel}>{d.label}</OpenBtn></div>
-      {/* r17 (A9): title + pills: the state and its modifiers on one row; the machine is on the "On:" line (desktop) or beside the pill (phone) */}
+      {/* title + pills: the state and its modifiers on one row; the machine is on the "On:" line (desktop) or beside the pill (phone) */}
       <div className="job-state"><Pill tone={jobTone(j)}>{jobStateText(j)}</Pill><span className="job-where-p"><WhereChip backend={j.backend} plain /></span><JobFlags job={j} className="jf-inline" /></div>
       <WhatLine d={d} clamp={1} where={j.backend} />
       {isNum(p) && (
         <div className="job-progress">
-          {/* r9 (A2): on a phone the % sits at the right end of the bar line, as on every other phone job card */}
+          {/* on a phone the % sits at the right end of the bar line, as on every other phone job card */}
           <div className="job-bar-line">
             <div className={`progress-bar bar-${barTone(j)}`} title={`${progressPct(p)}%`}><div className="progress-fill" style={{ width: `${Math.max(0, Math.min(1, p)) * 100}%` }} /></div>
             <span className="job-pct-end" aria-hidden="true">{progressPct(p)}%</span>
@@ -678,7 +678,7 @@ function JobCard({ j, lease }) {
       )}
       <div className="job-meta-line">
         <p className="job-facts"><span className="seps"><Seps>{facts}</Seps></span></p>
-        {/* r15 (A5): the phone card leaves the resources and estimate to the drawer (one tap on the card: "Resources") */}
+        {/* the phone card leaves the resources and estimate to the drawer (one tap on the card: "Resources") */}
         {resShort.length > 0 && <p className="job-res" title={`Resources leased to this job${est ? ` (${est})` : ''}`}><span className="seps"><Seps>{resShort}</Seps></span>{est && <span className="sr-only"> · {est}</span>}</p>}
       </div>
       {controls && <div className="job-ctl"><controls.JobControls job={j} onDetails={() => open(sel)} /></div>}
@@ -686,9 +686,9 @@ function JobCard({ j, lease }) {
   );
 }
 
-// r7 (A2): a slot held by a job that is not running is one muted row: "Held by X · needs relaunch — see Needs you ↑".
+// a slot held by a job that is not running is one muted row: "Held by X · needs relaunch — see Needs you ↑".
 // No buttons here: the job is acted on where it lives (Needs you or Paused, the drawer and the tables). What the slot
-// holds and since when stays visible (r4 R3).
+// holds and since when stays visible.
 function HeldRow({ l, board }) {
   const ctx = useApp();
   const { now, controls } = ctx;
@@ -720,7 +720,7 @@ function laneSummary(state, b, jobsN, granted, held = [], local = false) {
   const cores = g.reduce((n, l) => n + (isNum(l.cpu_cores) ? l.cpu_cores : 0), 0);
   const ram = g.reduce((n, l) => n + (isNum(l.ram_gb) ? l.ram_gb : 0), 0);
   const gpus = g.filter((l) => l.gpu === true || l.gpu === 1).length;
-  // r18 (R7b): one word per thing: a slot a job keeps while it is not running is "kept"; a slot a session holds with no job is "held"
+  // one word per thing: a slot a job keeps while it is not running is "kept"; a slot a session holds with no job is "held"
   const jobIds = new Set(arr(state.jobs).filter((j) => j && j.id != null).map((j) => j.id));
   const keptN = held.filter((l) => l.job_id != null && jobIds.has(l.job_id)).length;
   const heldN = held.length - keptN;
@@ -729,7 +729,7 @@ function laneSummary(state, b, jobsN, granted, held = [], local = false) {
   const lineTitle = held.length > 0 ? [keptN ? `${plural(keptN, 'slot')} kept for ${keptN === 1 ? 'a job that is' : 'jobs that are'} not running now` : null,
     heldN ? `${plural(heldN, 'slot')} held by a session, no job running yet` : null].filter(Boolean).join('; ') : null;
   if (b === 'mac') {
-    // r8 fix (F3): the published snapshot carries no settings. r15 (A2): one source and one format everywhere: when the caps are in
+    // the published snapshot carries no settings. one source and one format everywhere: when the caps are in
     // the state (owner, or a snapshot that carries them) "6 of 8 leasable cores · 12 of 24 GB leasable RAM"; when they are not, no
     // denominator is guessed ("6 cores leased · 12 GB RAM leased") and the machine is named apart: "(Mac has 12 cores · 36 GB)"
     const mr = macLease(state, g, local);
@@ -749,7 +749,7 @@ function laneSummary(state, b, jobsN, granted, held = [], local = false) {
   return { line, lineTitle, meters, note: b === 'kaggle' && meters.length > 1 ? 'Quota is Kaggle\'s weekly GPU allowance.' : null };
 }
 
-// r15 (A2): the Mac's leased cores / RAM / GPU in one format, read from the same fields by the owner view, the preview and the public
+// the Mac's leased cores / RAM / GPU in one format, read from the same fields by the owner view, the preview and the public
 // site: the caps (settings.max_cpu_cores / max_ram_gb; 0 = no cap, so every core is leasable) when the state has them, else no "of".
 export function macLease(state, granted, local = true) {
   const m = obj(state.mac);
@@ -781,7 +781,7 @@ export function macLease(state, granted, local = true) {
 }
 
 // What a lane has leased, against its caps or totals (the user's caps when the local controls know them).
-// LOCK (r3): a meter at its cap is "full" (slate bar, the word "full"); the first full one also says how many
+// a meter at its cap is "full" (slate bar, the word "full"); the first full one also says how many
 // jobs wait in this lane's queue ("· 2 waiting", amber text).
 export function laneCap(ctx, b, board) {
   const { state, controls } = ctx;
@@ -789,7 +789,7 @@ export function laneCap(ctx, b, board) {
   const held = board.held[b] || [];
   const base = laneSummary(state, b, jobs.length, board.granted, held, !!controls);
   const cap = (controls && controls.laneCapacity && controls.laneCapacity(state, b, jobs.length, board.granted)) || base;
-  const waiting = ((board.queue && board.queue[b]) || []).filter((r) => !r.held).length;   // r5: held places don't wait for it
+  const waiting = ((board.queue && board.queue[b]) || []).filter((r) => !r.held).length;   // held places don't wait for it
   let given = false;
   const meters = cap.meters.map((m) => {
     const full = !m.binary && !m.remaining && isNum(m.frac) && m.frac >= 1;
@@ -799,10 +799,10 @@ export function laneCap(ctx, b, board) {
   });
   return { ...cap, meters };
 }
-// LOCK (r3): slate unless the meter itself asks for caution (quota low, guard): full is not a warning
+// slate unless the meter itself asks for caution (quota low, guard): full is not a warning
 export const meterTone = (m) => m.tone || 'neutral';
 
-// The full lease meters of one computer, with their notes: shown in the Computers view (r2, A6)
+// The full lease meters of one computer, with their notes: shown in the Computers view
 export function LeaseMeters({ b, board, cloudGpuOnly = false }) {
   const ctx = useApp();
   const cap = laneCap(ctx, b, board);
@@ -818,14 +818,14 @@ export function LeaseMeters({ b, board, cloudGpuOnly = false }) {
   );
 }
 
-// r7 (A4): the lane's capacity sits in its header, under the computer name: real mini-bars (48 x 4 px) with the label
-// and value next to each (phone: a 2-column grid). LOCK (r3): slate fill, "full" and "N waiting" in text.
+// the lane's capacity sits in its header, under the computer name: real mini-bars (48 x 4 px) with the label
+// and value next to each (phone: a 2-column grid). slate fill, "full" and "N waiting" in text.
 function LaneResources({ cap }) {
   const items = cap.meters.filter((m) => m.short);
   if (!items.length) return null;
   return (
     <div className="lane-res">
-      {/* r8 fix (F3): long labels ("6 of 12 cores on this Mac", read-only views) get one per row on a phone, never a 2-line squeeze */}
+      {/* long labels ("6 of 12 cores on this Mac", read-only views) get one per row on a phone, never a 2-line squeeze */}
       <span className={`res-items ${items.some((m) => String(m.short).length > 18) ? 'res-long' : ''}`}>
         {items.map((m) => (
           <span key={m.label} className={`res ${m.full ? 'is-full' : ''}`} title={m.label}>
@@ -833,14 +833,14 @@ function LaneResources({ cap }) {
             <span className="res-t">{m.short}{m.full && <span className="res-full"> · full</span>}{m.waiting > 0 && <span className="res-wait"> · {m.waiting} waiting</span>}</span>
           </span>
         ))}
-        {/* r15 (A2): no cap in the data (public snapshot): the machine is named apart, never used as the denominator.
-            r18 (R4): it is muted text in the lane's subheader, after the name (LaneHead); the meter grid holds only meters */}
+        {/* no cap in the data (public snapshot): the machine is named apart, never used as the denominator.
+            it is muted text in the lane's subheader, after the name (LaneHead); the meter grid holds only meters */}
       </span>
     </div>
   );
 }
 
-// r7 (A2/A4): one header template for every computer: name · one-line summary · Details →, then its meters
+// one header template for every computer: name · one-line summary · Details →, then its meters
 function LaneHead({ b, line, cap, off }) {
   const machine = cap.machine && cap.meters.some((m) => m.short && /leased$/.test(m.short)) ? cap.machine : null;
   return (
@@ -863,8 +863,8 @@ function Lane({ b, board, strip = false }) {
   const leaseOf = (j) => board.granted.find((l) => l.job_id === j.id && l.backend === b) || null;
   const cap = laneCap(ctx, b, board);
   const off = state.settings && obj(obj(state.settings).backends)[b] === false;
-  // r4 (B2): a computer with nothing running sits below the busy ones (its held slots and resources stay);
-  // r7 (A2): with the same header as the busy lanes
+  // a computer with nothing running sits below the busy ones (its held slots and resources stay);
+  // with the same header as the busy lanes
   const line = jobs.length || held.length ? cap.line : `Nothing running on ${laneName(b)}`;
   return (
     <section className={`lane lane-${b} ${strip ? 'lane-strip' : ''}`} aria-label={`${laneName(b)}: running now`}>
@@ -897,7 +897,7 @@ export function RunningNow({ board }) {
 }
 
 // ---------------------------------------------------------------- compact job rows (queue, paused, needs you)
-// r3 (A3): one row per job: [#n] name · state pill · reason (muted) · progress · actions on the right, and a muted
+// one row per job: [#n] name · state pill · reason (muted) · progress · actions on the right, and a muted
 // second line with the session, priority, resources and where. Long explanations are in the drawer.
 function MiniProgress({ j, tone = null }) {
   const p = j ? progressOf(j) : null;
@@ -920,9 +920,9 @@ function QueueRow({ row, idx, group }) {
   const why = (controls && controls.queueWhy && controls.queueWhy(row, idx, group, ctx)) || plainQueueReason(row, idx, group, ctx);
   const wants = leaseWants(row.lease);
   const sel = j ? { job: j.id, lease: row.lease ? row.lease.id : undefined } : { lease: row.lease.id };
-  // r4 (A1): one bucket per job. A queue row is "Queued #n" (neutral), plus one plain "Held: …" line when the job is
+  // one bucket per job. A queue row is "Queued #n" (neutral), plus one plain "Held: …" line when the job is
   // also paused (you paused it, the guard, quota…): the same label and line as All jobs and the drawer.
-  // r5 (A3, LOCK): only jobs that will start by themselves get a full row, so a row is never also "paused"
+  // only jobs that will start by themselves get a full row, so a row is never also "paused"
   const where = row.backend === 'mac' ? 'the Mac' : laneName(row.backend);
   const held = heldLine(j, where, controls, ctx.state);
   const next = idx === 0;
@@ -940,7 +940,7 @@ function QueueRow({ row, idx, group }) {
       </div>
       <MiniProgress j={j} />
       <div className="q-meta jrow-meta">
-        {/* r7 (A1, LOCK): "● session · tab", then the session's task clamped to 2 lines with "more" / "less" */}
+        {/* "● session · tab", then the session's task clamped to 2 lines with "more" / "less" */}
         <WhatLine d={d} />
         <span className={`q-prio ${row.priority === 1 ? 'is-p1' : ''}`}>{priorityText(row.priority)}</span>
         {wants && <span className="q-wants">asks for <Seps>{leaseParts(row.lease)}</Seps></span>}
@@ -957,7 +957,7 @@ function QueueRow({ row, idx, group }) {
   );
 }
 
-// r5 (A3, LOCK): a paused job (or one that waits for the user) keeps its place in line but won't start by itself: one
+// a paused job (or one that waits for the user) keeps its place in line but won't start by itself: one
 // muted line with its position and a link to where it is acted on (Paused / Needs you). No controls of its own.
 function HeldPlace({ row }) {
   const ctx = useApp();
@@ -972,7 +972,7 @@ function HeldPlace({ row }) {
     <li className="q-row q-hold" {...openProps(open, sel)}>
       <span className="q-pos jrow-pos" aria-label={`Position ${row.pos}`}>{row.pos}</span>
       <span className="q-hold-text">
-        {/* r17 (R7c): a paused job's queue place is a "place kept" (r16 "reserved"); a session's slot without a job is a "slot held" */}
+        {/* a paused job's queue place is a "place kept"; a session's slot without a job is a "slot held" */}
         <span className="q-hold-pos nw" title="Place kept: paused jobs keep their place in line but won't start until resumed">#{row.pos} · place kept</span>{' — '}
         <OpenBtn sel={sel}>{d.label}</OpenBtn>{' '}
         {row.needs ? `needs ${who}` : 'is paused'}, {(!import.meta.env.VITE_PUBLIC && controls) ? 'keeps its place' : 'stays in line'}
@@ -999,7 +999,7 @@ export function QueueBoard({ board }) {
   const sub = total
     ? `${plural(total, 'job')} waiting, in the order they will start: priority first, then who asked first. One line per computer.${heldN ? ' Paused jobs keep their place but don\'t start.' : ''}`
     : heldN ? `Nothing will start by itself. ${heldN === 1 ? 'The paused job below keeps its' : 'The paused jobs below keep their'} place in line and start${heldN === 1 ? 's' : ''} once ${controls ? 'you resume' : 'the owner resumes'} ${heldN === 1 ? 'it' : 'them'}.` : null;
-  // r6 (A3): nothing will start by itself: the card is one line; the held places (r5 LOCK placeholders) open from it
+  // nothing will start by itself: the card is one line; the held places (placeholders) open from it
   const allRows = [...LANES.map((b) => board.queue[b]), board.other].flat();
   const needsN = allRows.filter((r) => r.held && r.needs).length;
   const who = controls ? 'you' : 'the owner';
@@ -1012,7 +1012,7 @@ export function QueueBoard({ board }) {
         <div className="q-collapsed">
           <p className="q-collapsed-text">
             <b>Nothing waiting to start</b><span className="q-sep"> · </span>
-            {/* r18 (A6): plain words ("2 paused jobs keep their place"), not "places kept" */}
+            {/* plain words ("2 paused jobs keep their place"), not "places kept" */}
             <span className="nw" title="Paused jobs keep their place in line but don't start until resumed">{heldN} {heldBy === 'paused jobs' ? `paused job${heldN === 1 ? '' : 's'}` : heldBy === `jobs that wait for ${who}` ? `job${heldN === 1 ? '' : 's'} that wait${heldN === 1 ? 's' : ''} for ${who}` : `paused or waiting job${heldN === 1 ? '' : 's'}`} {heldN === 1 ? 'keeps its' : 'keep their'} place</span>{' '}
             <a className="q-hold-link q-collapsed-link" href={viewHref('now')} onClick={(e) => { e.preventDefault(); goTo('now', target); }}>
               see {target === 'sec-attention' ? `Needs ${who}` : 'Paused'}<span aria-hidden="true"> {target === 'sec-attention' ? '↑' : '↓'}</span>
@@ -1052,18 +1052,18 @@ export function QueueBoard({ board }) {
 
 // ---------------------------------------------------------------- Paused / Needs you
 const PAUSED_BY = { user: 'you', sleep: 'Mac sleep', guard: 'swap/RAM guard', quota: 'out of quota', heat: 'cool-down' };
-// r5: read-only views (public site, public preview) name the owner, not "you"
+// read-only views (public site, public preview) name the owner, not "you"
 export function ownerWords(t, controls) { return !controls && t === 'Paused by you' ? 'Paused by the owner' : t; }
 export function pausedBy(j, controls) {
   const local = controls && controls.pausedBy && controls.pausedBy(j);
   if (local) return local;
   const r = txt(j.reason);
-  if (r === 'user' && !controls) return 'the owner';   // r5: read-only views say who in owner words (Paused is where the job lives now)
+  if (r === 'user' && !controls) return 'the owner';   // read-only views say who in owner words (Paused is where the job lives now)
   return PAUSED_BY[r] || null;
 }
-// r6 (A4): one grid on desktop for Needs you, Queue and Paused: [name + meta] [pill, reason below] [progress] [actions].
-// r6 (A3): a job that keeps a queue place leads its pills with that place ("#1 in Mac queue").
-// r8 (A7): phone Paused card = name · cause chip · % bar · one muted line (how it resumes) · [Resume] [⋯]; the reason,
+// one grid on desktop for Needs you, Queue and Paused: [name + meta] [pill, reason below] [progress] [actions].
+// a job that keeps a queue place leads its pills with that place ("#1 in Mac queue").
+// phone Paused card = name · cause chip · % bar · one muted line (how it resumes) · [Resume] [⋯]; the reason,
 // queue place, session, step and age are in the detail sheet (and on a wide screen, here). `short` is that one line.
 function CompactRow({ j, children, why, primary = false, place = null, pos = null, short = null, pmeta = null, kind = '', asks = null, bar = null, pline = null }) {
   const ctx = useApp();
@@ -1078,7 +1078,7 @@ function CompactRow({ j, children, why, primary = false, place = null, pos = nul
         <div className="jrow-pills">
           {pos && <span className="pill pill-neutral c-pos" title={`Keeps place #${pos.pos} in the ${laneName(pos.backend)} queue while paused`}>#{pos.pos} in {laneName(pos.backend)} queue</span>}
           <div className="c-state jrow-state">{children}</div>
-          {/* r9 (A2): phone: the machine sits beside the status pill (its meta copy is hidden there) */}
+          {/* phone: the machine sits beside the status pill (its meta copy is hidden there) */}
           <span className="jrow-where-p"><WhereChip backend={j.backend} plain /></span>
         </div>
         <JobFlags job={j} />
@@ -1089,9 +1089,9 @@ function CompactRow({ j, children, why, primary = false, place = null, pos = nul
         {pline && <p className="c-pline"><span className="seps"><Seps>{d.session ? <SessionTag id={j.session_id} /> : null}{pline}</Seps></span></p>}
       </div>
       <MiniProgress j={j} tone={bar} />
-      {/* r14 (A1): the phone Paused card's session line (dot + name), under the bar */}
+      {/* the phone Paused card's session line (dot + name), under the bar */}
       {kind === 'paused' && d.session && <div className="c-sess"><SessionTag id={j.session_id} /></div>}
-      {/* r17 (R6): the meta items are "·" separated, as on every other job row */}
+      {/* the meta items are "·" separated, as on every other job row */}
       <div className="c-meta jrow-meta"><span className="seps"><Seps>
         {d.session ? <SessionTag id={j.session_id} /> : null}
         {isNum(j.step) ? <span>{stepText(j)}</span> : null}
@@ -1099,18 +1099,18 @@ function CompactRow({ j, children, why, primary = false, place = null, pos = nul
         <span className="c-where"><WhereChip backend={j.backend} plain /></span>
         {asks ? <span className="c-asks">{asks}</span> : null}
       </Seps></span></div>
-      {/* r16 (A11) / r17 (R6): every row (Needs you, Paused; desktop and phone) has the same ⋯ with Details, as All jobs */}
+      {/* every row (Needs you, Paused; desktop and phone) has the same ⋯ with Details, as All jobs */}
       {controls && <div className="c-ctl jrow-act"><controls.JobControls job={j} parts={['main', 'cancel']} primary={primary} onDetails={() => open(sel)} /></div>}
     </li>
   );
 }
 
-// r6 (A3): a Paused row's reason starts with how the job resumes: by itself, or by you / the owner
-// r8 (A8b): from the current state: once the Mac is awake again, a sleep-paused job no longer "resumes when the Mac wakes"
+// a Paused row's reason starts with how the job resumes: by itself, or by you / the owner
+// from the current state: once the Mac is awake again, a sleep-paused job no longer "resumes when the Mac wakes"
 export function resumeHow(j, controls, state = null) {
   const r = txt(j.reason);
   const you = controls ? 'You resume it' : 'The owner resumes it';
-  if (r === 'heat') return 'Resumes by itself when the Mac cools';   // r14 (A1)
+  if (r === 'heat') return 'Resumes by itself when the Mac cools';
   if (r === 'sleep') {
     if (!macAwake(state)) return 'Resumes by itself when the Mac wakes';
     const pl = state ? buildBoard(state).place.get(j.id) : null;
@@ -1120,7 +1120,7 @@ export function resumeHow(j, controls, state = null) {
   if (r === 'quota') return 'Can resume once quota is back';
   return you;
 }
-// r6 (R1): "asks 4 cores, 10 GB" for a job that keeps a queue place
+// "asks 4 cores, 10 GB" for a job that keeps a queue place
 function asksText(l) {
   if (!l) return null;
   const p = [];
@@ -1137,7 +1137,7 @@ export function PausedList({ board }) {
         <ul className="c-list">
           {board.paused.map((j) => {
             const pl = board.place && board.place.get(j.id);
-            // r14 (A1): the pill names the cause; the line under it says only how the job resumes and its queue rank (the cause is
+            // the pill names the cause; the line under it says only how the job resumes and its queue rank (the cause is
             // never repeated: its long form is the pill's title and the drawer's Why). What a kept place asks is in the row's meta.
             const line = <ResumeLine how={resumeHow(j, controls, state)} rank={rankText(pl)} />;
             const asks = pl ? asksText(pl.row.lease) : null;
@@ -1171,10 +1171,10 @@ function attentionText(a, controls) {
 }
 const ATTN = { hold: 'Held', confirm: 'Confirm it stopped', detached: 'Detached', unconfirmed: 'Stop not confirmed', relaunch: 'Needs relaunch' };
 
-// r3 (A1): the first block of Now. Each item with its actions inline; one quiet line when nothing needs the user.
+// the first block of Now. Each item with its actions inline; one quiet line when nothing needs the user.
 export function AttentionList({ board }) {
   const { controls } = useApp();
-  // r2 (A7): "Needs you" everywhere; the read-only views (public site, public preview) say "Needs the owner"
+  // "Needs you" everywhere; the read-only views (public site, public preview) say "Needs the owner"
   const who = controls ? 'you' : 'the owner';
   const n = board.attention.length;
   if (!n) {
@@ -1189,7 +1189,7 @@ export function AttentionList({ board }) {
       sub={`${plural(n, 'job')} won't continue on ${n === 1 ? 'its' : 'their'} own${controls ? '. Act on it here.' : ' until the owner acts.'}`}>
       <ul className="c-list">
         {board.attention.map((a) => (
-          // r4 (A7): the band's main action (Relaunch / Resume) is the one filled primary on the page
+          // the band's main action (Relaunch / Resume) is the one filled primary on the page
           <CompactRow key={a.job.id} j={a.job} why={dropPrefix(attentionText(a, controls), ATTN[a.why])} primary bar="needs">
             <Pill tone="watch">{ATTN[a.why]}</Pill>
           </CompactRow>
@@ -1199,19 +1199,19 @@ export function AttentionList({ board }) {
   );
 }
 
-// r11 (A5): the one checkpoint component: the pill ("Checkpoint overdue") with the saved time beside it in muted text
+// the one checkpoint component: the pill ("Checkpoint overdue") with the saved time beside it in muted text
 export function CheckpointBadge({ job, now, ck }) {
   const c = ck || checkpointTone(job, now);
   if (!c) return null;
   return (
     <span className="ck-badge">
-      {/* r18 (A2): the one warning chip (red border once long overdue) */}
+      {/* the one warning chip (red border once long overdue) */}
       <span className={`pill pill-warning flag-warn ${c.tone === 'bad' ? 'is-bad' : ''}`}><WarnIcon />{c.label}</span>
       <span className="ck-saved">{isNum(job.last_checkpoint_at) ? `saved ${ago(job.last_checkpoint_at, now)}` : 'no checkpoint yet'}</span>
     </span>
   );
 }
-// r11 (A5): which finished jobs were relaunched (History and All jobs say "Failed · relaunched" alike)
+// which finished jobs were relaunched (History and All jobs say "Failed · relaunched" alike)
 export function relaunchedSet(events) {
   // by job_id (local), or by the label the line quotes (the public snapshot's events carry no job_id)
   const s = new Set();
@@ -1226,17 +1226,17 @@ export const wasRelaunched = (set, j) => set.has(j.id) || set.has(`label:${txt(j
 
 // ---------------------------------------------------------------- History
 const PAGE = 20;
-const FIRST = 10;         // r6 (B4): History opens with the newest 10; "Show more" goes to 20, then pages by 20
+const FIRST = 10;         // History opens with the newest 10; "Show more" goes to 20, then pages by 20
 function endingOf(j, relaunched) {
   const e = txt(j.end_reason);
   if (e === 'cancelled') return ['neutral', 'Cancelled'];
-  if (e === 'stopped') return ['neutral', 'Stopped'];   // r15 (R2): a stopped run is never "Done"/"Completed"
-  // r7 (A8b): a single-line pill; the story ("Crashed, relaunched, then failed: …") is the row's text line
+  if (e === 'stopped') return ['neutral', 'Stopped'];   // a stopped run is never "Done"/"Completed"
+  // a single-line pill; the story ("Crashed, relaunched, then failed: …") is the row's text line
   if (e === 'failed') return ['bad', relaunched ? 'Failed · relaunched' : 'Failed'];
   if (e === 'done' || !e) return ['ok', relaunched ? 'Done · relaunched' : 'Done'];
   return ['neutral', e];
 }
-// r5 (B3): metric names in words ("val_acc" -> "Accuracy", "eval_loss" -> "Eval loss"); accuracy-like values get a %
+// metric names in words ("val_acc" -> "Accuracy", "eval_loss" -> "Eval loss"); accuracy-like values get a %
 const METRIC_WORDS = [[/^(val_?|valid_?|validation_?|test_?|eval_?)?acc(uracy)?$/i, 'Accuracy'], [/^(val_?|validation_?)?top1(_acc)?$/i, 'Top-1 accuracy'],
   [/^f1$/i, 'F1'], [/^bleu$/i, 'BLEU'], [/^auc$/i, 'AUC']];
 export function metricName(name) {
@@ -1245,7 +1245,7 @@ export function metricName(name) {
   const t = n.replace(/[_-]+/g, ' ').trim();
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Result';
 }
-// r8 (A2): History's Result is the run's best, said so, with its step ("Best accuracy 68.1% (step 26,000)"); the latest value
+// History's Result is the run's best, said so, with its step ("Best accuracy 68.1% (step 26,000)"); the latest value
 // follows only when it differs. Both come from metricSummary (the same helper as the charts and the comparison).
 export function metricLine(ms) {
   if (!ms.length) return null;
@@ -1261,14 +1261,14 @@ export function metricLine(ms) {
   return [`Best ${lowName} ${best}${isNum(sm.bestStep) ? ` (step ${num(sm.bestStep)})` : ''}`, latest != null && latest !== best ? `latest ${latest}` : null].filter(Boolean);
 }
 
-// r14 (A4): History's Result is the final metric when there is one, otherwise how the run ended, in short words
+// History's Result is the final metric when there is one, otherwise how the run ended, in short words
 // ("Out of memory (exit 137)", "Cancelled by you", "Completed all steps"); the full story is the cell's title
 const cap1 = (x) => (x ? x.charAt(0).toUpperCase() + x.slice(1) : x);
 export function endingText(j, relaunched, owner = true) {
   const r = txt(j.reason).trim();
   const e = txt(j.end_reason);
   if (e === 'cancelled') return r ? cap1(r) : 'Cancelled';
-  // r15 (R2): "stopped" (e.g. after its epoch) says so, with the stored reason when there is one; "Completed" is only for a run that finished ok
+  // "stopped" (e.g. after its epoch) says so, with the stored reason when there is one; "Completed" is only for a run that finished ok
   if (e === 'stopped') return r ? cap1(r) : owner ? 'Stopped by you' : 'Stopped by the owner';
   if (e === 'failed') {
     const m = /exited with code (\d+)(?:\s*\(([^)]+)\))?/i.exec(r);
@@ -1292,7 +1292,7 @@ function EndingCell({ j, rl, tone, owner }) {
   const more = full && full.replace(/\.$/, '') !== text ? full : null;
   return <span className={`h-metric h-ending tone-${tone}`} title={more || undefined} aria-label={more ? `${text}. ${more}` : undefined}>{text}</span>;
 }
-// r15 (R1): a run that failed, was cancelled or was stopped and still has a metric: the metric on line 1, how it ended muted on line 2
+// a run that failed, was cancelled or was stopped and still has a metric: the metric on line 1, how it ended muted on line 2
 // ("Out of memory (exit 137)"), so the failure reason is never hidden behind the number
 function ResultCell({ j, rl, tone, ml, owner }) {
   const e = txt(j.end_reason);
@@ -1310,7 +1310,7 @@ function ResultCell({ j, rl, tone, ml, owner }) {
   );
 }
 
-// r3 (B5): on a wide screen the rows line up as a table (job · ending · machine · when · took · steps · result);
+// on a wide screen the rows line up as a table (job · ending · machine · when · took · steps · result);
 // on a phone each row stays a short stacked card. Same li.h-row elements either way.
 export function History({ board }) {
   const ctx = useApp();
@@ -1342,25 +1342,25 @@ export function History({ board }) {
                 <li key={j.id} className="h-row" {...openProps(open, sel)}>
                   <OpenBtn sel={sel}>{d.label}</OpenBtn>
                   <Pill tone={tone}>{label}</Pill>
-                  {/* r12 (A6): the phone card's first line is title, ending pill and when; the meta's "ended" is read there by screen readers */}
+                  {/* the phone card's first line is title, ending pill and when; the meta's "ended" is read there by screen readers */}
                   {isNum(j.updated_at) && <span className="h-when-top" aria-hidden="true">{ago(j.updated_at, now)}</span>}
                   <WhereChip backend={j.backend} plain />
                   <WhatLine d={d} />
                   <div className="c-meta h-meta">
-                    {/* r10 (A4b): started / ended stacked in one cell (2 px apart), whatever the Job cell's height */}
+                    {/* started / ended stacked in one cell (2 px apart), whatever the Job cell's height */}
                     <span className="h-when">
                       {isNum(j.created_at) && <span className="h-start">started {ago(j.created_at, now)}</span>}
                       {isNum(j.updated_at) && <span className="h-end"><span className="h-end-k">ended </span>{ago(j.updated_at, now)}</span>}
                     </span>
-                    {/* r5 (B3): on a wide screen the column header says "Ran" and "Result", so the cells don't repeat it.
-                        r8 fix (F7): "ran 3 h 17 min (excl. pauses)": compute time, so it can be shorter than started → ended */}
+                    {/* on a wide screen the column header says "Ran" and "Result", so the cells don't repeat it.
+                        "ran 3 h 17 min (excl. pauses)": compute time, so it can be shorter than started → ended */}
                     {dur != null && <span className="h-took" title={comp ? 'Time the job actually ran (its compute time), not counting pauses. Started → ended is longer when it was paused in between.'
                       : 'No compute time was reported, so this is the time from start to end, including any pauses.'}><span className="h-k">ran </span>{duration(dur)}{comp ? <span className="sr-only"> (excl. pauses)</span> : <span className="h-x"> (start to end)</span>}</span>}
                     {isNum(j.step) && <span className="h-steps">{stepText(j)}</span>}
                     <ResultCell j={j} rl={rl} tone={tone} ml={ml} owner={!!ctx.controls} />
                   </div>
-                  {/* r14 (A8e): the phone card's one muted meta line, "·" separated: machine · started · ran · steps */}
-                  {/* r15 (R4): read by screen readers too (the separate cells it stands for are hidden on a phone) */}
+                  {/* the phone card's one muted meta line, "·" separated: machine · started · ran · steps */}
+                  {/* read by screen readers too (the separate cells it stands for are hidden on a phone) */}
                   <p className="h-pmeta"><span className="seps"><Seps>
                     <WhereChip backend={j.backend} plain />
                     {isNum(j.created_at) ? `started ${ago(j.created_at, now)}` : null}

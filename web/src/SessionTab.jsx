@@ -60,7 +60,7 @@ function SinceLastLooked({ tab, events }) {
   );
 }
 
-// r6 (B3): on a phone, long sections start collapsed with their count in the header; a jump-bar item (or "Show") opens them.
+// on a phone, long sections start collapsed with their count in the header; a jump-bar item (or "Show") opens them.
 // Desktop: always open, no toggle. The body is not rendered while collapsed.
 const PHONE_Q = '(max-width: 720px)';
 const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(PHONE_Q).matches;
@@ -87,7 +87,7 @@ function Idea({ idea }) {
   return (
     <Card id="jump-idea" title="The idea" source={idea.source} right={<SourceTag source={idea.source} />}>
       <dl className="idea">
-        {/* r16 (R2): hyphenated tokens ("CIFAR-100", "ViT-B") never split across lines */}
+        {/* hyphenated tokens ("CIFAR-100", "ViT-B") never split across lines */}
         <dt>What we're trying</dt><dd><Keep>{idea.idea || '–'}</Keep></dd>
         <dt>Why try it</dt><dd><Keep>{idea.why || '–'}</Keep></dd>
         <dt>What counts as success</dt><dd><Keep>{idea.success || '–'}</Keep></dd>
@@ -132,7 +132,7 @@ function Health({ tab }) {
   const { folded, toggle } = useFold('checks');
   const nUnusual = rows.filter((h) => h && h.verdict === 'unusual').length;
   const nWatch = rows.filter((h) => h && h.verdict === 'watch').length;
-  // r14 (A5): the collapsed header shows its alerts as status pills ("1 Unusual" red, "1 Watch" amber) next to the count
+  // the collapsed header shows its alerts as status pills ("1 Unusual" red, "1 Watch" amber) next to the count
   const alerts = nUnusual || nWatch ? (
     <span className="fold-pills">
       {nUnusual > 0 && <Pill tone="bad">{nUnusual} Unusual</Pill>}
@@ -170,14 +170,14 @@ function Health({ tab }) {
   );
 }
 
-// r17 (A8): results are shown once. Each metric is one list of bar rows on one shared scale (ours solid, papers dashed); a row of
+// results are shown once. Each metric is one list of bar rows on one shared scale (ours solid, papers dashed); a row of
 // ours opens in place to show who posted it, its setup and its note (the old "Our results" table). The papers themselves (title link,
 // authors, year, setup, comparable?, note) are one collapsed disclosure "Sources (n)" (the old "Prior research" table).
 function ResultRows({ metric, rows }) {
   const [open, setOpen] = useState({});
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const lower = /loss|error|perplex/i.test(String(metric || ''));
-  // r18 (R0): every result is listed. Only a finite value (null, "", "72.3%", "pending" are not) gets a bar, enters the scale and can
+  // every result is listed. Only a finite value (null, "", "72.3%", "pending" are not) gets a bar, enters the scale and can
   // be the best; any other value is shown as written (or "—") with its run, setup and note still one tap away.
   const sc = cmpScale(rows.map((b) => b.value), metric);
   let best = -1;
@@ -207,7 +207,7 @@ function ResultRows({ metric, rows }) {
                     <span className="sr-only">{isOpen ? ', hide' : ', show'} setup and note</span>
                   </button>
                 ) : <span className="cmp-label" title={label}><Words>{label}</Words></span>}
-                {/* r18 (R3 / A8c): provenance on one meta line under every name: a small swatch (the legend above names it) and a plain word */}
+                {/* provenance on one meta line under every name: a small swatch (the legend above names it) and a plain word */}
                 <span className="cmp-meta"><CmpSwatch s={s} /><span className="cmp-meta-t">{CMP_WORD[s]}{url ? <> · {hostOf(url)}</> : null}</span></span>
               </div>
               <div className={`cmp-bar ${v == null ? 'cmp-nobar' : ''}`} aria-hidden="true">{v != null && <i className={`cmp-fill fill-${s}`} style={{ left: `${x0}%`, width: `${w}%` }} />}</div>
@@ -236,7 +236,7 @@ function Baselines({ baselines }) {
   return (
     <Card id="jump-results" className="flat-phone" title="Our results next to prior research" sub="Ours were run here; published numbers come from papers and were not re-run. Open one of ours for its setup and note.">
       {!ours.length && <Empty>No results of our own yet.</Empty>}
-      {/* r18 (A8c): the source key once, at the top of the comparison (rows keep only a small swatch) */}
+      {/* the source key once, at the top of the comparison (rows keep only a small swatch) */}
       {metrics.length > 0 && <SourceKey sources={[...new Set(baselines.map((b) => srcOf(b.source)))]} kind="bar" labels={{ agent: 'Ours (run here)' }} />}
       {metrics.map((m) => (
         <ResultRows key={m} metric={m} rows={[...ours.filter((b) => b.metric === m), ...research.filter((b) => b.metric === m)]} />
@@ -294,8 +294,8 @@ function Decisions({ decisions }) {
   );
 }
 
-// r6 (B2): desktop: Facts + Session controls are a compact band under the summary (Facts in 2-3 columns), so every
-// section below is full width. Phone: one collapsed row with a summary line (B3).
+// desktop: Facts + Session controls are a compact band under the summary (Facts in 2-3 columns), so every
+// section below is full width. Phone: one collapsed row with a summary line.
 function Facts({ tab, session, jobs, versions, withControls = true, ctlInline = false }) {
   const { now, controls } = useApp();
   const [open, setOpen] = useState(false);     // phone only: the aside starts collapsed under the summary
@@ -328,12 +328,12 @@ function Facts({ tab, session, jobs, versions, withControls = true, ctlInline = 
           <span>Facts{withControls && !ctlInline && controls && session && session.status !== 'ended' ? ' and session controls' : ''}</span>
           <span className="facts-toggle-sum">{factsSummary}</span>
         </span>
-        {/* r15 (A7): the one "Show ▾" disclosure look (bordered, 44 px on a phone), as Decisions, Checks and Prior research */}
+        {/* the one "Show ▾" disclosure look (bordered, 44 px on a phone), as Decisions, Checks and Prior research */}
         <span className="facts-toggle-state btn-disclose-look">{open ? 'Hide' : 'Show'}<span className="chev" aria-hidden="true" /></span>
       </button>
       <div className="facts-inner">
       <Card title="Facts" sub="Posted by the session unless marked Research or You.">
-        {/* r8 (A9): desktop: a clean 4-column grid; the last cell spans what is left of its row (no orphan cell) */}
+        {/* desktop: a clean 4-column grid; the last cell spans what is left of its row (no orphan cell) */}
         <dl className="facts-list facts-grid4">
           {arr(tab.facts).map((f, i) => (
             <div key={`f${i}`} className={`fact fact-src-${srcOf(f.source)}`}>
@@ -349,14 +349,14 @@ function Facts({ tab, session, jobs, versions, withControls = true, ctlInline = 
   );
 }
 
-// r8 (A2): the best-result tile says "best" with its step, from the run's metric series through metricSummary when the session
+// the best-result tile says "best" with its step, from the run's metric series through metricSummary when the session
 // posted one (the same helper as the charts' "Latest" and the comparison's "best"); otherwise the baseline value as posted.
 function bestTile(best, state, tab) {
   const ms = Object.values(obj(state.metrics)).filter((m) => m && m.run === best.run && (m.tab_id == null || m.tab_id === tab.id)
     && /acc|score|f1|bleu|auc|top/i.test(String(m.name)) === !/loss|error|perplex/i.test(String(best.metric)));
   const sm = ms.length ? metricSummary(ms[0]) : null;
   const v = sm && sm.best != null ? sm.best : best.value;
-  // r8 fix (F10): a percentage metric shows its unit on the hero number (71.8%); the "(%)" then leaves the metric's name
+  // a percentage metric shows its unit on the hero number (71.8%); the "(%)" then leaves the metric's name
   const mname = String(best.metric ?? '');
   const pctLike = /%|percent/i.test(mname) || (/acc/i.test(mname) && typeof v === 'number' && v > 1 && v <= 100);
   const shown = pctLike ? mname.replace(/\s*\((%|percent)\)\s*/i, ' ').trim() : mname;
@@ -384,7 +384,7 @@ function Summary({ tab, baselines }) {
   if (!tiles.length) return null;
   return (
     <section className="tab-summary" aria-label="Where this stands">
-      {/* r16 (R1): prose tiles (Target, Working on now) span the row on a phone and show up to 4 lines, then cut between words with
+      {/* prose tiles (Target, Working on now) span the row on a phone and show up to 4 lines, then cut between words with
           "more" (opens in place); a tile's text never ends in a partial word. Number tiles stay 2-up. */}
       {tiles.map((t) => (
         <div key={t.k} className={`sum-tile sum-${t.tone} ${t.v ? 'sum-num' : 'sum-prose'} ${t.wide ? 'sum-wide' : ''}`}>
@@ -397,7 +397,7 @@ function Summary({ tab, baselines }) {
   );
 }
 
-// r5 (A7): the experiment name cut at a word boundary (the full title goes in `title`)
+// the experiment name cut at a word boundary (the full title goes in `title`)
 export function shortTitle(t, max = 40) {
   const s = typeof t === 'string' ? t.trim() : '';
   if (s.length <= max) return s;
@@ -406,7 +406,7 @@ export function shortTitle(t, max = 40) {
   return `${(i > 8 ? cut.slice(0, i) : s.slice(0, max)).replace(/[\s,.;:–-]+$/, '')}…`;
 }
 
-// r5 (A7): desktop: the same tabs as the tab row, as a small menu under the sticky bar's name button
+// desktop: the same tabs as the tab row, as a small menu under the sticky bar's name button
 function TabMenu({ tabs, current, btn, onClose }) {
   const ref = useRef(null);
   const [pos, setPos] = useState(null);
@@ -444,9 +444,9 @@ function TabMenu({ tabs, current, btn, onClose }) {
   );
 }
 
-// r3 (B1): an in-page jump bar under the summary (sticky; on a phone it scrolls sideways with edge fades and keeps
+// an in-page jump bar under the summary (sticky; on a phone it scrolls sideways with edge fades and keeps
 // the current item in view). Buttons, not hash links: the hash belongs to the tab route.
-// r5 (A7): once it sticks, it also says which experiment this is, with a switcher (desktop: a menu of the tabs; phone: a slim
+// once it sticks, it also says which experiment this is, with a switcher (desktop: a menu of the tabs; phone: a slim
 // 44 px row above the items that opens the same tab sheet as the header). Scroll-spy: an item is current once its
 // heading has crossed the bar's bottom edge. The current item looks like the current overview view.
 function JumpBar({ items, tab }) {
@@ -491,11 +491,11 @@ function JumpBar({ items, tab }) {
   }, [items.map((x) => x[0]).join()]);   // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {                   // keep the current item fully visible in the scrolling row (horizontally only)
     const el = listRef.current;
-    snapEnd(el);                            // r7 (A6): the far end of the row is a snap point too
+    snapEnd(el);                            // the far end of the row is a snap point too
     const a = el && el.querySelector('[aria-current]');
     if (a) {
       const l = a.offsetLeft - el.offsetLeft, r = l + a.offsetWidth;
-      // r7 (A6): rest on a snap point (item start - 16 px scroll-padding), so no part of a label shows at the left edge
+      // rest on a snap point (item start - 16 px scroll-padding), so no part of a label shows at the left edge
       if (l < el.scrollLeft + 16) el.scrollLeft = Math.max(0, l - 16);
       else if (r > el.scrollLeft + el.clientWidth - 16) el.scrollLeft = Math.max(0, l - 16);
     }
@@ -505,7 +505,7 @@ function JumpBar({ items, tab }) {
   const go = (id) => {
     if (!document.getElementById(`jump-${id}`)) return;
     setCur(id);
-    window.dispatchEvent(new CustomEvent('loadcap:open-section', { detail: id }));      // r6 (B3): a folded phone section opens first
+    window.dispatchEvent(new CustomEvent('loadcap:open-section', { detail: id }));      // a folded phone section opens first
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const el = document.getElementById(`jump-${id}`);
       if (!el) return;
@@ -520,8 +520,8 @@ function JumpBar({ items, tab }) {
   return (
     <nav className={`jumpbar chipnav ${stuck ? "is-stuck" : ""}`} aria-label="On this page" ref={barRef}>
       {!phone && <div className="jump-ctx" aria-hidden={stuck ? undefined : 'true'}>
-        {/* r6 (A9): the way back to the overview comes first */}
-        {/* r6 QA: on a phone the arrow alone (aria-label "Back to Overview"), so the experiment name has room */}
+        {/* the way back to the overview comes first */}
+        {/* on a phone the arrow alone (aria-label "Back to Overview"), so the experiment name has room */}
         <a className="jump-back" href="#tab=overview" aria-label="Back to Overview" title="Back to Overview" tabIndex={stuck ? undefined : -1}><span className="jump-back-i" aria-hidden="true">←</span><span className="jump-back-t" aria-hidden="true">Overview</span></a>
         <button type="button" ref={menuBtn} className="jump-tab-btn" title={title} tabIndex={stuck ? undefined : -1}
           aria-expanded={phone ? undefined : menu} aria-controls={!phone && menu ? 'tab-menu' : undefined}
@@ -531,10 +531,10 @@ function JumpBar({ items, tab }) {
           <span className="chev" aria-hidden="true" />
         </button>
       </div>}
-      {/* r11 (A6): jump links, not tabs: a muted "Jump to" label (desktop), then the items */}
+      {/* jump links, not tabs: a muted "Jump to" label (desktop), then the items */}
       <span className="jump-label" aria-hidden="true">Jump to</span>
-      {/* r19 (A3, owner LOCK amended): the same chip row as the Overview views, on desktop and phone (the r8 phone picker and its
-          sheet are gone): label + count badge, the section in view filled (scroll-spy), Jobs outlined in amber while one of this tab's
+      {/* the same chip row as the Overview views, on desktop and phone:
+          label + count badge, the section in view filled (scroll-spy), Jobs outlined in amber while one of this tab's
           jobs needs you; a click scrolls there. Buttons with aria-current="location" (they move within the page, not tabs);
           Left / Right / Home / End move between chips. Phone: one sideways-scrolling row, sticky as header row 2 */}
       <div className={`jump-scroll ${edge.l ? 'fade-l' : ''} ${edge.r ? 'fade-r' : ''}`}>
@@ -553,7 +553,7 @@ function JumpBar({ items, tab }) {
   );
 }
 
-// r18 (A1 / R7d): on a phone the header's page switcher names the tab ("<tab> ▾", with [←]), so the title is not repeated on the page:
+// on a phone the header's page switcher names the tab ("<tab> ▾", with [←]), so the title is not repeated on the page:
 // the H1 is the tab title itself, for screen readers only. Desktop: a plain H1.
 function TabTitle({ tab, phone }) {
   if (!phone) return <h1>{tab.title}</h1>;
@@ -565,21 +565,21 @@ export default function SessionTab({ tab }) {
   const phone = usePhone('(max-width: 720px)');
   const session = sessionsById[tab.session_id];
   const events = arr(state.events).filter((e) => e.tab_id === tab.id);
-  // r12 (A8e): the tab's jobs in the same bucket order as All jobs (Needs you, Running, Queued, Paused, Finished)
+  // the tab's jobs in the same bucket order as All jobs (Needs you, Running, Queued, Paused, Finished)
   const board = useMemo(() => buildBoard(state), [state]);
   const jobs = sortByBucket(arr(state.jobs).filter((j) => j && j.id != null && j.tab_id === tab.id), board, controls);
   const versions = arr(state.versions).filter((v) => v.tab_id === tab.id);
   const panels = arr(state.panels).filter((p) => p && p.tab_id === tab.id);
   const baselines = arr(tab.baselines).length ? arr(tab.baselines) : arr(state.baselines).filter((b) => b.tab_id === tab.id);
 
-  // r8 (A9): desktop: the session controls (priority + pause its jobs) sit in the title row on the right (no separate card);
+  // desktop: the session controls (priority + pause its jobs) sit in the title row on the right (no separate card);
   // Jobs come right after the summary, and Facts (a 4-column grid) below Jobs. Phone: unchanged (one collapsed Facts row
   // with the controls inside, above the section picker).
   const headCtl = !phone && controls && session && session.status !== 'ended';
-  // r15 (A7): phone: Priority (segmented) and "Pause its jobs" sit inline in a compact session row above Facts; only Facts folds
+  // phone: Priority (segmented) and "Pause its jobs" sit inline in a compact session row above Facts; only Facts folds
   const facts = <Boundary label="Facts"><Facts tab={tab} session={session} jobs={jobs} versions={versions} withControls={phone} ctlInline={phone} /></Boundary>;
   const phoneCtl = phone && controls && session && session.status !== 'ended';
-  // r18 (A1): on a phone the jump bar is row 2 of the sticky header ("Jobs · 5 ▾"), right under row 1 from the first view on
+  // on a phone the jump bar is row 2 of the sticky header ("Jobs · 5 ▾"), right under row 1 from the first view on
   const jumpBar = (
     <Boundary label="Jump bar"><JumpBar tab={tab} items={[
       ['jobs', 'Jobs', jobs.length || null, jobs.some((j) => board.attention.some((a) => a.job.id === j.id)) ? 'watch' : null], ...(phone ? [] : [['facts', 'Facts']]), ['updates', 'Updates'], ['idea', 'Idea'], ['plan', 'Plan'], ['decisions', 'Decisions', arr(tab.decisions).length || null],
@@ -608,12 +608,12 @@ export default function SessionTab({ tab }) {
       )}
       {phone && facts}
       {!phone && jumpBar}
-      {/* r3 (B1): the tab's jobs come right after the summary, at full width */}
+      {/* the tab's jobs come right after the summary, at full width */}
       <Card id="jump-jobs" className="flat-phone" title="Jobs in this tab">
         <JobsTable jobs={jobs} showSession={false} showTab={false} />
       </Card>
       {!phone && facts}
-      {/* r2 (A10): the story (new items, idea, plan, decisions) next to a sticky Facts / Session controls rail;
+      {/* the story (new items, idea, plan, decisions) next to a sticky Facts / Session controls rail;
           the wide parts (checks, results, charts) below it at full width */}
       <div className="tab-layout tab-layout-full">
         <div className="tab-main">

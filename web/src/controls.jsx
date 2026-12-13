@@ -113,8 +113,8 @@ function Btn({ busy, children, className = '', ...rest }) {
 // Always in the same order: [Pause|Resume] [Stop after next save] [⋯] | [Cancel]. Buttons are secondary in
 // lists, cards and tables; `primary` makes the main action solid (the job drawer's one primary action).
 // A requested stop-after-save shows as the "Stops after next save" pill next to the job's state.
-// r6 (A2): `quiet` = a second place for the same job on one screen (the Colab held-slot strip): Relaunch is secondary there
-// r8 (A1) / r9 (A1): `grid` (the jobs tables): [primary][secondary][⋯] packed left with 8 px gaps (no placeholders), a
+// `quiet` = a second place for the same job on one screen (the Colab held-slot strip): Relaunch is secondary there
+// `grid` (the jobs tables): [primary][secondary][⋯] packed left with 8 px gaps (no placeholders), a
 // flexible spacer, a 1 px divider, then Cancel pinned at the cell's right edge, so it sits at the same x on every row. `onDetails` adds "Details"
 // to the ⋯ menu (tables and cards), so ⋯ is on every unfinished table row. `drawer`: the job's detail drawer / sheet.
 // Phone (<= 640 px): each row shows at most [primary] [⋯]; Cancel is the ⋯ item "Cancel job…" (red, same confirm naming the
@@ -126,7 +126,7 @@ export function JobControls({ job, parts = ['main', 'stop', 'cancel'], primary =
   const stopArmed = !!(job.stop_after_save || job.stop_after_epoch);   // (older coordinators send stop_after_epoch only)
   const [busy, run] = useBusy(`${job.state}|${job.reason}|${stopArmed}|${job.cancel_requested}|${job.frozen}`);
   const id = encodeURIComponent(job.id);
-  if (job.state === 'finished') return null;          // r4 (A4): no "No actions" filler
+  if (job.state === 'finished') return null;          // no "No actions" filler
 
   let main = null;
   if (job.state === 'running') {
@@ -134,9 +134,9 @@ export function JobControls({ job, parts = ['main', 'stop', 'cancel'], primary =
   } else if (job.state === 'pausing') {
     main = <button type="button" className="btn ctl-main" disabled>Pausing…</button>;
   } else if (job.state === 'paused') {
-    // r13 (A1): a pause that ends by itself gets a quiet "Resume now" that says what it overrides; a guard pause a quiet Resume
+    // a pause that ends by itself gets a quiet "Resume now" that says what it overrides; a guard pause a quiet Resume
     // (the guard protects the Mac's memory; a Resume pressed while it is tripped waits until memory is free); yours a normal Resume
-    // r14 (A1): one secondary style for every Resume; the label tells them apart: "Resume" (you resume it) or "Resume now"
+    // one secondary style for every Resume; the label tells them apart: "Resume" (you resume it) or "Resume now"
     // (overrides an automatic resume; its title says so)
     const when = autoResumeWhen(job, state);
     const guard = job.reason === 'guard';
@@ -147,14 +147,14 @@ export function JobControls({ job, parts = ['main', 'stop', 'cancel'], primary =
   } else if (job.state === 'resuming') {
     main = <button type="button" className="btn ctl-main" disabled>Resuming…</button>;
   } else if (job.state === 'needs_relaunch') {
-    // r3 (A4): the action is called what it does. Same endpoint as Resume (POST /jobs/{id}/resume).
-    // r5 (A1): Relaunch is the job's main action, so it is the filled primary wherever this job's actions appear
+    // the action is called what it does. Same endpoint as Resume (POST /jobs/{id}/resume).
+    // Relaunch is the job's main action, so it is the filled primary wherever this job's actions appear
     main = (
-      <Btn className={`ctl-main ${quiet ? '' : 'btn-primary'}`} busy={busy === 'resume'} title="Asks an agent session to reopen the notebook and continue"
+      <Btn className={`ctl-main ${quiet ? '' : 'btn-primary'}`} busy={busy === 'resume'} title={job.backend === 'mac' ? 'Asks the agent session that owns it to start it again (or, if you turned relaunch on, starts it here)' : 'Asks an agent session to reopen the notebook and continue'}
         onClick={() => run('resume', () => call('POST', `/jobs/${id}/resume`))}>Relaunch</Btn>
     );
   }
-  // r4 (R5) + r5 (A2, workbench LOCK amended): offered for every unfinished job, as in the baseline (the coordinator stores
+  // Offered for every unfinished job (the coordinator stores
   // the flag in any state). Running / pausing jobs: an inline secondary button. Any other unfinished job (paused, queued,
   // needs relaunch): one item in that job's "⋯" menu, "Stop after its next save (when it runs again)", never disabled.
   // Stop after next save: right after the job's next checkpoint lands it stops, frees its CPU and RAM, and waits paused (Resume relaunches it).
@@ -182,11 +182,11 @@ export function JobControls({ job, parts = ['main', 'stop', 'cancel'], primary =
   const moreLabel = `More actions for ${label}`;
   const stopInline = showStop && running && !phone;
   // phone: Cancel lives in ⋯, except in the drawer (a full-width ghost button at the bottom)
-  // r17 (A6): the phone drawer too: its footer is one row [primary][⋯] and "Cancel job…" is the ⋯ menu's last item (F252: one ⋯ away)
+  // the phone drawer too: its footer is one row [primary][⋯] and "Cancel job…" is the ⋯ menu's last item (one ⋯ away)
   const cancelInMenu = showCancel && phone && !job.cancel_requested;
   const items = [
     onDetails ? { key: 'details', label: 'Details', onClick: () => { onDetails(); return true; } } : null,
-    // r4 (A4): a narrow card (container query) moves the inline "Stop after next save" into ⋯ so Cancel stays on the line
+    // a narrow card (container query) moves the inline "Stop after next save" into ⋯ so Cancel stays on the line
     showStop && running ? { key: 'stop', label: 'Stop after next save', title: stopTitle, onClick: () => { stop(); }, disabled: !!busy, cls: phone ? '' : 'mi-narrow' } : null,
     showStop && !running ? { key: 'stop', label: 'Stop after its next save (when it runs again)', title: stopTitle, onClick: () => { stop(); } } : null,
     canFree ? { key: 'free', label: 'Stop & free RAM', title: 'Stops it now and frees its RAM (Pause keeps it in memory). Resume relaunches it from its last save.', onClick: () => { freeRam(); }, disabled: busy === 'free' } : null,
@@ -197,12 +197,12 @@ export function JobControls({ job, parts = ['main', 'stop', 'cancel'], primary =
     : <Btn className="btn-danger ctl-cancel" busy={busy === 'cancel'} onClick={cancel}>Cancel</Btn>;
   const row = (
     <div className={`ctl-row job-ctl-row ${grid && !phone ? 'ctl-grid' : ''} ${drawer ? 'ctl-drawer' : ''} ${phone ? 'ctl-phone' : ''}`}>
-      {/* r9 (A1): packed left, no placeholders: [primary][secondary][⋯] with 8 px gaps, then a flexible spacer, the divider and
+      {/* packed left, no placeholders: [primary][secondary][⋯] with 8 px gaps, then a flexible spacer, the divider and
           Cancel pinned at the right edge (the same x on every row of a table) */}
       {showMain ? main : null}
       {stopInline ? <Btn className="ctl-stop-inline" busy={busy === 'stop'} title={stopTitle} onClick={stop}>Stop after next save</Btn> : null}
       {items.length ? <span className={`ctl-more ${items.every((it) => it.cls === 'mi-narrow') ? 'ctl-more-narrow' : ''}`}><OverflowMenu label={moreLabel} items={items} /></span> : null}
-      {/* r3 (A8): Cancel is always last, pushed to the far right; r8 (A1): after a 1 px divider */}
+      {/* Cancel is always last, pushed to the far right; after a 1 px divider */}
       {cancelEl && (showMain || stopInline || items.length) ? <span className="ctl-gap" aria-hidden="true" /> : null}
       {cancelEl}
     </div>
@@ -215,7 +215,7 @@ const DotsIcon = () => (
 );
 
 // A small popover of extra actions under a "⋯" button; closes on Escape, a click outside, or after an action.
-// R3 (r3): the button says it opens a menu (aria-haspopup, aria-expanded, aria-controls); items are menuitems
+// the button says it opens a menu (aria-haspopup, aria-expanded, aria-controls); items are menuitems
 // (arrow keys move between them); after an action focus goes back to the "⋯" button, unless the item takes focus
 // itself (it returns true, e.g. "Note to this session" focuses the note box); Escape closes and refocuses "⋯".
 let menuSeq = 0;
@@ -275,17 +275,17 @@ function OverflowMenu({ label, items }) {
   );
 }
 
-// r2 (A9): priority select inline, one secondary button (Pause its jobs while any of its jobs run, else Resume its
+// priority select inline, one secondary button (Pause its jobs while any of its jobs run, else Resume its
 // jobs), and a "⋯" menu with the other one and "Note to this session". Every action is still one or two clicks away.
-// r15 (A7): the tab page's priority as a segmented control (the same look as Appearance): "1 · User waiting | 2 · Normal | 3 · Background";
+// the tab page's priority as a segmented control (the same look as Appearance): "1 · User waiting | 2 · Normal | 3 · Background";
 // arrow keys move the choice, as in any radio group. The full words are each option's title.
 const PRIO_SHORT = { 1: 'User waiting', 2: 'Normal', 3: 'Background' };
-// r16 (A2): ONE Priority control everywhere (tab header, the phone session row, Sessions): a segmented radio group "1 · User waiting |
+// ONE Priority control everywhere (tab header, the phone session row, Sessions): a segmented radio group "1 · User waiting |
 // 2 · Normal | 3 · Background". A click sets it at once; the arrow keys move the choice and focus, and the server call waits 500 ms
 // after the last press (or Enter, or focus leaving the group), so stepping across does not send a change per press.
-// r17 (A5): the segments read "1", "2", "3" (each one's full meaning is its accessible name and title) and a one-line caption under the
+// the segments read "1", "2", "3" (each one's full meaning is its accessible name and title) and a one-line caption under the
 // control names the selected one ("User waiting"); "Priority" sits inline to the left, on the same row.
-// r17 (R7a): requests are serialised (one in flight; the latest choice wins and is sent when it returns); a click cancels a pending
+// requests are serialised (one in flight; the latest choice wins and is sent when it returns); a click cancels a pending
 // arrow-key debounce; a server error puts the checked choice back to the confirmed value; the unmount flush compares with the current
 // confirmed value (a ref, not the value of the first render).
 export function PriorityControl({ session, compact = false }) {
@@ -343,7 +343,7 @@ export function PriorityControl({ session, compact = false }) {
   };
   const onBlur = (e) => { if (!(groupRef.current && groupRef.current.contains(e.relatedTarget))) commit(); };
   const capId = `prio-cap-${session.id}`;
-  // r18 (A3): a phone gets one row "Priority [1 · User waiting ▾]" (44 px); the button opens a sheet with the three choices, a line on
+  // a phone gets one row "Priority [1 · User waiting ▾]" (44 px); the button opens a sheet with the three choices, a line on
   // what each one means and ✓ on the current one. Picking one goes through pick() (the same serialised, reverting request as the segments)
   if (phone) {
     return (
@@ -375,7 +375,7 @@ export function PriorityControl({ session, compact = false }) {
   );
 }
 
-// r18 (A3): the phone Priority sheet: three choices as radios, each with a one-line meaning, ✓ on the current one
+// the phone Priority sheet: three choices as radios, each with a one-line meaning, ✓ on the current one
 const PRIO_WHY = {
   1: 'Someone is waiting for the result: its jobs go first in line.',
   2: 'The usual place in line.',
@@ -421,7 +421,7 @@ export function SessionControls({ session, seg = false }) {
   const noteRef = useRef(null);
   const focusNote = useRef(false);
   const [noteId] = useState(() => `note-${++menuSeq}`);
-  // R3: opened from the "⋯" menu, the note box takes the focus
+  // opened from the "⋯" menu, the note box takes the focus
   useEffect(() => { if (noteOpen && focusNote.current && noteRef.current) { focusNote.current = false; noteRef.current.focus(); } }, [noteOpen]);
   const id = encodeURIComponent(session.id);
   if (session.status === 'ended') return null;
@@ -442,7 +442,7 @@ export function SessionControls({ session, seg = false }) {
   return (
     <div className="session-ctl">
       <div className={`ctl-row session-ctl-row has-seg ${seg ? 'is-tab' : 'is-list'}`}>
-        {/* r16 (A2): the one segmented Priority control everywhere (was a select on Sessions); `seg` (tab pages) is the wide form */}
+        {/* the one segmented Priority control everywhere (was a select on Sessions); `seg` (tab pages) is the wide form */}
         <PriorityControl session={session} compact={!seg} />
         {mainIsPause
           ? <Btn busy={busy === 'pause'} onClick={pause}>Pause its jobs</Btn>
@@ -469,8 +469,8 @@ export function SessionControls({ session, seg = false }) {
 
 export const GLOBAL_HELP = 'Pause all saves and pauses every job (it asks first). Resume all restarts every paused job, whatever paused it.';
 
-// r6 (R2): desktop: a small (i) next to Pause all / Resume all opens a popover with what they do (click, keyboard, touch).
-// r17 (A1): it says only that (2 short lines, max 320 px, under the header); the reading guide is "How to read this" alone.
+// desktop: a small (i) next to Pause all / Resume all opens a popover with what they do (click, keyboard, touch).
+// it says only that (2 short lines, max 320 px, under the header); the reading guide is "How to read this" alone.
 // Focus moves into the popover; Escape or a click outside closes it and focus goes back to the (i).
 function GlobalHelp() {
   const [open, setOpen] = useState(false);
@@ -492,7 +492,7 @@ function GlobalHelp() {
   );
 }
 
-// Pause all / Resume all; Pause all asks first. r4 (A5): two separate buttons 8 px apart, Pause all caution-styled.
+// Pause all / Resume all; Pause all asks first. two separate buttons 8 px apart, Pause all caution-styled.
 export function GlobalButtons({ inSheet = false }) {
   const { call } = useApi();
   const { state } = useApp();
@@ -520,9 +520,9 @@ export function PreviewToggle({ previewing, onPreview, state }) {
       // Mock: derive a snapshot locally the way the server's allowlist would.
       // (the real preview is the coordinator's public snapshot: no settings, heat, fan data, throttle or
       // local paths, and queue reasons reworded generically)
-      // r17 (R7b): the same field allowlists as the coordinator's public snapshot (core.py _public_snapshot), so the mock preview shows
+      // the same field allowlists as the coordinator's public snapshot (core.py _public_snapshot), so the mock preview shows
       // exactly what the public snapshot would show: e.g. no stop_after_save / stop_after_epoch, throttle, frozen or running_since on a job, no lease reasons, no settings
-      // r18 (R7c): every section is picked the way core.py _public_snapshot picks it (server, mac, guard, cloud, sessions, tabs and
+      // every section is picked the way core.py _public_snapshot picks it (server, mac, guard, cloud, sessions, tabs and
       // their parts, jobs, leases, queue, events, flags, versions, baselines, panels, metrics); anything else (settings, heat, …) is dropped
       const rest = state;
       const pick = (d, keys) => Object.fromEntries(keys.filter((k) => d && k in d).map((k) => [k, d[k]]));
@@ -634,7 +634,7 @@ function Switch({ checked, onChange, label, disabled }) {
 }
 
 // `int` (whole numbers only) and `max` are checked on commit; a bad value is reported and not sent.
-// r12 (A8g): `stepper`: a compact [−] value [+] control (44 pt buttons); each press saves the next value at once.
+// `stepper`: a compact [−] value [+] control (44 pt buttons); each press saves the next value at once.
 let fieldSeq = 0;
 function NumberField({ label, value, onSave, min = 0, max, int = false, step = 1, help, stepper = false }) {
   const { toast } = useApi();
@@ -714,7 +714,7 @@ export function QueueNote({ job }) {
 const isNum = (x) => typeof x === 'number' && isFinite(x);
 const rpmText = (x) => `${Math.round(x).toLocaleString('en-US')} RPM`;
 const THERMAL = { nominal: ['ok', 'Normal'], fair: ['watch', 'Fair'], serious: ['bad', 'Serious'], critical: ['bad', 'Critical'] };
-// r12 (A8b): one Heat line leads ("Heat: over the fan limit · slowing level 2 of 5"); macOS's thermal state is its muted detail
+// one Heat line leads ("Heat: over the fan limit · slowing level 2 of 5"); macOS's thermal state is its muted detail
 const HEAT = { ok: ['ok', 'under the fan limit'], over: ['bad', 'over the fan limit'], cooling: ['watch', 'cooling down'], no_readings: ['watch', 'fan readings unavailable'] };
 
 // Fan speeds, macOS thermal state and the coordinator's heat status. Renders nothing when the
@@ -736,7 +736,7 @@ function MacHeatInner() {
     <div className="mac-heat">
       {heat && (
         <div className="heat-head">
-          {/* r18 (A2): while it slows jobs, the heat state is the one warning chip (amber border and icon, normal text), as on the job cards;
+          {/* while it slows jobs, the heat state is the one warning chip (amber border and icon, normal text), as on the job cards;
               the fan meters keep their red over-limit segment */}
           {level > 0
             ? <p className="heat-line"><span className="heat-k">Heat:</span> <span className="pill pill-warning flag-warn heat-chip"><WarnIcon /><span className="heat-v">{hs[1]}<span className="heat-lvl"> · slowing level {level} of 5</span></span></span></p>
@@ -748,10 +748,10 @@ function MacHeatInner() {
       {fans.map((f, i) => {
         const max = isNum(f.max) && f.max > 0 ? f.max : null;
         return (
-          // LOCK: slate bar, the fan limit drawn as a tick, red only for the part above the limit
+          // slate bar, the fan limit drawn as a tick, red only for the part above the limit
           <Meter key={i} label={fans.length > 1 ? `Fan ${i + 1}` : 'Fan'} value={max ? `${rpmText(f.rpm)} of ${rpmText(max)}` : rpmText(f.rpm)}
             frac={max ? f.rpm / max : null} tone={!max && limit && f.rpm > limit ? 'bad' : 'neutral'} limit={max && limit ? limit / max : null} limitLabel={max && limit ? `limit ${rpmText(limit)}` : null}
-            /* r15 (A10a): "limit 3,500 RPM · 220 RPM over" on one line under the tick (the over part in the danger red) */
+            /* "limit 3,500 RPM · 220 RPM over" on one line under the tick (the over part in the danger red) */
             limitNote={max && limit && f.rpm > limit ? `${rpmText(f.rpm - limit)} over` : null}
             note={!max && limit && f.rpm > limit ? <span className="text-bad">{rpmText(f.rpm - limit)} over your limit</span> : null} />
         );
@@ -792,7 +792,7 @@ export const FROZEN_TITLE = 'Paused in place: 0% CPU, its RAM is still held; Res
 export function heatText(job) {
   if (job && job.frozen === true && job.state === 'paused') return FROZEN_TEXT;
   const t = job && isNum(job.throttle) ? Math.round(job.throttle) : 0;
-  return t > 0 && job.state !== 'finished' ? `Slowed (fans) · level ${t}` : null;   // r13 (A2): a JobFlags warning pill
+  return t > 0 && job.state !== 'finished' ? `Slowed (fans) · level ${t}` : null;   // a JobFlags warning pill
 }
 export function JobHeat({ job }) {
   if (job && job.frozen === true && job.state === 'paused') {
@@ -808,7 +808,7 @@ export function JobHeat({ job }) {
 // Human text for the local-only `heat` pause reason (null for anything else).
 export function heatPauseText(j) {
   if (!j || j.reason !== 'heat' || (j.state !== 'paused' && j.state !== 'pausing')) return null;
-  return 'Fans over your limit (heat). Resumes by itself when the Mac has cooled down.';   // r8 fix (F8): no "Paused:" (the pill says it)
+  return 'Fans over your limit (heat). Resumes by itself when the Mac has cooled down.';   // no "Paused:" (the pill says it)
 }
 
 const FAN_PRESETS = [
@@ -967,7 +967,7 @@ export function SettingsPanel() {
 
   return (
     <div className="settings">
-      {/* r9 (D1): Appearance first. A preference of this browser, not a coordinator setting (nothing is sent) */}
+      {/* Appearance first. A preference of this browser, not a coordinator setting (nothing is sent) */}
       <section className="set-sec set-appearance" aria-label="Appearance">
         <h3 className="set-head">Appearance</h3>
         <p className="field-help">Stored in this browser only. Match system follows your device's light or dark setting.</p>
@@ -1039,10 +1039,10 @@ export function SettingsPanel() {
   );
 }
 
-// r5 (A8): the Computers view's "Your controls" card is gone: it repeated the header (desktop) and the ⋯ sheet (phone).
+// the Computers view has no "Your controls" card: it would repeat the header (desktop) and the ⋯ sheet (phone).
 // Pause all / Resume all explain themselves in their tooltips and in the sheet; Publish lives in the header popover.
 
-// r12 (A4): desktop header: one "Share ▾" button (was [Preview public snapshot][Publish ▾]). Its popover holds both actions, one click
+// desktop header: one "Share ▾" button (was [Preview public snapshot][Publish ▾]). Its popover holds both actions, one click
 // each: "Preview public snapshot", then the public site (last published, the site link, "Publish to public site"). Escape or a click
 // outside closes it and focus goes back to Share.
 function SharePopover({ previewing, onPreview, state }) {
@@ -1100,7 +1100,7 @@ const GearIcon = () => (
 
 const MoreIcon = DotsIcon;
 
-// Phone only: Pause all, Resume all, Preview public snapshot and Publish in a bottom sheet (r2, A5).
+// Phone only: Pause all, Resume all, Preview public snapshot and Publish in a bottom sheet.
 function MoreSheet({ onClose, returnTo, previewing, onPreview, state }) {
   const ref = useRef(null);
   useModal(ref, onClose, returnTo);
@@ -1128,7 +1128,7 @@ function MoreSheet({ onClose, returnTo, previewing, onPreview, state }) {
           <h3>Public site</h3>
           <PublishBox />
         </section>
-        {/* r4 (A3): on a phone "How to read this" lives here, not in the view row */}
+        {/* on a phone "How to read this" lives here, not in the view row */}
         <section className="sheet-sec">
           <h3>Help</h3>
           <button type="button" className="btn btn-quiet sheet-how" onClick={() => { onClose(); openHowTo(); }}>
@@ -1154,7 +1154,7 @@ export function HeaderActions({ settingsOpen, onSettings, settingsRef, previewin
       <button type="button" ref={settingsRef} className="btn btn-settings" aria-expanded={!!settingsOpen} aria-label="Settings" title="Settings" onClick={onSettings}>
         <GearIcon /><span className="btn-text">Settings</span>
       </button>
-      {/* r12 (A4): what the public snapshot shows, in one "Share ▾" popover: preview it, publish it */}
+      {/* what the public snapshot shows, in one "Share ▾" popover: preview it, publish it */}
       <SharePopover previewing={previewing} onPreview={onPreview} state={state} />
       <button type="button" ref={moreRef} className="btn btn-icon-only btn-more-actions" aria-expanded={more} aria-label="More actions" onClick={() => setMore(true)}>
         <MoreIcon />
@@ -1166,7 +1166,7 @@ export function HeaderActions({ settingsOpen, onSettings, settingsRef, previewin
 
 // Settings in a right-side drawer (full-screen sheet on a phone), like the job drawer: Escape or the
 // backdrop closes it, focus moves in and goes back to the Settings button.
-// R1: every close path first blurs the focused field inside, so a typed value (custom fan RPM, public site URL,
+// every close path first blurs the focused field inside, so a typed value (custom fan RPM, public site URL,
 // a number field) is committed by its own on-blur save instead of being dropped with the drawer.
 export function SettingsDrawer({ onClose, returnTo }) {
   const ref = useRef(null);
@@ -1176,7 +1176,7 @@ export function SettingsDrawer({ onClose, returnTo }) {
     onClose();
   }, [onClose]);
   useModal(ref, close, returnTo);
-  // r13 (A7b): a bottom fade while more settings are below the fold (the drawer used to stop mid-line with no cue)
+  // a bottom fade while more settings are below the fold (a cue that the list continues)
   const [more, setMore] = useState(false);
   useEffect(() => {
     const el = ref.current;
@@ -1200,7 +1200,7 @@ export function SettingsDrawer({ onClose, returnTo }) {
           <button type="button" className="btn drawer-close" onClick={close}>Close</button>
         </header>
         <Boundary label="Settings"><SettingsPanel /></Boundary>
-        {/* r18 (R1): no floating chip. The last 48 px of the sheet is a gutter of its own (in the flow, sticky at the bottom), so the
+        {/* no floating chip. The last 48 px of the sheet is a gutter of its own (in the flow, sticky at the bottom), so the
             last setting always ends above it; while settings remain below, a 32 px fade runs over the top of the gutter and a static
             muted "Scroll for more" line sits in it. It takes no clicks (pointer-events: none) */}
         <div className={`settings-gutter ${more ? 'has-more' : ''}`} aria-hidden="true">
@@ -1234,7 +1234,7 @@ export function laneCapacity(state, b, jobsN, granted) {
   const n = intOr(s.max_mac_jobs, 0);
   const gpus = g.filter((l) => l.gpu === true || l.gpu === 1).length;
   const slots = intOr(s.mac_gpu_slots, 1);
-  // r15 (A2): cores and RAM in the one shared format ("6 of 8 leasable cores", "12 of 24 GB leasable RAM"), the same helper the
+  // cores and RAM in the one shared format ("6 of 8 leasable cores", "12 of 24 GB leasable RAM"), the same helper the
   // read-only views use; the machine itself is the muted "(Mac has 12 cores · 36 GB)" detail in Computers
   const mr = macLease(state, g);
   return {
@@ -1264,7 +1264,8 @@ function holders(ctx, backend, gpuOnly) {
     });
   return out.length > 2 ? `${out.slice(0, 2).join('; ')} and ${out.length - 2} more` : out.join('; ');
 }
-const ONE_RE = /^(one Mac job at a time|at most \d+ Mac jobs at a time) \(your setting\)/;
+// (on Linux the coordinator leaves out "Mac": "one job at a time", "at most 2 jobs at a time")
+const ONE_RE = /^(one (?:Mac )?job at a time|at most \d+ (?:Mac )?jobs at a time) \(your setting\)/;
 
 // Why the head of a queue waits, in plain words, naming what holds it up (local only).
 export function queueWhy(row, idx, group, ctx) {
@@ -1281,11 +1282,11 @@ export function queueWhy(row, idx, group, ctx) {
     return 'Waiting for resources before it is started again (its old process has to exit, and memory and a lease have to be free)';
   }
   if (idx > 0) return null;                         // "behind #1": the shared wording
-  if ((m = ONE_RE.exec(r))) return `Only ${m[1] === 'one Mac job at a time' ? 'one Mac job at a time' : m[1].replace(/^at most /, '')} (your setting)${by(false)}`;
+  if ((m = ONE_RE.exec(r))) return `Only ${/^one /.test(m[1]) ? m[1] : m[1].replace(/^at most /, '')} (your setting)${by(false)}`;
   if (r === 'fans over your limit') return 'Fans over your limit: new Mac jobs wait until the Mac has cooled down';
   if ((m = /^waiting for CPU cores \(([\d.]+) of your cap of (\d+) in use\)/.exec(r))) return `Waiting for ${isNum(l.cpu_cores) ? plural(l.cpu_cores, 'CPU core') : 'CPU cores'}: ${m[1]} of your cap of ${m[2]} are leased${by(false)}`;
   if ((m = /^waiting for RAM \(([\d.]+) of your cap of ([\d.]+) GB leased\)/.exec(r))) return `Waiting for ${isNum(l.ram_gb) ? `${gb(l.ram_gb)} RAM` : 'RAM'}: ${m[1]} GB of your ${m[2]} GB cap is leased${by(false)}`;
-  if (/^Mac GPU is in use by another session$/.test(r)) return `Waiting for the Mac GPU${by(true)}`;
+  if (/^(?:Mac|the) GPU is in use by another session$/.test(r)) return `Waiting for the GPU${by(true)}`;
   if ((m = /^all reported (Colab|Kaggle) GPUs are leased$/.exec(r))) return `Waiting for a ${m[1]} GPU${by(true)}`;
   const generic = plainQueueReason(row, idx, group, ctx);
   if (generic === 'Waiting its turn' && r && r !== 'waiting') return r.charAt(0).toUpperCase() + r.slice(1);

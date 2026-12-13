@@ -15,7 +15,7 @@ export function makeMockState() {
     const vals = points.map((p) => p[1]);
     metrics[`${run}|${name}`] = { run, name, tab_id, source, points, last: vals[vals.length - 1], best: name.includes('loss') ? Math.min(...vals) : Math.max(...vals) };
   };
-  // r8 (A2): the curves include the best evaluations the sessions report elsewhere (71.8 for v3 at step 22,000, 68.1 for v2
+  // the curves include the best evaluations the sessions report elsewhere (71.8 for v3 at step 22,000, 68.1 for v2
   // at step 26,000), so the chart, the comparison, Versions and History all read the same best value
   const at = (pts, step, v) => pts.map((p) => (p[0] === step ? [p[0], v] : p));
   put('distill-v3', 'val_acc', 't_1', at(curve(48, (t) => 30 + 41.8 * (1 - Math.exp(-4 * t)), 500, 1.2, 3), 22000, 71.8));
@@ -42,7 +42,7 @@ export function makeMockState() {
     { id: 'j_6', session_id: 's_d4e5f6', tab_id: 't_2', backend: 'colab', label: 'lora-r8 on GSM8K', state: 'paused', reason: 'sleep', end_reason: null, needs_mac: false, step: 2100, total_steps: 7473, epoch: 0, progress: 0.281, last_checkpoint_at: m(52), last_progress_at: m(52), compute_s: 4300, vram_pct: null, stop_after_epoch: false, cancel_requested: false, created_at: m(110), updated_at: m(50) },
     { id: 'j_7', session_id: 's_g7h8i9', tab_id: null, backend: 'mac', label: 'perceptual-hash dedup', state: 'paused', reason: 'guard', end_reason: null, needs_mac: true, step: 51000, total_steps: 120000, epoch: null, progress: 0.425, last_checkpoint_at: m(9), last_progress_at: m(9), compute_s: 1500, vram_pct: null, stop_after_epoch: false, cancel_requested: false, created_at: m(90), updated_at: m(9) },
     { id: 'j_9', session_id: 's_g7h8i9', tab_id: null, backend: 'mac', label: 'CLIP embeddings for dedup', state: 'paused', reason: 'heat', end_reason: null, needs_mac: true, step: 1800, total_steps: 9000, epoch: null, progress: 0.2, last_checkpoint_at: m(4), last_progress_at: m(4), compute_s: 700, vram_pct: null, stop_after_epoch: false, cancel_requested: false, created_at: m(30), updated_at: m(4), throttle: 0 },
-    // item 123: history (2 finished, 1 cancelled, 1 crashed then failed)
+    // history (2 finished, 1 cancelled, 1 crashed then failed)
     { id: 'j_h1', session_id: 's_a1b2c3', tab_id: 't_1', backend: 'colab', label: 'teacher logits warm-up (ViT-B)', state: 'finished', reason: null, end_reason: 'done', needs_mac: false, step: 400, total_steps: 400, epoch: null, progress: 1, last_checkpoint_at: m(260), last_progress_at: m(260), compute_s: 2400, vram_pct: null, stop_after_epoch: false, cancel_requested: false, created_at: m(300), updated_at: m(260) },
     { id: 'j_h2', session_id: 's_d4e5f6', tab_id: 't_2', backend: 'kaggle', label: 'lora-r4 on GSM8K', state: 'finished', reason: null, end_reason: 'done', needs_mac: false, step: 7473, total_steps: 7473, epoch: 1, progress: 1, last_checkpoint_at: m(170), last_progress_at: m(170), compute_s: 5400, vram_pct: null, stop_after_epoch: false, cancel_requested: false, created_at: m(185), updated_at: m(170) },
     { id: 'j_h3', session_id: 's_g7h8i9', tab_id: null, backend: 'mac', label: 'near-duplicate scan (pHash v1)', state: 'finished', reason: 'cancelled by you', end_reason: 'cancelled', needs_mac: true, step: 8000, total_steps: 120000, epoch: null, progress: 0.067, last_checkpoint_at: m(100), last_progress_at: m(100), compute_s: 600, vram_pct: null, stop_after_epoch: false, cancel_requested: true, created_at: m(115), updated_at: m(99) },

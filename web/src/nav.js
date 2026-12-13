@@ -1,5 +1,5 @@
-// Hash routing helpers: #tab=<id> picks the tab, and on the overview &view=<id> picks one of its views (r2, A1).
-// r4 (A2): "All jobs" is its own view, between History and Computers
+// Hash routing helpers: #tab=<id> picks the tab, and on the overview &view=<id> picks one of its views.
+// "All jobs" is its own view, between History and Computers
 export const VIEWS = ['now', 'history', 'jobs', 'computers', 'sessions', 'results', 'activity'];
 
 export function readTab(hash = window.location.hash) {
@@ -33,7 +33,7 @@ export function goTo(view, anchor) {
   window.location.hash = viewHref(view);
 }
 
-// r4 (A3): on a phone "How to read this" is in the More actions sheet. It opens the overview's help block: on the
+// on a phone "How to read this" is in the More actions sheet. It opens the overview's help block: on the
 // overview right away (an event), from an experiment tab after switching to the overview (a pending flag).
 let pendingHow = false;
 export function takePendingHow() { const h = pendingHow; pendingHow = false; return h; }

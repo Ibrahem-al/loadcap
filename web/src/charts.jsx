@@ -1,5 +1,5 @@
 // Hand-written SVG charts. Line style carries *who produced the number*: ours = solid, published
-// research = dashed violet, the user's input = solid grey. r8 (A3): within one chart our own series get a categorical
+// research = dashed violet, the user's input = solid grey. within one chart our own series get a categorical
 // palette with clearly different hues, ordered so neighbours differ most (slate-blue, orange, teal, purple, slate), and
 // the 2nd series is also long-dashed, so two runs never look alike even without colour.
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -70,7 +70,7 @@ function niceTicks(min, max, count = 5) {
   return { ticks, lo, hi };
 }
 
-// r3 (B2): one number of decimals per axis (taken from the tick step), so an axis never reads "1, 1.2, 1.4"
+// one number of decimals per axis (taken from the tick step), so an axis never reads "1, 1.2, 1.4"
 export function tickFmt(ticks) {
   const step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 0;
   const big = Math.max(...ticks.map((t) => Math.abs(t)));
@@ -83,7 +83,7 @@ function Swatch({ color, dash, kind = 'line' }) {
   if (kind === 'bar') {
     return (
       <svg width="16" height="12" aria-hidden="true" className="swatch">
-        {/* r11 (A8): a research swatch takes the same fill / border tokens as its bars (raised in dark) */}
+        {/* a research swatch takes the same fill / border tokens as its bars (raised in dark) */}
         <rect x="1" y="1" width="14" height="10" rx="2" fill={color} fillOpacity={dash ? 0.25 : 0.9} className={dash ? 'bar-research' : undefined}
           style={dash ? { color } : undefined} stroke={color} strokeWidth="1.5" strokeDasharray={dash ? '3 2' : undefined} />
       </svg>
@@ -103,8 +103,8 @@ export function Legend({ items, kind = 'line' }) {
       {items.map((it, i) => (
         <li key={i} className={it.last != null ? (it.ref ? 'is-ref' : 'is-run') : undefined}>
           <Swatch color={it.color} dash={it.dash} kind={kind} />
-          {/* r13 (A7h): name, numbers and source in one text box beside the swatch, so a wrapped line starts at the name's left edge */}
-          {/* r14 (A6): the name never splits (nowrap); the numbers and the source go on their own line under it, aligned to it */}
+          {/* name, numbers and source in one text box beside the swatch, so a wrapped line starts at the name's left edge */}
+          {/* the name never splits (nowrap); the numbers and the source go on their own line under it, aligned to it */}
           <span className="legend-txt">
             <span className="legend-name">{it.name}</span>
             <span className="legend-stats">
@@ -130,7 +130,7 @@ export function SourceKey({ sources, kind = 'line', labels = null }) {
   );
 }
 
-// r10 (A4d): a bar chart of what we used next to the user's own budget / limit / cap reads "Used / Budget" in its key
+// a bar chart of what we used next to the user's own budget / limit / cap reads "Used / Budget" in its key
 // (was "Ours (run here) / Your input"); who produced each bar is still in each bar's tooltip and in the key's title
 const LIMIT_WORD = /\b(budget|limit|cap|allowance|quota)\b/i;
 function barKeyLabels(bars, sources) {
@@ -153,13 +153,13 @@ function nearestIdx(points, x) {
 export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xDomain, aspect = null, solo = false }) {
   const [ref, width] = useWidth();
   const phoneW = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
-  // r7 (A7): `aspect` (a lone chart): taller as it gets wider, never wider than aspect:1. r12 (A3): it fills its card, so at most
+  // `aspect` (a lone chart): taller as it gets wider, never wider than aspect:1. it fills its card, so at most
   // 360 px tall
-  // r13 (A7i): a solo line chart is at least 300 px tall and never flatter than aspect:1 (3:1), so a 1,360 px card no longer
-  // flattens its curves
-  // r14 (A6): never taller than 4:3 (height <= 3/4 of the width), so a phone chart is never taller than it is wide
+  // a solo line chart is at least 300 px tall and never flatter than aspect:1 (3:1), so a 1,360 px card does not
+  // flatten its curves
+  // never taller than 4:3 (height <= 3/4 of the width), so a phone chart is never taller than it is wide
   const height0 = aspect && width ? Math.max(baseH, 300, Math.round(width / aspect)) : baseH;
-  // r16 (A4): a solo chart is full width with a fixed plot height: 320 px (desktop) / 240 px (phone)
+  // a solo chart is full width with a fixed plot height: 320 px (desktop) / 240 px (phone)
   const height = solo ? (phoneW ? 240 : 320) : width ? Math.min(height0, Math.max(160, Math.round(width * 0.75))) : height0;
   const [hover, setHover] = useState(null);
   const styled = useMemo(() => styleSeries(series).map((s) => {
@@ -167,7 +167,7 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
       .filter((p) => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]) && p[1] !== null)
       .map((p) => [+p[0], +p[1]])
       .sort((a, b) => a[0] - b[0]);
-    // r16 (A10): a fixed target line of the user's (one value all along) is a quiet dashed 1.5 px line in the muted text colour
+    // a fixed target line of the user's (one value all along) is a quiet dashed 1.5 px line in the muted text colour
     // (--ref-line: text-2 light, text-3 dark), so it never outshines the curves; research lines keep their dashed violet
     const flat = points.length > 0 && points.every((p) => p[1] === points[0][1]);
     const target = flat && s.source === 'user';
@@ -176,7 +176,7 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
 
   const all = styled.flatMap((s) => s.points);
   const hasData = all.length > 0;
-  // r8 (A2): every value says which it is. A run's value is its latest ("Latest 71.2"), from metricSummary (the same helper the
+  // every value says which it is. A run's value is its latest ("Latest 71.2"), from metricSummary (the same helper the
   // comparison, Versions and History use for "best"). A fixed reference line (a paper's number, your target: one value all
   // along) is named, with no "latest": "CRD paper 75.5".
   const isRef = (s) => s.points.length > 0 && s.points.every((p) => p[1] === s.points[0][1]) && (s.source !== 'agent' || s.points.length <= 2);
@@ -185,10 +185,10 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
   // a run whose best point is not its last one also names its best ("Latest 71.2 · best 71.8"), only when the two read differently
   const showBest = (s, i) => !isRef(s) && s.source === 'agent' && s.points.length > 2 && sums[i].best != null && sums[i].bestStep !== sums[i].latestStep
     && metricText(sums[i].best) !== metricText(sums[i].latest);
-  // r12 (A3): no end labels and no right-hand label gutter, so the plot fills the card. The per-series numbers sit in the legend
+  // no end labels and no right-hand label gutter, so the plot fills the card. The per-series numbers sit in the legend
   // row above the plot (swatch, name, then muted "Latest 71.2 · best 71.8") at every width; the plot keeps a small end dot per
   // series, and a reference line gets a short inline label at its left end ("CRD paper 75.5").
-  // r18 (R2): on a wide chart the reference lines (a paper's number, your target) are named in a right gutter OUTSIDE the plot, each
+  // on a wide chart the reference lines (a paper's number, your target) are named in a right gutter OUTSIDE the plot, each
   // label level with its line (nudged >= 16 px apart), so no label ever sits on a curve; the gutter fits the longest label (90-170 px)
   const wideRefs = width >= 480 && styled.some((s) => isRef(s));
   const refText = (s) => `${s.name} ${metricText(s.points[0][1])}`;
@@ -207,7 +207,7 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
   }
   const xt = niceTicks(xs[0], xs[1], width < 420 ? 3 : 5).ticks.filter((v) => v >= xs[0] && v <= xs[1]);
   const yFmt = tickFmt(yt.ticks), xFmt = tickFmt(xt);
-  // r14 (A6): the data stops 6 px before the plot's right edge, so the end dots (r 3.5 + 2 px ring) are drawn inside it
+  // the data stops 6 px before the plot's right edge, so the end dots (r 3.5 + 2 px ring) are drawn inside it
   const PAD_R = 6;
   const sx = (x) => m.l + ((x - xs[0]) / (xs[1] - xs[0])) * (iw - PAD_R);
   const sy = (y) => m.t + ih - ((y - yt.lo) / (yt.hi - yt.lo || 1)) * ih;
@@ -219,9 +219,9 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
     return { s, i, x: sx(p[0]), y: sy(p[1]) };
   }) : [];
   const refLabels = [];
-  // r17 (A10): on a phone (plot < 480 px) the reference lines are named in the legend row only ("CRD paper 75.5", dashed swatch)
+  // on a phone (plot < 480 px) the reference lines are named in the legend row only ("CRD paper 75.5", dashed swatch)
   if (hasData && wideRefs) {
-    // r18 (R2): labels are centred on their line's y in the gutter; from the top down each one is >= 16 px below the previous one, then
+    // labels are centred on their line's y in the gutter; from the top down each one is >= 16 px below the previous one, then
     // from the bottom up none runs below the plot
     const refs = ends.filter((x) => isRef(x.s)).sort((a, b) => a.y - b.y);
     let prev = -Infinity;
@@ -256,7 +256,7 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
 
   return (
     <div className="chart" ref={ref}>
-      {/* r12 (A3): the legend row carries every series' numbers at every width ("Latest 71.2 · best 71.8"; a reference its value) */}
+      {/* the legend row carries every series' numbers at every width ("Latest 71.2 · best 71.8"; a reference its value) */}
       <Legend items={styled.map((s, i) => ({ ...s, ref: isRef(s), last: s.points.length ? (isRef(s) ? s.points[0][1] : sums[i].latest) : null,
         best: showBest(s, i) ? sums[i].best : null }))} />
       {width > 0 && (
@@ -288,12 +288,12 @@ export function LineChart({ series = [], xLabel, yLabel, height: baseH = 220, xD
                 <title>{`${s.name}: best ${metricText(sm.best)} at step ${num(sm.bestStep)}`}</title>
               </circle>
             ))}
-            {/* r14 (A6) / r15 (A9): fixed lines (one value all along: a reference, a cached teacher loss) are drawn first, under the runs'
+            {/* fixed lines (one value all along: a reference, a cached teacher loss) are drawn first, under the runs'
                 end dots; a marker that would sit on another dot is a small ring (r 4) moved 9 px left, so the run's own end dot stays visible */}
             {[...ends].sort((a, b) => Number(isConst(b.s)) - Number(isConst(a.s))).map(({ s, i, x, y }, k, arr2) => (arr2.some((o, kk) => kk !== k && (isConst(s) || (kk < k && !isConst(o.s))) && Math.hypot(o.x - x, o.y - y) < 7)
               ? <circle key={`e${i}`} className={`end-dot end-dot-ring ${isConst(s) ? 'end-dot-fixed' : ''}`} cx={x - 9} cy={y} r="4" fill="var(--panel)" stroke={s.color} strokeWidth="1.75" />
               : <circle key={`e${i}`} className={`end-dot ${isRef(s) ? 'end-dot-ref' : ''}`} cx={x} cy={y} r="3.5" fill={s.color} stroke="var(--panel)" strokeWidth="2" />))}
-            {/* r18 (R2): each reference label sits in the right gutter, outside the plot, level with its line (a short tick joins them) */}
+            {/* each reference label sits in the right gutter, outside the plot, level with its line (a short tick joins them) */}
             {refLabels.map(({ s, i, y, ly }) => {
               const w = Math.min(gutter - 10, refW(s));
               const xl = m.l + iw + 8;
@@ -371,7 +371,7 @@ function trim(s, n) {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 }
 
-// Horizontal bars. r13 (A7e): one layout per platform for every bar chart: wide (>= 480 px, desktop) = label left, bar, value
+// Horizontal bars. one layout per platform for every bar chart: wide (>= 480 px, desktop) = label left, bar, value
 // right-aligned in its own column; narrow (phone) = label above, then the bar with its value right-aligned on the same row.
 export function BarChart({ bars = [], yLabel, best = -1, showLegend = true, fmt = num }) {
   const [ref, width] = useWidth();
@@ -381,7 +381,7 @@ export function BarChart({ bars = [], yLabel, best = -1, showLegend = true, fmt 
   const lo = Math.min(0, ...styled.map((b) => b.value));
   const hi = Math.max(0, ...styled.map((b) => b.value));
   const wide = width >= 480;
-  // r14 (A2): the value column is as wide as its longest value, so the track runs up to the numbers
+  // the value column is as wide as its longest value, so the track runs up to the numbers
   const valW = Math.max(28, Math.ceil(Math.max(0, ...styled.map((b) => String(fmt(b.value)).length)) * 7.6) + 6);
   const labelW = wide ? Math.min(240, Math.max(120, Math.round(width * 0.3))) : 0;
   const bx = wide ? labelW + 12 : 0;                       // where the bars start
@@ -398,7 +398,7 @@ export function BarChart({ bars = [], yLabel, best = -1, showLegend = true, fmt 
   });
   const rowY = [];
   let acc = 0;
-  // r14 (A6): narrow rows: the label (baselines 15 px apart), 6 px clear, the 12 px bar, then 12 px before the next label
+  // narrow rows: the label (baselines 15 px apart), 6 px clear, the 12 px bar, then 12 px before the next label
   const NARROW_H = 42;
   lines.forEach((l) => { rowY.push(acc); acc += wide ? Math.max(30, 15 * l.length + 12) : NARROW_H + (l.length - 1) * 15; });
   const h = acc + 4;
@@ -428,7 +428,7 @@ export function BarChart({ bars = [], yLabel, best = -1, showLegend = true, fmt 
                 <text x={0} y={ly} className="bar-label">
                   {lines[i].map((t, k) => <tspan key={k} x={0} dy={k ? 15 : 0}>{t}</tspan>)}
                 </text>
-                {/* r14 (A2): a faint full-width track behind each bar, so the largest value (a budget) visibly fills it */}
+                {/* a faint full-width track behind each bar, so the largest value (a budget) visibly fills it */}
                 <rect x={bx} y={cy - 6} width={iw} height={12} rx="3" className="bar-track" />
                 <rect x={x0 + 1} y={cy - 6} width={w - 1} height={12} rx="3" className={research ? 'bar-research' : undefined} style={research ? { color: b.color } : undefined}
                   fill={b.color} fillOpacity={research ? 0.22 : 0.9}
@@ -443,11 +443,11 @@ export function BarChart({ bars = [], yLabel, best = -1, showLegend = true, fmt 
   );
 }
 
-// r18 (R0 / R3 / A8c): one layout for every comparison list (Results "Compared with published research" and the tab's "Our results
+// one layout for every comparison list (Results "Compared with published research" and the tab's "Our results
 // next to prior research"). A value counts as a number only when it is finite and not empty (null, "", "72.3%", "pending" are not):
 // numbers get a bar on one shared scale and can be "highest" / "lowest"; anything else is shown as written (or "—") with no bar and
 // never enters the scale or the best pick.
-// polish (F316): a string counts only when it is a plain decimal number (optional sign, decimal point, exponent); blank or whitespace
+// polish: a string counts only when it is a plain decimal number (optional sign, decimal point, exponent); blank or whitespace
 // text, hex ("0x10"), "Infinity" and the like are text, so they never get a bar, enter min / max or become "lowest".
 const CMP_DEC = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
 export const cmpNum = (v) => {
@@ -476,7 +476,7 @@ export const CMP_WORD = { agent: 'ours, run here', user: 'your input', research:
 export function CmpSwatch({ s }) {
   return <span className={`cmp-sw cmp-sw-${s}`} aria-hidden="true" />;
 }
-// r18 (R3): the thin axis under a comparison list: its real ends, so a list on another scale reads as such
+// the thin axis under a comparison list: its real ends, so a list on another scale reads as such
 export function CmpAxis({ lo, hi, pct }) {
   const t = (v) => `${metricText(v)}${pct ? ' %' : ''}`;
   return (

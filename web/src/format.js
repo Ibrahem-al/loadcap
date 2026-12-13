@@ -50,7 +50,7 @@ export function metricText(v) {
   return String(+v.toPrecision(3));
 }
 
-// r8 (A2): one source for a metric's numbers, so a value never reads one way on the curve and another in a table.
+// one source for a metric's numbers, so a value never reads one way on the curve and another in a table.
 // latest = the last point (by step); best = the highest point (lowest for loss-like metrics), with its step.
 export const lowerIsBetter = (name) => /loss|error|perplex|\bwer\b|\bcer\b/i.test(String(name ?? ''));
 export function metricSummary(m, nameHint) {
@@ -76,20 +76,20 @@ export function num(v) {
 
 export const PRIORITY = { 1: 'User waiting', 2: 'Normal', 3: 'Background' };
 export const priorityLabel = (p) => PRIORITY[p] || `Priority ${p ?? '?'}`;
-// One wording for priority everywhere (r2 QA): "Priority 1 · User waiting"; priorityLevel is the part after the word.
+// One wording for priority everywhere: "Priority 1 · User waiting"; priorityLevel is the part after the word.
 export const priorityLevel = (p) => `${p ?? '?'} · ${priorityLabel(p)}`;
 export const priorityText = (p) => `Priority ${priorityLevel(p)}`;
 
-export const SOURCE_LABEL = { agent: 'Claude', research: 'Research', user: 'You', system: 'System' };
+export const SOURCE_LABEL = { agent: 'Agent', research: 'Research', user: 'You', system: 'System' };
 export const srcOf = (x) => (x === 'research' || x === 'user' ? x : 'agent');
-// r3 (A7): events the coordinator itself writes (memory guard, sleep/wake, no session) are "System", not Claude
+// events the coordinator itself writes (memory guard, sleep/wake, no session) are "System", not the agent
 const SYSTEM_RE = /\b(memory guard|swap\/RAM guard|went to sleep|woke up)\b/i;
 export function eventSrc(e) {
   const s = srcOf(e && e.source);
   if (s !== 'agent') return s;
   return e && (e.session_id == null || SYSTEM_RE.test(String(e.msg || ''))) ? 'system' : 'agent';
 }
-// Kaggle quota counts as low (amber) below 15% left, as in the baseline (r4 R2, workbench LOCK)
+// Kaggle quota counts as low (amber) below 15% left, as in the local dashboard
 export const QUOTA_LOW = 0.15;
 
 export const SLEEP_CLOUD = '(its agent session runs on the Mac)';
@@ -97,7 +97,7 @@ export const PAUSE_REASON = {
   user: 'Paused by you',
   sleep: 'Paused because the Mac went to sleep',
   guard: 'Paused by the swap/RAM guard',
-  quota: 'Out of quota',   // r8 fix (F8): the pill already says Paused
+  quota: 'Out of quota',   // the pill already says Paused
   heat: 'Paused for a while to let the Mac cool down',
 };
 
@@ -112,17 +112,17 @@ export const END_REASON = { done: 'Done', cancelled: 'Cancelled', failed: 'Faile
 export function jobTone(j) {
   switch (j.state) {
     case 'running': return 'ok';
-    // r13 (A1/A2): amber means you must act; a pause (by you or by the system) is neutral slate, and no status is blue
+    // amber means you must act; a pause (by you or by the system) is neutral slate, and no status is blue
     case 'pausing': case 'resuming': return 'neutral';
     case 'paused': return 'neutral';
     case 'needs_relaunch': return 'watch';
-    case 'finished': return j.end_reason === 'failed' ? 'bad' : (!j.end_reason || j.end_reason === 'done') ? 'ok' : 'neutral';   // Done is green everywhere (r2 QA)
+    case 'finished': return j.end_reason === 'failed' ? 'bad' : (!j.end_reason || j.end_reason === 'done') ? 'ok' : 'neutral';   // Done is green everywhere
     default: return 'neutral';
   }
 }
 
 export function jobStateText(j) {
-  // r2 (A7): one ending vocabulary everywhere: Done / Failed / Cancelled
+  // one ending vocabulary everywhere: Done / Failed / Cancelled
   if (j.state === 'finished') return END_REASON[j.end_reason] || (typeof j.end_reason === 'string' && j.end_reason) || 'Done';
   return JOB_STATE_LABEL[j.state] || j.state || 'Unknown';
 }
@@ -138,7 +138,7 @@ export function holdText(reason) {
 }
 
 const cap1 = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t);
-// r8 fix (F8): a reason shown under a state pill never repeats the pill's word as a prefix ("Needs relaunch: Relaunch asks…")
+// a reason shown under a state pill never repeats the pill's word as a prefix ("Needs relaunch: Relaunch asks…")
 export function dropPrefix(text, word) {
   if (typeof text !== 'string' || !word) return text;
   const w = `${String(word).toLowerCase()}:`;
@@ -146,14 +146,18 @@ export function dropPrefix(text, word) {
 }
 
 export function whyPaused(j) {
-  // r12 (A8a): a cloud job paused by Mac sleep says why the Mac matters
+  // a cloud job paused by Mac sleep says why the Mac matters
   if ((j.state === 'paused' || j.state === 'pausing') && j.reason === 'sleep' && j.backend && j.backend !== 'mac') return `${PAUSE_REASON.sleep} ${SLEEP_CLOUD}`;
   if (j.state === 'paused' || j.state === 'pausing') return holdText(j.reason) || (typeof j.reason === 'string' && PAUSE_REASON[j.reason]) || (typeof j.reason === 'string' && j.reason ? `Paused (${j.reason})` : 'Paused');
-  if (j.state === 'needs_relaunch') return 'An agent session must reopen the Colab notebook to continue';
-  // r7 (A8d): the real reason when the coordinator gives one ("Process exited with code 137 (out of memory)")
+  if (j.state === 'needs_relaunch') {
+    // a local job says what the coordinator said (e.g. relaunch from loadcap is off: its session must start it again)
+    if (j.backend === 'mac') return (typeof j.reason === 'string' && j.reason.trim()) ? cap1(j.reason.trim()) : 'Its process has exited: its agent session (or you) must start it again';
+    return 'An agent session must reopen the Colab notebook to continue';
+  }
+  // the real reason when the coordinator gives one ("Process exited with code 137 (out of memory)")
   if (j.state === 'finished' && j.end_reason === 'failed') {
     const r = typeof j.reason === 'string' ? j.reason.trim() : '';
-    return r ? cap1(r) : 'The job stopped with an error';   // r8 fix (F8): the pill already says Failed
+    return r ? cap1(r) : 'The job stopped with an error';   // the pill already says Failed
   }
   return '';
 }
@@ -163,8 +167,8 @@ export function checkpointTone(j, now) {
   const a = ageSec(j.last_checkpoint_at, now);
   if (j.state !== 'running') return null;
   if (a == null) return null;
-  // r3 (A6): the pill says what it is about ("Checkpoint: watch"), not a bare "Watch"
-  // r11 (A5): one wording everywhere (cards, tables, drawer, the "look off" alert): "Checkpoint overdue"; past 30 min it is red
+  // the pill says what it is about ("Checkpoint: watch"), not a bare "Watch"
+  // one wording everywhere (cards, tables, drawer, the "look off" alert): "Checkpoint overdue"; past 30 min it is red
   // and says "long overdue", so the two levels still differ in words, not only in colour
   if (a > 30 * 60) return { tone: 'bad', label: 'Checkpoint long overdue' };
   if (a > 15 * 60) return { tone: 'watch', label: 'Checkpoint overdue' };

@@ -19,13 +19,13 @@ function PanelBody({ panel, lone = false }) {
   const spec = obj(panel.spec);
   switch (panel.kind) {
     case 'line':
-      // r7 (A7): a lone chart spans the full width, its height following the width up to a 3:1 aspect
-      // r16 (A4, LOCK r15 amended): a lone chart fills its card's full width at a fixed plot height (320 px desktop, 240 px phone)
+      // a lone chart spans the full width, its height following the width up to a 3:1 aspect
+      // a lone chart fills its card's full width at a fixed plot height (320 px desktop, 240 px phone)
       return <LineChart series={resolveSeries(spec.series, state.metrics)} xLabel={spec.x_label} yLabel={spec.y_label} solo={lone} />;
     case 'bar':
       return <BarChart bars={arr(spec.bars)} yLabel={spec.y_label} />;
     case 'table':
-      // r3 (B2): tables with up to 4 columns stay real tables on a phone; wider ones still become cards
+      // tables with up to 4 columns stay real tables on a phone; wider ones still become cards
       return (
         <TableWrap>
           <table className={arr(spec.columns).length <= 4 ? 'compact keep-table' : 'stack'}>
@@ -59,14 +59,14 @@ function PanelBody({ panel, lone = false }) {
   }
 }
 
-// r3 (B2): bars and the table were the same rows twice. One list now: name · bar · value · source link (desktop one row,
+// bars and the table were the same rows twice. One list now: name · bar · value · source link (desktop one row,
 // phone two lines). Kind, note and the best marker stay; empty fields are left out.
-// r8 (A2): a row of ours that names its run and metric ({run, metric}) takes its value from that metric's best point, through
+// a row of ours that names its run and metric ({run, metric}) takes its value from that metric's best point, through
 // metricSummary (the chart's "Latest" comes from the same helper), and says "best". Research / target rows are plain numbers.
 function Comparison({ spec }) {
   const { state } = useApp();
   const hib = spec.higher_is_better !== false;
-  // r18 (R0): every row is listed; a value that is not a finite number is shown as written (or "—"), with no bar, outside the scale
+  // every row is listed; a value that is not a finite number is shown as written (or "—"), with no bar, outside the scale
   const rows = arr(spec.rows).filter((r) => r && typeof r === 'object').map((r) => {
     const m = r.run && r.metric ? obj(state.metrics)[`${r.run}|${r.metric}`] : null;
     const sm = m ? metricSummary(m, r.metric) : null;
@@ -98,13 +98,13 @@ function Comparison({ spec }) {
               <li key={i} className={`cmp-row row-src-${s} ${i === best ? 'is-best' : ''} ${v == null ? 'no-num' : ''}`}>
                 <div className="cmp-name">
                   <span className="cmp-label" title={typeof r.label === "string" ? r.label : undefined}>{r.label}</span>
-                  {/* r18 (R3 / A8c): one meta line under every name: swatch + source word, then the link and note (the legend names the swatches) */}
+                  {/* one meta line under every name: swatch + source word, then the link and note (the legend names the swatches) */}
                   <span className="cmp-meta"><CmpSwatch s={s} /><span className="cmp-meta-t">{CMP_WORD[s]}
                     {url && <> · <a href={url} target="_blank" rel="noreferrer noopener">{hostOf(url)}</a></>}{r.note ? <> · {r.note}</> : null}</span></span>
                 </div>
                 <div className={`cmp-bar ${v == null ? 'cmp-nobar' : ''}`} aria-hidden="true">{v != null && <i className={`cmp-fill fill-${s}`} style={{ left: `${x0}%`, width: `${w}%` }} />}</div>
                 <div className="cmp-val num" title={r.isBest && r.bestStep != null ? `Best value, at step ${num(r.bestStep)}` : undefined}>{shown == null ? <><span aria-hidden="true">—</span><span className="sr-only">no value posted</span></> : r.isBest ? <><span className="cmp-k">best </span>{shown}</> : shown}
-                  {/* r8 (A2) "highest" / "lowest" marks the top row; r15 (A3): a neutral muted tag glued to its value ("75.5 · highest"), never green */}
+                  {/* "highest" / "lowest" marks the top row; a neutral muted tag glued to its value ("75.5 · highest"), never green */}
                   {i === best && <span className="cmp-best nw"> · {hib ? 'highest' : 'lowest'}</span>}</div>
               </li>
             );
@@ -132,12 +132,12 @@ export function Panel({ panel, lone = false, span = false }) {
   );
 }
 
-// r7 (LOCK): `tiles` (Session tiles): a regular grid, 2 columns from 900 px (1 on a phone), equal heights per row with
+// `tiles` (Session tiles): a regular grid, 2 columns from 900 px (1 on a phone), equal heights per row with
 // the content top-aligned; table tiles span both columns (and size to their content, at least half the width).
 // A lone chart or comparison spans the full width (no centred 960 px box).
 export function PanelGrid({ panels, empty, tiles: tileGrid = false }) {
   if (!panels.length) return <Empty>{empty}</Empty>;
-  // r4 (B4): tiles in an auto-fit grid (no hole at the end of a row); table tiles below it at full width, so a
+  // tiles in an auto-fit grid (no hole at the end of a row); table tiles below it at full width, so a
   // full-width table never keeps empty grid columns open next to the tiles
   const tiles = panels.filter((p) => !(p && p.kind === 'table'));
   const tables = panels.filter((p) => p && p.kind === 'table');
@@ -147,10 +147,10 @@ export function PanelGrid({ panels, empty, tiles: tileGrid = false }) {
     </Boundary>
   );
   if (tileGrid) {
-    // r14 (A2, LOCK r11 amended): 2 columns (1 on a phone), content height. Stat tiles (one big number) come first and pair side by
+    // 2 columns (1 on a phone), content height. Stat tiles (one big number) come first and pair side by
     // side; the rest is packed into the two columns (masonry, by measured height) so that no gap between tiles in a column exceeds
     // 16 px and the columns end as evenly as possible. A big table (> 4 columns or > 8 rows) spans both columns at the end; the
-    // last tile spans both columns when the tiles above it end level (within 16 px). Bar charts stay one column (r13 A7i).
+    // last tile spans both columns when the tiles above it end level (within 16 px). Bar charts stay one column.
     const big = (p) => arr(obj(p.spec).columns).length > 4 || arr(obj(p.spec).rows).length > 8;
     const order = [...tiles];
     const small = tables.filter((p) => !big(p));
@@ -174,7 +174,7 @@ export function PanelGrid({ panels, empty, tiles: tileGrid = false }) {
   );
 }
 
-// r14 (A2): plan the two columns from the tiles' heights at column width. Returns 'L' | 'R' | 'S' (spans both) per tile.
+// plan the two columns from the tiles' heights at column width. Returns 'L' | 'R' | 'S' (spans both) per tile.
 const GAP = 16;
 function bestSplit(idx, hs, L0, R0) {
   const m = idx.length;
@@ -192,7 +192,7 @@ function bestSplit(idx, hs, L0, R0) {
   }
   return { bits: idx.map((_, j) => (best.mask >> j) & 1), diff: best.diff };
 }
-// r16 (A4): the columns stack independently and end within 48 px of each other. The r14 plan (stat tiles paired side by side first,
+// the columns stack independently and end within 48 px of each other. The first plan (stat tiles paired side by side first,
 // the last tile spanning when the rest ends level) is kept when it ends within 48 px; otherwise every tile is placed by measured
 // height (a short stat tile goes to the shorter column), keeping their order inside each column.
 export function planTiles(kinds, hs) {

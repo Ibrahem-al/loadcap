@@ -1,4 +1,4 @@
-// r9 (D1): Appearance. "system" (default) follows prefers-color-scheme live; "light" / "dark" are stored per browser
+// Appearance. "system" (default) follows prefers-color-scheme live; "light" / "dark" are stored per browser
 // in localStorage `loadcap-theme`. The resolved theme is <html data-theme="light|dark">; index.html sets it before the first
 // paint, this module keeps it up to date. `?theme=dark|light` in the URL forces a theme for screenshots and stores nothing.
 import { useSyncExternalStore } from 'react';

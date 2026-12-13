@@ -5,12 +5,12 @@ import { THEME_CHOICES, useTheme } from './theme.js';
 import { createPortal } from 'react-dom';
 
 export const Ctx = createContext(null);
-// Touch screens say "Tap", mouse screens "Click" (r2, A7)
+// Touch screens say "Tap", mouse screens "Click"
 export const TOUCH = typeof window !== 'undefined' && !!window.matchMedia
   && (window.matchMedia('(hover: none)').matches || window.matchMedia('(pointer: coarse)').matches);
 export const useApp = () => useContext(Ctx);
 
-// r8: true at phone width (<= 640 px, where tables become stacked cards). Re-renders when the width crosses it.
+// true at phone width (<= 640 px, where tables become stacked cards). Re-renders when the width crosses it.
 export const PHONE_MQ = '(max-width: 640px)';
 const phoneNow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(PHONE_MQ).matches;
 export function usePhone(q = PHONE_MQ) {
@@ -36,12 +36,12 @@ export function Pill({ tone = 'neutral', children, title }) {
   );
 }
 
-// r3 (A7): provenance chip only when it isn't Claude (You, Research, System); unmarked rows come from Claude.
-// `plain` (table columns): Claude is written as muted text so the column is never blank.
-// r13 (A7g): `always` (Decisions): every row carries its author chip, Claude's too
+// provenance chip only when it isn't the agent (You, Research, System); unmarked rows come from the agent.
+// `plain` (table columns): the agent is written as muted text so the column is never blank.
+// `always` (Decisions): every row carries its author chip, the agent's too
 export function SourceTag({ source, plain = false, system = false, always = false }) {
   const s = system ? 'system' : srcOf(source);
-  if (s === 'agent' && !always) return plain ? <span className="src-plain">Claude</span> : null;
+  if (s === 'agent' && !always) return plain ? <span className="src-plain">Agent</span> : null;
   return <span className={`src src-${s}`}>{SOURCE_LABEL[s]}</span>;
 }
 
@@ -96,7 +96,7 @@ function CardInner({ title, sub, right, children, className = '', source, id, la
       {(title || right) && (
         <header className="card-head">
           <div className="card-titles">
-            {/* r9 (A5): no eyebrows: one heading style everywhere (15 px semibold title + muted subtitle); a section's jump-bar
+            {/* no eyebrows: one heading style everywhere (15 px semibold title + muted subtitle); a section's jump-bar
                 name is part of its title ("Checks: are the numbers normal?") */}
             {title && <h2>{title}</h2>}
             {sub && <p className="card-sub">{sub}</p>}
@@ -113,7 +113,7 @@ export function TableWrap({ children }) {
   return <div className="table-wrap">{children}</div>;
 }
 
-// Workbench LOCK (r3): the fill is slate for normal use, including full at the cap (the text says "full");
+// the fill is slate for normal use, including full at the cap (the text says "full");
 // amber only for real caution, red only beyond a limit. `limit` (0-1) draws the limit as a tick, and only the
 // part of the bar above it is red.
 export function Meter({ label, value, frac, tone = 'neutral', note, limit = null, limitLabel = null, limitNote = null, full = false, waiting = 0, held = false }) {
@@ -127,7 +127,7 @@ export function Meter({ label, value, frac, tone = 'neutral', note, limit = null
         <span className="meter-value">{value}{full && <span className="meter-full"> · full</span>}{waiting > 0 && <span className="meter-wait"> · {waiting} waiting</span>}</span>
       </div>
       <div className="meter-bar" aria-hidden="true">
-        {/* r14 (A3): a resource that is held but idle is a striped, muted fill at 100% ("held · idle"), not an empty bar */}
+        {/* a resource that is held but idle is a striped, muted fill at 100% ("held · idle"), not an empty bar */}
         {held && <div className="meter-fill is-held" style={{ width: '100%' }} />}
         {!held && f != null && !over && <div className={`meter-fill tone-${tone}`} style={{ width: `${f * 100}%` }} />}
         {over && <>
@@ -136,7 +136,7 @@ export function Meter({ label, value, frac, tone = 'neutral', note, limit = null
         </>}
         {lim != null && <i className="meter-limit" style={{ left: `${lim * 100}%` }} />}
       </div>
-      {/* r10 (A4f): the limit tick says what it is, right under it on the bar ("limit 64 MB", "limit 3,500 RPM") */}
+      {/* the limit tick says what it is, right under it on the bar ("limit 64 MB", "limit 3,500 RPM") */}
       {lim != null && limitLabel && (
         <div className="meter-scale">
           <span className={`meter-limit-label ${lim > 0.85 ? 'at-end' : lim < 0.15 ? 'at-start' : ''}`} style={{ left: `${lim * 100}%` }}>{limitLabel}{limitNote ? <span className="meter-over-t"> · {limitNote}</span> : null}</span>
@@ -160,10 +160,10 @@ export function Progress({ value, tone = '' }) {
   );
 }
 
-// r3 QA: one shared rule for display text: hyphenated and range tokens ("CIFAR-100", "1–5", "re-run") never break
+// one shared rule for display text: hyphenated and range tokens ("CIFAR-100", "1–5", "re-run") never break
 // at the hyphen/dash on a phone. Only those tokens are wrapped in a nowrap span; other words wrap normally.
 const JOINED = /(\S+[-\u2013]\S+)/;
-// r5 QA: shorten text for a 2-line slot: cut at a word boundary (never inside a number or range), drop trailing
+// shorten text for a 2-line slot: cut at a word boundary (never inside a number or range), drop trailing
 // punctuation, then "…". Text that fits comes back unchanged.
 export function cutWords(t, max) {
   const s = String(t ?? '').replace(/\s+/g, ' ').trim();
@@ -176,7 +176,7 @@ export function cutWords(t, max) {
   for (let k = 0; k < 3 && /\s(a|an|the|to|of|by|for|and|in|on|at|with)$/i.test(cut); k++) cut = cut.replace(/\s\S+$/, '').replace(/[\s.,;:!?·\-\u2013\u2014(\[]+$/u, '');
   return `${cut}…`;
 }
-// r5 QA: a line clamped by CSS (e.g. 2 lines) whose text is shortened word by word until it fits, so a cut never lands
+// a line clamped by CSS (e.g. 2 lines) whose text is shortened word by word until it fits, so a cut never lands
 // inside a word or number; numbers stay with their unit. The full text goes in title.
 export function FitText({ text, className, max = 120, as: Tag = 'div' }) {
   const ref = useRef(null);
@@ -210,7 +210,7 @@ export function Words({ children }) {
   return <>{w.map((x, i) => (/^\s+$/.test(x) ? x : x ? <span key={i} className="nw">{x}</span> : null))}</>;
 }
 
-// "a · b · c". r8 (A8a): a wrapped line never starts or ends with the dot. Each item carries its separator in front
+// "a · b · c". a wrapped line never starts or ends with the dot. Each item carries its separator in front
 // (" · ", a fixed-width inline-block), the first item a blank of the same width; the line breaks only between items. The
 // .seps box is pulled left by that width and clipped there (clip-path), so the separator in front of whichever item
 // starts a line falls in the clipped strip. The dots stay in the text (" · " in innerText / for screen readers).
@@ -221,7 +221,7 @@ export function Seps({ children, sep = '·' }) {
   ))}</span>;
 }
 
-// r7 (A6): a scroll row that snaps item starts to a 16 px inset can also rest at its far end, where the first visible
+// a scroll row that snaps item starts to a 16 px inset can also rest at its far end, where the first visible
 // item may be cut at the left edge. A trailing spacer (the list's ::after, width --snap-end) makes that end a snap point
 // too: the shortest extra width that puts an item start exactly at the inset when the row is scrolled all the way.
 export function snapEnd(el, pad = 16) {
@@ -236,7 +236,7 @@ export function snapEnd(el, pad = 16) {
   if (add > 0.5) el.style.setProperty('--snap-end', `${Math.ceil(add)}px`);
 }
 
-// r19 (A1-A3): the section chip rows (Overview views, tab-page sections). Left / Right move focus to the previous / next chip
+// the section chip rows (Overview views, tab-page sections). Left / Right move focus to the previous / next chip
 // (wrapping), Home / End to the first / last; the row scrolls sideways (never the page) so the focused chip clears the
 // 16 px inset. Space activates a link chip like Enter does. Focus moves only; Enter / Space / click activates (manual activation).
 export function chipKeys(e) {
@@ -276,9 +276,9 @@ export function Empty({ children }) {
   return <p className="empty">{children}</p>;
 }
 
-// r4 (R4): meaningful text is never cut off for good. It wraps to at most `lines` lines; when that hides some of
+// meaningful text is never cut off for good. It wraps to at most `lines` lines; when that hides some of
 // it, a "more" button (keyboard reachable, aria-expanded) shows the rest inline, and "less" folds it again.
-// r7 (LOCK): clamped, "more" sits at the end of the last line (over a short fade); open, "less" follows the text.
+// clamped, "more" sits at the end of the last line (over a short fade); open, "less" follows the text.
 export function MoreText({ as: Tag = 'p', className = '', lines = 2, children, what = 'text' }) {
   const ref = useRef(null);
   const [open, setOpen] = useState(false);
@@ -296,7 +296,7 @@ export function MoreText({ as: Tag = 'p', className = '', lines = 2, children, w
     <div className={`more-text ${className} ${open ? 'is-open' : 'is-clamped'}`}>
       <Tag ref={ref} className="more-body" style={open ? undefined : { WebkitLineClamp: lines }}>{children}</Tag>
       {(over || open) && (
-        // r7 (LOCK): an inline text toggle "more" / "less" (no pill, no border; on a phone a 44 px invisible hit area)
+        // an inline text toggle "more" / "less" (no pill, no border; on a phone a 44 px invisible hit area)
         <button type="button" className="more-btn" aria-expanded={open} title={open ? `Show less of the ${what}` : `Show the full ${what}`}
           onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}>{open ? 'less' : 'more'}</button>
       )}
@@ -304,7 +304,7 @@ export function MoreText({ as: Tag = 'p', className = '', lines = 2, children, w
   );
 }
 
-// r16 (R1): text clamped to `lines` lines, cut only between words (never "featur…"): when it does not fit, words are dropped from the
+// text clamped to `lines` lines, cut only between words (never "featur…"): when it does not fit, words are dropped from the
 // end until "… more" fits on the last line; "more" opens the full text in place and "less" folds it again. Hyphenated tokens
 // ("CIFAR-100") never break (Keep).
 export function ClampWords({ text, lines = 4, className = '', what = 'text' }) {
@@ -350,7 +350,7 @@ export function ClampWords({ text, lines = 4, className = '', what = 'text' }) {
   );
 }
 
-// r17 (A1, reverts the r16 merge): a small help popover for one control (the (i) next to Resume all). It opens under the header,
+// a small help popover for one control (the (i) next to Resume all). It opens under the header,
 // right-aligned to its button (it flips left, never past the viewport), at most 320 px wide; focus moves into it on open and back to
 // the button on close (Escape, a click outside). The reading guide is not here: "How to read this" opens it on its own.
 export function HelpPopover({ btn, onClose, id, label, children }) {
@@ -385,7 +385,7 @@ export function HelpPopover({ btn, onClose, id, label, children }) {
   );
 }
 
-// r9 (D1): Appearance, a segmented control: Match system / Light / Dark (a viewer preference, stored in this browser only).
+// Appearance, a segmented control: Match system / Light / Dark (a viewer preference, stored in this browser only).
 // Arrow keys move the choice, as in any radio group.
 export function ThemeControl({ label = 'Appearance', compact = false, id }) {
   const { pref, theme, setPref } = useTheme();

@@ -1,12 +1,11 @@
-/* loadcap dashboard: one stylesheet. r9 (D1-D3): every colour is a token. Dark tokens on :root (data-theme="dark" and
+/* loadcap dashboard: one stylesheet. every colour is a token. Dark tokens on :root (data-theme="dark" and
    the no-script system-dark fallback); light tokens under [data-theme="light"] and, before the theme script has run,
    under :root:not([data-theme]) when the system asks for light. index.html sets data-theme before the first paint.
-   Accent = Claude's work, dashed violet = prior research, neutral = the user's input. */
+   Accent = the agent's work, dashed violet = prior research, neutral = the user's input. */
 :root {
   color-scheme: dark;
   /* surfaces: layered, never pure black (Linear / Vercel / GitHub dark) */
-  /* r10 (A3): one step lighter than r9 (page #0d0f12, panel #15181d, raised #1b1f25, hairline #262b33) */
-  --bg: #0f1216;
+    --bg: #0f1216;
   --panel: #171b21;
   --panel-2: #1f242c;
   --line: #2a3039;
@@ -39,38 +38,38 @@
   --info-bg: rgba(108, 182, 255, 0.13); --info-line: rgba(108, 182, 255, 0.24);
   --on-bad: #ffffff;
   /* Needs you: an amber-tinted surface, not glare */
-  /* r13 (A5b): a warm-slate surface (was an olive amber wash), a 1 px amber border at 35% and the amber left accent */
+  /* a warm-slate surface (was an olive amber wash), a 1 px amber border at 35% and the amber left accent */
   --attn-bg: #1f1c17; --attn-line: rgba(224, 168, 58, 0.35); --attn-row-line: rgba(224, 168, 58, 0.18);
-  --ctl-div: #3a414c;   /* r13 (A5c): the table's Cancel divider */
+  --ctl-div: #3a414c;   /* the table's Cancel divider */
 
   --sess-0: #e77fb6; --sess-1: #6ea8f5; --sess-2: #9cc95a; --sess-3: #ec9550; --sess-4: #45c2b0; --sess-5: #cf8be6;
   --s-blue: #6ea8f5; --s-teal: #45c2b0; --s-indigo: #8f9cf5; --s-slate: #9fb0cf;
   /* charts: slate-blue / orange / teal / purple / slate; gridlines subtle */
-  /* r12 (A2): one brand accent (the brand cyan) for progress, toggles, radios, focus and the "Ours" encoding; series 1 = --ours */
+  /* one brand accent (the brand cyan) for progress, toggles, radios, focus and the "Ours" encoding; series 1 = --ours */
   --accent: #4fc1d9; --ours: var(--accent);
   --c-1: var(--ours); --c-2: #ec9550; --c-3: #8fa5f5; --c-4: #c592f5; --c-5: #94a3bf;
   --grid: #262b33;
-  --meter-fill: #a3adba;   /* LOCK (r3): the neutral capacity fill, light slate on dark */
+  --meter-fill: #a3adba;   /* the neutral capacity fill, light slate on dark */
   --meter-track: #2c323b;
 
   --float: #22272f;
   --shadow: 0 0 0 1px #3a414c, 0 10px 28px rgba(0, 0, 0, 0.5);
   --shadow-sm: 0 0 0 1px rgba(255, 255, 255, 0.02);
   --scrim: rgba(3, 4, 6, 0.62);
-  /* r12 (A1, LOCK r12): the inverse of light's primary: a light neutral fill, near-black semibold text, a 1 px top highlight;
+  /* the inverse of light's primary: a light neutral fill, near-black semibold text, a 1 px top highlight;
      never accent blue */
-  /* r13 (A4, LOCK r12 amended): a slightly toned fill (#d5dbe2, hover #e3e7ec) so the filled primary in a full-width phone row doesn't glare */
+  /* a slightly toned fill (#d5dbe2, hover #e3e7ec) so the filled primary in a full-width phone row doesn't glare */
   --primary: #d5dbe2; --primary-text: #0f1216; --primary-hover: #e3e7ec; --primary-hl: inset 0 1px 0 #f3f5f7;
-  /* r11 (A8): research bars: violet fill at 35% alpha, a 1.5 px dashed border in a 90%-lightness violet */
+  /* research bars: violet fill at 35% alpha, a 1.5 px dashed border in a 90%-lightness violet */
   --research-fill-op: 0.35; --research-fill-pct: 35%; --research-stroke: #d9cffd;
   --banner: #2a2312; --banner-text: #f0d48c; --banner-line: #4a3c17;
   --toast-bad: #fca5a5;
-  /* r10 (A3): switches and radios in a softer, less saturated cyan */
+  /* switches and radios in a softer, less saturated cyan */
   --switch-off: #3d4450; --switch-on: var(--accent); --switch-thumb: #f2f4f6; --switch-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   --brand-glow: 0 0 10px rgba(79, 193, 217, 0.35);
   --focus: var(--accent);
-  /* r10: segmented track / active segment; the sub-nav's active pill */
-  /* r13 (A5a): the active segment lifts clearly off its track: #2c323c + a 1 px #4a525e border, on a #14171c track */
+  /* segmented track / active segment; the sub-nav's active pill */
+  /* the active segment lifts clearly off its track: #2c323c + a 1 px #4a525e border, on a #14171c track */
   --seg-track: #14171c; --seg-on: #2c323c; --seg-on-line: #4a525e; --fill-sel: rgba(230, 232, 235, 0.09); --fill-hover: rgba(230, 232, 235, 0.05);
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%239aa3ae' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
@@ -519,9 +518,9 @@ select {
 
 td.job-label .small { white-space: normal; font-weight: 400; }
 
-/* (r9: the old system-light block is now the [data-theme="light"] token set at the top) */
+/* (the old system-light block is now the [data-theme="light"] token set at the top) */
 
-/* ---------- running / queue board (item 123) ---------- */
+/* ---------- running / queue board ---------- */
 .board-card .card-head { margin-bottom: 10px; }
 .sess { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .sess-dot { width: 9px; height: 9px; border-radius: 3px; background: var(--sess, var(--user-2)); flex: 0 0 auto; }
@@ -534,7 +533,7 @@ td.job-label .small { white-space: normal; font-weight: 400; }
 .what b { color: var(--text); font-weight: 500; }
 .job-open { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 600; font-size: 14px;
   color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; min-width: 0; min-height: 24px; }
-/* r8 fix (F4): hover underline only where there is a real hover (a tap on a phone left one title underlined) */
+/* hover underline only where there is a real hover (a tap on a phone left one title underlined) */
 @media (hover: hover) { .job-open:hover { text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; } }
 .job-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 
@@ -640,10 +639,6 @@ td.job-label .small { white-space: normal; font-weight: 400; }
 }
 
 
-/* ======================================================================
-   Round 1: structure (header actions, section nav, compact alerts), phone tables as cards,
-   one button hierarchy, settings drawer
-   ====================================================================== */
 .nw { white-space: nowrap; }
 .seps { display: inline; }
 .publish-status { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -845,7 +840,6 @@ td.cell-progress { min-width: 140px; }
   table.stack .src { white-space: nowrap; }
 }
 
-/* round 1 fixes after the first screenshots */
 .chip-sum { display: inline-block; }
 .mac-meters > .meter:nth-child(n+3) { grid-column: 1 / -1; }
 .mac-heat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
@@ -869,12 +863,8 @@ td.cell-actions .ctl-row { min-width: 220px; }
   .panel-grid > .card, .mini-grid > .card { margin-left: 0; margin-right: 0; }
 }
 
-/* ======================================================================
-   Round 2: overview views, one job template, compact lanes, header stats + phone sheet,
-   session rows, tab layout, colour only for state
-   ====================================================================== */
 
-/* ---- A8: colour only for state; provenance is a badge ---- */
+/* ---- colour only for state; provenance is a badge ---- */
 .card[class*="card-src-"] { border: 1px solid var(--line); }
 .feed-item, .feed-src-agent, .feed-src-research, .feed-src-user { border-left: 0; margin-left: 0; padding: 10px 0; }
 .feed-item + .feed-item { margin-top: 0; border-top: 1px solid var(--line); }
@@ -929,7 +919,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .viewbar .secnav-list a { font-size: 13.5px; }
 .secnav-list a.tone-watch .secnav-count { color: var(--watch); }
 
-/* ---- one job template (A3): title line, then state pill + where, modifiers as a muted line ---- */
+/* ---- one job template: title line, then state pill + where, modifiers as a muted line ---- */
 .job-title, .q-title, .c-title { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .job-title .job-open, .q-title .job-open, .c-title .job-open { flex: 1 1 auto; min-width: 0; }
 .job-state, .q-state, .c-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
@@ -961,7 +951,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .h-row > .pill { grid-column: 1; }
 .h-row > .where-plain { grid-column: 2; }
 
-/* lanes: job cards first, then one compact resource line (A6) */
+/* lanes: job cards first, then one compact resource line */
 .lane { gap: 10px; }
 .lane-res { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; font-size: 12px; color: var(--muted); }
 .res-items { min-width: 0; line-height: 1.7; }
@@ -982,7 +972,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .lease-line { color: var(--muted); font-weight: 400; }
 .computer-mac .mac-heat { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 
-/* sessions: name + status, priority select and one action inline, the rest under "⋯" (A9) */
+/* sessions: name + status, priority select and one action inline, the rest under "⋯" */
 .session.has-ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; align-items: center; }
 .session.has-ctl > .session-top { grid-column: 1; grid-row: 1; }
 .session.has-ctl > .session-ctl { display: contents; }
@@ -1002,7 +992,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .facts .session-ctl-row .select-label { flex: 1 1 100%; }
 .facts .session-ctl-row .select-label select { width: 100%; }
 
-/* experiment tab (A10): sticky rail beside the story, wide sections below at full width */
+/* experiment tab: sticky rail beside the story, wide sections below at full width */
 .tab-full { display: flex; flex-direction: column; gap: var(--gap); margin-top: var(--gap); min-width: 0; }
 @media (min-width: 721px) {
   .facts { position: sticky; top: var(--rail-top, calc(var(--top-h, 0px) + 16px)); }
@@ -1060,7 +1050,6 @@ td.cell-actions .ctl-row { min-width: 220px; }
   .computers-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* r2 fixes after the first screenshots */
 .computer-colab .lane-meters, .computer-kaggle .lane-meters { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 720px) {
   .status-pills { flex-wrap: wrap; row-gap: 6px; }
@@ -1071,16 +1060,13 @@ td.cell-actions .ctl-row { min-width: 220px; }
   .chip-guard .chip-more[aria-expanded="true"]::after { transform: rotate(-135deg) translateY(-1px); }
 }
 
-/* r2 A10: in the full-width "Jobs in this tab" table the job controls stay on one row */
+/* in the full-width "Jobs in this tab" table the job controls stay on one row */
 @media (min-width: 1100px) {
   .tab-full td.cell-actions .ctl-row { flex-wrap: nowrap; max-width: none; }
 }
 
-/* ======================================================================
-   Round 3: attention-first Now, L1/L2 nav split, compact rows, meter LOCK, provenance only when not Claude
-   ====================================================================== */
 
-/* ---- meters (workbench LOCK): slate fill incl. full; "full" and "N waiting" in text; limit tick; red only over it ---- */
+/* ---- meters: slate fill incl. full; "full" and "N waiting" in text; limit tick; red only over it ---- */
 .meter-bar { position: relative; }
 .meter-full { color: var(--muted); font-weight: 500; }
 .meter-wait, .res-wait { color: var(--watch); font-weight: 600; }
@@ -1090,13 +1076,13 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .meter.is-over .meter-fill { border-radius: 999px 0 0 999px; }
 .res-full { color: var(--muted); }
 
-/* ---- provenance (A7) ---- */
+/* ---- provenance ---- */
 .src-system { color: var(--muted); border-color: var(--line-2); background: var(--panel-2); }
 .src-plain { color: var(--muted); font-size: 12.5px; }
 .legend-tags { font-size: 12.5px; line-height: 1.9; }
 .legend-tags .src { margin: 0 2px; }
 
-/* ---- header (A2): brand · KPI strip (+ status pills) · actions, in one row ---- */
+/* ---- header: brand · KPI strip (+ status pills) · actions, in one row ---- */
 .top { padding: 10px 0; }
 .top-row { display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; min-height: 40px; }
 .brand { flex: 0 0 auto; }
@@ -1114,7 +1100,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .kpi-more { display: none; }
 .guard-detail { margin-top: 6px; }
 
-/* ---- L1 tabs (A2): underline tabs on desktop; a switcher + sheet on a phone ---- */
+/* ---- top-level tabs: underline tabs on desktop; a switcher + sheet on a phone ---- */
 .tab-switcher, .tab-backdrop { display: none; }
 .tab-sheet { display: contents; }
 .tabbar-wrap { margin-bottom: 0; border-bottom: 1px solid var(--line); }
@@ -1125,7 +1111,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .tab-strip { border-left: 1px solid var(--line); margin: 8px 0 8px 6px; padding-left: 6px; }
 .tab-strip .tab-scroll { margin: -8px 0; }
 
-/* ---- L2 views (A2): a segmented control with counts ---- */
+/* ---- Overview views: a segmented control with counts ---- */
 .viewbar { padding: 8px 0; margin: 0; border-bottom: 1px solid var(--line); gap: 12px; }
 .viewbar .secnav-scroll { flex: 0 1 auto; }
 .viewbar .secnav-list { display: inline-flex; gap: 2px; padding: 3px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; max-width: 100%; }
@@ -1137,7 +1123,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .overview { gap: 14px; }
 .overview > .viewbar + * { margin-top: 2px; }
 
-/* ---- Now (A1): Needs you band first ---- */
+/* ---- Now: Needs you band first ---- */
 .attn-band { border-color: var(--attn-line); background: linear-gradient(var(--attn-bg), var(--attn-bg)), var(--panel); }
 .attn-band .card-head { margin-bottom: 8px; }
 .attn-band .c-row { border-bottom-color: var(--attn-row-line); }
@@ -1160,7 +1146,7 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .flag-d .flag-meta { padding: 0 10px 8px 38px; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12.5px; }
 .flag-d .flag-k { display: inline; }
 
-/* ---- compact job rows (A3): queue, paused, needs you ---- */
+/* ---- compact job rows: queue, paused, needs you ---- */
 .jrow, .q-row.jrow, .q-row.jrow:last-child, .c-row.jrow {
   display: grid; grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 110px auto;
   grid-template-areas: "title info prog act" "meta meta meta act" "mods mods mods act";
@@ -1197,14 +1183,14 @@ td.cell-actions .ctl-row { min-width: 220px; }
 .c-list .c-row.jrow:first-child { padding-top: 2px; }
 .c-list .c-row.jrow:last-child { padding-bottom: 0; }
 
-/* Cancel last, far right, never next to the routine actions (A8) */
+/* Cancel last, far right, never next to the routine actions */
 .ctl-gap { flex: 1 0 16px; min-width: 16px; }
 .job-ctl-row .ctl-cancel { margin-left: auto; }
 .job-ctl-row { width: 100%; }
 .jrow-act .job-ctl-row { width: auto; }
 td .job-ctl-row { width: auto; }
 
-/* ---- running lanes: job card hierarchy (A6) ---- */
+/* ---- running lanes: job card hierarchy ---- */
 .job-card { padding: 12px 14px; }
 .job-card .what { margin-top: 4px; font-size: 12.5px; }
 .job-card .job-progress { margin-top: 10px; }
@@ -1218,7 +1204,7 @@ td .job-ctl-row { width: auto; }
 .job-card .job-mods { margin-top: 4px; }
 .job-card .job-ctl { margin-top: 12px; }
 
-/* held slot: one line (A4) */
+/* held slot: one line */
 .held { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .held-row { border: 1px dashed var(--line-2); border-radius: 8px; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; cursor: pointer; font-size: 13px; }
 .held-text { color: var(--muted); flex: 1 1 200px; min-width: 0; }
@@ -1233,7 +1219,7 @@ td .job-ctl-row { width: auto; }
 .res { margin-right: 0; }
 .res-sep { display: none; }
 
-/* ---- History as a table on wide screens (B5) ---- */
+/* ---- History as a table on wide screens ---- */
 .h-cols { display: none; }
 @media (min-width: 1000px) {
   .history-card .h-cols, .history-card .h-row {
@@ -1258,13 +1244,13 @@ td .job-ctl-row { width: auto; }
   .history-card .h-row > .c-why { grid-column: 1 / -1; grid-row: 3; margin-top: 2px; }
 }
 
-/* ---- job drawer: actions pinned to the bottom (B4) ---- */
+/* ---- job drawer: actions pinned to the bottom ---- */
 .drawer { padding-bottom: 0; }
 .drawer > :last-child { margin-bottom: 18px; }
 .drawer-ctl { position: sticky; bottom: 0; z-index: 2; margin: auto -18px 0; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--panel); border-top: 1px solid var(--line-2); }
 .drawer > .drawer-ctl:last-child { margin-bottom: 0; }
 
-/* ---- session ⋯ menu (R3) ---- */
+/* ---- session ⋯ menu ---- */
 .btn-menu[aria-expanded="true"] { border-color: var(--muted); }
 
 /* ---- phone ---- */
@@ -1298,7 +1284,7 @@ td .job-ctl-row { width: auto; }
   .more-open .status-pills .sp-item { display: inline-flex; }
   .chip-guard .chip-more { width: 36px; min-height: 36px; }
 
-  /* L1: switcher button + bottom sheet */
+  /* top-level tabs: switcher button + bottom sheet */
   .tabbar-wrap { margin: 10px 0 8px; padding: 0; border-bottom: 0; }
   .tab-switcher { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 6px 14px; appearance: none; font: inherit; color: var(--text); text-align: left;
     background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; cursor: pointer; }
@@ -1319,7 +1305,7 @@ td .job-ctl-row { width: auto; }
   .tab-sheet .tabbar a, .tab-sheet .tabbar a.tab-pin { width: 100%; max-width: none; white-space: normal; min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text); }
   .tab-sheet .tabbar a.active { border-color: var(--text); font-weight: 600; background: var(--panel); }
 
-  /* L2: all six views visible as a 3 x 2 grid, How to read this beside it */
+  /* views: all six views visible as a 3 x 2 grid, How to read this beside it */
   .viewbar { position: static; display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: start; padding: 0 0 12px; border-bottom: 0; margin: 0; }
   .viewbar .secnav-scroll::before, .viewbar .secnav-scroll::after { display: none; }
   .viewbar .secnav-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; overflow: visible; margin: 0; width: 100%; border-radius: 12px; }
@@ -1359,7 +1345,6 @@ td .job-ctl-row { width: auto; }
   .flag-d .flag-meta { padding-left: 34px; }
 }
 
-/* r3 fixes after the first screenshots */
 .app { max-width: 1440px; }
 .top-row { gap: 12px; }
 .stats .stat { padding: 3px 8px; }
@@ -1386,10 +1371,10 @@ td .job-ctl-row { width: auto; }
   .chip-guard .chip-more { width: 22px; }
 }
 
-/* ---- r3 (B1) in-page jump bar on experiment tabs: sticky under the header; scrolls sideways with edge fades ---- */
+/* ---- in-page jump bar on experiment tabs: sticky under the header; scrolls sideways with edge fades ---- */
 .jumpbar { position: sticky; top: var(--top-h, 0px); z-index: 14; background: var(--bg); box-shadow: 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -9px);
   padding: 6px 0; margin: 0 0 var(--gap); }
-/* r4 QA: the solid background runs 8 px past the bar, ending in a 1 px rule, so nothing peeks out right under it */
+/* the solid background runs 8 px past the bar, ending in a 1 px rule, so nothing peeks out right under it */
 .jumpbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 1px; background: var(--line); pointer-events: none; }   /* the bar's own box-shadow paints the 8 px band */
 .jump-scroll { position: relative; }
 .jump-scroll::before, .jump-scroll::after { content: ''; position: absolute; top: 0; bottom: 0; width: 28px; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 1; }
@@ -1407,11 +1392,11 @@ td .job-ctl-row { width: auto; }
   .jump-item { min-height: 44px; padding: 8px 14px; }
 }
 
-/* ---- r3 (B3) session tiles: content height; table tiles span the full row ---- */
+/* ---- session tiles: content height; table tiles span the full row ---- */
 .panel-grid { align-items: start; }
 .panel-grid > .panel-table { grid-column: 1 / -1; }
 
-/* ---- r3 (B2) results: one comparison list (name · bar · value · source); small tables stay tables; legend latest value ---- */
+/* ---- results: one comparison list (name · bar · value · source); small tables stay tables; legend latest value ---- */
 .cmp-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; }
 .cmp-row { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(80px, 3fr) 64px minmax(0, 1.6fr); grid-template-areas: "name bar val src";
   gap: 4px 14px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -1434,23 +1419,22 @@ td .job-ctl-row { width: auto; }
   .cmp-row:not(:has(.cmp-src)) { grid-template-areas: "name val" "bar bar"; }
   table.stack td.is-empty { display: none; }
 }
-/* r3 (A8): room for Pause · Stop after next save · Cancel on one line in job tables on desktop */
+/* room for Pause · Stop after next save · Cancel on one line in job tables on desktop */
 @media (min-width: 1000px) { td.cell-actions .ctl-row { max-width: 360px; } }
-/* r3 (A4): on a phone the held state goes on its own line without a dangling separator */
+/* on a phone the held state goes on its own line without a dangling separator */
 .held-sep { color: var(--watch); }
 @media (max-width: 720px) { .held-sep { display: none; } .held-state { display: block; margin-top: 2px; } }
-/* r3 (A2): every tab in the phone sheet is a full-width, left-aligned row */
+/* every tab in the phone sheet is a full-width, left-aligned row */
 @media (max-width: 720px) {
   .tab-sheet .tabbar { align-items: stretch; }
   .tab-sheet .tab-strip, .tab-sheet .tab-scroll { display: flex; flex-direction: column; align-items: stretch; width: 100%; flex: 0 0 auto; }
   .tab-sheet .tabbar a { justify-content: flex-start; text-align: left; box-sizing: border-box; }
 }
-/* r3 (A2): the read-only "Needs the owner" chip label fits a phone chip */
+/* the read-only "Needs the owner" chip label fits a phone chip */
 .k-short { display: none; }
 @media (max-width: 720px) { .k-long { display: none; } .k-short { display: inline; } }
 
-/* ---- r3 QA fixes ---- */
-/* 1: "Jobs in this tab" keeps the standard 16 px section gap to the next block (story, Facts rail / phone Facts toggle) */
+/* "Jobs in this tab" keeps the standard 16 px section gap to the next block (story, Facts rail / phone Facts toggle) */
 .tab-page > #jump-jobs { margin-bottom: 16px; }
 /* 2: session tiles: one rule, every tile in a row is as tall as the row, content top-aligned (tables still span the row) */
 .panel-grid { align-items: stretch; }
@@ -1464,13 +1448,9 @@ td .job-ctl-row { width: auto; }
 /* 3: room for "Active sessions" in the one-row desktop KPI strip */
 @media (min-width: 721px) { .stats .stat { padding: 3px 6px; } .top-kpi { gap: 6px; } }
 
-/* ======================================================================
-   Round 4: restores (guard on phone, held slots, full text, stop after next save), one bucket per job, All jobs view,
-   phone chrome, one-line action rows, publish pair, settings sections
-   ====================================================================== */
-/* r9: --switch-off / --switch-on are theme tokens (top of the file) */
+/* --switch-off / --switch-on are theme tokens (top of the file) */
 
-/* ---- R4: text wraps to two lines, then "more" shows the rest inline ---- */
+/* ---- text wraps to two lines, then "more" shows the rest inline ---- */
 .more-text { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
 .more-text .more-body { flex: 1 1 auto; min-width: 0; margin: 0; }
 .more-text.is-clamped .more-body { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1484,12 +1464,12 @@ td .job-ctl-row { width: auto; }
 }
 @media (max-width: 720px) { .more-btn { min-height: 32px; padding: 4px 6px; } }
 
-/* ---- R3: what a held slot holds, visible ---- */
+/* ---- what a held slot holds, visible ---- */
 .held-res { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .held-why.tone-watch, .q-held.tone-watch { color: var(--watch); }
 .held-why.tone-neutral, .q-held.tone-neutral { color: var(--text); }
 
-/* ---- A1: queue rows are "Queued #n" (neutral) + one plain "Held: …" line ---- */
+/* ---- queue rows are "Queued #n" (neutral) + one plain "Held: …" line ---- */
 .q-row .q-pos { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .jrow.has-pos, .q-row.jrow.has-pos, .q-row.jrow.has-pos:last-child {
   grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 110px auto;
@@ -1502,11 +1482,11 @@ td .job-ctl-row { width: auto; }
 .q-task { flex: 1 0 100%; color: var(--muted); overflow-wrap: anywhere; }
 .q-tab { overflow-wrap: anywhere; }
 
-/* ---- A4: a job's action row stays on one line; "Stop after next save" moves into "⋯" where it is narrow ---- */
+/* ---- a job's action row stays on one line; "Stop after next save" moves into "⋯" where it is narrow ---- */
 .ctl-cq { container-type: inline-size; width: 100%; min-width: 0; }
 .job-ctl-row { flex-wrap: nowrap; }
 .ctl-stop-more { display: none; }
-/* r4 (LOCK): Stop after next save stays a visible button whenever the row fits (measured: widest row, Relaunch + Stop after
+/* Stop after next save stays a visible button whenever the row fits (measured: widest row, Relaunch + Stop after
    epoch + Cancel on a phone, needs 293 px with the 8 px gaps); the "⋯" fallback is only for narrower rows */
 .ctl-cq .ctl-gap { min-width: 0; flex-basis: 0; }
 @container (max-width: 294px) {
@@ -1520,7 +1500,7 @@ td.cell-actions .ctl-cq { width: 330px; }
   table.jobs.stack td.cell-actions:empty { display: none; }
 }
 
-/* ---- A5: Pause all / Resume all as two buttons; Pause all is caution-styled ---- */
+/* ---- Pause all / Resume all as two buttons; Pause all is caution-styled ---- */
 .global-btns { display: inline-flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
 .btn-caution { color: var(--watch); border-color: var(--watch-line); background: transparent; }
 .btn-caution:hover:not(:disabled) { border-color: var(--watch); }
@@ -1542,7 +1522,7 @@ td.cell-actions .ctl-cq { width: 330px; }
 .ctl-strip .publish { flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ctl-strip-help { margin-top: 10px; }
 
-/* ---- A6: settings sections with plain headers and a hairline; inputs on one column ---- */
+/* ---- settings sections with plain headers and a hairline; inputs on one column ---- */
 .settings, .settings-drawer .settings { display: flex; flex-direction: column; gap: 0; margin-top: 0; padding-bottom: 24px; }
 .set-sec { display: flex; flex-direction: column; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); min-width: 0; }
 .set-sec:first-child { border-top: 0; padding-top: 4px; }
@@ -1562,7 +1542,7 @@ td.cell-actions .ctl-cq { width: 330px; }
   .set-sec .field > input, .set-sec .field > select { width: 100%; max-width: none; }
 }
 
-/* ---- B2: busy lanes share the width; idle computers are one strip below; actions sit at the card bottoms ---- */
+/* ---- busy lanes share the width; idle computers are one strip below; actions sit at the card bottoms ---- */
 .lanes.lanes-n1 { grid-template-columns: minmax(0, 1fr); }
 .lanes.lanes-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .lane > .job-cards { flex: 1 1 auto; }
@@ -1579,10 +1559,10 @@ td.cell-actions .ctl-cq { width: 330px; }
 .lane-idle .lane-res { margin: 0 0 0 auto; padding: 0; border: 0; }
 @media (max-width: 1080px) { .lanes.lanes-n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* ---- B4: session tiles: auto height; r4 QA: tiles in one row share the row's height (no ragged bottoms) ---- */
+/* ---- session tiles: auto height; tiles in one row share the row's height (no ragged bottoms) ---- */
 .panel-grid { align-items: stretch; }
 
-/* ---- A2/B5: phone All jobs and Versions: one short row each; the chevron shows the rest ---- */
+/* ---- phone All jobs and Versions: one short row each; the chevron shows the rest ---- */
 .row-toggle { display: none; }
 @media (max-width: 640px) {
   table.jobs-compact tr, table.versions tr { position: relative; padding-right: 48px; }
@@ -1595,7 +1575,7 @@ td.cell-actions .ctl-cq { width: 330px; }
   table.versions tr.is-compact td.v-more { display: none; }
 }
 
-/* ---- B3: phone session rows: name + priority · task · holdings · controls ---- */
+/* ---- phone session rows: name + priority · task · holdings · controls ---- */
 .session-prio { display: none; }
 @media (max-width: 720px) {
   .session.has-ctl .session-prio { display: block; flex: 0 0 100%; color: var(--muted); font-size: 12.5px; }   /* always its own line under the name */
@@ -1603,7 +1583,7 @@ td.cell-actions .ctl-cq { width: 330px; }
   .session.has-ctl .note-box { order: 6; }
 }
 
-/* ---- R1 + A3: phone chrome. Row 1 brand · tab dropdown · Settings · ⋯; row 2 KPI chips + chevron (a dot when the
+/* ---- phone chrome. Row 1 brand · tab dropdown · Settings · ⋯; row 2 KPI chips + chevron (a dot when the
    memory guard watches or tripped); row 3 the views as one sticky scrolling row with edge fades ---- */
 .kpi-more { position: relative; }
 .kpi-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; }
@@ -1620,7 +1600,7 @@ td.cell-actions .ctl-cq { width: 330px; }
     justify-self: start; border-radius: 10px; }
   .top-row > .tab-switcher .tab-switcher-k, .top-row > .tab-switcher .tab-switcher-n { display: none; }
   .top-row > .tab-switcher .tab-switcher-v { font-size: 14.5px; }
-  /* r4 QA: the tab dropdown takes all free space in row 1; on an experiment tab the brand shrinks to its mark and a long
+  /* the tab dropdown takes all free space in row 1; on an experiment tab the brand shrinks to its mark and a long
      name wraps onto two smaller lines at word breaks (no ellipsis) */
   .top-row > .tab-switcher { width: 100%; justify-self: stretch; height: auto; }
   .top-row > .tab-switcher .tab-switcher-v { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; line-height: 1.15; }
@@ -1652,7 +1632,7 @@ td.cell-actions .ctl-cq { width: 330px; }
   .lane.lane-idle { flex-direction: column; align-items: stretch; padding: 14px 0 0; }
   .lane-idle .lane-res { margin: 0; }
 }
-/* r4: the desktop header stays one row with the Publish button added: Settings is an icon button (named "Settings",
+/* the desktop header stays one row with the Publish button added: Settings is an icon button (named "Settings",
    with a tooltip), the guard pill says "Guard: …" (full name in its tooltip and on a phone) */
 .g-long { display: none; }
 @media (max-width: 720px) { .g-long { display: inline; } .g-short { display: none; } }
@@ -1664,7 +1644,7 @@ td.cell-actions .ctl-cq { width: 330px; }
 @media (min-width: 721px) { .top-row { gap: 10px; } .stats .stat { padding: 3px 5px; } }
 @media (max-width: 720px) { .lane-idle .held { flex: 0 0 auto; } }
 @media (max-width: 720px) { .ctl-strip-div { display: none; } }
-/* r4 (B5): a collapsed version is two lines: name (+ who), then version · result · when */
+/* a collapsed version is two lines: name (+ who), then version · result · when */
 @media (max-width: 640px) {
   table.versions tr.is-compact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
   table.versions tr.is-compact td.cell-title { flex: 0 0 calc(100% - 92px); }
@@ -1672,16 +1652,16 @@ td.cell-actions .ctl-cq { width: 330px; }
   table.versions tr.is-compact td.v-key { flex: 0 0 auto; width: auto; padding-left: 0; font-size: 13px; color: var(--muted); }
   table.versions tr.is-compact td.v-key::before { display: none; }
   table.versions tr.is-compact td.v-empty { display: none; }
-  table.versions tr.is-compact td.v-when { flex: 0 0 100%; }   /* r4 QA: "when" always on its own line, every row alike */   /* no lone dash for a missing result in the short row */
+  table.versions tr.is-compact td.v-when { flex: 0 0 100%; }   /* "when" always on its own line, every row alike */   /* no lone dash for a missing result in the short row */
 }
 @media (max-width: 720px) { .main > .tab-page { padding-top: 14px; } }
-/* r4 (A4): desktop job tables give the action row room for [main] [Stop after next save] ··· [Cancel] */
+/* desktop job tables give the action row room for [main] [Stop after next save] ··· [Cancel] */
 td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* same width with or without Stop: Cancel lines up */
 @media (max-width: 640px) { table.stack td.cell-actions .ctl-cq, table.stack td.cell-actions > .job-ctl-row { width: 100%; } }
 .panel-grid-tables { grid-template-columns: minmax(0, 1fr); }
 .panel-grid-tables.has-tiles { margin-top: 12px; }
 
-/* ---- r4 QA: Needs you, Queue and Paused rows put progress at one x: the action column has one fixed width; a queue
+/* ---- Needs you, Queue and Paused rows put progress at one x: the action column has one fixed width; a queue
    row sits in a 12 px padded, 1 px bordered box, so its action column is 13 px narrower ---- */
 @media (min-width: 721px) {
   .jrow, .c-row.jrow, .jrow.has-pos { grid-template-columns: minmax(140px, 240px) minmax(0, 1fr) 110px 230px; }
@@ -1689,23 +1669,18 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .jrow-act .q-help { max-width: 217px; }
 }
 
-/* ======================================================================
-   Round 5: read-only pill, no-actions dash, one primary per row, Stop after next save in ⋯ for idle jobs, paused jobs in
-   Paused (queue placeholders), All jobs order, labelled guard, 44 px phone targets, experiment context in the sticky bar,
-   no Your controls card, compact Unusual, History cells, flatter Running now, one queue tint, one settings accent
-   ====================================================================== */
-/* R1: read-only builds always say so in the header (on a phone tab it stands in for the brand word; the mark stays) */
+/* read-only builds always say so in the header (on a phone tab it stands in for the brand word; the mark stays) */
 .ro-pill { display: inline-flex; align-items: center; align-self: center; padding: 1px 8px; min-height: 22px; border-radius: 999px; border: 1px solid var(--line-2);
   background: var(--panel-2); color: var(--muted); font-size: 11.5px; font-weight: 600; white-space: nowrap; letter-spacing: 0.01em; }
 
-/* R2: a finished job's Controls cell: a muted dash with an accessible "No actions" (a phone card shows nothing) */
+/* a finished job's Controls cell: a muted dash with an accessible "No actions" (a phone card shows nothing) */
 .no-actions { color: var(--dim); }
 @media (max-width: 640px) { table.stack td.cell-actions:has(> .no-actions) { display: none; } }
 
-/* A2: an idle job's "⋯" (Stop after its next save) sits right after its main action */
+/* an idle job's "⋯" (Stop after its next save) sits right after its main action */
 .ctl-more-always { display: inline-flex; flex: 0 0 auto; }
 
-/* A3 (LOCK): a held place in the queue: one muted line, same neutral tint as every queue row, dashed edge */
+/* a held place in the queue: one muted line, same neutral tint as every queue row, dashed edge */
 .q-row.q-hold, .q-row.q-hold:last-child { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 14px; padding: 8px 12px; border-style: dashed;
   color: var(--muted); font-size: 13px; cursor: pointer; }
 .q-hold-text { flex: 1 1 280px; min-width: 0; line-height: 1.45; }
@@ -1716,21 +1691,21 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 .c-place { margin: 0; font-size: 12.5px; color: var(--muted); flex: 1 0 100%; }
 .place-text { color: var(--muted); }
 
-/* B5: one neutral tint for every queue row (no cream "held" row, no cyan head row) */
+/* one neutral tint for every queue row (no cream "held" row, no cyan head row) */
 .q-row, .q-row.is-next, .q-row.is-held, .q-row.jrow, .q-row.jrow.is-next { background: var(--panel-2); border-color: var(--line); }
 .q-row:hover, .q-row.is-next:hover { border-color: var(--line-2); }
 .q-row.q-hold { border-color: var(--line-2); }
-/* B5: one accent for every settings control: the switches' colour on the radios too */
+/* one accent for every settings control: the switches' colour on the radios too */
 .radio input, .settings input[type="checkbox"] { accent-color: var(--switch-on); }
 
-/* A4: All jobs on a phone: a collapsed row keeps one muted line (where · session · reason or ETA) */
+/* All jobs on a phone: a collapsed row keeps one muted line (where · session · reason or ETA) */
 .job-line { display: none; }
 @media (max-width: 640px) {
   table.jobs-compact tr.is-compact .job-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 2px; font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow: hidden; overflow-wrap: anywhere; max-width: 100%; }
   table.jobs-compact td.job-label { min-width: 0; }
 }
 
-/* A5: the guard says what it is. Desktop: the chevron is inside the pill (the pill is the button). Phone: a chip
+/* the guard says what it is. Desktop: the chevron is inside the pill (the pill is the button). Phone: a chip
    "Guard" with the dot and the chevron under it, like the stat chips beside it */
 .pill-btn { appearance: none; font: inherit; font-size: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .chip-guard .pill-btn { font-size: 12px; padding-right: 9px; }
@@ -1748,7 +1723,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .chip-guard .pill-btn { min-height: 32px; }
 }
 
-/* A7: the experiment tab's sticky bar. Desktop: once stuck, the experiment name (a button opening a menu of the tabs) on
+/* the experiment tab's sticky bar. Desktop: once stuck, the experiment name (a button opening a menu of the tabs) on
    its left; the items are a segmented control like the overview's views. Phone: a slim 44 px tab row above the items */
 .jumpbar { display: flex; align-items: center; gap: 12px; }
 .jump-ctx { display: none; flex: 0 1 auto; min-width: 0; }
@@ -1789,7 +1764,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .tab-page .card { scroll-margin-top: calc(var(--top-h, 0px) + var(--jump-tabrow) + 72px); }
 }
 
-/* B1: Unusual (stays red): one summary row, then one line per flag; the details open from the row */
+/* Unusual (stays red): one summary row, then one line per flag; the details open from the row */
 .flags { padding: 8px 12px; }
 .flags-head { align-items: center; gap: 2px 14px; }
 .flags h2 { font-size: 14px; gap: 8px; margin: 0; }
@@ -1808,14 +1783,14 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .flag-d .flag-k { display: inline; }
 }
 
-/* B3: History cells: on a wide screen the column headers name them, so the cells don't repeat "took" / "On:" */
+/* History cells: on a wide screen the column headers name them, so the cells don't repeat "took" / "On:" */
 .h-none { color: var(--dim); }
 @media (min-width: 1000px) {
   .history-card .h-row .h-k, .history-card .h-row > .where-plain .where-k { display: none; }
 }
 @media (max-width: 999px) { .history-card .h-none { display: none; } }
 
-/* B4: Running now on a wide screen: a computer is a subheading with a hairline and its capacity strip under it; the job
+/* Running now on a wide screen: a computer is a subheading with a hairline and its capacity strip under it; the job
    cards sit directly in the section (no grey card in between) */
 @media (min-width: 721px) {
   .board-card .lanes .lane { border: 0; border-radius: 0; background: none; padding: 0; gap: 10px; }
@@ -1828,7 +1803,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .lanes + .lane-strips { margin-top: 18px; }
 }
 
-/* ---- r5 A6: on phone every inline link / toggle in main has a >= 44 px hit area.
+/* ---- on phone every inline link / toggle in main has a >= 44 px hit area.
    Equal padding and negative margin grow the tappable box without moving any text. ---- */
 @media (max-width: 720px) {
   main a:not([class]), main a.res-link, main a.held-link, main a.q-hold-link {
@@ -1840,7 +1815,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   main .q-task-btn { min-height: 44px; margin-block: -12px; }
 }
 
-/* ---- r5 QA: phone Unusual rows: the collapsed message wraps to at most 2 lines, cut between words (cutWords);
+/* ---- phone Unusual rows: the collapsed message wraps to at most 2 lines, cut between words (cutWords);
    the full message stays for screen readers and shows when the row is opened ---- */
 .flag-msg-short { display: none; }
 @media (max-width: 720px) {
@@ -1850,12 +1825,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .flag-d > summary { position: relative; }
 }
 
-/* ======================================================================
-   Round 6: Unusual as a neutral one-row card, one primary per job, "Queued 0 · 2 held" + collapsed queue, one grid for
-   Needs you / Queue / Paused, checkpoint pill under the state, labelled guard, "All ▾" views sheet, "← Overview" in the
-   sticky bar, tappable inline links on phone, masonry session tiles, experiment Facts band, folded phone sections
-   ====================================================================== */
-/* A1 (LOCK): a neutral white card, one row "● 2 things look off ›"; opened, one row per flag (dot, message, muted meta) */
+/* a neutral white card, one row "● 2 things look off ›"; opened, one row per flag (dot, message, muted meta) */
 .flags, .flags-bad, .flags-watch { padding: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: none; }
 .flags-toggle { appearance: none; font: inherit; color: var(--text); background: none; border: 0; width: 100%; display: flex; align-items: center; gap: 10px;
   min-height: 48px; padding: 6px 16px; text-align: left; cursor: pointer; border-radius: var(--radius); }
@@ -1881,14 +1851,14 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .flags .flags-list { padding: 0 14px 8px; }
 }
 
-/* A3: the header chip "Queued 0 · 2 held" */
+/* the header chip "Queued 0 · 2 held" */
 .stat-vv { display: inline; white-space: nowrap; }
 .stat-held { font-size: 11.5px; color: var(--muted); font-weight: 500; }
 @media (max-width: 720px) {
   .stat-held { font-size: 10.5px; letter-spacing: -0.1px; }
   .stats { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr) minmax(0, 1.12fr) minmax(0, 0.85fr); }
 }
-/* A3: nothing will start by itself: the Queue card is one line; the held places open from it */
+/* nothing will start by itself: the Queue card is one line; the held places open from it */
 .q-collapsed { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
 .q-collapsed-text { margin: 0; flex: 1 1 320px; min-width: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 .q-collapsed-text b { color: var(--text); font-weight: 600; }
@@ -1896,14 +1866,14 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 .q-collapsed .q-held-toggle { margin-top: 0; }
 .q-collapsed + .q-groups { margin-top: 12px; }
 .q-collapsed-card .card-head { margin-bottom: 6px; }
-/* A3: the Paused row leads with its queue place; its reason starts with how it resumes */
+/* the Paused row leads with its queue place; its reason starts with how it resumes */
 .jrow-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .jrow .jrow-pills > .jrow-state { grid-area: auto; }
 .c-pos { font-variant-numeric: tabular-nums; }
 .c-pos .pill-dot { display: none; }
 .c-how { font-weight: 600; color: var(--text); }
 
-/* A4: one grid on desktop for Needs you, Queue and Paused: [name + meta 2fr] [pill, reason below 2fr] [progress 140px] [actions].
+/* one grid on desktop for Needs you, Queue and Paused: [name + meta 2fr] [pill, reason below 2fr] [progress 140px] [actions].
    Queue rows sit in a 12 px padded, bordered box, so their action column is 13 px narrower: progress lines up across cards */
 @media (min-width: 721px) {
   .jrow, .c-row.jrow, .jrow.has-pos, .q-row.jrow, .q-row.jrow:last-child, .q-row.jrow.has-pos, .q-row.jrow.has-pos:last-child {
@@ -1921,7 +1891,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .jrow > .job-mods { margin-top: 2px; }
 }
 
-/* A6: the late-checkpoint pill sits under the State pill in tables; on a card it is its own line with the warning icon */
+/* the late-checkpoint pill sits under the State pill in tables; on a card it is its own line with the warning icon */
 .st-ck { margin-top: 4px; }
 .job-ck { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 12.5px; font-weight: 500; }
 .job-ck.tone-watch { color: var(--watch); }
@@ -1929,7 +1899,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 .job-ck .mods-icon { flex: 0 0 auto; }
 .job-ck-sep { color: var(--muted); }
 
-/* A7: phone guard chip "Guard / watching ●" (the word stays); read-only: no chevron */
+/* phone guard chip "Guard / watching ●" (the word stays); read-only: no chevron */
 .kpi-more-w { display: none; }
 @media (max-width: 720px) {
   .top-kpi { grid-template-columns: minmax(0, 1fr) 96px; }
@@ -1943,7 +1913,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 .guard-mode { font-weight: 400; font-size: 12.5px; }
 .guard-why { margin: 2px 0 0; }
 
-/* A8 (LOCK): phone views row: one scroller + a fixed trailing "All ▾" that opens the views sheet; the (i) is not in the row */
+/* phone views row: one scroller + a fixed trailing "All ▾" that opens the views sheet; the (i) is not in the row */
 .secnav-all { display: none; }
 @media (max-width: 720px) {
   .viewbar .secnav-how, .viewbar.how-in-sheet .secnav-how { display: none; }
@@ -1961,7 +1931,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 .view-sheet-list .vs-cur { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
 .view-sheet-list .vs-cur::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--text); }
 .view-sheet .sheet-how { min-height: 44px; }
-/* A8: preview banner: the snapshot age (phone) and "How to read this" (phone) */
+/* preview banner: the snapshot age (phone) and "How to read this" (phone) */
 .preview-age { display: none; }
 .btn-banner-how { display: none; }
 @media (max-width: 720px) {
@@ -1972,7 +1942,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .preview-banner .btn-banner-how + .btn-banner { margin-left: 0; }
 }
 
-/* A9: the sticky experiment bar starts with "← Overview", then the experiment name ▾ */
+/* the sticky experiment bar starts with "← Overview", then the experiment name ▾ */
 .jump-back { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel);
   color: var(--text); text-decoration: none; font-size: 13.5px; font-weight: 500; white-space: nowrap; flex: 0 0 auto; }
 .jump-back:hover { border-color: var(--muted); }
@@ -1984,7 +1954,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .jump-ctx .jump-tab-btn { flex: 1 1 auto; min-width: 0; width: auto; }
 }
 
-/* A10: on a phone the inline links look like what they are: ghost pill buttons (36 px drawn, 44 px tap box) with a chevron */
+/* on a phone the inline links look like what they are: ghost pill buttons (36 px drawn, 44 px tap box) with a chevron */
 @media (max-width: 720px) {
   main .more-btn, main a.res-link, main a.held-link, main a.q-hold-link, main a.tab-link, main .q-task-btn {
     position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 6px; vertical-align: middle;
@@ -2003,13 +1973,13 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   main .lane-res .res-link { margin-left: auto; }
 }
 
-/* B1: Session tiles take their content height (CSS columns); table tiles below at full width; phone: one column */
+/* Session tiles take their content height (CSS columns); table tiles below at full width; phone: one column */
 .panel-grid.panel-masonry { display: block; columns: 3 300px; column-gap: 16px; }
 .panel-grid.panel-masonry > * { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 16px; display: inline-block; vertical-align: top; width: 100%; }
 .panel-grid.panel-masonry > .panel-table { column-span: all; }
 @media (max-width: 720px) { .panel-grid.panel-masonry { columns: 1; } }
 
-/* B2: experiment page (desktop): Facts + Session controls are a band under the summary; every section below is full width;
+/* experiment page (desktop): Facts + Session controls are a band under the summary; every section below is full width;
    a single chart is at most 960 px wide, centred */
 .tab-layout.tab-layout-full { display: block; }
 .tab-layout-full > .tab-main { display: flex; flex-direction: column; gap: var(--gap); }
@@ -2022,7 +1992,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 }
 .panel-grid > .panel-line:only-child, .panel-grid > .panel-comparison:only-child { grid-column: 1 / -1; width: 100%; max-width: 960px; justify-self: center; }
 
-/* B3: phone experiment page: Checks, Prior research and Decisions start folded with counts; the Facts row has a summary */
+/* phone experiment page: Checks, Prior research and Decisions start folded with counts; the Facts row has a summary */
 .fold-btn { margin: 0; }
 .card.is-folded .card-head { margin-bottom: 0; }
 .split-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -2034,7 +2004,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .fold-btn { min-height: 44px; }
 }
 
-/* R2: the (i) beside Pause all / Resume all opens a popover with what they do (desktop; the phone sheet shows the line).
+/* the (i) beside Pause all / Resume all opens a popover with what they do (desktop; the phone sheet shows the line).
    The header stays one row at 1440 px: the (i) is a compact 28 px icon and the strip is a touch tighter */
 .btn-global-help { display: none; }
 @media (min-width: 721px) {
@@ -2068,10 +2038,10 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
 .view-sheet-list .vs-item:hover, .view-sheet-list .vs-item:focus-visible { background: var(--panel-2); outline: none; }
 .view-sheet-list .vs-item.is-active { background: var(--panel-2); font-weight: 600; }
 
-/* r6 QA: the (i) glyph keeps its 16 px circle inside the 28 px header button (it was squeezed to an oval) */
+/* the (i) glyph keeps its 16 px circle inside the 28 px header button (it was squeezed to an oval) */
 .btn-global-help .info-i { flex: 0 0 16px; width: 16px; min-width: 16px; height: 16px; }
 
-/* r6 QA (coordinator): phone KPI chips: "Needs owner" (read-only) fits the 4-chip row with labels at 12 px:
+/* phone KPI chips: "Needs owner" (read-only) fits the 4-chip row with labels at 12 px:
    tighter chip padding, content-sized columns (the spare width is shared out) */
 @media (max-width: 720px) {
   .stats { grid-template-columns: repeat(4, auto); }
@@ -2079,7 +2049,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .stats .stat .chip-k { font-size: 12px; letter-spacing: -0.2px; white-space: nowrap; }
   .top-kpi { column-gap: 5px; }
 }
-/* r6 QA: guard chip: >= 10 px right padding so the chevron never touches the border; read-only keeps the same
+/* guard chip: >= 10 px right padding so the chevron never touches the border; read-only keeps the same
    width and padding (just no chevron) */
 @media (max-width: 720px) {
   .top-kpi { grid-template-columns: minmax(0, 1fr) 102px; }
@@ -2088,7 +2058,7 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .kpi-more-w { font-size: 12.5px; letter-spacing: -0.1px; }
   .kpi-more .chev { flex: 0 0 auto; margin: 0 1px 3px 1px; }
 }
-/* r6 QA: sticky experiment bar: "Overview" text on desktop, the arrow alone on a phone; the name is cut only at a word
+/* sticky experiment bar: "Overview" text on desktop, the arrow alone on a phone; the name is cut only at a word
    boundary (FitText shortens it word by word to one line) */
 .jump-back-i { font-size: 15px; line-height: 1; }
 .jump-tab-v { display: block; white-space: normal; overflow: hidden; text-overflow: clip; line-height: 20px; max-height: 20px; overflow-wrap: normal; word-break: normal; }
@@ -2098,11 +2068,8 @@ td.cell-actions .ctl-cq, td.cell-actions > .job-ctl-row { width: 350px; }   /* s
   .jump-back-i { font-size: 18px; }
 }
 
-/* ======================================================================
-   r7: defects + settle (ledger r7). LOCKs: description toggle, session tile grid, desktop global controls.
-   ====================================================================== */
 
-/* ---- A1 (LOCK): "● session · tab link" on one line, then the description clamped to 2 lines with an inline "more" / "less" ---- */
+/* ---- "● session · tab link" on one line, then the description clamped to 2 lines with an inline "more" / "less" ---- */
 .what, .job-card .what, .job-card .what:hover { display: block; -webkit-line-clamp: unset; overflow: visible; white-space: normal; margin-top: 4px;
   font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .what-prov { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-width: 0; }
@@ -2129,7 +2096,7 @@ a.tab-link:hover { color: var(--text); text-decoration-color: currentColor; }
   main .more-btn::before, main .more-btn::after { content: none; display: none; }
   /* a 44 px invisible hit area; the text itself stays inline */
   main .more-text .more-btn { display: inline-flex; align-items: center; min-height: 44px; margin: -13px 0; padding-block: 0; vertical-align: baseline; }
-  main .more-text.is-clamped .more-btn { position: absolute; right: 0; bottom: -12px; height: 44px; margin: 0; background-size: 100% 1.6em; background-position: center; background-repeat: no-repeat; /* post-r8: fade covers only the last line */ }
+  main .more-text.is-clamped .more-btn { position: absolute; right: 0; bottom: -12px; height: 44px; margin: 0; background-size: 100% 1.6em; background-position: center; background-repeat: no-repeat; /* post-fade covers only the last line */ }
   main .more-text.is-open .more-btn { margin-left: 4px; }
   /* tab links and held-row links are plain underlined text with the same invisible hit area */
   main a.tab-link, main a.held-link { display: inline; min-height: 0; padding: 16px 0; margin-block: -16px; /* post-r8 live-data fix: inline padding grows the hit area without moving wrapped lines */ font-size: inherit; font-weight: 400;
@@ -2137,7 +2104,7 @@ a.tab-link:hover { color: var(--text); text-decoration-color: currentColor; }
   main a.tab-link::before, main a.tab-link::after, main a.held-link::before, main a.held-link::after { content: none; display: none; }
 }
 
-/* ---- A2/A4: one header per computer: name · summary · Details →, then its meters (48 x 4 px bars, label + value) ---- */
+/* ---- one header per computer: name · summary · Details →, then its meters (48 x 4 px bars, label + value) ---- */
 .lane-hd { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); min-width: 0; }
 .lane-hd-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; min-width: 0; }
 .lane-hd .lane-title { margin: 0; font-size: 15px; }
@@ -2170,7 +2137,7 @@ a.tab-link:hover { color: var(--text); text-decoration-color: currentColor; }
 .held-row .held-link:hover { color: var(--text); }
 .held-row .held-res { margin-top: 2px; font-size: 12px; }
 
-/* ---- A3: Cancel everywhere: a neutral ghost button with red text, red-filled only on hover / focus ---- */
+/* ---- Cancel everywhere: a neutral ghost button with red text, red-filled only on hover / focus ---- */
 .btn.btn-danger, .btn.btn-danger:hover:not(:disabled) { color: var(--bad); background: transparent; border-color: transparent; }
 @media (hover: hover) { .btn.btn-danger:hover:not(:disabled) { background: var(--bad); border-color: var(--bad); color: var(--on-bad); } }
 .btn.btn-danger:focus-visible { background: var(--bad); border-color: var(--bad); color: var(--on-bad); }
@@ -2183,7 +2150,7 @@ td.cell-actions .job-ctl-row .ctl-cancel { margin-left: 0; }
   td.cell-actions .ctl-cq { container-type: normal; }
 }
 
-/* ---- A5: Activity rows: [type][level][source] message … time; the tab under it as plain underlined text ---- */
+/* ---- Activity rows: [type][level][source] message … time; the tab under it as plain underlined text ---- */
 .feed .act-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: baseline; }
 .act-line { grid-column: 1; grid-row: 1; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .act-line > .src, .act-line > .pill { align-self: center; }
@@ -2193,7 +2160,7 @@ td.cell-actions .job-ctl-row .ctl-cancel { margin-left: 0; }
 .act-sub { grid-column: 1 / -1; margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 @media (max-width: 720px) { .act-line .act-msg { flex-basis: 100%; } }
 
-/* ---- A6: the experiment bar is a row of anchors (underline marks the current one); scroll rows snap with a 16 px inset and
+/* ---- the experiment bar is a row of anchors (underline marks the current one); scroll rows snap with a 16 px inset and
    fade with a mask, so a resting row never shows part of a label at its left edge; "Sections ▾" after a 1 px divider ---- */
 .jumpbar .jump-list, .jumpbar .jump-list:not(:empty) { display: flex; gap: 8px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
   overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; }
@@ -2218,8 +2185,8 @@ td.cell-actions .job-ctl-row .ctl-cancel { margin-left: 0; }
   .viewbar .secnav-all::before, .jumpbar .jump-all::before { content: ""; position: absolute; left: -11px; top: 8px; bottom: 8px; width: 1px; background: var(--line-2); }
 }
 
-/* ---- A7: Results: full-width comparison and lone chart; tables as wide as their content (at least half);
-   LOCK: session tiles in a regular grid, 2 columns from 900 px, equal heights per row, content at the top; tables span ---- */
+/* ---- Results: full-width comparison and lone chart; tables as wide as their content (at least half);
+   session tiles in a regular grid, 2 columns from 900 px, equal heights per row, content at the top; tables span ---- */
 .panel-grid > .panel-line:only-child, .panel-grid > .panel-comparison:only-child { grid-column: 1 / -1; width: auto; max-width: none; justify-self: stretch; }
 .panel-grid.panel-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; columns: auto; }
 @media (min-width: 900px) { .panel-grid.panel-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -2228,25 +2195,25 @@ td.cell-actions .job-ctl-row .ctl-cancel { margin-left: 0; }
 .panel .table-wrap > table { width: auto; min-width: 50%; }
 @media (max-width: 720px) { .panel .table-wrap > table.keep-table { width: 100%; } }
 
-/* ---- A8 (b): a single-line ending pill in History ---- */
+/* ---- a single-line ending pill in History ---- */
 .history-card .h-row > .pill, .h-row > .pill { white-space: nowrap; line-height: 1; }
 /* (a) "saved 6 min ago" inline in the progress line (no "Last saved" column) */
 .step-line .saved-at { white-space: nowrap; }
 
-/* ---- R2: the Unusual explanation, in full on every width once opened (the first line of the card) ---- */
+/* ---- the Unusual explanation, in full on every width once opened (the first line of the card) ---- */
 .flags .flags-why { margin: 0; padding: 0 16px 8px 34px; font-size: 13px; line-height: 1.45; color: var(--muted); white-space: normal; }
 .flags .flags-why[hidden] { display: none; }
 @media (max-width: 720px) { .flags .flags-why { padding: 0 14px 8px 32px; } }
 
-/* ---- R1: the public site on a phone shows its snapshot age as text under the chips ---- */
+/* ---- the public site on a phone shows its snapshot age as text under the chips ---- */
 .snap-line { display: none; }
 @media (max-width: 720px) {
   .top-kpi .stats { grid-row: 1; }
   .top-kpi .snap-line { display: block; grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.3; color: var(--muted); }
 }
 
-/* ---- A9 (LOCK): desktop global controls: one segmented group [Pause all | Resume all | (i)] with a single border, then 12 px,
-   a divider, 12 px, Settings and the Preview / Publish pair. Pause all is neutral like Resume all (user decision after r8) ---- */
+/* ---- desktop global controls: one segmented group [Pause all | Resume all | (i)] with a single border, then 12 px,
+   a divider, 12 px, Settings and the Preview / Publish pair. Pause all is neutral like Resume all ---- */
 @media (min-width: 721px) {
   .top .global-btns { gap: 0; border: 1px solid var(--line-2); border-radius: 9px; background: var(--panel-2); overflow: hidden; flex: 0 0 auto; }
   .top .global-btns > .btn, .top .global-btns > .btn:hover:not(:disabled) { border: 0; border-radius: 0; background: transparent; min-height: 38px; }
@@ -2262,22 +2229,19 @@ td.cell-actions .job-ctl-row .ctl-cancel { margin-left: 0; }
   .chip-guard .g-swap { font-weight: 400; }
 }
 
-/* r7 (A6): trailing spacer of the snapping scroll rows; its width (--snap-end, set by snapEnd()) makes the far end of the
+/* trailing spacer of the snapping scroll rows; its width (--snap-end, set by snapEnd()) makes the far end of the
    row a snap point, so a row scrolled all the way never shows a cut label at its left edge. The negative margin cancels
    the row's gap, so with --snap-end 0 the row is exactly as wide as before. */
 .jumpbar .jump-list::after { content: ""; flex: 0 0 var(--snap-end, 0px); margin-left: -8px; }
 @media (max-width: 720px) { .viewbar .secnav-list::after { content: ""; flex: 0 0 var(--snap-end, 0px); margin-left: -8px; } }
 
-/* =====================================================================================================================
-   r8 (final round)
-   ===================================================================================================================== */
-/* A3: categorical chart palette, clearly different hues, neighbours most different (slate-blue, orange, teal, purple, slate) */
-/* r9: --c-1..--c-5 are theme tokens (top of the file) */
+/* categorical chart palette, clearly different hues, neighbours most different (slate-blue, orange, teal, purple, slate) */
+/* --c-1..--c-5 are theme tokens (top of the file) */
 .cmp-fill.fill-agent { background: var(--c-1); }
 .best-label { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
 .end-ref .end-val { fill: var(--muted); }
 
-/* A8a: meta separators. The dot in front of an item that starts a line sits in a clipped strip at the left (Seps in ui.jsx) */
+/* meta separators. The dot in front of an item that starts a line sits in a clipped strip at the left (Seps in ui.jsx) */
 .seps-in { display: inline-block; vertical-align: top; max-width: calc(100% + 1.3em); margin-left: -1.3em; clip-path: inset(-6px -6px -6px 1.3em); }
 .sep-i { white-space: normal; }
 .sep-i > .nw { white-space: nowrap; }
@@ -2285,9 +2249,9 @@ td.cell-actions .job-ctl-row .ctl-cancel { margin-left: 0; }
 .sep-0::before { content: ""; display: inline-block; width: 1.3em; }
 .job-facts .seps-in, .job-res .seps-in { max-width: calc(100% + 1.3em); }
 
-/* A1: the jobs tables' action grid [primary][secondary][⋯] | [Cancel]: fixed slots, Cancel at one x on every row */
+/* the jobs tables' action grid [primary][secondary][⋯] | [Cancel]: fixed slots, Cancel at one x on every row */
 @media (min-width: 641px) {
-  /* r9 (A1): packed left [primary][secondary][⋯] (8 px gaps, natural widths, no placeholders), spacer, divider, Cancel at the
+  /* packed left [primary][secondary][⋯] (8 px gaps, natural widths, no placeholders), spacer, divider, Cancel at the
      right edge. Unused auto tracks are empty; the 1fr spacer absorbs them, so Cancel's x never moves */
   td.cell-actions > .job-ctl-row.ctl-grid { display: grid; grid-template-columns: auto auto auto minmax(16px, 1fr) 1px auto; column-gap: 8px;
     align-items: center; width: 100%; min-width: 0; max-width: none; }
@@ -2322,7 +2286,7 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
   .job-ctl-row.ctl-phone .btn-menu { min-width: 44px; min-height: 44px; }
 }
 
-/* A4: "● 2 things look off: <job> <check> · …" - one line with an ellipsis on a wide screen; up to 2 lines on a phone */
+/* "● 2 things look off: <job> <check> · …" - one line with an ellipsis on a wide screen; up to 2 lines on a phone */
 .flags-toggle .flags-line { flex: 1 1 auto; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .flags-toggle .flags-line .flags-count { white-space: nowrap; }
 .flags-names { font-weight: 400; color: var(--text); }
@@ -2332,7 +2296,7 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
   .flags-toggle { padding-top: 8px; padding-bottom: 8px; }
 }
 
-/* A5 (phone-picker LOCK): one full-width sticky picker; no chip strip and no anchor strip on a phone */
+/* one full-width sticky picker; no chip strip and no anchor strip on a phone */
 @media (max-width: 720px) {
   .viewbar .secnav-scroll { display: none; }
   .viewbar .secnav-all.view-picker, .jumpbar .jump-all.section-picker { flex: 1 1 auto; width: 100%; margin-left: 0; justify-content: space-between; min-height: 44px; height: 44px;
@@ -2346,7 +2310,7 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
   .jumpbar { padding: 8px 0; }
 }
 
-/* A6: phone All jobs card: title / pill + where (+ primary action) / reason (2 lines, whole words) */
+/* phone All jobs card: title / pill + where (+ primary action) / reason (2 lines, whole words) */
 .job-line2, .job-reason { display: none; }
 @media (max-width: 640px) {
   table.jobs-compact .st-badges { display: none; }
@@ -2364,7 +2328,7 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
   table.jobs-compact tr.is-expanded .st-why .why-text:first-child { display: none; }
 }
 
-/* A7: phone Paused card: name · cause chip · % bar · one muted line · [Resume] [⋯]; the rest is in the detail sheet */
+/* phone Paused card: name · cause chip · % bar · one muted line · [Resume] [⋯]; the rest is in the detail sheet */
 .c-short { display: none; }
 @media (max-width: 640px) {
   .c-row.c-paused .c-why, .c-row.c-paused .c-place, .c-row.c-paused .c-meta, .c-row.c-paused > .job-mods, .c-row.c-paused .c-pos { display: none; }
@@ -2372,18 +2336,18 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
   .c-row.c-paused .jrow-act { margin-top: 4px; }
 }
 
-/* A8f: a table inside a full-width tile fills its card */
+/* a table inside a full-width tile fills its card */
 .panel .table-wrap > table, .panel-tiles .panel .table-wrap > table, .panel-grid-tables .panel .table-wrap > table { width: 100%; }
-/* A8g: History's failure text wraps inside its own cell (never runs into the next column) */
+/* History's failure text wraps inside its own cell (never runs into the next column) */
 .history-card .h-row > .c-why { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 
-/* A2: the comparison's value column says "best" for our runs */
+/* the comparison's value column says "best" for our runs */
 .cmp-row { grid-template-columns: minmax(180px, 2fr) minmax(80px, 3fr) 92px minmax(0, 1.6fr); }
 .cmp-val { white-space: nowrap; }
 .cmp-k { color: var(--muted); font-weight: 400; font-size: 12px; }
 @media (max-width: 640px) { .cmp-row { grid-template-columns: minmax(0, 1fr) 92px; } }
 
-/* A9: experiment page (desktop): session controls in the title row; Facts a 4-column grid under Jobs */
+/* experiment page (desktop): session controls in the title row; Facts a 4-column grid under Jobs */
 .tab-head.has-ctl { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
 .tab-head-t { min-width: 0; flex: 1 1 420px; }
 .tab-head-ctl { flex: 0 0 auto; }
@@ -2394,13 +2358,13 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
   .tab-page > .facts.facts-below .facts-list.facts-grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 24px; }
   .tab-page > .facts.facts-below .facts-list.facts-grid4 > .fact:last-child { grid-column: span var(--facts-last, 1); }
 }
-/* A4: name separators: mid-line a dot sits in the 1.3em gap after the previous name; at a line start it is pulled into the clipped strip */
+/* name separators: mid-line a dot sits in the 1.3em gap after the previous name; at a line start it is pulled into the clipped strip */
 .flags-toggle { flex-wrap: nowrap; align-items: center; }
 .flags-toggle .flags-line { padding-left: 1.3em; margin-left: -1.3em; clip-path: inset(-4px -4px -4px 1.3em); }
 .flags-names .fn:not(:last-child) { padding-right: 1.3em; }
 .flags-names .fsep { display: inline-block; width: 1.3em; margin-left: -1.3em; text-align: center; white-space: pre; }
 @media (max-width: 720px) { .flags-toggle { align-items: flex-start; } .flags-toggle .flags-dot { margin-top: 7px; } .flags-toggle .flags-chev { align-self: center; } }
-/* A8a: the held row's state goes on its own line on a phone (no dot left hanging at a line end) */
+/* the held row's state goes on its own line on a phone (no dot left hanging at a line end) */
 @media (max-width: 720px) { .held-row .held-sep { display: none; } .held-row .held-state { display: inline-block; } .held-row .held-state::before { content: ""; display: block; } }
 .tab-page > .facts.facts-below { margin-bottom: 16px; }
 @media (max-width: 640px) {
@@ -2411,17 +2375,17 @@ td.cell-actions .job-ctl-row:not(.ctl-grid) > .ctl-gap { flex: 0 0 17px; min-wid
 }
 .job-line-act { display: none; }
 
-/* r8 (A6): phone All jobs card: the checkpoint flag moves above the action (the State cell's copy is hidden there) */
+/* phone All jobs card: the checkpoint flag moves above the action (the State cell's copy is hidden there) */
 .job-ck-c { display: none; }
 @media (max-width: 640px) {
   table.jobs-compact .job-ck-c { display: block; margin-top: 8px; }
   table.jobs-compact .st-ck { display: none; }
 }
-/* r8 (A8a): a Seps item never breaks inside (stacked phone tables set `.small *` to wrap; the clipped strip would cut a
+/* a Seps item never breaks inside (stacked phone tables set `.small *` to wrap; the clipped strip would cut a
    wrapped item's second line) */
 .seps-in .sep-i > .nw, table.stack td .small .seps-in .sep-i > .nw,
 table.stack td .small .seps-in .sep-i > .nw *:not(.sep) { white-space: nowrap; }
-/* r8 (A2): a legend entry wraps as one line of text (name, "· Latest x", source), never as three squeezed columns */
+/* a legend entry wraps as one line of text (name, "· Latest x", source), never as three squeezed columns */
 .legend li { display: block; }
 .legend li > * { vertical-align: middle; }
 .legend li > * + * { margin-left: 6px; }
@@ -2431,30 +2395,29 @@ table.stack td .small .seps-in .sep-i > .nw *:not(.sep) { white-space: nowrap; }
 /* no "·" before the legend value: on a phone it could start a line; the muted colour and the gap set it apart */
 .legend li > .legend-last { margin-left: 8px; }
 
-/* ---- r8 fix pass ---- */
-/* F1: the collapsed phone All jobs card: [primary] … [⋯] on one line; the (now empty) Controls cell is not drawn */
+/* the collapsed phone All jobs card: [primary] … [⋯] on one line; the (now empty) Controls cell is not drawn */
 @media (max-width: 640px) {
   table.jobs-compact .job-line-act > .job-ctl-row.ctl-phone { flex: 1 1 auto; width: 100%; flex-wrap: nowrap; }
   table.jobs-compact td.cell-actions:empty { display: none; }
-  /* F5: the reason wraps in full; past 3 lines the LOCK's "more" toggle (no ellipsis cut) */
+  /* the reason wraps in full; past 3 lines the description's "more" toggle (no ellipsis cut) */
   table.jobs-compact .more-text.job-reason { display: block; -webkit-line-clamp: unset; overflow: visible; --more-bg: var(--panel); }
   table.jobs-compact .more-text.job-reason .more-body { font: inherit; color: inherit; line-height: inherit; }
 }
-/* F6/F6b: the phone Paused card's muted meta line (machine · session · kept queue place · what it asks) */
+/* the phone Paused card's muted meta line (machine · session · kept queue place · what it asks) */
 .c-pmeta { display: none; }
 @media (max-width: 640px) {
   .c-row.c-paused .c-pmeta { display: block; flex: 1 1 100%; margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--dim); }
 }
-/* F7: History "ran 3 h 17 min (excl. pauses)": on a wide screen the qualifier sits under the value in the Ran column */
+/* History "ran 3 h 17 min (excl. pauses)": on a wide screen the qualifier sits under the value in the Ran column */
 .h-took { cursor: help; }
 @media (min-width: 1000px) { .history-card .h-took .h-x { display: block; font-size: 11.5px; color: var(--dim); } }
-/* F3: the read-only Mac lane's long labels ("6 of 12 cores on this Mac") sit one per row on a phone */
+/* the read-only Mac lane's long labels ("6 of 12 cores on this Mac") sit one per row on a phone */
 @media (max-width: 720px) { .lane-hd .res-items.res-long { grid-template-columns: minmax(0, 1fr); } }
 
 /* =====================================================================================================================
-   r9 (phase 2, round 1): Appearance (dark theme option) + consistency
+   Appearance (dark theme option) + consistency
    ===================================================================================================================== */
-/* D1: Appearance segmented control (Settings → Appearance, phone ⋯ sheet, read-only footer "Theme") */
+/* Appearance segmented control (Settings → Appearance, phone ⋯ sheet, read-only footer "Theme") */
 .theme-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 3px;
   border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel-2); max-width: 100%; }
 .theme-opt { appearance: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--muted); background: transparent;
@@ -2476,7 +2439,7 @@ table.stack td .small .seps-in .sep-i > .nw *:not(.sep) { white-space: nowrap; }
   .theme-seg.is-compact .theme-opt { min-height: 44px; font-size: 13px; }
 }
 
-/* A2: one phone job-card order everywhere (Now running cards, Needs you / Paused rows, All jobs, tab Jobs):
+/* one phone job-card order everywhere (Now running cards, Needs you / Paused rows, All jobs, tab Jobs):
    title → status pill + machine → why → full-width progress bar with the % at the card's right edge → meta → actions.
    Actions: the primary button(s) flex: 1 (equal), ⋯ a fixed 44 px square. */
 .job-bar-line { display: block; }
@@ -2531,7 +2494,7 @@ table.stack td .small .seps-in .sep-i > .nw *:not(.sep) { white-space: nowrap; }
   .job-ctl-row.ctl-phone.ctl-drawer { flex-wrap: wrap; }
 }
 
-/* A3: one phone sheet template (sections sheet, tab switcher, ⋯ sheet, Settings, the job's detail/actions sheet):
+/* one phone sheet template (sections sheet, tab switcher, ⋯ sheet, Settings, the job's detail/actions sheet):
    grabber, sticky title row with Close, 44 pt rows, the current row marked by ✓ + semibold (no grey fill, no outline box),
    action buttons full width and stacked */
 .sheet-check { display: inline-block; width: 16px; height: 16px; flex: 0 0 16px; background: currentColor;
@@ -2571,7 +2534,7 @@ table.stack td .small .seps-in .sep-i > .nw *:not(.sep) { white-space: nowrap; }
   .sheet-sec h3 { font-size: 13px; color: var(--muted); font-weight: 600; }
 }
 
-/* A4: Activity rows on one fixed grid, so every message starts at the same x */
+/* Activity rows on one fixed grid, so every message starts at the same x */
 .feed .act-row { display: grid; grid-template-columns: 72px 140px 16px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; }
 .act-row .act-time { grid-column: 1; grid-row: 1; white-space: nowrap; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .act-row .act-who { grid-column: 2; grid-row: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; align-self: center; }
@@ -2594,20 +2557,20 @@ table.stack td .small .seps-in .sep-i > .nw *:not(.sep) { white-space: nowrap; }
   .act-row .act-sub.is-empty { display: none; }
 }
 
-/* A5: one section heading style everywhere: 15 px semibold title + muted subtitle (no uppercase eyebrows) */
+/* one section heading style everywhere: 15 px semibold title + muted subtitle (no uppercase eyebrows) */
 .card-head h2, .card-titles h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 .card-head .card-sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
 .card-eyebrow { display: none; }
-/* A2 (tab Jobs): "100%" stays on one line beside the bar */
+/* (tab Jobs): "100%" stays on one line beside the bar */
 table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px; width: auto; }
-/* r9 fix (pre-existing since the post-r8 fixes): the phone-only reason line of the All jobs card leaked onto the desktop table
+/* the phone-only reason line of the All jobs card leaked onto the desktop table
    (".more-text.is-clamped" outranked ".job-reason { display: none }"); the desktop row has the reason in "State and why" */
 @media (min-width: 641px) { table.jobs .more-text.job-reason, table.jobs .job-reason.is-clamped { display: none; } }
 
 /* =====================================================================================================================
-   r10 (phase 2, round 2): chrome density, dark polish, defects
+   chrome density, dark polish, defects
    ===================================================================================================================== */
-/* ---- A1 desktop header row 1 (56 px): brand · Demo, the KPI group, then Guard · [Pause all | Resume all | (i)] | Settings ·
+/* ---- desktop header row 1 (56 px): brand · Demo, the KPI group, then Guard · [Pause all | Resume all | (i)] | Settings ·
    [Preview public snapshot][Publish ▾]. Read-only views: brand · "Read-only · snapshot 37 min ago", KPIs, Guard, Public preview · Exit */
 .demo-tag { display: inline-flex; align-items: center; align-self: center; height: 18px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line-2);
   font-size: 11px; font-weight: 500; line-height: 1; color: var(--muted); letter-spacing: 0.01em; cursor: help; }
@@ -2633,11 +2596,11 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
   header.top .status-pills { margin-left: auto; }
   header.top .top-kpi + .top-actions, header.top .top-actions { margin-left: 12px; }
   header.top .top-preview { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
-  /* r17 (R7e): the preview sentence stays sr-only (visible to screen readers), not display:none */
+  /* the preview sentence stays sr-only (visible to screen readers), not display:none */
   header.top .top-preview .btn-exit-preview { min-height: 36px; padding: 6px 14px; }
   header.top .ro-pill { white-space: nowrap; }
   header.top .snap-line { display: none; }
-  /* row 2: the session tabs (L1, underline) stay as they are; row 3: an unboxed sub-nav, text buttons, a quiet filled pill */
+  /* row 2: the session tabs (underline) stay as they are; row 3: an unboxed sub-nav, text buttons, a quiet filled pill */
   .overview > nav.viewbar { padding: 4px 0; margin: 0; gap: 12px; }
   nav.viewbar .secnav-list { background: none; border: 0; border-radius: 0; padding: 0; gap: 2px; box-shadow: none; }
   nav.viewbar .secnav-list a { min-height: 30px; padding: 4px 10px; border: 0; border-radius: 999px; font-size: 13px; font-weight: 500; color: var(--muted); gap: 6px; }
@@ -2653,7 +2616,7 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
   .overview > .viewbar + * { margin-top: 0; }
 }
 
-/* ---- A2 phone chrome: header row 48 px, one 44 px KPI row ("2 Running"), the picker row 44 px + 8 px padding.
+/* ---- phone chrome: header row 48 px, one 44 px KPI row ("2 Running"), the picker row 44 px + 8 px padding.
    Experiment tabs: one 32 px summary line instead of the strip (tap to open it). Public preview: "Read-only" in the header,
    Exit preview at its end, the snapshot age as a 12 px line under the strip */
 @media (max-width: 720px) {
@@ -2711,12 +2674,12 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
   .overview > .viewbar + * { margin-top: 0; }
 }
 
-/* ---- A3 dark polish: segmented controls (active = raised fill + 1 px border + primary text, clearly off the track) */
+/* ---- dark polish: segmented controls (active = raised fill + 1 px border + primary text, clearly off the track) */
 .theme-seg { background: var(--seg-track); border-color: var(--line-2); }
 .theme-opt.is-on { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--text); }
 .radio input, .settings input[type="checkbox"] { accent-color: var(--switch-on); }
 
-/* ---- R1 / A4a: Activity. One grid for the whole feed (subgrid rows), so every message starts at one x while the source
+/* ---- Activity. One grid for the whole feed (subgrid rows), so every message starts at one x while the source
    column fits its widest chip (140 px at least); warnings and errors show their word next to the dot */
 .act-dot.act-lvl { width: auto; height: auto; border-radius: 0; background: none; display: inline-flex; align-items: center; gap: 5px;
   font-size: 12px; font-weight: 500; line-height: 1.3; white-space: nowrap; justify-self: start; }
@@ -2734,7 +2697,7 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
   .feed .act-row { grid-template-columns: auto auto minmax(0, 1fr); }
 }
 
-/* ---- A4b: History: the Job cell holds its own text (the failure line wraps inside it), started / ended stacked 2 px apart */
+/* ---- History: the Job cell holds its own text (the failure line wraps inside it), started / ended stacked 2 px apart */
 .h-when { display: contents; }
 @media (min-width: 1000px) {
   .history-card .h-row > .job-open, .history-card .h-row > .what, .history-card .h-row > .c-why { grid-column: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -2743,15 +2706,15 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
   .history-card .h-row > .where-plain, .history-card .h-row > .h-meta > .h-took { grid-row: 1 / span 3; }
 }
 
-/* ---- A4c: Sessions: the resource pills, no duplicate "Holding:" text */
+/* ---- Sessions: the resource pills, no duplicate "Holding:" text */
 .hold-group { display: inline-flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; min-width: 0; }
 
-/* ---- A4e: phone "N things look off": the full names, up to 3 lines */
+/* ---- phone "N things look off": the full names, up to 3 lines */
 @media (max-width: 720px) {
   .flags-toggle .flags-line { -webkit-line-clamp: 3; }
 }
 
-/* ---- A4f: limit ticks are labelled on the bar ("limit 64 MB", "limit 3,500 RPM") */
+/* ---- limit ticks are labelled on the bar ("limit 64 MB", "limit 3,500 RPM") */
 .meter-scale { position: relative; height: 15px; margin-top: 2px; }
 .meter-limit-label { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; line-height: 15px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .meter-limit-label.at-end { transform: translateX(-100%); }
@@ -2760,9 +2723,9 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
 header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-text); border-color: var(--banner-line); font-weight: 600; }
 /* History: Steps and Result span the row's lines too, so a two-line result never pushes the job's second line down */
 @media (min-width: 1000px) { .history-card .h-row > .h-meta > .h-steps, .history-card .h-row > .h-meta > .h-metric { grid-row: 1 / span 3; } }
-/* r10 fix: the experiment title no longer touches the tab row on a wide screen */
+/* the experiment title keeps clear of the tab row on a wide screen */
 @media (min-width: 721px) { .main > .tab-page { padding-top: 16px; } }
-/* A3: radios drawn with the same soft accent as the switches (the native dark radio rendered a saturated cyan) */
+/* radios drawn with the same soft accent as the switches (the native dark radio rendered a saturated cyan) */
 .radio input[type="radio"] { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin: 3px 0 0; flex: 0 0 auto; border-radius: 50%;
   border: 1.5px solid var(--muted); background: var(--panel); display: inline-grid; place-content: center; cursor: pointer; }
 .radio input[type="radio"]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--switch-on); transform: scale(0); }
@@ -2772,9 +2735,9 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
 .radio input[type="radio"]:disabled { opacity: 0.5; cursor: default; }
 
 /* =====================================================================================================================
-   r11 (phase 2, round 3): consistency, flatter phone, dark fixes
+   consistency, flatter phone, dark fixes
    ===================================================================================================================== */
-/* ---- R1 (F038/F041): a connection / refresh problem is never folded into the phone experiment-tab summary */
+/* ----: a connection / refresh problem is never folded into the phone experiment-tab summary */
 .kpi-alert { display: none; }
 @media (max-width: 720px) {
   header.top .top-row { grid-template-rows: 48px auto auto auto; grid-template-areas: "brand tabs actions" "alert alert alert" "sum sum sum" "kpi kpi kpi"; }
@@ -2785,17 +2748,17 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
   header.top .kpi-alert-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 }
 
-/* ---- R2 (F237): Sessions: each lease is "Colab" + its resources as visible pills; the session's own words below when they say more */
+/* ----: Sessions: each lease is "Colab" + its resources as visible pills; the session's own words below when they say more */
 .hold-group { gap: 6px 14px; }
 .lease-set { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
 .lease-where { font-size: 12px; font-weight: 600; color: var(--text); }
 .session-meta .hold-extra { flex-basis: 100%; font-size: 12.5px; margin-top: -2px; }
 
-/* ---- A1: dark primary = filled accent, white semibold text (light unchanged) */
+/* ---- dark primary = filled accent, white semibold text (light unchanged) */
 :root[data-theme="dark"] .btn-primary { font-weight: 600; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .btn-primary { font-weight: 600; } }
 
-/* ---- A2 phone KPI strip: "2 Running · 1 Needs you · 0 Queued (2 held) · 4 Paused". Number then label, a dim "·" with 10 px either
+/* ---- phone KPI strip: "2 Running · 1 Needs you · 0 Queued (2 held) · 4 Paused". Number then label, a dim "·" with 10 px either
    side; when it does not fit it wraps (never inside an item). A separator that would start a line sits in a clipped strip at the
    left, so no line starts with "·" */
 @media (max-width: 720px) {
@@ -2816,7 +2779,7 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
   header.top .kpi-sum { font-size: 13px; color: var(--text); }
 }
 
-/* ---- A3 Activity: info rows have no dot and no column; a level badge ("● Warning") opens the message cell */
+/* ---- Activity: info rows have no dot and no column; a level badge ("● Warning") opens the message cell */
 .act-row .act-body { min-width: 0; overflow-wrap: anywhere; }
 .act-body .act-dot.act-lvl { display: inline-flex; vertical-align: 1px; margin-right: 8px; padding: 1px 7px 1px 6px; border-radius: 999px; font-size: 11.5px; line-height: 16px; gap: 5px; }
 .act-body .act-dot.act-lvl::before { width: 6px; height: 6px; }
@@ -2834,7 +2797,7 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
   .act-row .act-body .act-msg { display: block; grid-column: 1 / -1; grid-row: 2; }
 }
 
-/* ---- A4 (LOCK r11) session tiles: 2 columns, content height (no stretched boxes); only big tables span both columns; an odd
+/* ---- session tiles: 2 columns, content height (no stretched boxes); only big tables span both columns; an odd
    chart left alone spans both, its chart capped at 960 px; a solo chart caps at 960 px inside its full-width card */
 .panel-grid.panel-tiles { align-items: start; }
 .panel-grid.panel-tiles > .panel { justify-content: flex-start; }
@@ -2842,16 +2805,16 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
 .panel-grid.panel-tiles > .panel.tile-span { grid-column: 1 / -1; }
 .panel-grid.panel-tiles > .tile-span .chart, .panel-grid.is-lone > .panel .chart { max-width: 960px; }
 
-/* ---- A5: one checkpoint component: the pill + "saved 19 min ago" in muted text */
+/* ---- one checkpoint component: the pill + "saved 19 min ago" in muted text */
 .ck-badge { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .ck-badge .ck-saved { font-size: 12.5px; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .job-ck, .job-ck.tone-watch, .job-ck.tone-bad { color: inherit; font-weight: 400; margin-top: 4px; }
 
-/* ---- A6: the experiment jump bar = jump links, styled like the Overview sub-nav, after a muted "Jump to" */
+/* ---- the experiment jump bar = jump links, styled like the Overview sub-nav, after a muted "Jump to" */
 .jumpbar .jump-label { display: none; }
 @media (min-width: 721px) {
   .jumpbar .jump-label { display: inline; flex: 0 0 auto; font-size: 12.5px; color: var(--dim); margin-right: -4px; }
-  /* the bar keeps its r10 height (54 px) so the scroll-spy line and the jump landing band still agree */
+  /* the bar keeps its height (54 px) so the scroll-spy line and the jump landing band still agree */
   .jumpbar .jump-scroll { padding-block: 3px; }
   /* "Facts" lands under the sticky bar like every other section */
   .tab-page > .facts { scroll-margin-top: calc(var(--top-h, 0px) + 72px); }
@@ -2861,7 +2824,7 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
   .jumpbar .jump-item.is-active { background: var(--fill-sel); color: var(--text); font-weight: 600; text-decoration: none; }
 }
 
-/* ---- A7 phone: overview sections are a plain heading on the page, their job / result cards directly below (no card in a card);
+/* ---- phone: overview sections are a plain heading on the page, their job / result cards directly below (no card in a card);
    Needs you keeps its card */
 @media (max-width: 720px) {
   .card.flat-phone { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
@@ -2869,11 +2832,11 @@ header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-
   .card.flat-phone > .card-head h2 { font-size: 15px; font-weight: 600; }
 }
 
-/* ---- A8: research bars and their key: 35% violet fill + a light dashed border in dark (light keeps its 22% and the bar's colour) */
+/* ---- research bars and their key: 35% violet fill + a light dashed border in dark (light keeps its 22% and the bar's colour) */
 svg .bar-research { fill-opacity: var(--research-fill-op); stroke: var(--research-stroke); }
 .cmp-fill.fill-research { color: var(--violet); background: color-mix(in srgb, var(--violet) var(--research-fill-pct), transparent); border: 1.5px dashed var(--research-stroke); }
 
-/* ---- A9c phone Queue: "see Paused ↓" is a link inside the sentence; the full-width button stays below */
+/* ---- phone Queue: "see Paused ↓" is a link inside the sentence; the full-width button stays below */
 @media (max-width: 720px) {
   main .q-collapsed a.q-collapsed-link { display: inline; position: static; min-height: 0; padding: 14px 0; margin: -14px 0 -14px 2px; font-size: inherit; font-weight: 500;
     line-height: inherit; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; white-space: nowrap; }
@@ -2881,7 +2844,7 @@ svg .bar-research { fill-opacity: var(--research-fill-op); stroke: var(--researc
   .q-collapsed .q-held-toggle { width: 100%; justify-content: center; margin-top: 8px; }
   .legend-best { color: var(--muted); }
 }
-/* r11 fix: with the wider flat phone sections the held-slot state ran into the job name ("(ViT-B)needs relaunch"); a block ::before
+/* fix: with the wider flat phone sections the held-slot state ran into the job name ("(ViT-B)needs relaunch"); a block ::before
    on the (now inline) state forces the line break, so the state always starts its own line on a phone */
 @media (max-width: 720px) {
   .held-row .held-sep { display: none; }
@@ -2890,14 +2853,14 @@ svg .bar-research { fill-opacity: var(--research-fill-op); stroke: var(--researc
 }
 
 /* =====================================================================================================================
-   r12 (phase 2, round 4): settled dark primary, one accent, charts, Share menu, phone consistency
+   settled dark primary, one accent, charts, Share menu, phone consistency
    ===================================================================================================================== */
-/* ---- A1 (LOCK r12): the dark primary is light's inverse: #e3e7ec fill, #0f1216 semibold text, a 1 px #f3f5f7 top highlight,
+/* ---- the dark primary is light's inverse: #e3e7ec fill, #0f1216 semibold text, a 1 px #f3f5f7 top highlight,
    #f0f2f5 on hover; never accent blue. Light keeps its near-black primary. */
 .btn-primary, .btn-primary:hover:not(:disabled) { box-shadow: var(--primary-hl, none); }
 .btn-primary:hover:not(:disabled) { border-color: var(--primary-hover); }
 
-/* ---- A2: one brand accent (--accent, the brand cyan) for progress, toggles, radios and focus; the "Ours" encoding (pill, key
+/* ---- one brand accent (--accent, the brand cyan) for progress, toggles, radios and focus; the "Ours" encoding (pill, key
    swatch, chart series 1, comparison bars) is --ours, the same colour. Research (dashed violet) and your input (slate) unchanged */
 .progress-fill, .mini-bar i, .res-bar.tone-accent i { background: var(--accent); }
 .src-agent { color: var(--ours); border-color: color-mix(in srgb, var(--ours) 45%, transparent); background: color-mix(in srgb, var(--ours) 10%, transparent); }
@@ -2909,7 +2872,7 @@ svg .bar-research { fill-opacity: var(--research-fill-op); stroke: var(--researc
 .radio input[type="radio"]:checked { border-color: var(--accent); }
 .radio input, .settings input[type="checkbox"] { accent-color: var(--accent); }
 
-/* ---- A3: charts fill their card; the numbers are in the legend row (swatch, name, muted "Latest 71.2 · best 71.8", source);
+/* ---- charts fill their card; the numbers are in the legend row (swatch, name, muted "Latest 71.2 · best 71.8", source);
    the plot has an end dot per series and a reference line's label at its left end */
 .panel-grid.is-lone > .panel-line .chart, .panel-grid.panel-tiles > .panel-line.tile-span .chart { max-width: none; }
 .legend { gap: 4px 18px; }
@@ -2920,7 +2883,7 @@ svg .ref-label { font-size: 11.5px; fill: var(--muted); paint-order: stroke; str
 svg .ref-label .ref-name { fill: var(--text); }
 .panel svg .ref-label { stroke: var(--panel-2); }
 
-/* ---- A4: desktop header: one "Share ▾" button; its popover holds Preview public snapshot and the public site */
+/* ---- desktop header: one "Share ▾" button; its popover holds Preview public snapshot and the public site */
 .btn-share { display: inline-flex; align-items: center; gap: 7px; padding-left: 12px; padding-right: 12px; }
 .btn-share .chev { margin-left: 1px; }
 .share-pop { width: 380px; gap: 12px; }
@@ -2928,9 +2891,9 @@ svg .ref-label .ref-name { fill: var(--text); }
 .share-pop .share-sec + .share-sec { border-top: 1px solid var(--line); padding-top: 12px; }
 .share-pop .btn-preview { align-self: flex-start; }
 
-/* ---- A5 phone: one compact status line on every page (Overview, experiment tabs, public preview): 13 px, one 36 px line,
+/* ---- phone: one compact status line on every page (Overview, experiment tabs, public preview): 13 px, one 36 px line,
    "2 Running · 1 Needs you · 0 Queued (2 held) · 4 Paused", Guard (dot + "Guard") at the right end. It never wraps; when it
-   can't fit it scrolls sideways with an edge fade. Connection / refresh problems stay their own line above it (F038/F041) */
+   can't fit it scrolls sideways with an edge fade. Connection / refresh problems stay their own line above it */
 @media (max-width: 720px) {
   header.top { padding-bottom: 2px; }
   header.top .top-row { grid-template-rows: 48px auto auto; grid-template-areas: "brand tabs actions" "alert alert alert" "kpi kpi kpi"; }
@@ -2974,7 +2937,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   .tab-head p { margin-top: 0; }
 }
 
-/* ---- A6 (LOCK r12) phone: sections are plain headings (no outer card, r11 A7); every item is a card in the Running card's
+/* ---- phone: sections are plain headings (no outer card); every item is a card in the Running card's
    style: Queue rows, Paused, History, Activity, Sessions, All jobs and tab Jobs */
 @media (max-width: 720px) {
   .card.flat-phone .job-card,
@@ -3007,7 +2970,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   #sec-paused li.c-row.c-paused .jrow-act { grid-area: act; margin-top: 4px; }
 }
 
-/* A1 + A6: on a phone a primary button is never a full-width slab: the action row is [primary flex 1, max 220 px][⋯] */
+/* on a phone a primary button is never a full-width slab: the action row is [primary flex 1, max 220 px][⋯] */
 @media (max-width: 720px) {
   .job-ctl-row.ctl-phone > .btn.ctl-main, .job-ctl-row.ctl-phone > .ctl-stop-inline,
   table.jobs-compact .job-line-act .job-ctl-row.ctl-phone > .ctl-main { flex: 1 1 0; max-width: 220px; }
@@ -3015,7 +2978,7 @@ svg .ref-label .ref-name { fill: var(--text); }
 }
 
 /* the phone History card: title, ending pill and when on one line; then the result or the reason; then the description and one
-   muted line with the machine, start, run time and steps (nothing from the r11 card is dropped) */
+   muted line with the machine, start, run time and steps */
 .h-when-top { display: none; }
 @media (max-width: 720px) {
   #sec-history li.h-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
@@ -3034,7 +2997,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   #sec-history li.h-row > .where-plain b, #sec-history li.h-row > .where-plain strong { color: var(--text); }
 }
 
-/* ---- A7 phone All jobs: the card body opens the job's drawer (no chevron); warnings show as pills under the title */
+/* ---- phone All jobs: the card body opens the job's drawer (no chevron); warnings show as pills under the title */
 .job-name-btn { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .job-name-btn:hover { text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
 .job-name-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
@@ -3047,7 +3010,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   table.jobs-compact .row-toggle { display: none; }
 }
 
-/* ---- A8b: Computers Mac card: the Heat line leads, macOS thermal state is its muted detail */
+/* ---- Computers Mac card: the Heat line leads, macOS thermal state is its muted detail */
 .heat-head { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px; }
 .heat-line { margin: 0; font-size: 13.5px; }
 .heat-line .heat-k { color: var(--muted); }
@@ -3058,7 +3021,7 @@ svg .ref-label .ref-name { fill: var(--text); }
 .heat-line .heat-lvl { color: var(--text); }
 .heat-detail { margin: 0; }
 
-/* ---- A8f phone job drawer: Cancel sits under a hairline, 16 px below the other actions, as red text with no fill */
+/* ---- phone job drawer: Cancel sits under a hairline, 16 px below the other actions, as red text with no fill */
 @media (max-width: 720px) {
   .job-ctl-row.ctl-phone.ctl-drawer { row-gap: 8px; }
   .job-ctl-row.ctl-phone.ctl-drawer > .ctl-gap { display: block; flex: 1 0 100%; height: 1px; min-height: 1px; margin: 8px 0 0; background: var(--line); }
@@ -3068,7 +3031,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   .job-ctl-row.ctl-phone.ctl-drawer > .ctl-cancel:hover:not(:disabled) { background: var(--bad-bg); }
 }
 
-/* ---- A8g Settings: Mac / Colab / Kaggle as stacked 44 pt switch rows on a phone; RAM headroom as a [−] 8 [+] stepper */
+/* ---- Settings: Mac / Colab / Kaggle as stacked 44 pt switch rows on a phone; RAM headroom as a [−] 8 [+] stepper */
 @media (max-width: 720px) {
   .settings .switch-row { flex-direction: column; flex-wrap: nowrap; gap: 0; }
   .settings .switch-row .switch { display: flex; width: 100%; min-height: 44px; justify-content: space-between; border-bottom: 1px solid var(--line); }
@@ -3084,25 +3047,25 @@ svg .ref-label .ref-name { fill: var(--text); }
   border-radius: 0; text-align: center; font-size: 15px; font-weight: 600; background: var(--panel); color: var(--text); -moz-appearance: textfield; appearance: textfield; padding: 0 4px; }
 .stepper input[type="number"]::-webkit-outer-spin-button, .stepper input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
-/* r12 (A8d): the History cells say only "3 h 17 min" (the column header says "Ran (excl. pauses)"); the cell keeps "(excl. pauses)"
+/* the History cells say only "3 h 17 min" (the column header says "Ran (excl. pauses)"); the cell keeps "(excl. pauses)"
    for screen readers in a 1 px visually hidden span, so its text never reaches past its column */
 .h-took .sr-only { font-size: 1px; line-height: 1px; }
-/* r12 (A8g): the stepper takes the input's place in the settings field grid ([−] 8 [+] at the right on desktop, under the label on a phone) */
+/* the stepper takes the input's place in the settings field grid ([−] 8 [+] at the right on desktop, under the label on a phone) */
 .set-sec .field-stepper { grid-template-columns: minmax(0, 1fr) auto; }
 .set-sec .field-stepper > .stepper { grid-area: input; justify-self: end; }
 @media (max-width: 720px) {
   .set-sec .field-stepper { grid-template-columns: minmax(0, 1fr); }
   .set-sec .field-stepper > .stepper { justify-self: start; }
 }
-/* the phone Versions cards keep room for their 44 px expand chevron (r12 A6 card padding would otherwise run text under it) */
+/* the phone Versions cards keep room for their 44 px expand chevron (the card padding would otherwise run text under it) */
 @media (max-width: 640px) {
   .card.flat-phone table.versions tbody > tr { padding-right: 48px; }
 }
 
 /* =====================================================================================================================
-   r13 (phase 2, round 5): what "paused" means, one modifier style, phone status and density, dark fixes
+   what "paused" means, one modifier style, phone status and density, dark fixes
    ===================================================================================================================== */
-/* ---- A1: amber means you must act. Every Paused pill is neutral slate with a leading cause icon (person / moon / memory chip /
+/* ---- amber means you must act. Every Paused pill is neutral slate with a leading cause icon (person / moon / memory chip /
    fan / hourglass) and the cause word; reason lines are muted. A pause that ends by itself offers a quiet "Resume now". */
 .pill-cause { gap: 5px; }
 .pill-cause .cause-icon { flex: 0 0 auto; color: var(--muted); margin-left: -1px; }
@@ -3111,7 +3074,7 @@ svg .ref-label .ref-name { fill: var(--text); }
 .btn.btn-resume-quiet:hover:not(:disabled) { background: var(--fill-hover); color: var(--text); border-color: var(--line-2); }
 .job-card.is-pausing, .job-card.is-resuming, .card.flat-phone .job-card.is-pausing, .card.flat-phone .job-card.is-resuming { border-left-color: var(--meter-fill); }
 
-/* ---- A2: JobFlags: one row of small pills under the title / state line on every card, row and drawer. Warning = amber pill with
+/* ---- JobFlags: one row of small pills under the title / state line on every card, row and drawer. Warning = amber pill with
    a warning icon; info = neutral pill with a small stop square. Never blue. */
 .job-flags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 6px 0 0; min-width: 0; }
 .job-flags .flag-pill { gap: 5px; }
@@ -3133,7 +3096,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   #sec-paused li.c-row.c-paused .job-flags { grid-area: flags; }
 }
 
-/* ---- A3 phone: the status line may wrap to 2 lines and shows every count: "2 Running · 1 Needs you · 0 Queued (2 held)" /
+/* ---- phone: the status line may wrap to 2 lines and shows every count: "2 Running · 1 Needs you · 0 Queued (2 held)" /
    "4 Paused · 2 sessions", then "● Guard · watching" at the right end (or below). An item never splits; a line never starts
    with "·" (the item that starts a line has class ls). The public preview / public site put the snapshot age in the
    Read-only pill, so there is no separate snapshot bar. */
@@ -3160,7 +3123,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   header.top .top-kpi nav.stats > .kpi-more .kpi-more-w { order: 2; display: inline; position: static; width: auto; height: auto; clip: auto; overflow: visible;
     font-size: 13px; font-weight: 400; color: var(--muted); line-height: 18px; margin: 0; }
   header.top .top-kpi nav.stats > .kpi-more .chev { order: 3; margin: 0 0 3px 2px; }
-  /* r13 fix (F040): only the public preview moves the age into its pill; the public site keeps "Snapshot published … ago" as its own line */
+  /* only the public preview moves the age into its pill; the public site keeps "Snapshot published … ago" as its own line */
   header.top.is-preview .top-kpi .snap-line { display: none; }
   header.top.is-preview .ro-pill { flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.15; padding: 3px 10px; border-radius: 10px; min-height: 34px; }
   header.top.is-preview .ro-pill .ro-l2 { display: flex; flex-direction: column; }
@@ -3175,7 +3138,7 @@ svg .ref-label .ref-name { fill: var(--text); }
 .ro-l2 .ro-age { margin-left: 0; }
 .kpi-more-sep { color: var(--dim); }
 
-/* ---- A4 (LOCK r12 amended) phone density: JOB items are cards; short-row lists (Activity, Versions, Decisions, Checks) are ONE card
+/* ---- phone density: JOB items are cards; short-row lists (Activity, Versions, Decisions, Checks) are ONE card
    with hairline-divided rows. Action rows: the primary fills the row (flex 1), the 44 px ⋯ sits flush right. */
 @media (max-width: 720px) {
   #sec-activity .act-feed.act-feed { gap: 0; background: var(--panel); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow-sm); padding: 0 15px; }
@@ -3198,14 +3161,14 @@ svg .ref-label .ref-name { fill: var(--text); }
   .jrow-act .job-ctl-row.ctl-phone { width: 100%; }
 }
 
-/* ---- A5 dark: (a) segmented controls: the active segment is #2c323c + a 1 px #4a525e border + primary text on a #14171c track
+/* ---- dark: (a) segmented controls: the active segment is #2c323c + a 1 px #4a525e border + primary text on a #14171c track
    (tokens); (b) Needs you: warm-slate surface, 35% amber border, amber left accent; (c) the table's Cancel divider #3a414c */
 .theme-opt.is-on, .theme-seg .theme-opt.is-on { background: var(--seg-on); border-color: var(--seg-on-line); color: var(--text); font-weight: 600; }
 .attn-band { background: linear-gradient(var(--attn-bg), var(--attn-bg)), var(--panel); border-color: var(--attn-line); box-shadow: inset 3px 0 0 var(--watch); }
 .ctl-grid > .ctl-gap, td.cell-actions .ctl-grid > .ctl-gap { background: var(--ctl-div); }
 .job-ctl-row:not(.ctl-grid):not(.ctl-phone) > .ctl-gap::after { background: var(--ctl-div); }
 
-/* ---- A6 desktop: the Needs you row, the Paused rows (one grid with Needs you, r6 A4) and the read-only rows put the progress bar and % under the job name / meta (as on the Running
+/* ---- desktop: the Needs you row, the Paused rows (one grid with Needs you) and the read-only rows put the progress bar and % under the job name / meta (as on the Running
    cards); the actions are right-aligned */
 @media (min-width: 721px) {
   .attn-band .c-row.jrow, #sec-paused .c-row.jrow, .app.is-readonly .c-row.jrow {
@@ -3221,7 +3184,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   .attn-band .c-row.jrow > .jrow-act, #sec-paused .c-row.jrow > .jrow-act { justify-self: end; }
 }
 
-/* ---- A7 defects */
+/* ---- defects */
 /* (b) Settings: a bottom fade while more settings are below */
 .settings-drawer.has-more::after { content: ""; position: sticky; bottom: 0; display: block; height: 56px; margin-top: -56px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--panel) 85%); }
@@ -3246,8 +3209,7 @@ svg .bar-val { font-variant-numeric: tabular-nums; }
 .legend-key li { align-items: center; }
 .legend-key li > .swatch { margin-top: 0; }
 
-/* ================================================================ r14 */
-/* A1: one secondary style for every Resume (the label says "Resume" or "Resume now"); the Paused line is how it resumes + rank */
+/* one secondary style for every Resume (the label says "Resume" or "Resume now"); the Paused line is how it resumes + rank */
 .c-row .c-how { font-weight: 600; color: var(--text); }
 .c-row .c-rank { color: var(--muted); }
 .c-row .c-sep { color: var(--dim); }
@@ -3269,7 +3231,7 @@ svg .bar-val { font-variant-numeric: tabular-nums; }
   #sec-paused li.c-row.c-paused .jrow-act { margin-top: 2px; }
 }
 
-/* A2: session tiles: 2 columns, packed by measured height (no gap over 16 px between tiles in a column) */
+/* session tiles: 2 columns, packed by measured height (no gap over 16 px between tiles in a column) */
 .panel-grid.panel-tiles.is-masonry { grid-auto-rows: 1px; row-gap: 0; grid-auto-flow: dense; align-items: start; margin-bottom: -16px; }
 .panel-grid.panel-tiles.is-masonry > .panel { align-self: start; }
 .panel-grid.panel-tiles > .panel-stat .card-head { margin-bottom: 4px; }
@@ -3277,10 +3239,10 @@ svg .bar-val { font-variant-numeric: tabular-nums; }
 .panel-grid.panel-tiles > .panel-stat .stat-label { margin-top: 2px; }
 svg .bar-track { fill: var(--line-2); opacity: 0.7; }
 
-/* A3: a held-but-idle resource: a striped, muted fill at 100% */
+/* a held-but-idle resource: a striped, muted fill at 100% */
 .meter-fill.is-held { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--meter-fill) 55%, transparent) 0 5px, color-mix(in srgb, var(--meter-fill) 22%, transparent) 5px 10px); }
 
-/* A4: History Result = the metric or how it ended; phone: the status pill on its own row under the title; one "·" meta line */
+/* History Result = the metric or how it ended; phone: the status pill on its own row under the title; one "·" meta line */
 .h-pmeta { display: none; }
 .h-metric.h-ending { color: var(--muted); }
 .h-metric.h-ending.tone-bad { color: var(--text); }
@@ -3296,12 +3258,12 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
   #sec-history li.h-row > .h-pmeta .where-plain b, #sec-history li.h-row > .h-pmeta .where-plain strong { color: var(--text); }
 }
 
-/* A5: the collapsed Checks header shows its alerts as pills */
+/* the collapsed Checks header shows its alerts as pills */
 .fold-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .fold-pills .pill { font-size: 12px; }
 .card-sub .fold-sum { vertical-align: middle; }
 
-/* A6: legends: the name never splits; its numbers and source on their own line under it */
+/* legends: the name never splits; its numbers and source on their own line under it */
 .legend li.is-run, .legend li.is-ref, .legend li { align-items: flex-start; }
 .legend .legend-txt { display: inline-flex; flex-direction: column; min-width: 0; gap: 1px; }
 .legend .legend-txt > * + * { margin-left: 0; }
@@ -3311,7 +3273,7 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
 .legend .legend-stats .legend-last { margin-left: 0; }
 .legend-key .legend-txt { flex-direction: row; }
 
-/* A7: desktop header: the counts are chips (state dot, number, label), the Guard pill follows them; the right side is actions only */
+/* desktop header: the counts are chips (state dot, number, label), the Guard pill follows them; the right side is actions only */
 .stat-dot { display: none; }
 @media (min-width: 721px) {
   header.top .stats { gap: 6px; }
@@ -3339,27 +3301,27 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
   header.top .top-preview .preview-note { white-space: normal; max-width: 104px; line-height: 1.2; font-size: 12px; text-align: right; }
   header.top.is-preview .top-kpi { min-width: 0; }
 }
-/* A1: the actions column has one width, so the pills and lines of Needs you and Paused start at one x on every row */
+/* the actions column has one width, so the pills and lines of Needs you and Paused start at one x on every row */
 @media (min-width: 721px) {
   .attn-band .c-row.jrow, #sec-paused .c-row.jrow { grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 224px; }
 }
 
-/* A8a: public preview / public: rows and cards take their content height (no empty strip where buttons were) */
+/* public preview / public: rows and cards take their content height (no empty strip where buttons were) */
 @media (min-width: 721px) {
   .app.is-readonly .attn-band .c-row.jrow, .app.is-readonly #sec-paused .c-row.jrow, .app.is-readonly .c-row.jrow {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "title info" "meta info" "prog info" "mods info"; grid-template-rows: auto auto auto auto; }
   .app.is-readonly .lane > .job-cards, .app.is-readonly .job-cards > .job-card:only-child { flex: 0 0 auto; }
   .app.is-readonly .lane { align-self: start; }
 }
-/* A8c: the pickers read "Now · 7" with single spacing */
+/* the pickers read "Now · 7" with single spacing */
 .view-picker .picker-k { margin-right: auto; }
 .view-picker .picker-n, .section-picker .picker-n { padding-left: 0; margin-right: 0; }
-/* A8d: phone sheets: Close is top-aligned with the title (job sheet and Settings alike) */
+/* phone sheets: Close is top-aligned with the title (job sheet and Settings alike) */
 @media (max-width: 720px) {
   .drawer > .drawer-head, .sheet > .drawer-head { align-items: flex-start; }
   .drawer > .drawer-head .drawer-close { margin-top: -6px; }
 }
-/* A8f: phone Running card: "58% · about 1 h 27 min left" on one bold line under the bar, as on desktop */
+/* phone Running card: "58% · about 1 h 27 min left" on one bold line under the bar, as on desktop */
 @media (max-width: 720px) {
   .job-card .job-pct-end { display: none; }
   .job-card .job-pct-n, .job-card .job-eta-sep { display: inline; }
@@ -3367,8 +3329,7 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
   .job-card .job-pct .job-eta { font-weight: 600; color: var(--text); }
 }
 
-/* ================================================================ r15 */
-/* A3/A4 tokens: one danger red (Cancel, fan over the limit, heat alert); three type tiers */
+/* tokens: one danger red (Cancel, fan over the limit, heat alert); three type tiers */
 :root { --danger: var(--bad); --fs-section: 18px; --fs-title: 15px; --fs-body: 14px; --fs-meta: 13px; }
 @media (max-width: 720px) { :root { --fs-section: 17px; } }
 .text-bad, .heat-line.tone-bad .heat-v, .meter-over-t, .btn.btn-danger, .btn.btn-danger:hover:not(:disabled) { color: var(--danger); }
@@ -3376,7 +3337,7 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
 @media (hover: hover) { .btn.btn-danger:hover:not(:disabled) { background: var(--danger); border-color: var(--danger); color: var(--on-bad); } }
 .btn.btn-danger:focus-visible { background: var(--danger); border-color: var(--danger); color: var(--on-bad); }
 
-/* A4: section heading 18/600 (phone 17), card/job title 15/600, body 13-14/400, meta 12-13 text-2 */
+/* section heading 18/600 (phone 17), card/job title 15/600, body 13-14/400, meta 12-13 text-2 */
 main section.card > .card-head h2, .computer > .card-head h2, .facts > .facts-inner > .card > .card-head h2, .drawer-head h2, .sheet .drawer-head h2 {
   font-size: var(--fs-section); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
 main .panel > .card-head h2, main .card .card:not(.panel) > .card-head h2, main .tab-session-row h2 { font-size: var(--fs-title); font-weight: 600; letter-spacing: 0; }
@@ -3387,18 +3348,18 @@ main .card-sub, main .job-facts, main .what-desc, main .lane-line, main .c-meta,
 main .card-sub { color: var(--muted); }
 main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea dd { font-size: var(--fs-body); }
 
-/* R1: History Result: the metric, then how the run ended, muted, on its own line */
+/* History Result: the metric, then how the run ended, muted, on its own line */
 .h-metric.h-metric-2 { display: flex; flex-direction: column; gap: 2px; }
 .h-metric-2 .h-end-why { color: var(--muted); font-size: 12.5px; font-weight: 400; }
 .h-metric-2 .h-end-why.tone-bad { color: var(--text); }
 @media (max-width: 720px) { #sec-history li.h-row .h-metric.h-metric-2 { display: flex; } }
 
-/* R5: a long legend name wraps at its spaces when it is longer than the row (never mid-word); its numbers stay on their own line */
+/* a long legend name wraps at its spaces when it is longer than the row (never mid-word); its numbers stay on their own line */
 .legend li, .legend li.is-run, .legend li.is-ref { max-width: 100%; }
 .legend .legend-txt { min-width: 0; flex: 0 1 auto; }
 .legend .legend-txt .legend-name { white-space: normal; overflow-wrap: normal; word-break: normal; hyphens: none; }
 
-/* A1: desktop header: one segmented status strip (dot, number, label; zero counts muted; only Needs you tinted), the Guard pill 12 px after it */
+/* desktop header: one segmented status strip (dot, number, label; zero counts muted; only Needs you tinted), the Guard pill 12 px after it */
 @media (min-width: 721px) {
   header.top .stats { gap: 0; padding: 0; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); overflow: hidden; min-height: 0; height: 30px; align-items: stretch; }
   header.top .stats .stat { height: 28px; border: 0; border-radius: 0; background: none; padding: 0 11px; gap: 6px; }
@@ -3421,15 +3382,15 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k, header.top .stats .stat.is-zero .stat-held { color: var(--dim); }
   header.top .stats .stat-sessions .k-long { display: none; }
   header.top .stats .stat-sessions .k-short { display: inline; }
-  /* (the Guard control's 44 px hit area is its ::after, inset -7px: r12) */
+  /* (the Guard control's 44 px hit area is its ::after, inset -7px) */
 }
 
-/* A2: the machine itself, apart from what is leasable */
+/* the machine itself, apart from what is leasable */
 .res.res-machine { color: var(--muted); font-size: 12.5px; }
 .lease-machine { color: var(--muted); font-weight: 400; }
 @media (max-width: 720px) { .lease-machine { display: block; white-space: nowrap; font-size: 12.5px; } }   /* its own line on a phone, never split around a "·" */
 
-/* A3: flags strip: on a phone "2 things look off ›" on one line (the names are in the opened list); helper notes are neutral text-2 */
+/* flags strip: on a phone "2 things look off ›" on one line (the names are in the opened list); helper notes are neutral text-2 */
 @media (max-width: 720px) {
   .flags-toggle .flags-names { display: none; }
   .flags-toggle .flags-line { -webkit-line-clamp: 1; white-space: nowrap; }
@@ -3441,7 +3402,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .cmp-row, .cmp-row:not(:has(.cmp-src)) { grid-template-columns: minmax(0, 1fr) 120px; }
 }
 
-/* A5: phone Running card: title + pills; bar + "58% · about … left"; one meta line (step · epoch · saved); actions. Resources,
+/* phone Running card: title + pills; bar + "58% · about … left"; one meta line (step · epoch · saved); actions. Resources,
    the estimate and the running time are in the drawer (one tap on the card). */
 @media (max-width: 720px) {
   #sec-now li.job-card { gap: 6px; row-gap: 6px; }
@@ -3453,7 +3414,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   #sec-now li.job-card .job-ctl { margin-top: 4px; }
 }
 
-/* A6: phone tab pages: one sticky 48 px bar [←] [tab picker] [Jump icon]; unstuck, the full "Jump to: Jobs ▾" picker */
+/* phone tab pages: one sticky 48 px bar [←] [tab picker] [Jump icon]; unstuck, the full "Jump to: Jobs ▾" picker */
 .jump-ico { display: none; }
 @media (max-width: 720px) {
   :root { --jump-tabrow: 0px; }
@@ -3478,7 +3439,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .tab-page .card, .tab-page > .facts { scroll-margin-top: calc(var(--top-h, 0px) + 66px); }
 }
 
-/* A7: the phone session row (Priority segmented + Pause its jobs + ⋯) above Facts; one "Show ▾" disclosure look everywhere */
+/* the phone session row (Priority segmented + Pause its jobs + ⋯) above Facts; one "Show ▾" disclosure look everywhere */
 .prio-seg { display: inline-flex; align-items: center; }
 .prio-seg .prio-seg-k { font-size: 12.5px; color: var(--muted); padding: 0 8px 0 6px; white-space: nowrap; }
 .prio-seg .theme-opt { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 30px; padding: 4px 10px; font-size: 13px; }
@@ -3497,7 +3458,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .facts-toggle { padding-right: 8px; }
 }
 
-/* A8: public preview. Desktop: "Public preview" on one line. Phone: a full-width 32 px strip under the header with the snapshot age and Exit */
+/* public preview. Desktop: "Public preview" on one line. Phone: a full-width 32 px strip under the header with the snapshot age and Exit */
 .top-preview .preview-note .pn-age { display: none; }
 @media (min-width: 721px) {
   header.top .top-preview .preview-note { white-space: nowrap; max-width: none; font-size: 12.5px; text-align: left; }
@@ -3523,41 +3484,41 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .lane-strips > :only-child, .lane-strips > .lane:only-child { grid-column: 1 / -1; }
 }
 
-/* A9: reference-line labels get a halo over the grid and lines; a lone line chart is at most 960 px wide, centred */
+/* reference-line labels get a halo over the grid and lines; a lone line chart is at most 960 px wide, centred */
 .chart svg .ref-label { paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
 @media (min-width: 721px) { .panel-grid.is-lone > .panel-lone, .panel-grid.is-lone > * > .panel-lone { max-width: 960px; width: 100%; margin-inline: auto; } }
 
-/* A10a: "limit 3,500 RPM · 220 RPM over" on one line under the fan bar */
+/* "limit 3,500 RPM · 220 RPM over" on one line under the fan bar */
 .meter-over-t { font-weight: 600; }
-/* A10c: phone summary tiles: values and labels at most 2 lines, equal heights */
+/* phone summary tiles: values and labels at most 2 lines, equal heights */
 @media (max-width: 720px) {
   .tab-summary { align-items: stretch; }
   .tab-summary .sum-text, .tab-summary .sum-sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .tab-summary .sum-k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-/* A10d: inline links get a 44 px tall hit area on a phone (padding + negative margin: the line does not grow) */
+/* inline links get a 44 px tall hit area on a phone (padding + negative margin: the line does not grow) */
 @media (max-width: 720px) {
-  /* (the tab links and "see Paused ↓" already have the r8 16 px inline padding: 47 px tall boxes; the activity row's tab link keeps it too) */
+  /* (the tab links and "see Paused ↓" already have the 16 px inline padding: 47 px tall boxes; the activity row's tab link keeps it too) */
   main .act-row a.tab-link, main .what-prov a.tab-link, main a.held-link { display: inline; min-height: 0; padding-block: 16px; margin-block: -16px; }
 }
-/* A10e: phone Paused card: title / pill (alone) / bar + % on one row (as All jobs) / session / resume line / actions */
+/* phone Paused card: title / pill (alone) / bar + % on one row (as All jobs) / session / resume line / actions */
 @media (max-width: 640px) {
   #sec-paused li.c-row.c-paused, #sec-paused li.c-row.c-paused:has(.job-flags) {
     grid-template-areas: "title title" "pills pills" "flags flags" "bar pct" "sess sess" "short short" "act act"; }
   #sec-paused li.c-row.c-paused .jrow-prog .mini-bar { align-self: center; margin: 0; }
   #sec-paused li.c-row.c-paused .jrow-prog .mini-pct { font-size: 13px; }
 }
-/* A10f: desktop Needs you / Paused rows: the progress bar fills its column (no void beside it) */
+/* desktop Needs you / Paused rows: the progress bar fills its column (no void beside it) */
 @media (min-width: 721px) {
   .attn-band .c-row.jrow > .jrow-prog, #sec-paused .c-row.jrow > .jrow-prog, .app.is-readonly .c-row.jrow > .jrow-prog { max-width: none; padding-right: 24px; }
 }
-/* A10g: Computers: the cloud column's cards stretch to the Mac card's height */
+/* Computers: the cloud column's cards stretch to the Mac card's height */
 @media (min-width: 721px) {
   .computers-grid { align-items: stretch; }
   .cloud-col > .card { flex: 1 1 auto; }
 }
 @media (max-width: 720px) {
-  /* A5: the state pill, the machine and the JobFlags pills share one wrapping row under the title */
+  /* the state pill, the machine and the JobFlags pills share one wrapping row under the title */
   #sec-now li.job-card { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 0; padding: 14px 14px 14px 15px; }
   #sec-now li.job-card > * { flex: 1 0 100%; min-width: 0; }
   #sec-now li.job-card > .job-state { flex: 0 1 auto; margin-top: 8px; }
@@ -3588,8 +3549,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   #sec-now li.job-card > .job-ctl { margin-top: 8px; }
 }
 
-/* ================================================================ r16 */
-/* A1/A10 tokens: a visible meter track (LOCK r3 fill stays neutral); reference/target lines in text-3 (dark) / text-2 (light) */
+/* tokens: a visible meter track (the fill stays neutral); reference/target lines in text-3 (dark) / text-2 (light) */
 :root { --meter-track: #2a3039; --ref-line: var(--dim); }
 :root[data-theme="light"] { --meter-track: #e6e9ee; --ref-line: var(--muted); }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --meter-track: #e6e9ee; --ref-line: var(--muted); } }
@@ -3597,7 +3557,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
 .chart svg .line-target { stroke: var(--ref-line); }
 .chart svg .ref-name, .chart svg .ref-label { fill: var(--muted); }
 
-/* R1: summary tiles: prose cut between words with "more" (never mid-word); number tiles keep their 2 lines */
+/* summary tiles: prose cut between words with "more" (never mid-word); number tiles keep their 2 lines */
 .clampw { position: relative; min-width: 0; }
 .clampw .cw-measure { position: absolute; left: 0; right: 0; top: 0; visibility: hidden; pointer-events: none; white-space: normal; }
 .clampw .cw-more { margin: 0; padding: 0 2px; font-size: inherit; }
@@ -3608,10 +3568,10 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .tab-summary .sum-tile.sum-wide { grid-column: 1 / -1; }
   .tab-summary .sum-k { white-space: normal; overflow: visible; }
 }
-/* R3: legend names with no spaces still stay inside the card */
+/* legend names with no spaces still stay inside the card */
 .legend .legend-txt .legend-name { overflow-wrap: anywhere; }
 
-/* A1 desktop: the machine columns share their header row (the job cards of every column start at the same y); meters in one
+/* desktop: the machine columns share their header row (the job cards of every column start at the same y); meters in one
    row of four (or 2 x 2 when the column is narrow), each an 80 x 6 px bar with a visible track and its value */
 @media (min-width: 721px) {
   .board-card .lanes { row-gap: 12px; }
@@ -3625,13 +3585,13 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .lanes.lanes-n1 .lane-hd .res-items { grid-template-columns: repeat(4, minmax(0, max-content)); }
   .lane-hd .res { white-space: nowrap; }
   .lane-hd .res-bar { flex: 0 0 80px; width: 80px; height: 6px; border-radius: 999px; background: var(--meter-track); }
-  /* r15 read-only stretch reset: a card never grows an empty block to pin its progress to the bottom */
+  /* read-only stretch reset: a card never grows an empty block to pin its progress to the bottom */
   .app.is-readonly .lane > .job-cards, .app.is-readonly .lane > .job-cards > .job-card:only-child { flex: 0 0 auto; display: block; }
   .app.is-readonly .lane > .job-cards > .job-card:only-child { display: flex; }
   .app.is-readonly .lane > .job-cards > .job-card > .job-progress { margin-top: 10px; padding-top: 0; }
 }
 .res-bar { background: var(--meter-track); }
-/* A1 phone: the meters as a 2 x 2 grid, each value above a full-width 6 px bar; the machine name on its own row */
+/* phone: the meters as a 2 x 2 grid, each value above a full-width 6 px bar; the machine name on its own row */
 @media (max-width: 720px) {
   .lane-hd .res-items, .lane-hd .res-items.res-long { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
   .lane-hd .res { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 4px; white-space: normal; min-width: 0; }
@@ -3639,7 +3599,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .lane-hd .res.res-machine { grid-column: 1 / -1; display: block; }
 }
 
-/* A2: the one Priority control: "Priority" + 1 · User waiting | 2 · Normal | 3 · Background (12 px side padding per segment) */
+/* the one Priority control: "Priority" + 1 · User waiting | 2 · Normal | 3 · Background (12 px side padding per segment) */
 .prio-ctl { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
 .prio-ctl-k { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .prio-ctl .prio-seg .theme-opt { padding: 0 12px; min-height: 32px; font-size: 13px; justify-content: center; white-space: nowrap; }
@@ -3656,7 +3616,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .session.has-ctl .session-ctl-row.has-seg > .btn { flex: 1 1 auto; min-height: 44px; }
 }
 
-/* A3: heading tiers on tab pages, Results, Computers and Activity: a chart / card inside a section is a 15/600 card title */
+/* heading tiers on tab pages, Results, Computers and Activity: a chart / card inside a section is a 15/600 card title */
 main section.card.panel > .card-head h2, main section.card section.card > .card-head h2, main .card .panel > .card-head h2 {
   font-size: var(--fs-title); font-weight: 600; letter-spacing: 0; line-height: 1.3; }
 .jump-ico-t { display: none; }
@@ -3674,7 +3634,7 @@ main section.card.panel > .card-head h2, main section.card section.card > .card-
   .jumpbar.is-stuck .jump-all.section-picker { flex-basis: 54px; width: 54px; min-width: 54px; }
 }
 
-/* A4: the solo line chart fills its card (fixed plot height in charts.jsx); cloud cards size to their content */
+/* the solo line chart fills its card (fixed plot height in charts.jsx); cloud cards size to their content */
 @media (min-width: 721px) {
   .panel-grid.is-lone > .panel-lone, .panel-grid.is-lone > * > .panel-lone { max-width: none; margin-inline: 0; }
   .panel-grid.is-lone > .panel .chart, .panel-grid.is-lone > .panel-lone .chart { max-width: none; }
@@ -3682,7 +3642,7 @@ main section.card.panel > .card-head h2, main section.card section.card > .card-
   .cloud-col > .card { flex: 0 0 auto; }
 }
 
-/* A5: zero counts are readable (text-2); the one help popover */
+/* zero counts are readable (text-2); the one help popover */
 header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k, header.top .stats .stat.is-zero .stat-held { color: var(--muted); }
 .stat-held { font-weight: 400; }
 .help-pop { width: 340px; padding: 14px 16px; gap: 10px; z-index: 70; }
@@ -3694,7 +3654,7 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
 .howto-head .howto-title { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--text); }
 @media (max-width: 720px) { .help-pop .help-guide { min-height: 44px; } }
 
-/* A6: phone Guard is a visible chip (28 px, 44 px hit area); the preview strip is 48 px with an outlined 44 px Exit pill */
+/* phone Guard is a visible chip (28 px, 44 px hit area); the preview strip is 48 px with an outlined 44 px Exit pill */
 @media (max-width: 720px) {
   header.top .top-kpi nav.stats > .kpi-more.kpi-more { height: 28px; min-height: 28px; padding: 0 10px; margin-left: auto; border: 1px solid var(--line-2);
     border-radius: 999px; background: var(--panel); position: relative; }
@@ -3704,7 +3664,7 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
     border-radius: 999px; background: transparent; color: var(--banner-text); text-decoration: none; font-size: 13px; font-weight: 600; flex: 0 0 auto; }
 }
 
-/* A7: "2 things look off": a muted second line names them (phone); title, subline and chevron centred in the row */
+/* "2 things look off": a muted second line names them (phone); title, subline and chevron centred in the row */
 .flags-toggle .flags-txt { display: contents; }
 .flags-toggle .flags-txt > .flags-sub { display: none; }
 .flags .flag-sev { margin-right: 8px; vertical-align: 1px; font-size: 11.5px; }
@@ -3716,7 +3676,7 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
   .flags-toggle .flags-txt > .flags-sub { display: block; height: 18px; line-height: 18px; overflow: hidden; white-space: normal; font-size: 12.5px; color: var(--muted); text-align: left; }
 }
 
-/* A8: drawer events: a fixed muted timestamp column (desktop) / a muted top line (phone); newest first, then "Show older" */
+/* drawer events: a fixed muted timestamp column (desktop) / a muted top line (phone); newest first, then "Show older" */
 .ev-list { list-style: none; margin: 0; padding: 0; }
 .ev-list .ev-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .ev-list .ev-row:first-child { border-top: 0; }
@@ -3728,13 +3688,13 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
   .ev-older { min-height: 44px; }
 }
 
-/* A9: Settings: a 24 px bottom fade while more settings are below (both themes); gone at the end */
+/* Settings: a 24 px bottom fade while more settings are below (both themes); hidden at the end */
 .settings-drawer.has-more::after { display: none; }
 .settings-fade { position: fixed; right: 0; bottom: 0; width: min(600px, 100%); height: 24px; z-index: 2; pointer-events: none; opacity: 0;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--panel) 0%, transparent), var(--panel)); transition: opacity 0.15s; }
 .settings-fade.is-on { opacity: 1; }
 
-/* A11 phone: one card anatomy (title + pills / bar + % / session / reason or meta / actions) on Now, All jobs and tab Jobs */
+/* phone: one card anatomy (title + pills / bar + % / session / reason or meta / actions) on Now, All jobs and tab Jobs */
 .job-sess-p, .job-when-p { display: none; }
 @media (max-width: 720px) {
   #sec-now li.job-card > .job-title { order: 1; }
@@ -3774,10 +3734,10 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
 @media (min-width: 721px) { .c-row .ctl-main.ctl-resume { min-width: 112px; justify-content: center; } }
 
 /* ======================================================================
-   r17: net reduction. Less height, colour and duplication; no new surfaces.
+   net reduction. Less height, colour and duplication; no new surfaces.
    ====================================================================== */
-/* A3: session identity hues are non-semantic only (indigo, violet, blue, pink, teal-blue, sand): never green, red, amber or slate.
-   A12a: the dark active segment lifts off its track. A12b: dark muted-3 text (timestamps, tab links) >= 4.5:1 on the panel. */
+/* session identity hues are non-semantic only (indigo, violet, blue, pink, teal-blue, sand): never green, red, amber or slate.
+   the dark active segment lifts off its track. dark muted-3 text (timestamps, tab links) >= 4.5:1 on the panel. */
 :root {
   --sess-0: #8f9cf5; --sess-1: #b591f0; --sess-2: #6ea8f5; --sess-3: #e77fb6; --sess-4: #62a9c7; --sess-5: #c9a57f;
   --seg-on: #353c48; --seg-on-line: #5a6372; --dim: #8b94a1;
@@ -3796,7 +3756,7 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
 :root[data-theme="dark"] .theme-seg .theme-opt.is-on, :root:not([data-theme="light"]) .theme-seg .theme-opt[aria-checked="true"] {
   background: var(--seg-on); box-shadow: inset 0 0 0 1px var(--seg-on-line); }
 
-/* A2: passive status (guard watching, slowed by the fan limit) is a neutral pill with a small amber mark; amber fills and borders are
+/* passive status (guard watching, slowed by the fan limit) is a neutral pill with a small amber mark; amber fills and borders are
    kept for what needs the user (Needs you, Needs relaunch, Checkpoint overdue). Red stays for tripped / over a limit / Unusual. */
 .pill-passive { color: var(--text); border-color: var(--line-2); background: transparent; }
 .pill-passive .pill-dot { background: var(--watch); }
@@ -3804,19 +3764,19 @@ header.top .stats .stat.is-zero .stat-v, header.top .stats .stat.is-zero .chip-k
 header.top .chip-guard .pill-passive { color: var(--text); }
 header.top .chip-guard .pill-passive .g-swap { color: var(--muted); }
 
-/* A12c: "0 Queued · 2 places kept" */
+/* "0 Queued · 2 places kept" */
 .stat-held { color: var(--muted); font-weight: 400; }
 
-/* A1: the (i) popover by Resume all: two short lines, <= 320 px, under the header */
+/* the (i) popover by Resume all: two short lines, <= 320 px, under the header */
 .help-pop { width: 320px; max-width: calc(100vw - 16px); padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; }
 .help-pop:focus { outline: none; }
 .help-pop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .help-pop p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text); }
 
-/* R1: a job title never underlines at rest (hover only, on a mouse) */
+/* a job title never underlines at rest (hover only, on a mouse) */
 main .job-open, main .job-name-btn, main .job-open:focus:not(:focus-visible), main .job-name-btn:focus:not(:focus-visible) { text-decoration: none; }
 
-/* A9: running card. Desktop: title / state + modifiers / "On: Mac · ● session · tab" / description (1 line, "more") / bar /
+/* running card. Desktop: title / state + modifiers / "On: Mac · ● session · tab" / description (1 line, "more") / bar /
    "58% · about … left · running …" / one meta line / actions. The machine sits beside the pill on a phone only. */
 #sec-now li.job-card > .job-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 #sec-now li.job-card > .job-state > .job-flags.jf-inline { display: contents; }
@@ -3838,17 +3798,17 @@ main .job-open, main .job-name-btn, main .job-open:focus:not(:focus-visible), ma
   #sec-now li.job-card > .job-progress { margin-top: 10px; }
 }
 
-/* A4: the preview strip is slate (it is a note, not a warning); the wordmark stays in the preview header and on phone tab pages */
+/* the preview strip is slate (it is a note, not a warning); the wordmark stays in the preview header and on phone tab pages */
 header.top.is-preview .top-row > .top-preview, header.top .top-preview { --banner: var(--panel-2); --banner-text: var(--text); --banner-line: var(--line-2); }
 header.top.is-preview .top-preview .preview-note { color: var(--muted); }
 header.top.is-preview .top-preview .preview-note b { color: var(--text); }
 @media (max-width: 720px) {
   header.top.is-preview .brand-name, .top.on-tab .brand-name { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: nowrap; }
   header.top.is-preview .top-row { grid-template-columns: minmax(0, 1fr) auto auto; }
-  /* A5: no header switcher on a phone experiment tab (the H1 is the picker): two columns; the alert line and the preview strip keep their rows */
+  /* no header switcher on a phone experiment tab (the H1 is the picker): two columns; the alert line and the preview strip keep their rows */
   header.top.on-tab .top-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 48px auto auto; grid-template-areas: "brand actions" "alert alert" "kpi kpi"; }
   header.top.on-tab.is-preview .top-row { grid-template-rows: 48px auto auto auto; grid-template-areas: "brand actions" "alert alert" "kpi kpi" "pv pv"; }
-  /* R5: Exit preview: a 36 px pill with an equal 6 px inset top, bottom and right inside the 48 px strip; its hit area stays 44 px */
+  /* Exit preview: a 36 px pill with an equal 6 px inset top, bottom and right inside the 48 px strip; its hit area stays 44 px */
   header.top.is-preview .top-row > .top-preview { padding: 0 6px 0 12px; }
   /* the button is the 44 px hit box (no border, no fill); its ::before draws the 36 px outlined pill 4 px inside it */
   header.top.is-preview .top-row > .top-preview { padding-right: 6px; }
@@ -3856,11 +3816,11 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
   header.top.is-preview .top-preview .btn-exit-preview::before { content: ""; position: absolute; inset: 4px 0; z-index: -1; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); }
   header.top.is-preview .top-preview .btn-exit-preview::after { content: none; }
 }
-/* A4: the read-only Mac meters use the owner's grid; the machine is the last cell (no row of its own) */
+/* the read-only Mac meters use the owner's grid; the machine is the last cell (no row of its own) */
 .lane-hd .res.res-machine { color: var(--muted); }
 @media (max-width: 720px) { .lane-hd .res.res-machine { grid-column: auto; display: flex; align-items: flex-end; font-size: 12.5px; } }
 
-/* A5 + phone first screens: less chrome before the first job */
+/* phone first screens: less chrome before the first job */
 @media (max-width: 720px) {
   /* the section subtitles that repeat the header ("1 job won't continue…", "2 jobs running. Tap a job…") stay for screen readers */
   .attn-band > .card-head .card-sub, #sec-now > .card-head .card-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -3887,7 +3847,7 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
   .c-meta .sep-i:has(.c-where) { display: none; }
 }
 
-/* A5: the phone tab page: the title is the tab picker (H1 20/700 with ▾, full width); Priority inline on one row */
+/* the phone tab page: the title is the tab picker (H1 20/700 with ▾, full width); Priority inline on one row */
 .tab-h1 { margin: 0; }
 .tab-h1 .tab-h1-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 0; margin: 0; border: 0; background: none;
   color: var(--text); font: inherit; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; text-align: left; cursor: pointer; }
@@ -3909,13 +3869,13 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
   .tab-summary { gap: 8px; }
 }
 
-/* A12e: desktop tab KPI strip: four equal columns; prose clamped at 2 lines with "more" */
+/* desktop tab KPI strip: four equal columns; prose clamped at 2 lines with "more" */
 @media (min-width: 721px) {
   .tab-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tab-summary .sum-tile.sum-wide { grid-column: auto; }
 }
 
-/* A6: phone job drawer footer is one row [primary][⋯]; Cancel is the ⋯ menu's last item (red, after a hairline). A fade above the
+/* phone job drawer footer is one row [primary][⋯]; Cancel is the ⋯ menu's last item (red, after a hairline). A fade above the
    footer, so the last event never ends in a hard cut */
 .menu .menu-item.menu-danger { color: var(--bad); }
 .menu .menu-item.menu-danger:not(:first-child) { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
@@ -3930,7 +3890,7 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
   .drawer .drawer-sec:last-of-type { padding-bottom: 24px; }
 }
 
-/* A7: Settings: a 40 px fade plus a small "More ↓" chip while settings remain below; 16 px between groups */
+/* Settings: a 40 px fade plus a small "More ↓" chip while settings remain below; 16 px between groups */
 .settings-fade { height: 40px; }
 .settings-more { position: fixed; z-index: 3; bottom: 10px; right: calc(min(600px, 100%) / 2); transform: translateX(50%); min-height: 32px; height: 32px;
   padding: 0 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--float); box-shadow: var(--shadow); }
@@ -3938,7 +3898,7 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
 .settings .set-sec + .set-sec { margin-top: 0; padding-top: 16px; }
 .settings { gap: 16px; }
 
-/* A8: tab results, once: one list per metric (ours solid, papers dashed) on one scale; ours open in place; Sources (n) */
+/* tab results, once: one list per metric (ours solid, papers dashed) on one scale; ours open in place; Sources (n) */
 .res-metric + .res-metric { margin-top: 16px; }
 .res-metric-t { margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--text); }
 .res-metric-t .muted { font-weight: 400; }
@@ -3961,7 +3921,7 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
 .res-src-m { color: var(--text); margin-top: 2px; }
 .res-src-m .pill { vertical-align: 0; }
 
-/* R3: comparison rows: every bar has the same full-width track; the value right-aligned on the label line (phone) or in a fixed column */
+/* comparison rows: every bar has the same full-width track; the value right-aligned on the label line (phone) or in a fixed column */
 @media (max-width: 720px) {
   .cmp-row, .cmp-row:not(:has(.cmp-src)), .res-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name val" "bar bar" "src src"; row-gap: 6px; align-items: end; }
   .cmp-row:not(:has(.cmp-src)) { grid-template-areas: "name val" "bar bar"; }
@@ -3972,13 +3932,13 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
   .res-row .res-open { min-height: 44px; }
 }
 
-/* A10: chart reference labels: right end of the plot, on a background chip; paired charts keep their x-axes level */
+/* chart reference labels: right end of the plot, on a background chip; paired charts keep their x-axes level */
 .ref-chip { fill: var(--panel); fill-opacity: 0.92; stroke: var(--line); stroke-width: 1; }
 .panel-grid:not(.panel-tiles) > .panel, .panel-grid:not(.panel-tiles) > * > .panel { display: flex; flex-direction: column; }
 .panel-grid:not(.panel-tiles) > .panel > .chart, .panel-grid:not(.panel-tiles) .panel > .chart { display: flex; flex-direction: column; flex: 1 1 auto; }
 .panel-grid:not(.panel-tiles) .panel > .chart > .chart-plot { margin-top: auto; }
 
-/* A11: finished jobs (All jobs and tab Jobs, phone): a "Finished (n)" heading, then one divided card of rows: the name on one line
+/* finished jobs (All jobs and tab Jobs, phone): a "Finished (n)" heading, then one divided card of rows: the name on one line
    (cut at a word, with "…"), the ending pill · when on a muted second line; 12 px row padding */
 .fin-head { display: none; }
 @media (max-width: 640px) {
@@ -3997,15 +3957,15 @@ header.top.is-preview .top-preview .preview-note b { color: var(--text); }
   .card table.jobs tbody > tr.fin-row + tr.fin-row { margin-top: -10px; border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
   .card table.jobs tbody > tr.fin-row:has(+ tr.fin-row) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
   .card table.jobs tbody > tr.fin-row + tr.fin-row::before { content: ""; position: absolute; left: 15px; right: 15px; top: 0; border-top: 1px solid var(--line); }
-  /* beat the r13 .is-compact.is-finished flex row: 12 px row padding; the name keeps a 44 px hit box over 20 px of layout */
+  /* beat the .is-compact.is-finished flex row: 12 px row padding; the name keeps a 44 px hit box over 20 px of layout */
   .card table.jobs-compact tbody > tr.is-compact.is-finished.fin-row { padding: 12px 15px; }
   .card table.jobs tbody > tr.fin-row.is-finished .job-name .job-name-btn { display: block; padding: 12px 0; margin: -12px 0; }
   .card table.jobs tbody > tr.fin-row.is-finished td.cell-title > * { grid-row: auto; order: 0; }
 }
 
-/* A12d: a finished job's Controls cell: its result in muted text (no dash) */
+/* a finished job's Controls cell: its result in muted text (no dash) */
 td.cell-actions .fin-result { display: block; font-size: 13px; color: var(--muted); line-height: 1.4; }
-/* r17 phone Now first screen: one running job fully above 844 px (tighter rhythm, same parts) */
+/* phone Now first screen: one running job fully above 844 px (tighter rhythm, same parts) */
 @media (max-width: 720px) {
   .overview.view-now > .attn-band { padding-top: 12px; padding-bottom: 12px; }
   .overview.view-now > .attn-band > .card-head { margin-bottom: 4px; }
@@ -4039,25 +3999,24 @@ td.cell-actions .fin-result { display: block; font-size: 13px; color: var(--mute
   #sec-now .lanes > .lane, #sec-now .lane { gap: 8px; }
   .overview.view-now > .flags .flags-toggle { min-height: 44px; }
 }
-/* R4: phone lane meters: a fact without a meter (Colab "runtime used up") is its own full-width row under the meters, label on the
+/* phone lane meters: a fact without a meter (Colab "runtime used up") is its own full-width row under the meters, label on the
    same left edge, instead of a half cell whose text sits on a different baseline from the meter label beside it */
 @media (max-width: 720px) {
   .lane-hd .res-items > .res:not(:has(.res-bar)):not(.res-machine) { grid-column: 1 / -1; }
 }
-/* A9: phone paused cards (Now and All jobs / tab Jobs) <= 230 px: 6 px between rows, and no empty flags row (an empty grid row
+/* phone paused cards (Now and All jobs / tab Jobs) <= 230 px: 6 px between rows, and no empty flags row (an empty grid row
    still adds its two gaps) */
 @media (max-width: 640px) {
   table.jobs-compact tr.is-compact:not(.is-finished) { row-gap: 6px; }
   #sec-paused li.c-row.c-paused { row-gap: 6px; }
   #sec-paused li.c-row.c-paused:not(:has(.job-flags)) { grid-template-areas: "title title" "pills pills" "bar pct" "sess sess" "short short" "act act"; }
 }
-/* A2 / A4: the preview's "Read-only · snapshot" pill is neutral slate (amber is only for what needs the owner) */
+/* the preview's "Read-only · snapshot" pill is neutral slate (amber is only for what needs the owner) */
 header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); border-color: var(--line-2); }
-/* R3: the comparison track is visible on every card (it was --panel-2, invisible on the grey chart panels of Results) */
+/* the comparison track is visible on every card (it was --panel-2, invisible on the grey chart panels of Results) */
 .cmp-bar { background: var(--meter-track); }
 
-/* ======================================================================== r18 (final round) */
-/* A1: one sticky two-row phone header on every page. Row 1 (.top-bar): [mark] [← on a tab] [page switcher, flex 1] [gear] [⋯];
+/* one sticky two-row phone header on every page. Row 1 (.top-bar): [mark] [← on a tab] [page switcher, flex 1] [gear] [⋯];
    row 2: the section picker ("Now · 7 ▾" on Overview, "Jobs · 5 ▾" on a tab), the same look everywhere. The status line sits
    under row 1 on Overview only (it scrolls away); a tab page has no status line and no visible title (the switcher names it).
    Wide screens: .top-bar is display: contents, so the desktop header row is unchanged. */
@@ -4116,7 +4075,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   nav.jumpbar .picker-n, nav.viewbar .picker-n { color: var(--muted); font-weight: 500; }
   nav.jumpbar .picker-pre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   nav.jumpbar .section-picker .chev, nav.viewbar .view-picker .chev { flex: 0 0 auto; }
-  /* the picker looks the same once the bar is stuck (no icon-only "Sections" button any more) */
+  /* the picker looks the same once the bar is stuck (no icon-only "Sections" button) */
   nav.jumpbar.is-stuck .jump-all.section-picker { flex: 1 1 auto; width: auto; min-width: 0; padding: 0 14px; display: flex; flex-direction: row; justify-content: space-between; gap: 8px; }
   nav.jumpbar.is-stuck .section-picker .picker-k { position: static; width: auto; height: auto; overflow: hidden; clip: auto; clip-path: none; white-space: nowrap; text-overflow: ellipsis; }
   nav.jumpbar.is-stuck .section-picker .chev { display: inline-block; }
@@ -4132,7 +4091,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   .tab-page .card, .tab-page > .facts, .overview > .card, .overview > .section-group { scroll-margin-top: calc(var(--top-h, 56px) + 72px); }
 }
 
-/* R0 / R3 / A8c: comparison rows: one fixed grid. Desktop [name 280 px: up to 2 lines + a meta line (swatch · source word · link)]
+/* comparison rows: one fixed grid. Desktop [name 280 px: up to 2 lines + a meta line (swatch · source word · link)]
    [bar, level with the name's first line] [value, fixed right column]; phone [name | value] over a full-width bar. A value that is
    not a number has no bar. Under each list, a thin axis with the scale's real ends. */
 .cmp-list > li.cmp-row, .cmp-list > li.cmp-row:not(:has(.cmp-src)), .cmp-list > li.res-row {
@@ -4175,7 +4134,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   .cmp-axis > .cmp-axis-sp { display: none; }
 }
 
-/* A3: Priority. Wide screens: the segmented control with full labels ("1 · User waiting"), no caption. Phone (tab page and Sessions): one
+/* Priority. Wide screens: the segmented control with full labels ("1 · User waiting"), no caption. Phone (tab page and Sessions): one
    row "Priority [1 · User waiting ▾]" (44 px) opening a sheet of the three choices */
 @media (min-width: 721px) {
   .prio-ctl .prio-seg .theme-opt .prio-w { display: inline !important; }
@@ -4198,7 +4157,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
 .prio-sheet .vs-item .prio-opt-why { font-size: 13px; font-weight: 400; color: var(--muted); }
 .prio-sheet .vs-item { min-height: 60px; }
 
-/* R1: Settings: no floating chip. A 48 px gutter is the sheet's last block (sticky at the bottom), so the last setting always ends above
+/* Settings: no floating chip. A 48 px gutter is the sheet's last block (sticky at the bottom), so the last setting always ends above
    it; while settings remain below, its top 32 px fade over the content and "Scroll for more" sits in it, muted. It takes no clicks. */
 .settings-more { display: none !important; }
 .settings-gutter { position: sticky; bottom: 0; z-index: 2; flex: 0 0 48px; height: 48px; min-height: 48px; margin: 0 -24px; pointer-events: none; }
@@ -4209,22 +4168,22 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
 .settings-more-hint { position: absolute; left: 0; right: 0; bottom: 2px; margin: 0; font-size: 12px; line-height: 16px; text-align: center; color: var(--muted); }
 .settings-gutter:not(.has-more) .settings-more-hint { visibility: hidden; }
 
-/* R2: chart reference labels live in the right gutter (outside the plot); a dashed tick joins each to its line */
+/* chart reference labels live in the right gutter (outside the plot); a dashed tick joins each to its line */
 .chart svg .ref-tick { opacity: 0.7; }
 .chart svg rect.ref-chip { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
 
-/* R4: the read-only Mac machine note is muted text in the lane subheader, after the name; "Needs the owner" text spans the row */
+/* the read-only Mac machine note is muted text in the lane subheader, after the name; "Needs the owner" text spans the row */
 .lane-title .lane-machine { font-size: 12.5px; font-weight: 400; color: var(--muted); letter-spacing: 0; text-transform: none; }
 .lane-title .lane-machine::before { content: "· "; }
-/* (the read-only rows keep the r17 two-column grid: title / meta / bar left, the pill and the owner-facing reason in the right column,
+/* (the read-only rows keep the two-column grid: title / meta / bar left, the pill and the owner-facing reason in the right column,
    which runs to the row's right edge; a one-column stack doubled every row's height) */
 
-/* R6: phone "2 things look off": the muted subline may take 2 lines (cut between words) */
+/* phone "2 things look off": the muted subline may take 2 lines (cut between words) */
 @media (max-width: 720px) {
   .flags-toggle .flags-txt > .flags-sub { height: auto; max-height: 36px; line-height: 18px; overflow: hidden; }
 }
 
-/* A2: one warning chip for every job warning flag (Slowed (fans), Checkpoint overdue; the Computers heat line too): neutral surface,
+/* one warning chip for every job warning flag (Slowed (fans), Checkpoint overdue; the Computers heat line too): neutral surface,
    1 px amber border, amber icon, the normal text colour. A long-overdue checkpoint keeps red (border + icon). "Stops after next save"
    stays the neutral info pill. */
 .pill.flag-warn, .pill.pill-warning, .job-flags .pill.flag-warn.pill-passive, .job-flags .pill.flag-warn.pill-watch {
@@ -4235,18 +4194,18 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
 .pill.flag-warn .pill-dot { display: none; }
 .heat-line .heat-chip { display: inline-flex; align-items: center; gap: 5px; vertical-align: 1px; font-weight: 500; }
 
-/* A4: the finished group in the desktop jobs tables starts after a hairline divider */
+/* the finished group in the desktop jobs tables starts after a hairline divider */
 @media (min-width: 721px) {
   table.jobs tr.fin-first > td { border-top: 1px solid var(--line-2) !important; box-shadow: inset 0 1px 0 var(--line-2); }
 }
 
-/* A5: job progress bars by state (capacity meters unchanged, LOCK r3) */
+/* job progress bars by state (capacity meters are unchanged) */
 .progress.progress-run .progress-fill, .progress-bar.bar-run .progress-fill, .mini-bar.bar-run i { background: var(--accent); opacity: 1; }
 .progress.progress-needs .progress-fill, .progress-bar.bar-needs .progress-fill, .mini-bar.bar-needs i { background: var(--watch); opacity: 1; }
 .progress.progress-held .progress-fill, .progress-bar.bar-held .progress-fill, .mini-bar.bar-held i { background: var(--meter-fill); opacity: 1; }
 .progress.progress-done .progress-fill, .progress-bar.bar-done .progress-fill, .mini-bar.bar-done i { background: var(--dim); opacity: 1; }
 
-/* A6: the desktop header groups breathe: 16 px between the counts, Guard, the global controls and Settings / Share */
+/* the desktop header groups breathe: 16 px between the counts, Guard, the global controls and Settings / Share */
 @media (min-width: 721px) {
   header.top .top-kpi { gap: 16px; }
   header.top .top-actions { margin-left: 16px; }
@@ -4254,7 +4213,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   header.top .top-actions .btn-settings { margin-left: 0; }
 }
 
-/* A7: phone paused card (Now and All jobs): title + pill / bar + % / one muted line (session · how it resumes · #n) / [Resume][⋯]
+/* phone paused card (Now and All jobs): title + pill / bar + % / one muted line (session · how it resumes · #n) / [Resume][⋯]
    auto-width, right-aligned */
 @media (max-width: 640px) {
   #sec-paused li.c-row.c-paused, #sec-paused li.c-row.c-paused:not(:has(.job-flags)) {
@@ -4298,12 +4257,12 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   table.jobs-compact tr.is-compact.is-paused-row .job-line-act .job-ctl-row > *, table.jobs-compact tr.is-compact.is-paused-row .job-line-act .ctl-more { margin-left: 0; margin-right: 0; }
 }
 
-/* A8a: phone machine headers ("Mac", "Kaggle") are small uppercase labels under the section heading */
+/* phone machine headers ("Mac", "Kaggle") are small uppercase labels under the section heading */
 @media (max-width: 720px) {
   main h3.lane-title, .lane-hd .lane-title { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 }
-/* A8a: the small label row is 20 px tall (the Details link keeps its 44 px hit area by overhanging), so the first running card ends
-   above the phone fold again */
+/* the small label row is 20 px tall (the Details link keeps its 44 px hit area by overhanging), so the first running card ends
+   above the phone fold */
 @media (max-width: 640px) {
   #sec-now .lane .lane-hd-top { min-height: 20px; }
   #sec-now .lane .lane-hd-top .res-link { margin-top: -12px; margin-bottom: -12px; }
@@ -4312,19 +4271,18 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   header.top.top .top-kpi nav.stats.stats > a.stat.stat { padding-top: 4px; }
   .overview.view-now { row-gap: 8px; }
 }
-/* A8b: dark: chart tick labels and Activity / tab links one step brighter */
+/* dark: chart tick labels and Activity / tab links one step brighter */
 :root:not([data-theme="light"]) .tick { fill: var(--muted); }
 :root:not([data-theme="light"]) a.tab-link, :root:not([data-theme="light"]) .what-prov a.what-tab { color: color-mix(in srgb, var(--muted) 55%, var(--text)); text-decoration-color: var(--muted); }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) .tick { fill: var(--dim); }
   :root:not([data-theme]) a.tab-link, :root:not([data-theme]) .what-prov a.what-tab { color: var(--muted); text-decoration-color: var(--line-2); }
 }
-/* A2: the heat chip's words keep the chip's text colour; the level part is regular weight (it sits inside .heat-v) */
+/* the heat chip's words keep the chip's text colour; the level part is regular weight (it sits inside .heat-v) */
 .heat-line .heat-chip .heat-v, .heat-line.tone-bad .heat-chip .heat-v, .heat-line.tone-watch .heat-chip .heat-v { color: var(--text); font-weight: 600; }
 .heat-line .heat-chip .heat-lvl { font-weight: 400; color: var(--text); }
 
-/* ===== polish (after r18) ===== */
-/* 1. Settings (drawer and phone sheet, both themes): the 48 px bottom gutter is an opaque strip in the surface colour, so no faded
+/* Settings (drawer and phone sheet, both themes): the 48 px bottom gutter is an opaque strip in the surface colour, so no faded
    content ever shows behind "Scroll for more"; the 32 px fade sits right above the strip, over the content. The settings list ends
    with 32 px of padding, so at the end the last setting clears the fade zone as well as the strip */
 .settings-gutter, .settings-gutter.has-more { background: var(--panel); }
@@ -4335,7 +4293,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
 @media (max-width: 720px) {
   .settings-gutter { margin: 0 -16px; }
 }
-/* 2. desktop Sessions: a fixed-width action slot and fixed-width Priority segments, so every row's segmented control starts on one x */
+/* desktop Sessions: a fixed-width action slot and fixed-width Priority segments, so every row's segmented control starts on one x */
 @media (min-width: 721px) {
   .session.has-ctl .session-ctl-row.is-list > .btn { width: 136px; min-width: 136px; justify-content: center; }
   .session.has-ctl .session-ctl-row.is-list .prio-seg .theme-opt { justify-content: center; flex: 0 0 auto; }
@@ -4343,19 +4301,19 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   .session.has-ctl .session-ctl-row.is-list .prio-seg .theme-opt:nth-child(2) { width: 96px; }
   .session.has-ctl .session-ctl-row.is-list .prio-seg .theme-opt:nth-child(3) { width: 126px; }
 }
-/* 3. desktop Activity: the tab links share one right edge */
+/* desktop Activity: the tab links share one right edge */
 @media (min-width: 721px) {
   .act-row .act-sub { justify-self: end; text-align: right; }
 }
-/* 4. phone tab page: the Facts row's Show / Hide sits one card padding (14 px + the 1 px border) from the card edge, like the
+/* phone tab page: the Facts row's Show / Hide sits one card padding (14 px + the 1 px border) from the card edge, like the
    Show / Hide buttons on Decisions and Checks */
 @media (max-width: 720px) {
   .facts-toggle { padding: 14px; }
 }
-/* 6. desktop Guard pill: "Guard: <state>" (.g-head) never shrinks; only the swap detail (.g-swap) may ellipsize. The label is a 2-column
+/* desktop Guard pill: "Guard: <state>" (.g-head) never shrinks; only the swap detail (.g-swap) may ellipsize. The label is a 2-column
    grid [max-content | minmax(0, max-content)], so its smallest size is the head alone and the swap column gives way first. Where the
    header has room for the strip, the other status chips and the head (>= 1400 px; the 1440 px desktop), the pill keeps that smallest
-   size and the other status chips do not shrink; on narrower windows the r18 behaviour is unchanged (the pill may shrink) */
+   size and the other status chips do not shrink; on narrower windows the earlier behaviour is unchanged (the pill may shrink) */
 @media (min-width: 721px) {
   header.top .top-kpi .status-pills > .chip-guard > .pill-btn > span.g-lbl:not(.pill-dot):not(.chev),
   header.top .top-kpi .status-pills > .chip-guard > .pill > span.g-lbl:not(.pill-dot):not(.chev) {
@@ -4370,12 +4328,12 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
   header.top .top-kpi .status-pills > .chip-guard > .pill > span.g-lbl:not(.pill-dot):not(.chev) { min-width: auto; }
 }
 
-/* ---- r19 (A1-A4, owner LOCK amended 2026-12-04): section navigation = a chip row on desktop and phone (Overview views and
+/* ---- section navigation = a chip row on desktop and phone (Overview views and
    tab-page sections, owner, public preview and public alike). Bordered pill chips: label + count badge, the current one filled
    with the primary fill (light near-black / white text; dark #d5dbe2 / #0f1216), a chip whose view holds a Needs-you item
    outlined in amber. Desktop 32 px chips 8 px apart; phone 36 px visual inside a 44 px hit area (4 px transparent top / bottom
    border, the ring is an inset shadow), one sideways-scrolling row with scroll-snap, a 16 px inset and a fade on the side
-   that has more, sticky as header row 2. The r8 phone picker and its sheets are gone. */
+   that has more, sticky as header row 2. */
 nav.chipnav .chip-row, nav.chipnav .chip-row:not(:empty) { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; width: auto; max-width: none;
   margin: 0 -3px; padding: 3px; background: none; border: 0; border-radius: 0; box-shadow: none; grid-template-columns: none;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; }
@@ -4398,14 +4356,14 @@ nav.chipnav .chip-row::after { content: ""; flex: 0 0 var(--snap-end, 0px); marg
 nav.chipnav .secnav-scroll, nav.chipnav .jump-scroll { position: relative; min-width: 0; padding-block: 0; }
 /* desktop: one row left-aligned with the page; Overview keeps "How to read this" on the right, a tab keeps its muted "Jump to" */
 @media (min-width: 721px) {
-  /* the bars keep their r18 heights (Overview 38 px, tab 48 px): 32 px chips + the row's 3 px focus-ring room */
+  /* the bars keep their heights (Overview 38 px, tab 48 px): 32 px chips + the row's 3 px focus-ring room */
   .overview > nav.viewbar.chipnav { padding: 0; gap: 12px; }
   nav.jumpbar.chipnav { padding: 5px 0; }
   nav.viewbar.chipnav .secnav-scroll { flex: 0 1 auto; }
   nav.jumpbar.chipnav .jump-scroll { flex: 1 1 auto; }
   nav.jumpbar.chipnav .jump-label { margin-right: -2px; }
 }
-/* phone: the chips are row 2 of the sticky header (the r18 picker's place), one sideways-scrolling row bleeding to the screen edges */
+/* phone: the chips are row 2 of the sticky header (where the picker used to be), one sideways-scrolling row bleeding to the screen edges */
 @media (max-width: 720px) {
   nav.viewbar.chipnav, nav.jumpbar.chipnav, nav.jumpbar.chipnav.is-stuck { gap: 8px; padding: 6px 0; }
   nav.chipnav > .secnav-scroll, nav.chipnav > .jump-scroll { display: block !important; flex: 1 1 auto; min-width: 0; }
