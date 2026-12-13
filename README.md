@@ -21,9 +21,8 @@ Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands.
 > background-priority throttling are macOS-only for now. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
 
-![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
-<sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
-and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instance.py`.</sub>
+![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
+<sub>Recorded with `scripts/terminal_demo.sh` against a throwaway instance; nothing in it is staged.</sub>
 
 ## Install
 
@@ -70,8 +69,9 @@ open http://127.0.0.1:7777                 # the dashboard (Linux: xdg-open)
 forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it runs the command directly, so wrapping is safe in
 scripts and Makefiles.
 
-![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
-<sub>Recorded with `scripts/terminal_demo.sh` against a throwaway instance; nothing in it is staged.</sub>
+![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
+<sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
+and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instance.py`.</sub>
 
 ## How agents use it
 

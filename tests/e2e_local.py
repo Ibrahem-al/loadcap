@@ -282,6 +282,36 @@ def client_checks(sid, tid):
           out.stdout.strip().endswith("2 paused"), out.stdout.strip()[-40:] + out.stderr[-200:])
 
 
+def cancel_run_checks():
+    """`loadcap cancel` on a `loadcap run` process group (it never reads the cancel flag itself) stops the
+    group, running or frozen, and finishes the job as cancelled with its lease released."""
+    env = dict(os.environ, LOADCAP_URL=U)
+    for frozen in (False, True):
+        label = "e2e-cancel-%s" % ("frozen" if frozen else "running")
+        p = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "--cpu", "1", "--ram", "0.5", "--label", label,
+                              "--", "sleep", "120"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        jid = wait(lambda: next((j["id"] for j in api("GET", "/jobs") if j["label"] == label and j["state"] == "running"
+                                 and j["pid"]), None), label + " running")
+        if frozen:
+            api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})
+            wait(lambda: job(jid)["state"] == "paused", label + " frozen")
+        api("POST", "/jobs/%s/cancel" % jid)
+        try:
+            wait(lambda: job(jid)["state"] == "finished", label + " cancelled", timeout=20)
+            rc = p.wait(timeout=20)
+        except Exception:
+            rc = None
+        finally:
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
+        j = job(jid)
+        leases = [x for x in api("GET", "/leases") if x.get("job_id") == jid]
+        check("cancel stops a %s `loadcap run` job" % ("frozen" if frozen else "running"),
+              j["state"] == "finished" and j["end_reason"] == "cancelled" and rc is not None and not leases,
+              "state=%s end=%s rc=%s open leases=%d" % (j["state"], j["end_reason"], rc, len(leases)))
+
+
 def main():
     sse = SSE()
     sse.start()
@@ -424,6 +454,7 @@ def main():
 
     # 6d. regression checks for fixed bugs
     core_checks()
+    cancel_run_checks()
     client_checks(sid, tid)
 
     # 7. public snapshot has no private fields

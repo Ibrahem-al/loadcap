@@ -9,8 +9,8 @@ requests are all welcome. [docs/ROADMAP.md](docs/ROADMAP.md) lists work that is 
 - **Never test against port 7777 or `~/.loadcap`.** That is the default instance, the one that governs
   real jobs on your machine (and maybe your agents right now). All tests start isolated coordinators
   with a temporary home folder and database on another port (`tests/instance.py`). Do not set
-  `LOADCAP_HOME` to `~/.loadcap` in tests, and do not import `loadcap.app` without `LOADCAP_HOME` pointing
-  at a temporary folder: importing it opens the database in `LOADCAP_HOME`.
+  `LOADCAP_HOME` to `~/.loadcap` in tests, and do not start the app (its lifespan opens the database in
+  `LOADCAP_HOME`) without `LOADCAP_HOME` pointing at a temporary folder.
 - **Only signal processes your test started**, and leave nothing stopped. The test helpers do this for
   you; new tests should use them.
 - Keep the core free of new runtime dependencies (today: `fastapi`, `uvicorn`, `psutil`). The training

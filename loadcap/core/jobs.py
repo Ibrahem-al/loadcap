@@ -570,6 +570,15 @@ class JobsMixin(object):
                                      "relaunch_wait": 0, "relaunch_lease": None, "resume_owed": 0},
                                  "'%s' cancelled" % j["label"], source="user")
             self._relaunch_why.pop(jid, None)
+        elif j["backend"] == "mac" and not j.get("pid_self") and self._authority(j)[0] == "group":
+            # a process group this coordinator launched that does not cooperate (e.g. a `loadcap run`
+            # command, possibly frozen): nothing would act on the cancel flag, so stop it like Stop does
+            # (SIGTERM + SIGCONT, SIGKILL after the grace period); _land_user_stop sees cancel_requested
+            # and finishes the job as cancelled once the whole group has exited.
+            self._job_update(j, {"cancel_requested": 1, "resume_owed": 0},
+                             "Cancelling '%s' (stopping it first)" % j["label"], source="user")
+            self.request_stop(jid)
+            j = self.job(jid)
         else:
             j = self._job_update(j, {"cancel_requested": 1, "desired": "running" if j["state"] == "running" else j["desired"],
                                      "resume_owed": 0},

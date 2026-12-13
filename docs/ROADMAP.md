@@ -30,7 +30,7 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 
 - `loadcap doctor`: check the installation, helpers, service and configuration in one command.
 - Default `--cpu`/`--ram` sizes for well-known commands when none are given.
-- Clean up leftover names from the private tool loadcap was extracted from, and small CLI edge cases.
+- Small CLI edge cases (for example `loadcap run` when the wait is interrupted).
 
 ## Dashboard
 
