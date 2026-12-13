@@ -19,5 +19,5 @@ dashboard:                   ## build the dashboard into loadcap/dashboard (need
 build: dashboard             ## wheel + sdist with the dashboard inside
 	$(PY) -m pip wheel --no-deps -w dist . || $(PY) -m build
 
-clean:
-	rm -rf dist build loadcap/dashboard .pytest_cache .ruff_cache
+clean:                       ## build outputs and caches (loadcap/dashboard is committed: `make dashboard` rebuilds it)
+	rm -rf dist build relay/dist .pytest_cache .ruff_cache

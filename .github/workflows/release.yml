@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       sdist_sha256: ${{ steps.sha.outputs.sdist_sha256 }}
-      publish: ${{ steps.pypi.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,13 +29,6 @@ jobs:
           v=$(python -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('loadcap/__init__.py').read()).group(1))")
           test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != version $v"; exit 1; }
       - run: pip install build && python -m build
-      - id: pypi
-        name: Is PyPI publishing set up?
-        env:
-          HAS_TOKEN: ${{ secrets.PYPI_API_TOKEN != '' }}
-          TRUSTED: ${{ vars.PYPI_TRUSTED_PUBLISHING == 'true' }}
-        run: |
-          if [ "$HAS_TOKEN" = true ] || [ "$TRUSTED" = true ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; else echo "publish=false" >> "$GITHUB_OUTPUT"; fi
       - id: sha
         run: echo "sdist_sha256=$(sha256sum dist/*.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
@@ -70,17 +62,41 @@ jobs:
           path: loadcap.rb
 
   pypi:
-    # Publishes only when the repository is set up for it: either a PyPI trusted publisher for this
-    # workflow (preferred), or a PYPI_API_TOKEN secret. Without either, this job is skipped.
+    # Publishes when the repository is set up for it, and is skipped (with a notice) otherwise:
+    #   - a PYPI_API_TOKEN secret, as a repository secret or a secret of the "pypi" environment (this job runs
+    #     in that environment, so it sees both; the build job does not, which is why the check is made here), or
+    #   - PyPI trusted publishing: a trusted publisher on PyPI for this repository, workflow release.yml and
+    #     environment "pypi", plus a repository or environment variable PYPI_TRUSTED_PUBLISHING=true.
+    # A token wins when both are set.
     needs: build
     runs-on: ubuntu-latest
-    if: needs.build.outputs.publish == 'true'
     environment: pypi
+    permissions:
+      contents: read
+      id-token: write      # trusted publishing (OIDC)
     steps:
+      - id: how
+        name: How is PyPI publishing set up?
+        env:
+          HAS_TOKEN: ${{ secrets.PYPI_API_TOKEN != '' }}
+          TRUSTED: ${{ vars.PYPI_TRUSTED_PUBLISHING == 'true' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ]; then echo "mode=token" >> "$GITHUB_OUTPUT"
+          elif [ "$TRUSTED" = true ]; then echo "mode=trusted" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=none" >> "$GITHUB_OUTPUT"
+            echo "::notice::PyPI publishing skipped: no PYPI_API_TOKEN secret and PYPI_TRUSTED_PUBLISHING is not true"
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.how.outputs.mode != 'none'
         with:
           name: dist
           path: dist
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - name: Publish with the API token
+        if: steps.how.outputs.mode == 'token'
+        uses: pypa/gh-action-pypi-publish@release/v1
         with:
           password: ${{ secrets.PYPI_API_TOKEN }}
+      - name: Publish with trusted publishing
+        if: steps.how.outputs.mode == 'trusted'
+        uses: pypa/gh-action-pypi-publish@release/v1
