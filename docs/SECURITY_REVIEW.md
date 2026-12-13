@@ -1,30 +1,39 @@
-# Security and functionality review
+# Safety invariants and regression checks
 
-Before its first public release, the code loadcap was extracted from went through several rounds of
-independent AI-assisted security and functionality review, between 2026-11-30 and 2026-12-01: an
-initial review, a re-check of the fixes, and four further review-and-fix loops. Each round produced a fix
-plan; every finding was reproduced with a failing test first, then fixed, then shown to pass. Findings
-that did not reproduce were left alone and noted.
+This page lists the classes of security and correctness issue that loadcap's regression checks pin down,
+and the limits that are documented instead of changed. It is not an external audit: no third party has
+certified the code, and passing checks do not prove there are no bugs. Please report anything you find
+(see [../SECURITY.md](../SECURITY.md)).
 
-This was not an external audit, and no third party has certified the code. It reduced the number of
-problems; it does not prove there are none. Please report anything you find (see
-[../SECURITY.md](../SECURITY.md)).
+## Invariants
+
+- The coordinator answers only local requests (`Host`, `Origin`, `Sec-Fetch-Site` checks) and refuses
+  framing; a web page cannot drive it.
+- Signals go out from two gate functions only, `_signal_job` and `_throttle_signal` (a check walks the
+  source to keep it that way). A target is a process group the coordinator launched, or a pid / group a
+  job reported as its own, bound to its exact creation time. This guards against stale and reused pids and
+  ended jobs; it is not authentication of the caller (the API has none, see SECURITY.md).
+- Nothing the coordinator stopped stays stopped: a watchdog continues it if the coordinator dies.
+- The coordinator runs a job's `resume_cmd` only when the user enabled relaunch outside the API
+  (`LOADCAP_ALLOW_RELAUNCH=1` or `allow_relaunch` in `config.json`); `PUT /settings` cannot enable it.
+- Nothing leaves the machine unless the optional relay is deployed and Publish is pressed; the public
+  snapshot is built by allowlist.
+- A test instance (any port but 7777, or another home) never opens the default database, never reads the
+  relay token and never runs the `kaggle` CLI.
 
 ## Regression checks
 
-`tests/test_review_fixes.py` holds one or more checks per coordinator fix, named after the item number
-in the fix plans (for example `test_30_...` for the signal-authority rules). Fixes to the training client
-and the relay are covered by the suites in `tests/harness/` (client item suites, relay compatibility, a
-public-bundle leak check). All suites run against isolated instances, never against port 7777.
+`tests/test_review_fixes.py` holds one or more checks per coordinator issue, named after its number (for
+example `test_30_...` for the signal-authority rules). The training client and the relay are covered by
+the suites in `tests/harness/` (client suites with and without `requests`, relay compatibility, a
+public-bundle leak check). `make test` runs every suite against isolated coordinators on a free port with a
+temporary home, never against port 7777, and CI runs them on macOS and Linux.
 
-When the code was moved into the `loadcap` package, 18 checks in `tests/test_review_fixes.py` were
-already failing (`docs/dev/refactor-baseline.md` lists them). Fifteen were written for an earlier version
-of the fan-limit and throttling code whose timings were later changed on purpose; they were updated to
-check the same properties against the current behaviour. Two exposed a real bug that was still in the
-code: the leader of a process group the coordinator launched could be reaped while workers of that group
-were still running, which took away the guard's ability to SIGKILL a worker that ignores SIGTERM and let
-the group id be reused. It was fixed before release. The last one tested a private integration that was
-removed.
+While the code was moved into the `loadcap` package, 15 checks written for an earlier version of the
+fan-limit and throttling code (whose timings were later changed on purpose) were updated to check the same
+properties against the current behaviour. Two of them exposed a real bug that is fixed: the leader of a
+process group the coordinator launched could be reaped while workers of that group were still running,
+which took away the guard's ability to SIGKILL a worker that ignores SIGTERM and let the group id be reused.
 
 ## Classes of issues found and fixed
 
@@ -41,7 +50,7 @@ top-level page load (against cross-site request forgery). Every response carries
 
 The most serious class. Early versions could signal a pid that had been registered by hand or reused by
 an unrelated process. Fixes: the coordinator may signal a job only in two cases (a process group it
-created itself, or a pid the training client reported as its own), and every SIGTERM, SIGKILL and
+created itself, or a pid or group a job reported as its own), and every SIGTERM, SIGKILL and
 SIGSTOP is bound to the exact pid and creation time recorded for that request, plus a per-job stop
 generation, and re-checked right before it is sent. All signals go through two gate functions. Pid 1,
 the coordinator, its parent and its own process group are never signalled. A process that cannot be
@@ -140,6 +149,11 @@ Fixes: a non-default instance never opens the live database, never reads the rel
 allowed. Test scripts refuse to run against port 7777 and do not print token values on failure.
 
 ## Known limits, documented instead of changed
+
+- The API is unauthenticated: any process running as the user can call it, including an agent whose
+  sandbox allows loopback connections. Such a process can make loadcap signal processes of the user's
+  (which it could usually signal itself) and, if the user enabled relaunch, run commands. Relaunch is off
+  by default for this reason.
 
 - A single training step much longer than all recent ones can lose more than 15 minutes of work before
   the next checkpoint hook runs. The client saves early based on the longest recent step and warns when a

@@ -21,10 +21,11 @@ loadcap run -- pytest -n 4          # no flags: 2 cores, 2 GB
 
 `loadcap run` starts the coordinator if needed, waits while the lease is queued, runs the command in a
 new process group, keeps its exit code, and releases the lease when it ends. Estimate peak RAM honestly;
-the scheduler admits work against free RAM minus a headroom (default 8 GB). If loadcap is not installed,
-`loadcap run` runs the command directly.
+the scheduler admits work against free RAM minus a headroom (by default 15 % of the machine's RAM, between
+1.5 and 8 GB). If the coordinator cannot start, `loadcap run` runs the command directly; if the `loadcap`
+command itself is missing, run the command without it.
 
-Controls: `loadcap status`, `loadcap pause|resume|stop <job_id>`, `loadcap cap <pct|off>` (live CPU cap),
+Controls: `loadcap status`, `loadcap pause|resume|stop|cancel <job_id>`, `loadcap cap <pct|off>` (live CPU cap),
 `loadcap fan quiet|balanced|full|<rpm>` (macOS). When the user asks to slow things down, use these; never
 write a separate throttling script. Pass these rules to subagents that run heavy commands.
 

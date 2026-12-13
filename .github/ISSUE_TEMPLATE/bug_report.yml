@@ -70,8 +70,8 @@ body:
     attributes:
       label: Relevant coordinator log lines
       description: |
-        From `~/.loadcap/logs/coordinator.log` (on Linux with the systemd user service:
-        `journalctl --user -u loadcap`). Only the lines around the problem, please.
+        From `~/.loadcap/logs/coordinator.log` (on macOS and Linux alike, also under the launchd agent or
+        the systemd user unit). Only the lines around the problem, please.
       render: text
     validations:
       required: false

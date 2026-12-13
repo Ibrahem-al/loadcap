@@ -62,11 +62,12 @@ loadcap status                             # the machine, the caps, every job
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
 loadcap fan quiet                          # macOS: slow jobs down when the fans pass ~2000 RPM
 loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
+loadcap cancel <job_id>                    # end a job and drop it from the list
 open http://127.0.0.1:7777                 # the dashboard (Linux: xdg-open)
 ```
 
-`loadcap run` keeps the command's exit code, forwards Ctrl-C to it, and releases the lease when it
-ends. If the coordinator cannot be reached it runs the command directly, so wrapping is safe in
+`loadcap run` keeps the command's exit code (128 + the signal if it was killed, as in a shell),
+forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it runs the command directly, so wrapping is safe in
 scripts and Makefiles.
 
 ![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
@@ -98,7 +99,7 @@ More, including the HTTP API for long-running jobs: [docs/agent-integration.md](
 ## Features
 
 - **Leases and a queue.** Jobs ask for cores, RAM and GPU. A lease is granted only if the job fits in
-  free RAM minus a headroom (8 GB by default) and under your caps (cores, RAM, jobs at once, GPU jobs);
+  free RAM minus a headroom (15 % of the machine's RAM, between 1.5 and 8 GB, unless you set one) and under your caps (cores, RAM, jobs at once, GPU jobs);
   otherwise it waits. Priority 1 (someone is waiting) goes before 3 (background).
 - **Its own process group per job.** `loadcap run` starts the command with `setsid`, so loadcap can act on
   exactly that group: freeze it (SIGSTOP), continue it, slow it in time slices, or stop it.
@@ -133,9 +134,19 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
   your own processes.
 - **It signals only what it started.** Signals go out from two functions only (`_signal_job` and
   `_throttle_signal`, enforced by a test that walks the source). A target must be a process group the
-  coordinator launched, or a pid the training client reported as itself, and is bound to its exact start
-  time, so a reused pid is never hit. If the coordinator dies while something is frozen, a tiny watchdog
-  process continues it.
+  coordinator launched, or a pid or process group a job reported as its own (`self_pid` / `self_pgid`:
+  the training client and `loadcap run` do this), and is bound to its exact start time, so a reused pid
+  is never hit. If the coordinator dies while something is frozen, a tiny watchdog process continues it.
+- **What that does and does not protect against.** The API has no authentication: any program running as
+  you can call it, and the pid binding is a safety invariant against mistakes (a stale pid, a reused pid,
+  a job that ended), not proof of who is calling. A local process that lies in a report can get loadcap to
+  signal a process of yours, which it could also signal itself.
+- **Relaunching is off by default.** Pressing Resume on a job whose process has exited could have the
+  coordinator run the job's `resume_cmd`, a shell command that arrived over the API, outside any sandbox
+  your agent runs in. That is off unless you turn it on outside the API (`LOADCAP_ALLOW_RELAUNCH=1` in the
+  service's environment, or `"allow_relaunch": true` in `~/.loadcap/config.json`, then restart);
+  `PUT /settings` cannot change it. While it is off, Resume of such a job asks the agent session that owns
+  it to start it again. If you run agents in a sandbox, also see [SECURITY.md](SECURITY.md).
 - **No telemetry, no account, no cloud.** Nothing leaves the machine unless you deploy the optional relay
   ([docs/relay.md](docs/relay.md)) and press Publish.
 - **The honest boundary.** loadcap governs jobs launched through it (`loadcap run`, or the HTTP API) or
@@ -143,9 +154,9 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
   priority for busy agent child processes while a cap is active, is in the FAQ). An agent that ignores its rules
   is not stopped; the guard can still refuse it new leases and the dashboard shows the pressure.
 
-Details: [docs/architecture.md](docs/architecture.md). The code went through several rounds of
-independent AI-assisted security and functionality review before release; what was found and fixed is
-summarised in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
+Details: [docs/architecture.md](docs/architecture.md). The invariants above are pinned by regression
+checks that run against isolated instances in CI; the classes of issue they cover are listed in
+[docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
 
 ## Compared with
 

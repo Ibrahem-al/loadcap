@@ -24,6 +24,7 @@ dashboard. Nothing needs to be configured for normal use.
 | `LOADCAP_RELAY_TOKEN` | unset | `app.py` | The token shared with your relay (the relay's `PUBLISH_TOKEN`). Takes precedence over the file `$LOADCAP_HOME/relay.token`. See [relay.md](relay.md). |
 | `LOADCAP_DASHBOARD_DIR` | `loadcap/dashboard` in the installed package | `app.py` | Serve the dashboard from another folder. |
 | `LOADCAP_DEV` | unset | `app.py` | `1` also accepts requests from the Vite dev server (`http://localhost:5173`, `http://127.0.0.1:5173`). For dashboard development only. |
+| `LOADCAP_ALLOW_RELAUNCH` | unset (off) | `core/config.py`, `install.py` | `1` lets the coordinator relaunch an exited job from its `resume_cmd` (a shell command) when Resume is pressed; `0` forces it off. Overrides `allow_relaunch` in `config.json`. Read at startup; `loadcap install` copies it into the service file when it is set. See [Relaunch](#relaunch-allow_relaunch). |
 | `XDG_CONFIG_HOME` | `~/.config` | `service.py` | Linux: where the systemd user unit is written (`$XDG_CONFIG_HOME/systemd/user/loadcap.service`). |
 
 An isolated (test) instance never reads the relay token, never runs the `kaggle` CLI, never runs the
@@ -32,6 +33,24 @@ unless the matching `LOADCAP_ALLOW_*` variable says otherwise. A non-default ins
 start if its database would be the default `~/.loadcap/state.db`.
 
 `loadcap install` writes a service only for the default instance (port 7777 and no `LOADCAP_HOME`).
+
+### Relaunch (`allow_relaunch`)
+
+A job registered with a `resume_cmd` (every `loadcap run` job, and training jobs that pass one) can be
+relaunched by the coordinator when you press Resume after its process has exited: the coordinator runs
+`resume_cmd` with `/bin/sh` in the job's working directory. That command arrived over the local HTTP API,
+which has no authentication, and the coordinator runs outside any sandbox your agents run in. So this is
+**off by default**, and only you can turn it on, outside the API:
+
+```bash
+echo '{"allow_relaunch": true}' > ~/.loadcap/config.json    # then restart: loadcap shutdown; loadcap start
+```
+
+or set `LOADCAP_ALLOW_RELAUNCH=1` in the service's environment (it wins over the file). `PUT /settings`
+refuses `allow_relaunch` with 403, and `GET /state` shows the current value as
+`server.relaunch: {allowed, source}`. While it is off, Resume of an exited job moves it to
+`needs_relaunch`, sends its agent session a `relaunch` command (see [API.md](API.md)) and says why in the
+job's reason; `loadcap status` and the dashboard show that reason.
 
 ### Set by loadcap for the commands it runs
 
@@ -72,14 +91,14 @@ detect where it runs.
 
 Stored in the `settings` table, read with `GET /settings` and changed with `PUT /settings`. A patch is
 validated as a whole and written in one transaction; an invalid value gives 400 and changes nothing.
-Unknown keys are ignored. Changes are logged as events; changes to local settings (fan limit, caps,
+Unknown keys are ignored; `allow_relaunch` is refused with 403 (see below). Changes are logged as events; changes to local settings (fan limit, caps,
 Tier 3, the publish toggle) are logged in private events. Defaults are `DEFAULT_SETTINGS` in
 `loadcap/core/config.py`.
 
 | Setting | Default | Accepted values | Meaning |
 |---|---|---|---|
 | `backends` | `{"mac": true, "colab": true, "kaggle": true}` | object of booleans (merged) | Which backends accept leases. `mac` means local jobs, also on Linux. |
-| `ram_headroom_gb` | `8` | number >= 0 | Free RAM to keep: a Mac lease is admitted only if it leaves at least this much free, and the guard trips below it. |
+| `ram_headroom_gb` | 15 % of the machine's RAM, at least 1.5 and at most 8 (8 GB machine: 1.5, 16 GB: 2.4, 32 GB: 4.8, 64 GB and up: 8) | number >= 0 | Free RAM to keep: a local lease is admitted only if it leaves at least this much free, and the guard trips below it. A value you save replaces the scaled default. |
 | `guard_mode` | `"growth"` | `growth`, `strict` | `growth`: the guard trips when swap grows more than `swap_growth_mb` above its baseline. `strict`: any swap in use trips it. |
 | `swap_growth_mb` | `64` | number >= 0 | Swap growth that trips the guard in growth mode. |
 | `pause_cloud_on_sleep` | `false` | boolean | Also pause cloud jobs when the machine sleeps. |
@@ -128,7 +147,7 @@ In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
 | Path | What |
 |---|---|
 | `state.db` (with `state.db-wal`, `state.db-shm`) | SQLite database in WAL mode: sessions, jobs, leases, events, metrics, settings and the rest. |
-| `logs/coordinator.log` | Coordinator log when it runs under launchd or was started detached by `loadcap start` / `loadcap run`. Under the systemd user unit the log goes to the user journal instead (`journalctl --user -u loadcap`). |
+| `logs/coordinator.log` | Coordinator log, under the launchd agent, the systemd user unit (`StandardOutput=append:`) or when started detached by `loadcap start` / `loadcap run`. `journalctl --user -u loadcap` shows only the unit's start and stop. |
 | `logs/sleepwatch.log` | Output of the macOS sleep watcher. |
 | `logs/job_<job_id>.log` | Output of a job the coordinator relaunched from its `resume_cmd`. |
 | `run/coordinator.pid` | Pid of a coordinator started without a service. |

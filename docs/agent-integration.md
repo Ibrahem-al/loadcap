@@ -28,10 +28,10 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
   `loadcap cap 30` / `loadcap cap off` or `loadcap fan quiet|balanced|full`. Do not write your own
   throttling script.
-- `loadcap status` shows the machine and every job; `loadcap pause|resume|stop <job_id>` controls one.
+- `loadcap status` shows the machine and every job; `loadcap pause|resume|stop|cancel <job_id>` controls one.
 - When you start subagents that may run builds, tests, browsers or training, pass these rules on.
-- If `loadcap` is not installed or the coordinator cannot start, `loadcap run` runs the command directly;
-  carry on.
+- If the coordinator cannot start, `loadcap run` runs the command directly; carry on. If the `loadcap`
+  command itself is missing (command not found), run the command without it.
 <!-- loadcap:end -->
 ```
 
@@ -183,14 +183,14 @@ npm scripts:
 
 Choosing sizes: `--cpu` is the number of cores the command will keep busy and `--ram` its peak memory
 in GB. The defaults (2 cores, 2 GB) are small; estimate high rather than low, because admission compares
-the request with free RAM minus the headroom (8 GB by default). A lease that can never fit (more RAM than
+the request with free RAM minus the headroom (15 % of total RAM, 1.5 to 8 GB, by default). A lease that can never fit (more RAM than
 the machine has after the headroom, more cores than it has, or more than one of your caps) is refused
 and `loadcap run` exits with status 1.
 
 ## What agents see while they wait
 
 When the machine is full, `loadcap run` prints one line to stderr and waits (real output from an
-isolated instance):
+isolated instance on a 64 GB Mac, where the default headroom is 8 GB):
 
 ```
 loadcap run: queued (would leave 2.9 GB free, under the 8 GB headroom); waiting for resources...

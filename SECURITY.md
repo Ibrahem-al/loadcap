@@ -21,13 +21,28 @@ once a fix is available. Please give a reasonable amount of time before disclosi
 Useful context before you report:
 
 - **The coordinator API binds `127.0.0.1` only and has no authentication by design.** Any program running
-  as a user on the same machine can call it. That alone is not a vulnerability.
+  as a user on the same machine can call it. That alone is not a vulnerability. Treat access to the API as
+  equivalent to running code as you: do not give an agent you want to keep in a sandbox network access to
+  `127.0.0.1:7777` unless you accept what the API can do (below).
 - It must not be possible for a **web page or a remote host** to drive the API. The coordinator checks
   the `Host` header (against DNS rebinding), the `Origin` header and `Sec-Fetch-Site`, and refuses
   framing. A way around these checks is in scope.
-- loadcap sends signals only to processes it launched itself or that the training client reported as its
-  own, bound to pid and creation time. A way to make it **signal, stop or slow a process it should not**
-  (pid reuse, a forged report, a race) is in scope.
+- loadcap sends signals only to process groups it launched itself or to a pid (or group) a job reported as
+  its own (`"self_pid": true` / `"self_pgid": true`: the training client and `loadcap run` send these),
+  bound to pid and creation time. This is a **safety invariant against accidental signalling** (stale or
+  reused pids, ended jobs), not authentication: the coordinator cannot tell who sent a report, so a local
+  process can report any of your processes as its own. A way to make loadcap **signal, stop or slow a
+  process it should not** without such a local report (pid reuse, a race, a report from a web page or
+  through the relay) is in scope.
+- **Relaunch runs a shell command.** A job registered with a `resume_cmd` can be relaunched by the
+  coordinator when you press Resume after its process has exited: the coordinator runs that command with
+  `/bin/sh` in the job's working directory, as you, outside any agent sandbox. Because the command arrives
+  over the unauthenticated API, this is **off by default** and can only be turned on outside the API
+  (`LOADCAP_ALLOW_RELAUNCH=1` in the service's environment, or `"allow_relaunch": true` in
+  `LOADCAP_HOME/config.json`, read at startup); `PUT /settings` refuses to change it. With it on, anything
+  that can reach the API can run commands as you. A way to get a command run while it is off is in scope.
+  (A Kaggle job's `resume_cmd` is never run locally: it must be a notebook folder or slug, which the
+  coordinator pushes to your Kaggle account with the `kaggle` CLI, when Kaggle is set up.)
 - Nothing leaves the machine unless you deploy the optional relay and set `public_site_url`. A way to get
   **private data into the public snapshot** (records marked private, paths, tokens, local-only settings),
   or to make the coordinator **send the relay token** anywhere other than the configured `https://`
@@ -37,5 +52,5 @@ Useful context before you report:
 - Out of scope: attacks that require already running code as your user, denial of service by a local
   process, and problems that exist only in a deployment you modified.
 
-How the code was reviewed before release, and which classes of issues were fixed, is described in
+The classes of issue the regression checks cover are listed in
 [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).

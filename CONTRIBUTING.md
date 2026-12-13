@@ -118,8 +118,8 @@ swiftc -O -o /tmp/fanwatch loadcap/helpers/fanwatch.swift
 ## Filing issues
 
 - **Bugs:** use the bug report form. Include your OS and version, Python version, `loadcap --version`,
-  the output of `loadcap status`, and the relevant lines of `~/.loadcap/logs/coordinator.log` (on Linux
-  with the systemd service: `journalctl --user -u loadcap`). Remove anything private first.
+  the output of `loadcap status`, and the relevant lines of `~/.loadcap/logs/coordinator.log` (also
+  under the systemd user unit, which appends to that file). Remove anything private first.
 - **Ideas:** use the feature request form and describe the problem before the solution.
 - **Security problems:** do not open a public issue. Use GitHub private vulnerability reporting, see
   [SECURITY.md](SECURITY.md).

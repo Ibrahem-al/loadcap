@@ -85,7 +85,9 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
   random `job_token` for the optional relay. `resume_cmd`, `checkpoint_dir`, `cwd`, `pid` and
   `job_token` are local only. `cwd` must be an absolute path; a relaunch runs `resume_cmd` there.
   `self_pid: true` means "this pid is the reporting process itself" (the training client and
-  `loadcap run` send it); only then may the coordinator signal it.
+  `loadcap run` send it; `loadcap run` also sends `self_pgid: true` for the command's process group);
+  only then may the coordinator signal it. The coordinator cannot verify who sends this: it binds the pid
+  to its creation time so a stale or reused pid is never signalled, but it is not authentication.
 - `GET /jobs` -> the jobs in the state (active ones, and finished ones from the last 7 days).
   `GET /jobs?state=&before=&limit=` pages through all jobs, newest first: `state` filters, `before` is a
   unix time (pass the last row's `ended_at` to get the next page), `limit` 1-200 (default 50).
@@ -95,7 +97,8 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
 - `POST /jobs/{id}/resume` -> the control object.
 - `POST /jobs/{id}/stop {reason?}` -> stop a Mac job and free its memory: SIGTERM (and SIGKILL 30 s later
   if it is still running) if the coordinator may signal it, otherwise a `stop_job` command to its
-  session. It lands `paused` with reason `user` and `exited`; Resume relaunches it. For a cloud job, Stop
+  session. It lands `paused` with reason `user` and `exited`; Resume relaunches it when relaunch is
+  enabled (below), otherwise asks its session to. For a cloud job, Stop
   is a pause with save-and-exit.
 - `POST /jobs/{id}/stop-after-save` -> "Stop after next save": right after the job's next checkpoint it
   stops, frees its CPU and RAM and lands `paused` (reason `user`, exited). `POST /jobs/{id}/stop-after-epoch`
@@ -165,6 +168,7 @@ first) and cut to a length limit.
 - `PUT /settings {partial}` -> all settings after the change. All or nothing: the whole patch is
   validated first (400 with a message on any invalid value), then written in one transaction. Unknown
   keys are ignored. `publish_auto_minutes` was removed and gives 400 (publishing is manual).
+  `allow_relaunch` gives 403: only the user can change it, outside the API.
 
 Every setting, its default and its validation are listed in
 [configuration.md](configuration.md#settings).
@@ -262,6 +266,11 @@ Records written by older versions before the visibility boundary are withheld un
   pid and creation time of that stop request and is cancelled by Resume or re-attachment. Any other job
   gets a `stop_job` command instead. Process-inspection errors count as unknown, never as exit.
 - A Resume pressed while the guard needs a job stopped is kept and carried out when memory is free.
+- The coordinator relaunches a local job from its `resume_cmd` (with `/bin/sh`) only when the user enabled
+  relaunch outside the API: `LOADCAP_ALLOW_RELAUNCH=1` or `"allow_relaunch": true` in
+  `LOADCAP_HOME/config.json` (see configuration.md). `PUT /settings {"allow_relaunch": ...}` answers 403.
+  `GET /state` shows it as `server.relaunch: {allowed, source}`. While it is off, Resume of an exited job
+  sets `needs_relaunch` with a reason that says so and sends the job's session a `relaunch` command.
 - A Mac relaunch waits in `resuming` with reason `waiting for resources` until the old process has
   exited, the guard is not tripped, the Mac backend is on and, if the job had a lease, a lease of the same
   size is granted. Under an active cap, a relaunch of a job whose resources were never declared waits with

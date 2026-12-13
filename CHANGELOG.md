@@ -16,9 +16,11 @@ Linux with the macOS-only parts disabled.
   state in SQLite (WAL) under `~/.loadcap`.
 - `loadcap run [--cpu N] [--ram GB] [--gpu] [--vram GB] [--est MIN] [--priority 1|2|3] [--label TEXT] --
   <cmd>`: leases resources, waits while the machine is full, runs the command in its own process group,
-  forwards signals, keeps the command's exit code and releases the lease at the end. Runs the command
-  directly if the coordinator cannot be started.
-- Leases and admission: CPU cores, RAM against free memory minus a headroom (default 8 GB) and RAM still
+  forwards signals, keeps the command's exit code (128 + the signal number when the command is killed by a
+  signal, as in a shell) and releases the lease at the end. Runs the command directly if the coordinator
+  cannot be started.
+- Leases and admission: CPU cores, RAM against free memory minus a headroom (by default 15 % of the
+  machine's RAM, between 1.5 and 8 GB) and RAM still
   promised to granted leases (measured as private footprint or USS), GPU slots, and caps on cores, RAM
   and concurrent jobs (`max_cpu_cores`, `max_ram_gb`, `max_mac_jobs`, `mac_gpu_slots`). A queue ordered
   by session priority and age.
@@ -26,8 +28,9 @@ Linux with the macOS-only parts disabled.
   under the headroom; refuses new leases and asks the lowest-priority, newest job to save and stop, with
   SIGTERM and SIGKILL escalation only for processes the coordinator can prove it owns.
 - Job control: pause (freezing coordinator-launched process groups in place), resume, stop with memory
-  freed, "stop after next save", cancel, pause-all and resume-all; relaunch of stopped jobs from their
-  `resume_cmd` through admission.
+  freed, "stop after next save", cancel, pause-all and resume-all. Relaunch of exited jobs from their
+  `resume_cmd` through admission is opt-in (`LOADCAP_ALLOW_RELAUNCH=1` or `allow_relaunch` in
+  `config.json`, never through the API); otherwise Resume asks the job's agent session to relaunch it.
 - Live CPU cap (`loadcap cap <10-95|off>`) and, on macOS, a fan limit (`loadcap fan
   quiet|balanced|full|<rpm>`) that slow jobs with background priority and SIGSTOP/SIGCONT slices, and
   pause jobs for heat as a last resort.
@@ -44,7 +47,8 @@ Linux with the macOS-only parts disabled.
   Linux).
 - `loadcap install`, `uninstall [--purge]`, `init`, `start`, `shutdown`: a launchd user agent on macOS or
   a systemd user unit on Linux, no root needed.
-- `loadcap status`, `pause`, `resume`, `stop`, `stop-after-save`.
+- `loadcap status`, `pause`, `resume`, `stop`, `cancel`, `stop-after-save` (one line each, `--json` for
+  the coordinator's answer).
 - Opt-in agent rules: `loadcap agents install|uninstall|show` for Codex CLI, Claude Code (with a skill),
   Gemini CLI and Cursor, written between markers with timestamped backups.
 - Training client (`loadcap/client.py`, standard library only): checkpoints by compute time with at most
@@ -58,7 +62,10 @@ Linux with the macOS-only parts disabled.
   read-only public snapshot published by hand.
 - Local-only API protections: Host and Origin checks, refusal of cross-site browser requests, framing and
   content-type headers, request size and nesting limits.
-- Regression suites that run against isolated coordinators, never the default instance.
+- Regression suites that run against isolated coordinators, never the default instance. Before the
+  extraction, the suites were run against the original single-file layout as a baseline; every step of the
+  extraction and of the split of `core.py` into the `loadcap.core` package was checked against it (the
+  same checks pass, and none that passed fails).
 
 ### Fixed
 
@@ -67,3 +74,5 @@ Linux with the macOS-only parts disabled.
   could be reused. (This bug was in the code loadcap was extracted from.)
 - `loadcap run` interrupted or refused while its lease was queued no longer leaves a job stuck in
   `running`.
+- A test run under a parent `loadcap run` inherited its job id variables, so the training client tried to
+  attach to a job that does not exist on the test instance; the test runner clears them.
