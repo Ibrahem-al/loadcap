@@ -1,0 +1,170 @@
+# Configuration
+
+loadcap has two kinds of configuration: **environment variables**, read when a process starts, and
+**settings**, stored in the database and changed at runtime through `PUT /settings`, the CLI or the
+dashboard. Nothing needs to be configured for normal use.
+
+## Environment variables
+
+### Coordinator and CLI
+
+| Variable | Default | Read in | Meaning |
+|---|---|---|---|
+| `LOADCAP_HOME` | `~/.loadcap` | `core/config.py`, `service.py`, `external_cap.py` | The folder this instance writes to: `state.db`, `logs/`, `run/`, `bin/`, `relay.token`. |
+| `LOADCAP_PORT` | `7777` | `core/config.py`, `service.py`, `install.py` | Port the coordinator listens on (always on `127.0.0.1`), and the port the CLI talks to. |
+| `LOADCAP_DB` | `$LOADCAP_HOME/state.db` | `core/config.py` | Path of the SQLite database. |
+| `LOADCAP_URL` | `http://127.0.0.1:$LOADCAP_PORT` | `service.py`, `cli.py`, `client.py` | Coordinator URL for the CLI and the training client. If it points somewhere other than `http://127.0.0.1:<LOADCAP_PORT>`, `loadcap run` never starts a coordinator for it. `loadcap run` sets it for the command it runs. |
+| `LOADCAP_ISOLATED` | unset | `core/config.py` | `1` forces test-instance behaviour; `0` turns it off (a real second instance). Unset: an instance is isolated when the port is not 7777, `LOADCAP_DB` is set, or the home is not `~/.loadcap`. |
+| `LOADCAP_ALLOW_RELAY_TOKEN` | unset | `core/config.py` | `1` lets an isolated instance read the relay token. |
+| `LOADCAP_ALLOW_KAGGLE` | unset | `core/config.py` | `1` lets an isolated instance run the real `kaggle` CLI. |
+| `LOADCAP_ALLOW_FANWATCH` | unset | `core/config.py` | `1` lets an isolated instance start the fan monitor. |
+| `LOADCAP_ALLOW_PEER` | unset | `core/config.py` | `1` lets an isolated instance ask the peer throttler (`LOADCAP_PEER_PIDS_CMD`). |
+| `LOADCAP_NO_SLEEPWATCH` | unset | `app.py` | Any non-empty value: never run the sleep watcher. (An isolated instance never runs it anyway.) |
+| `LOADCAP_PEER_PIDS_CMD` | unset | `core/config.py` | A command that prints the process group ids another throttler on this machine controls (a battery guard, a job queue), one per line. loadcap never slices those groups, so two throttlers never fight over a process. It is run only while a CPU cap or the fan limit is active: at most every 30 s, or every 5 s while a newly seen job waits for an answer. Until an answer newer than the job has come, that job is not sliced. |
+| `LOADCAP_RELAY_TOKEN` | unset | `app.py` | The token shared with your relay (the relay's `PUBLISH_TOKEN`). Takes precedence over the file `$LOADCAP_HOME/relay.token`. See [relay.md](relay.md). |
+| `LOADCAP_DASHBOARD_DIR` | `loadcap/dashboard` in the installed package | `app.py` | Serve the dashboard from another folder. |
+| `LOADCAP_DEV` | unset | `app.py` | `1` also accepts requests from the Vite dev server (`http://localhost:5173`, `http://127.0.0.1:5173`). For dashboard development only. |
+| `XDG_CONFIG_HOME` | `~/.config` | `service.py` | Linux: where the systemd user unit is written (`$XDG_CONFIG_HOME/systemd/user/loadcap.service`). |
+
+An isolated (test) instance never reads the relay token, never runs the `kaggle` CLI, never runs the
+sleep watcher or the fan monitor, never asks the peer throttler and does not write the external cap file,
+unless the matching `LOADCAP_ALLOW_*` variable says otherwise. A non-default instance also refuses to
+start if its database would be the default `~/.loadcap/state.db`.
+
+`loadcap install` writes a service only for the default instance (port 7777 and no `LOADCAP_HOME`).
+
+### Set by loadcap for the commands it runs
+
+| Variable | Set by | Meaning |
+|---|---|---|
+| `LOADCAP_SESSION_ID` | `loadcap run`, relaunches | The session the job belongs to. `loadcap run` also reads it: a nested `loadcap run` joins that session instead of creating one. |
+| `LOADCAP_JOB_ID` | `loadcap run`, relaunches | The job. The training client attaches to it. |
+| `LOADCAP_URL` | `loadcap run`, relaunches | The coordinator URL. |
+
+### Training client (`loadcap/client.py`)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LOADCAP_URL` | `http://127.0.0.1:7777` | Coordinator URL (local jobs). |
+| `LOADCAP_RELAY_URL` | unset | Relay URL for cloud jobs (`https://` only; `http://` only for `127.0.0.1`/`localhost`). |
+| `LOADCAP_JOB_TOKEN` | unset | The cloud job's token (from `POST /jobs`). |
+| `LOADCAP_SESSION_ID` | unset | Session to register the job under. |
+| `LOADCAP_JOB_ID` | unset | Existing job to attach to. |
+| `LOADCAP_CKPT_MIN` | `12` | Checkpoint interval in minutes of compute time, capped at 15. |
+| `LOADCAP_CKPT_SECONDS` | unset | Checkpoint interval in seconds (overrides the minutes; capped at 15 minutes). Meant for tests. |
+| `LOADCAP_POLL_SECONDS` | `3` (local), `60` (cloud) | How often the background thread reports progress and reads the control state. |
+| `LOADCAP_OFFLINE` | unset | Any non-empty value: do not talk to a coordinator or relay. |
+| `LOADCAP_KAGGLE_SLUG` | unset | `user/notebook` of a Kaggle notebook, used to find its own previous output for restoring. |
+
+The client also reads `KAGGLE_KERNEL_RUN_TYPE` and `COLAB_RELEASE_TAG` (set by those platforms) to
+detect where it runs.
+
+### Tests and tools
+
+| Variable | Read in | Meaning |
+|---|---|---|
+| `LOADCAP_TEST_PORT` | `tests/instance.py` | Port for the isolated test instance (never 7777). |
+| `LOADCAP_TEST_LOGS` | `tests/run_all.py` | Folder to write each suite's full output to. |
+| `LOADCAP_SELFTEST_SESSION` | `loadcap/selftest.py` | Register the self-test's killed run under this session. |
+| `LOADCAP_PORT` | `web/vite.config.js` | Port the Vite dev server proxies API calls to. |
+
+## Settings
+
+Stored in the `settings` table, read with `GET /settings` and changed with `PUT /settings`. A patch is
+validated as a whole and written in one transaction; an invalid value gives 400 and changes nothing.
+Unknown keys are ignored. Changes are logged as events; changes to local settings (fan limit, caps,
+Tier 3, the publish toggle) are logged in private events. Defaults are `DEFAULT_SETTINGS` in
+`loadcap/core/config.py`.
+
+| Setting | Default | Accepted values | Meaning |
+|---|---|---|---|
+| `backends` | `{"mac": true, "colab": true, "kaggle": true}` | object of booleans (merged) | Which backends accept leases. `mac` means local jobs, also on Linux. |
+| `ram_headroom_gb` | `8` | number >= 0 | Free RAM to keep: a Mac lease is admitted only if it leaves at least this much free, and the guard trips below it. |
+| `guard_mode` | `"growth"` | `growth`, `strict` | `growth`: the guard trips when swap grows more than `swap_growth_mb` above its baseline. `strict`: any swap in use trips it. |
+| `swap_growth_mb` | `64` | number >= 0 | Swap growth that trips the guard in growth mode. |
+| `pause_cloud_on_sleep` | `false` | boolean | Also pause cloud jobs when the machine sleeps. |
+| `keep_warm_minutes` | `20` | number >= 0 | How long a paused Colab job keeps its runtime before it saves and releases it (0 = release at once). Kaggle jobs are never released for keep-warm. |
+| `stall_steps` | `500` | number >= 0 | A metric with no new best for this many steps is flagged as stalled (0 = off). |
+| `public_site_url` | `""` | `https://...` or empty | URL of your relay. Empty: no relay, nothing leaves the machine. |
+| `wake_grace_s` | `180` | number >= 0 | After a wake, how long lease reaping waits (sessions need time to send heartbeats again). |
+| `mac_gpu_slots` | `1` | whole number >= 0 | Local GPU leases at once (0 = no local GPU jobs). |
+| `fan_limit` | `"full"` | `quiet` (2000 RPM), `balanced` (3500 RPM), `full` (no limit), `custom` | Fan limit (macOS, needs the `fanwatch` helper). Jobs are slowed to keep the fans under it. |
+| `fan_max_rpm` | `3000` | whole number 1500-7000 | The limit when `fan_limit` is `custom`. Refused if it is less than 300 RPM above the fans' own minimum speed (when that is known). |
+| `max_cpu_cores` | `0` | whole number >= 0 | Cap on the cores granted Mac leases may add up to (0 = no cap). |
+| `max_ram_gb` | `0` | number >= 0 | Cap on the RAM granted Mac leases may add up to (0 = no cap). |
+| `max_mac_jobs` | `0` | whole number >= 0 | Granted Mac leases at once (0 = no cap; 1 = one local job at a time). |
+| `cpu_cap_pct` | `0` | `0` or a whole number 10-95 | Live CPU cap in percent of the whole machine (0 = off). Same as `loadcap cap`. |
+| `throttle_agent_children` | `true` | boolean | Tier 3: while a CPU cap or the fan limit is throttling, move busy children of coding-agent CLIs to background priority (macOS `taskpolicy -b`; no effect on Linux). No signals. |
+| `throttle_agent_duty` | `false` | boolean | Tier 3, opt-in: also slice such children with SIGSTOP/SIGCONT when they use more than 200 % CPU for 30 s, never below 50 % duty. |
+| `publish_pre_2026_11_30` | `false` | `true` or `false` only | Include in the public snapshot records written by older versions before the visibility boundary (they were stored without per-item privacy). Leave off unless you have reviewed them. |
+
+`publish_auto_minutes` was removed: `PUT /settings` refuses it with 400, and a stored value is deleted at
+startup. Publishing is manual (`POST /publish`).
+
+Examples:
+
+```bash
+loadcap cap 50                  # cpu_cap_pct = 50
+loadcap cap off                 # cpu_cap_pct = 0
+loadcap fan quiet               # fan_limit = quiet
+loadcap fan 2800                # fan_limit = custom, fan_max_rpm = 2800
+
+curl -s -X PUT http://127.0.0.1:7777/settings \
+  -H 'Content-Type: application/json' \
+  -d '{"max_mac_jobs": 2, "ram_headroom_gb": 6}'
+```
+
+An invalid value is refused with a message, for example (output from an isolated instance):
+
+```
+$ curl -s -X PUT -H 'Content-Type: application/json' -d '{"cpu_cap_pct": 5}' http://127.0.0.1:7801/settings
+{"error":"cpu_cap_pct must be 0 (off) or a whole number from 10 to 95"}
+```
+
+## Files and folders
+
+In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
+
+| Path | What |
+|---|---|
+| `state.db` (with `state.db-wal`, `state.db-shm`) | SQLite database in WAL mode: sessions, jobs, leases, events, metrics, settings and the rest. |
+| `logs/coordinator.log` | Coordinator log when it runs under launchd or was started detached by `loadcap start` / `loadcap run`. Under the systemd user unit the log goes to the user journal instead (`journalctl --user -u loadcap`). |
+| `logs/sleepwatch.log` | Output of the macOS sleep watcher. |
+| `logs/job_<job_id>.log` | Output of a job the coordinator relaunched from its `resume_cmd`. |
+| `run/coordinator.pid` | Pid of a coordinator started without a service. |
+| `run/start.lock/` | Short-lived lock while a coordinator is being started without a service. |
+| `run/awake.json` | State of `loadcap awake` (the process that keeps the machine awake, and until when). |
+| `run/external_cap.json` | Tier 2 external cap (see below). Present only while something is throttled. |
+| `bin/sleepwatch`, `bin/fanwatch` | macOS helpers compiled by `loadcap install` (needs `swiftc`). |
+| `relay.token` | Optional relay token (create it yourself, mode 600). |
+
+Outside the home folder:
+
+| Path | What |
+|---|---|
+| `~/Library/LaunchAgents/dev.loadcap.coordinator.plist` | macOS launchd user agent (`loadcap install`). |
+| `~/.config/systemd/user/loadcap.service` | Linux systemd user unit (`loadcap install`). |
+| `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.claude/skills/loadcap/`, `~/.gemini/GEMINI.md`, `<project>/.cursor/rules/loadcap.mdc` | Agent rules, only if you run `loadcap agents install`. Backups are written next to each changed file. |
+
+`loadcap uninstall` removes the service and keeps the home folder; `loadcap uninstall --purge` also
+deletes the home folder. Agent rules are removed with `loadcap agents uninstall`.
+
+### `run/external_cap.json`
+
+While a CPU cap or the fan limit is slowing jobs, the coordinator rewrites this file on every round of
+its fast loop (every 1-2 s):
+
+```json
+{"duty": 0.35, "bg": true, "expires": 1797138628.9, "source": "loadcap"}
+```
+
+| Field | Meaning |
+|---|---|
+| `duty` | Share of each time slice throttled work may run, 0.2 to 1.0. |
+| `bg` | Whether work should drop to background priority. |
+| `expires` | Unix time 15 s after the write. Ignore the file once this has passed (the coordinator may have died). |
+| `source` | Always `"loadcap"`. |
+
+The file is written atomically (write to a temporary file, then rename) and removed when nothing is
+throttled. `loadcap/external_cap.py` is a dependency-free reader that returns `(duty, background)`, or
+`(1.0, False)` when there is no current cap; it can be copied into another tool.

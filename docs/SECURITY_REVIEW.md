@@ -1,0 +1,149 @@
+# Security and functionality review
+
+Before its first public release, the code loadcap was extracted from went through several rounds of
+independent AI-assisted security and functionality review, between 2026-11-30 and 2026-12-01: an
+initial review, a re-check of the fixes, and four further review-and-fix loops. Each round produced a fix
+plan; every finding was reproduced with a failing test first, then fixed, then shown to pass. Findings
+that did not reproduce were left alone and noted.
+
+This was not an external audit, and no third party has certified the code. It reduced the number of
+problems; it does not prove there are none. Please report anything you find (see
+[../SECURITY.md](../SECURITY.md)).
+
+## Regression checks
+
+`tests/test_review_fixes.py` holds one or more checks per coordinator fix, named after the item number
+in the fix plans (for example `test_30_...` for the signal-authority rules). Fixes to the training client
+and the relay are covered by the suites in `tests/harness/` (client item suites, relay compatibility, a
+public-bundle leak check). All suites run against isolated instances, never against port 7777.
+
+When the code was moved into the `loadcap` package, 18 checks in `tests/test_review_fixes.py` that were
+written for an earlier version of the fan-limit and throttling code were already failing, because that
+behaviour was changed on purpose later; `docs/dev/refactor-baseline.md` lists them, and
+`tests/test_fast_throttle.py` covers the current behaviour.
+
+## Classes of issues found and fixed
+
+### Local-only API hardening (DNS rebinding, CSRF, clickjacking)
+
+The API has no authentication and relies on accepting only local requests. Fixes: requests are refused
+unless the `Host` header is `127.0.0.1:<port>` or `localhost:<port>` (against DNS rebinding), a foreign
+`Origin` is refused, and requests a browser marks `Sec-Fetch-Site: cross-site` are refused except a plain
+top-level page load (against cross-site request forgery). Every response carries
+`X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'` and
+`X-Content-Type-Options: nosniff`. The dev-server origin is accepted only with `LOADCAP_DEV=1`.
+
+### Signal safety and pid reuse
+
+The most serious class. Early versions could signal a pid that had been registered by hand or reused by
+an unrelated process. Fixes: the coordinator may signal a job only in two cases (a process group it
+created itself, or a pid the training client reported as its own), and every SIGTERM, SIGKILL and
+SIGSTOP is bound to the exact pid and creation time recorded for that request, plus a per-job stop
+generation, and re-checked right before it is sent. All signals go through two gate functions. Pid 1,
+the coordinator, its parent and its own process group are never signalled. A process that cannot be
+inspected counts as "unknown", never as "exited". When a process attaches to a different job, the old
+job loses its authority over it. Every other job is cooperative only: its session is asked to stop it.
+
+### Nothing left stopped
+
+Throttling with SIGSTOP/SIGCONT must never leave a process stopped. Fixes: a watchdog that continues
+exactly the stopped processes (checked by pid and start time) if the coordinator dies; slicing is enabled
+only once that watchdog is armed; the slicing thread re-checks under a lock before every SIGSTOP; a
+failed SIGCONT is retried until the process is continued or has exited; the coordinator only continues
+processes it stopped and only undoes priority changes it made, so it does not fight another throttler or
+a debugger; processes another tool has stopped are never sliced. A shutdown with a dashboard connected
+used to hang while still slowing jobs; the event streams now end and everything is released on exit.
+
+### Privacy of the public snapshot
+
+The optional public snapshot must never contain private data. Fixes: the snapshot is built by allowlist;
+privacy is resolved when the snapshot is built, from the stored owners (a record of a private or deleted
+session, tab or job is withheld, including derived records such as guard events, anomaly flags and queue
+reasons); `private` is honoured per item and on wrapper objects; records written by older versions
+without that information are withheld unless the user opts in. The scrubber was extended several times:
+paths under many roots (with spaces, Windows drives, app bundles), host, computer and user names, e-mail
+addresses (in linear time), private IP ranges, tokens in many formats, credential-like keys in
+structured values (redacted before they become text), webhook URLs and credential-bearing query
+parameters in signed URLs. The scrubber is documented as best effort. A build check fails if any control
+endpoint or local-only setting leaks into the public page.
+
+### Relay token handling
+
+Fixes: the relay URL must be `https://`, so the token never travels in clear; requests carrying it never
+follow redirects; a cached token is dropped as soon as the relay answers 401 (rotation); test instances
+never read the real token. Cloud jobs send their job token in an `Authorization` header instead of the
+URL path, and the old path-based routes answer 410 without touching storage. The relay compares token
+digests in constant time, answers unknown or malformed tokens after at most one storage read, and stores
+only token hashes.
+
+### Relay and publishing integrity
+
+Fixes: snapshots carry an increasing revision and the relay stores one only if its revision is higher,
+with the check and the write in one atomic Redis script, so an older publish can never replace a newer
+one. Control pushes are serialized so an older control document cannot land after a newer one. Cloud
+progress is drained, applied, and only then acknowledged, so nothing is deleted before the coordinator
+has stored it; items are applied once by sequence number. Buffers apply backpressure (429) instead of
+evicting events or metrics, and the client spools what was refused. Storage errors inside batched Redis
+replies are detected instead of being reported as success. A failure for one job does not lose another
+job's buffer. Timed automatic publishing was removed; publishing is manual.
+
+### Crash, restart and sleep recovery
+
+Fixes: on restart the coordinator re-adopts its process groups and client pids only when pid and creation
+time still match, marks cloud jobs for a fresh control push, and re-queues pending Kaggle pushes. A Resume
+pressed during a stop is no longer lost. Relaunches wait for admission and for the old process to exit,
+run in the job's recorded working folder (or fail visibly), and a job that was only presumed gone asks
+for confirmation before a second copy is started. A relaunch that finds no checkpoint, or one far behind
+the last known step, holds instead of silently starting over. Silent cloud jobs are detected from
+per-job relay evidence instead of hanging in `pausing` or holding leases for good. Kaggle launches carry
+a generation so a cancelled or superseded launch is never pushed. A missed wake notification heals
+itself. The training client keeps the last control state on disk, so a restarted run honours a pause
+even when it cannot reach the coordinator.
+
+### Resource accounting
+
+Fixes: a granted lease keeps counting RAM its job has not allocated yet, measured as private footprint or
+USS rather than RSS (shared pages were counted once per worker), and in full when nothing can be
+measured. Leases follow their jobs: they are released when a job exits, is stopped, cancelled or needs a
+relaunch, and kept while a job is still alive after its session ended. Lease sizes must be finite and
+non-negative; leases need a live session, and a `job_id` must belong to that session and backend. The
+guard got hysteresis, asks one job at a time and each job once per trip, no longer spins on the same job,
+also covers jobs without a known pid, and no longer stays tripped forever because of a job whose session
+disappeared. Cloud GPU counts and reserved Kaggle quota are respected. A notebook kernel that stays
+alive after its training loop exited keeps its lease until it has really gone.
+
+### Input validation and robustness
+
+Fixes: malformed input returns 400 instead of 500; request bodies over 2 MB return 413; JSON nested
+deeper than 64 levels returns 400; text fields are always stored as strings with length limits; ids
+have 48 random bits; settings changes are validated as a whole and applied atomically; heartbeats are
+recorded before any optional payload is processed, and a bad capacity entry is skipped (logged by field
+names only, never values). Building the dashboard state and the snapshot moved off the event loop, and
+metric series are cached incrementally, so a large history does not stall heartbeats or the guard.
+
+### Training client integrity
+
+Fixes: checkpoints record their label and run id and get a sidecar with a SHA-256; one run owns a
+checkpoint folder, so two runs cannot prune or overwrite each other's files; on Kaggle, a checkpoint from
+the notebook's previous output is restored only after its sidecar and hash match, and nothing is
+unpickled before that; metrics are never silently dropped for cloud jobs; `finish()` delivers what is
+left before reporting the end.
+
+### Test isolation
+
+Fixes: a non-default instance never opens the live database, never reads the relay token, never runs the
+`kaggle` CLI, the sleep watcher or the fan monitor, and never asks a peer throttler, unless explicitly
+allowed. Test scripts refuse to run against port 7777 and do not print token values on failure.
+
+## Known limits, documented instead of changed
+
+- A single training step much longer than all recent ones can lose more than 15 minutes of work before
+  the next checkpoint hook runs. The client saves early based on the longest recent step and warns when a
+  step takes over 3 minutes.
+- The relay has no rate limiting; abuse of the public snapshot route costs only the deployer's quota,
+  and responses are cached for 60 s.
+- SQLite runs with `synchronous=NORMAL`: an operating system crash can lose the last moments of commits.
+- In growth mode, a 64 MB swap growth threshold can trip on noise on a machine that already uses swap;
+  the RAM headroom and conservative admission are the main protection.
+- Paused Kaggle jobs are never released for keep-warm, because Kaggle resume has not been proven in a
+  real run.

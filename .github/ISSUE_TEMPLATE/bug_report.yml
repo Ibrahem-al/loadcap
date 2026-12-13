@@ -1,0 +1,84 @@
+name: Bug report
+description: Something in loadcap does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove anything private (paths, host names, tokens, job labels you
+        don't want public) from the output you paste. Security problems go through private
+        vulnerability reporting on the Security tab, not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran, for example `loadcap run --cpu 4 --ram 8 -- npm run build`.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      description: For example the macOS version, or the Linux distribution and kernel (`uname -r`).
+    validations:
+      required: true
+  - type: input
+    id: python-version
+    attributes:
+      label: Python version
+      description: Output of `python3 --version` (the Python loadcap is installed in).
+    validations:
+      required: true
+  - type: input
+    id: loadcap-version
+    attributes:
+      label: loadcap version
+      description: Output of `loadcap --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `loadcap status`
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant coordinator log lines
+      description: |
+        From `~/.loadcap/logs/coordinator.log` (on Linux with the systemd user service:
+        `journalctl --user -u loadcap`). Only the lines around the problem, please.
+      render: text
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Settings you changed, agents involved, whether it happens on a fresh `loadcap install`.
+    validations:
+      required: false

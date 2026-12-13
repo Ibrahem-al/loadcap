@@ -48,14 +48,12 @@ path = "loadcap/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["loadcap"]
-# the dashboard is built by `npm run build` in web/ (CI and the release workflow do this) and is not in git
-artifacts = ["loadcap/dashboard/**"]
+# loadcap/dashboard is the committed output of `npm run build` in web/ (CI checks it is up to date)
 
 [tool.hatch.build.targets.sdist]
 include = ["loadcap", "tests", "web", "docs", "bench", "relay", "packaging", "README.md", "LICENSE", "NOTICE",
            "CHANGELOG.md", "Makefile", "pyproject.toml"]
-exclude = ["web/node_modules", "relay/node_modules"]
-artifacts = ["loadcap/dashboard/**"]
+exclude = ["web/node_modules", "relay/node_modules", "relay/dist"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests/unit"]

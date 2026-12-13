@@ -8,7 +8,6 @@ dist/
 .pytest_cache/
 .ruff_cache/
 node_modules/
-loadcap/dashboard/
 relay/dist/
 .DS_Store
 *.db

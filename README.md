@@ -1,5 +1,231 @@
 # loadcap
 
-A local compute governor that keeps parallel AI coding agents and heavy dev builds from melting your laptop.
+**A local compute governor that keeps parallel AI coding agents and heavy dev builds from melting your laptop.**
 
-(Documentation is being written.)
+[![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+Five agents each decide to run `next build`, `cargo test` or a Playwright loop at the same moment. Each one
+is reasonable on its own; together they push the machine into swap, the fans hit full speed, and every
+build takes longer than if they had waited their turn. Nothing on a laptop decides whose turn it is.
+
+loadcap is that referee. It is a small coordinator on `127.0.0.1` plus a CLI. Wrap a heavy command in
+`loadcap run` and it leases CPU and RAM first, waits in a queue while the machine is full, and runs the
+command in its own process group, where loadcap can slow it down, freeze it or stop it without touching
+anything else. A guard watches swap and memory pressure and stops the lowest-priority job before the
+machine starts swapping. A one-time setup adds a short rules block to your agents' instruction files so
+Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands.
+
+> **Status: early (v0.1.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
+> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling, fan readings and
+> background-priority throttling are macOS-only for now. Windows is not supported.
+> See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
+
+![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
+<sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
+and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instance.py`.</sub>
+
+## Install
+
+Python 3.9 or newer. No root needed.
+
+```bash
+pipx install git+https://github.com/Ibrahem-al/loadcap     # or: uv tool install git+https://github.com/Ibrahem-al/loadcap
+loadcap init
+```
+
+`loadcap init` creates `~/.loadcap`, compiles the two small macOS helpers if `swiftc` is available
+(Xcode Command Line Tools; skipped otherwise), installs a launchd user agent (macOS) or a systemd user
+unit (Linux) that keeps the coordinator running, and prints the agent rules with the command to install
+them. It took about 3 seconds on the machine it was developed on, including the Swift compile. A
+Homebrew formula is in [`packaging/homebrew`](packaging/homebrew/loadcap.rb) and will be published with
+the first release.
+
+From a clone:
+
+```bash
+git clone https://github.com/Ibrahem-al/loadcap && cd loadcap
+python3 -m venv .venv && .venv/bin/pip install -e .
+.venv/bin/loadcap init
+```
+
+The built dashboard is committed in `loadcap/dashboard`; Node.js is only needed to change it
+(`cd web && npm ci && npm run build`).
+
+## Quickstart
+
+```bash
+loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
+loadcap run -- pytest -n 4                 # no flags: 2 cores, 2 GB
+loadcap status                             # the machine, the caps, every job
+loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
+loadcap fan quiet                          # macOS: slow jobs down when the fans pass ~2000 RPM
+loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
+open http://127.0.0.1:7777                 # the dashboard (Linux: xdg-open)
+```
+
+`loadcap run` keeps the command's exit code, forwards Ctrl-C to it, and releases the lease when it
+ends. If the coordinator cannot be reached it runs the command directly, so wrapping is safe in
+scripts and Makefiles.
+
+![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
+<sub>Recorded with `scripts/terminal_demo.sh` against a throwaway instance; nothing in it is staged.</sub>
+
+## How agents use it
+
+```bash
+loadcap agents install --codex          # ~/.codex/AGENTS.md
+loadcap agents install --claude         # ~/.claude/CLAUDE.md and the skill in ~/.claude/skills/loadcap
+loadcap agents install --gemini         # ~/.gemini/GEMINI.md
+loadcap agents install --cursor .       # .cursor/rules/loadcap.mdc in this project
+loadcap agents uninstall --all          # remove the blocks again
+```
+
+Each install writes a timestamped backup first, puts the rules between `<!-- loadcap:begin -->` and
+`<!-- loadcap:end -->` markers (so they can be updated or removed without touching anything else), and
+prints what it changed. The rules are short: wrap anything over 2 cores, 2 GB or a minute in
+`loadcap run`, use `loadcap cap` / `loadcap fan` when asked to slow down, pass the rule to subagents.
+Read them in [`loadcap/agents/rules.md`](loadcap/agents/rules.md). Plain shell works too:
+
+```make
+build:
+	loadcap run --cpu 6 --ram 8 --label "make build" -- $(MAKE) real-build
+```
+
+More, including the HTTP API for long-running jobs: [docs/agent-integration.md](docs/agent-integration.md).
+
+## Features
+
+- **Leases and a queue.** Jobs ask for cores, RAM and GPU. A lease is granted only if the job fits in
+  free RAM minus a headroom (8 GB by default) and under your caps (cores, RAM, jobs at once, GPU jobs);
+  otherwise it waits. Priority 1 (someone is waiting) goes before 3 (background).
+- **Its own process group per job.** `loadcap run` starts the command with `setsid`, so loadcap can act on
+  exactly that group: freeze it (SIGSTOP), continue it, slow it in time slices, or stop it.
+- **RAM and swap guard.** Every 2 s it reads swap and memory pressure (`sysctl` on macOS, psutil and PSI
+  on Linux). On new swap growth, critical pressure, or free RAM below the headroom, it refuses new leases
+  and asks the newest low-priority job to save and stop, escalating to SIGTERM and then SIGKILL only for
+  a process it can prove it owns.
+- **Live CPU cap and fan limit.** `loadcap cap 40` keeps loadcap jobs near 40 % of the machine by running
+  them in shorter slices; `loadcap fan quiet|balanced|<rpm>` (macOS) slows jobs, then pauses the
+  lowest-priority one, while the fans are over your limit, and resumes when it is quiet.
+- **Sleep and wake (macOS).** A 70-line Swift helper hears "will sleep", lets training jobs checkpoint
+  and pause, then lets the Mac sleep; jobs paused for sleep resume on wake.
+- **Training client.** `loadcap/client.py` (standard library only) checkpoints by compute time (at most
+  15 minutes of work at risk), restores exact state including RNG and data order, and honours pause, stop
+  and cancel. Works on the Mac, and on Colab and Kaggle through an optional self-hosted relay.
+  [docs/training-client.md](docs/training-client.md)
+- **Dashboard.** A React page served by the coordinator, live over Server-Sent Events: running and queued
+  jobs, the guard, caps, history and per-job controls.
+
+## How it works and the safety model
+
+```
+agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in ~/.loadcap)
+                                  │  leases, queue, guard, throttle, sleep/wake
+                                  ▼
+                         your command, in its own process group
+```
+
+- **Local only.** The coordinator binds `127.0.0.1`. Requests whose `Host` or `Origin` is not local are
+  refused, so a web page in your browser cannot drive it (DNS rebinding, cross-site requests).
+- **No root.** It runs as you, from a launchd user agent or a systemd user unit, and only ever signals
+  your own processes.
+- **It signals only what it started.** Signals go out from two functions only (`_signal_job` and
+  `_throttle_signal`, enforced by a test that walks the source). A target must be a process group the
+  coordinator launched, or a pid the training client reported as itself, and is bound to its exact start
+  time, so a reused pid is never hit. If the coordinator dies while something is frozen, a tiny watchdog
+  process continues it.
+- **No telemetry, no account, no cloud.** Nothing leaves the machine unless you deploy the optional relay
+  ([docs/relay.md](docs/relay.md)) and press Publish.
+- **The honest boundary.** loadcap governs jobs launched through it (`loadcap run`, or the HTTP API) or
+  cooperating through its client. It does not throttle arbitrary apps (the one narrow exception, background
+  priority for busy agent child processes while a cap is active, is in the FAQ). An agent that ignores its rules
+  is not stopped; the guard can still refuse it new leases and the dashboard shows the pressure.
+
+Details: [docs/architecture.md](docs/architecture.md). The code went through several rounds of
+independent AI-assisted security and functionality review before release; what was found and fixed is
+summarised in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
+
+## Compared with
+
+| | Doing nothing | `nice` / `renice` | `taskpolicy -b` (macOS) | loadcap |
+|---|---|---|---|---|
+| Stops five builds starting at once | no | no, they all start | no, they all start | yes, they queue for leases |
+| Protects against swap | no | no | no | yes, RAM admission plus a guard that stops jobs |
+| Caps total CPU use | no | no (only relative priority) | partly (background QoS) | yes, live CPU cap |
+| Pause / resume a running build | by hand (`kill -STOP`) | no | no | yes, per job, dashboard or CLI |
+| Agents do it on their own | no | only if told | only if told | yes, with the rules block |
+| Needs | nothing | nothing | macOS | Python 3.9+, a background service |
+
+cgroups and systemd slices can enforce hard limits on Linux and are more precise for a single process
+tree; loadcap is about deciding *which* job runs *when* across many independent agents, and it works the
+same way on macOS, which has no cgroups. A cgroup v2 backend is on the roadmap.
+
+## Benchmark
+
+`bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
+the same jobs through `loadcap run` against an isolated instance, and records wall time, peak RAM in use,
+peak swap growth, the highest 1-minute load average and the most jobs running at once.
+
+Measured on an Apple M5 Pro (18 cores, 64 GB, macOS), Python 3.9, on 2026-12-13, with 6 jobs of
+1.5 GB and 2 busy cores each for 20 s, and a loadcap cap of 6 cores
+([raw result](bench/results/20261213-012039.json)). The machine was not idle: other work was running in
+both runs, which is why system CPU and total RAM in use are high in both.
+
+| | All at once | Through `loadcap run` (cap 6 cores) |
+|---|---|---|
+| Wall time until all 6 finished | 22.8 s | 42.4 s |
+| Most jobs running at once | 6 | 3 |
+| Peak RAM growth over the start | 6.68 GB | 3.11 GB |
+| Peak / mean system CPU (sampled every 0.5 s) | 93.4 % / 78.4 % | 62.5 % / 50.8 % |
+| Highest 1-minute load average | 9.85 | 11.38 |
+| Peak swap growth | 0 MB | 0 MB |
+| Exit codes | all 0 | all 0 |
+
+What this shows: loadcap trades wall time for headroom. Under the cap, half as many jobs ran at once,
+the peak extra memory roughly halved, and the machine kept about a third of its CPU free, at the cost
+of the batch taking about twice as long. The 1-minute load average is a slow-moving number that this
+20-second test doesn't capture well (it is also affected by the other work on the machine). Neither run
+swapped, because the test was deliberately kept far below the machine's RAM. The case where loadcap
+matters most, jobs that together need more memory than the machine has, was not run here, because the
+"all at once" side of that test would push this shared machine into swap.
+
+To reproduce: `python bench/bench.py --jobs 6 --ram-gb 1.5 --cpus 2 --seconds 20 --cap-cores 6`.
+The script refuses to start if the jobs would need more than half of the RAM available at that moment.
+
+## FAQ
+
+**Does it slow down apps I didn't start through it?** It never signals them. One exception is narrow and
+documented: while a CPU cap or fan limit is active on macOS, busy child processes of known agent CLIs
+(Codex, Claude Code, Gemini CLI, ...) are moved to background priority with `taskpolicy -b` and moved back
+afterwards (`throttle_agent_children`, on by default; turn it off with
+`PUT /settings {"throttle_agent_children": false}`). Pausing them in slices is a separate opt-in setting.
+Details in [docs/faq.md](docs/faq.md).
+
+**What happens if the coordinator crashes?** Jobs keep running. Anything it had frozen or slowed is
+continued by its watchdog. launchd/systemd restart it, and it re-adopts the jobs that still run.
+
+**Does it need the Swift helpers?** No. Without them there is no sleep/wake handling and no fan limit;
+everything else works.
+
+**Which port and folder?** `127.0.0.1:7777` and `~/.loadcap`; change them with `LOADCAP_PORT` and
+`LOADCAP_HOME`. Every setting: [docs/configuration.md](docs/configuration.md). API: [docs/API.md](docs/API.md).
+
+More: [docs/faq.md](docs/faq.md).
+
+## Roadmap
+
+Linux fan and thermal backends, background priority and cgroup v2 on Linux, GPU monitoring off macOS,
+a Prometheus endpoint, editor status-bar integrations, agent hooks that wrap heavy commands
+automatically, Windows. The list, with the issues that track it: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Contributing
+
+Issues and pull requests are welcome. `make test` runs the unit tests and every regression suite against
+isolated instances (never your running coordinator); `make lint` runs ruff. See
+[CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and, for vulnerabilities,
+[SECURITY.md](SECURITY.md).
+
+## License
+
+Apache-2.0. Copyright the loadcap authors.

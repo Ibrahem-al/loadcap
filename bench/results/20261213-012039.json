@@ -1,0 +1,62 @@
+{
+  "when": "2026-12-13T01:20:39-0500",
+  "machine": {
+    "os": "macOS-27.2.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "logical_cores": 18,
+    "ram_total_gb": 64.0,
+    "python": "3.9.6",
+    "cpu": "Apple M5 Pro"
+  },
+  "params": {
+    "jobs": 6,
+    "ram_gb": 1.5,
+    "cpus": 2,
+    "seconds": 20.0,
+    "cap_cores": 6,
+    "port": 7880,
+    "max_share": 0.5,
+    "modes": "without,with"
+  },
+  "results": [
+    {
+      "mode": "without",
+      "wall_s": 22.8,
+      "peak_ram_in_use_gb": 46.17,
+      "peak_ram_growth_gb": 6.68,
+      "peak_cpu_pct": 93.4,
+      "mean_cpu_pct": 78.4,
+      "peak_swap_growth_mb": 0.0,
+      "peak_load1": 9.85,
+      "max_jobs_at_once": 6,
+      "exit_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "mode": "with",
+      "wall_s": 42.4,
+      "peak_ram_in_use_gb": 46.22,
+      "peak_ram_growth_gb": 3.11,
+      "peak_cpu_pct": 62.5,
+      "mean_cpu_pct": 50.8,
+      "peak_swap_growth_mb": 0.0,
+      "peak_load1": 11.38,
+      "max_jobs_at_once": 3,
+      "exit_codes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "note": "the machine was not otherwise idle; other processes add to RAM and load in both modes"
+}

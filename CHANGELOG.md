@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
+to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - Unreleased
+
+First public release, extracted from a private tool. Early and macOS-first; the core also runs on
+Linux with the macOS-only parts disabled.
+
+### Added
+
+- Coordinator (`loadcap serve`, `loadcap-coordinator`): a FastAPI service bound to `127.0.0.1:7777` with
+  state in SQLite (WAL) under `~/.loadcap`.
+- `loadcap run [--cpu N] [--ram GB] [--gpu] [--vram GB] [--est MIN] [--priority 1|2|3] [--label TEXT] --
+  <cmd>`: leases resources, waits while the machine is full, runs the command in its own process group,
+  forwards signals, keeps the command's exit code and releases the lease at the end. Runs the command
+  directly if the coordinator cannot be started.
+- Leases and admission: CPU cores, RAM against free memory minus a headroom (default 8 GB) and RAM still
+  promised to granted leases (measured as private footprint or USS), GPU slots, and caps on cores, RAM
+  and concurrent jobs (`max_cpu_cores`, `max_ram_gb`, `max_mac_jobs`, `mac_gpu_slots`). A queue ordered
+  by session priority and age.
+- Swap/RAM guard: trips on swap growth (or any swap in strict mode), critical memory pressure, or free RAM
+  under the headroom; refuses new leases and asks the lowest-priority, newest job to save and stop, with
+  SIGTERM and SIGKILL escalation only for processes the coordinator can prove it owns.
+- Job control: pause (freezing coordinator-launched process groups in place), resume, stop with memory
+  freed, "stop after next save", cancel, pause-all and resume-all; relaunch of stopped jobs from their
+  `resume_cmd` through admission.
+- Live CPU cap (`loadcap cap <10-95|off>`) and, on macOS, a fan limit (`loadcap fan
+  quiet|balanced|full|<rpm>`) that slow jobs with background priority and SIGSTOP/SIGCONT slices, and
+  pause jobs for heat as a last resort.
+- A watchdog that continues every process the coordinator stopped if the coordinator dies.
+- External cap file (`~/.loadcap/run/external_cap.json`) and a dependency-free reader
+  (`loadcap/external_cap.py`) so other tools can slow down cooperatively.
+- Tier 3 handling of busy children of coding-agent CLIs while a cap is active: background priority on
+  macOS (`throttle_agent_children`, on by default) and opt-in duty slicing (`throttle_agent_duty`).
+- Peer throttler support (`LOADCAP_PEER_PIDS_CMD`): process groups another throttler controls are never
+  sliced.
+- Sleep and wake handling on macOS through a Swift helper (`sleepwatch`), and fan and thermal readings
+  through another (`fanwatch`), compiled by `loadcap install` when `swiftc` is available.
+- `loadcap awake` to keep the machine from idle-sleeping (`caffeinate` on macOS, `systemd-inhibit` on
+  Linux).
+- `loadcap install`, `uninstall [--purge]`, `init`, `start`, `shutdown`: a launchd user agent on macOS or
+  a systemd user unit on Linux, no root needed.
+- `loadcap status`, `pause`, `resume`, `stop`, `stop-after-save`.
+- Opt-in agent rules: `loadcap agents install|uninstall|show` for Codex CLI, Claude Code (with a skill),
+  Gemini CLI and Cursor, written between markers with timestamped backups.
+- Training client (`loadcap/client.py`, standard library only): checkpoints by compute time with at most
+  15 minutes of work at risk for steps of normal length, exact restore (RNG and data-loader position via
+  `ResumableSampler`), pause/stop/cancel at every step, run ownership of checkpoint folders, and support
+  for Google Colab and Kaggle through the optional relay. `python -m loadcap.selftest` checks resume bit
+  for bit after a SIGKILL.
+- React dashboard served by the coordinator, live over Server-Sent Events.
+- HTTP API for sessions, heartbeats, jobs, leases, settings and dashboard records (`docs/API.md`).
+- Optional self-hosted relay (`relay/`, off by default) for cloud jobs' control and progress, and for a
+  read-only public snapshot published by hand.
+- Local-only API protections: Host and Origin checks, refusal of cross-site browser requests, framing and
+  content-type headers, request size and nesting limits.
+- Regression suites that run against isolated coordinators, never the default instance.

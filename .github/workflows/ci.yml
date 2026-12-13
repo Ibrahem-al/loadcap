@@ -69,6 +69,10 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - name: The committed dashboard build matches the sources
+        run: |
+          git status --porcelain loadcap/dashboard
+          test -z "$(git status --porcelain loadcap/dashboard)" || { echo "loadcap/dashboard is out of date: run 'cd web && npm run build' and commit"; exit 1; }
       - name: The public (relay) build leaks no control endpoints
         working-directory: web
         run: npm run build:public && npm run check:public
