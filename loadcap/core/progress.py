@@ -314,7 +314,7 @@ class ProgressMixin(object):
         return max(0, int(math.ceil(last - rate * RESUME_LOSS_S)))
 
     def min_restore_step(self, j):
-        """N1: the lowest checkpoint step the job may resume from without the user's OK (15 minutes of work
+        """The lowest checkpoint step the job may resume from without the user's OK (15 minutes of work
         at its rate, below the last known step), or None: unknown, or the user has already said yes to an
         older checkpoint (accept_older) or to a fresh start (fresh_start)."""
         if j.get("accept_older") or j.get("fresh_start"):

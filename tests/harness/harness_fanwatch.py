@@ -1,4 +1,4 @@
-"""Harness for fanwatch (item 91, interface J1). Read only: fanwatch only reads SMC keys.
+"""Harness for fanwatch (the one-JSON-line-per-reading interface). Read only: fanwatch only reads SMC keys.
 
     venv/bin/python tests/harness/harness_fanwatch.py [--measure SECONDS]
 
@@ -79,7 +79,7 @@ def main():
     # --once: one valid line, exit 0
     r = subprocess.run([FW, "--once"], capture_output=True, text=True, timeout=10)
     ok, det = valid_line(r.stdout)
-    check("--once prints one valid J1 line and exits 0", r.returncode == 0 and r.stdout.count("\n") == 1 and ok, det)
+    check("--once prints one valid JSON line and exits 0", r.returncode == 0 and r.stdout.count("\n") == 1 and ok, det)
     nfans = len(json.loads(r.stdout)["fans"]) if ok else 0
 
     # explicit parent pid: lines every interval, exits within ~1 s when that process dies

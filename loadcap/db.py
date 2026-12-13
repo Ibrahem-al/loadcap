@@ -81,7 +81,6 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     # when the process behind jobs.pid was created (psutil create_time): tells a job's process from
     # another one that got the same pid later
     "ALTER TABLE jobs ADD COLUMN pid_started REAL",
-    # round 2 (reviews/FIX_PLAN_2.md)
     # jobs.pid was reported by client.py about itself ("self_pid": true): one of the two kinds of process
     # the guard may signal (the running coordinator must also have heard that report itself)
     "ALTER TABLE jobs ADD COLUMN pid_self INTEGER DEFAULT 0",
@@ -95,7 +94,6 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     "ALTER TABLE jobs ADD COLUMN launch_gen INTEGER DEFAULT 0",     # Kaggle: Resumes that queued a push
     "ALTER TABLE jobs ADD COLUMN dispatched_gen INTEGER DEFAULT 0",  # Kaggle: the last launch_gen that was pushed
     "ALTER TABLE capacity ADD COLUMN private INTEGER DEFAULT 0",
-    # round 3 (reviews/FIX_PLAN_3.md)
     # the coordinator took the job's runtime/process to be gone because it had been silent (Core.check_silent);
     # cleared by the next report from the job
     "ALTER TABLE jobs ADD COLUMN presumed_gone INTEGER DEFAULT 0",
@@ -105,7 +103,6 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     "ALTER TABLE jobs ADD COLUMN step_rate REAL",                   # recent steps per second of compute
     # the last relay item applied per list (JSON: {p, m, pt, mt}): a drained item is applied once (app.relay_drain)
     "ALTER TABLE jobs ADD COLUMN relay_seq TEXT",
-    # round 4 (reviews/FIX_PLAN_4.md)
     "ALTER TABLE jobs ADD COLUMN cwd TEXT",                         # where the job was started (client.py sends os.getcwd()): a relaunch runs there
     # a relaunch reported that it found no checkpoint although the job had made progress: it is held until
     # the user presses Resume (fresh_pending), which lets it start from step 0 (fresh_start, in the control doc)
@@ -114,9 +111,8 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     # Resume of a job that was only taken to be gone, with nobody to confirm that its old run has stopped:
     # the first Resume asks, the second one launches
     "ALTER TABLE jobs ADD COLUMN relaunch_confirm INTEGER DEFAULT 0",
-    # (no longer written or read since round 5: an unmeasured reservation stays charged until the lease is released)
+    # (no longer written or read: an unmeasured reservation stays charged until the lease is released)
     "ALTER TABLE leases ADD COLUMN first_report_at REAL",
-    # round 5 (reviews/FIX_PLAN_5.md)
     # when a tab's plan and facts were last written (health has health_checked_at): what was written before the
     # visibility boundary (Core: visibility_boundary) is withheld from the public snapshot
     "ALTER TABLE tabs ADD COLUMN plan_at REAL",
@@ -132,7 +128,6 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     "ALTER TABLE jobs ADD COLUMN ended_at REAL",
     "ALTER TABLE jobs ADD COLUMN waiting_since REAL",
     "ALTER TABLE jobs ADD COLUMN relaunches INTEGER DEFAULT 0",
-    # round 6 (reviews/FIX_PLAN_6.md)
     # an anomaly flag computed from metric rows, and its event: the lowest metric id among its inputs (published
     # only while those rows would be; NULL on rows from before: withheld, see core.METRIC_RULES)
     "ALTER TABLE flags ADD COLUMN inputs_from INTEGER",

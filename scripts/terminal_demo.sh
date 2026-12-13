@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 export LOADCAP_HOME="$(mktemp -d)" LOADCAP_PORT="${DEMO_PORT:-7873}"
-unset LOADCAP_URL LOADCAP_JOB_ID LOADCAP_SESSION_ID MLP_URL MLP_JOB_ID MLP_SESSION_ID
+unset LOADCAP_URL LOADCAP_JOB_ID LOADCAP_SESSION_ID
 PY="${PYTHON:-.venv/bin/python}"
 loadcap() { "$PY" -m loadcap "$@"; }
 say() { printf '\n\033[1;32m$\033[0m %s\n' "$*"; sleep 0.8; }

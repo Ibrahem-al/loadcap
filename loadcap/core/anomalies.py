@@ -9,7 +9,7 @@ from .procs import now
 
 # Anomaly flags computed from metric rows (Core.check_metric, periodic_checks). Each one records the lowest
 # metric id among its inputs (flags.inputs_from, and on its "Anomaly flag:" event): it is published only while
-# those rows would be (Core._inputs_public). One without that record (written before round 6) cannot be
+# those rows would be (Core._inputs_public). One without that record (written by an older version) cannot be
 # established as public and is withheld, with its line; such a line is told by its words.
 METRIC_RULES = ("loss_spike", "nan", "stalled")
 _METRIC_FLAG_RE = re.compile(r"^Anomaly flag: .*(?: in run '.*' is [-\w.]+ at step | jumped to .*, over 3x its rolling median "

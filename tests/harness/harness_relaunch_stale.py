@@ -111,12 +111,12 @@ class Relay(object):
 def start_job(relay, label):
     d = os.path.join(TMP, label)
     code = (
-        "import sys; sys.path.insert(0, %r); import client as mlp, time, random\n"
+        "import sys; sys.path.insert(0, %r); import client as lc, time, random\n"
         "random.seed(1)\n"
-        # item 144 (FIX_PLAN_6): a Colab runtime is released only with its checkpoints on a mounted Google Drive;
+        # item 144: a Colab runtime is released only with its checkpoints on a mounted Google Drive;
         # here TMP plays the mounted Drive
-        "if hasattr(mlp, 'COLAB_DRIVE'): mlp.COLAB_DRIVE = %r; mlp._ismount = lambda p: True\n"
-        "ctl = mlp.init(label=%r, backend='colab', checkpoint_dir=%r, relay_url=%r, total_steps=100000)\n"
+        "if hasattr(lc, 'COLAB_DRIVE'): lc.COLAB_DRIVE = %r; lc._ismount = lambda p: True\n"
+        "ctl = lc.init(label=%r, backend='colab', checkpoint_dir=%r, relay_url=%r, total_steps=100000)\n"
         "st = {'w': 0.0, 'step': 0, 'epoch': 0, 'batch': 0}\n"
         "ctl.restore(st)\n"
         "while st['step'] < 100000:\n"

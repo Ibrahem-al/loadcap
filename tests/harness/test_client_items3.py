@@ -1,16 +1,16 @@
-"""Items 57-60 (FIX_PLAN_3) for loadcap/client.py against local stub relay / coordinator servers (no network,
-never :7777).     python test_mlp_items3.py <dir containing client.py>      (LOADCAP_NO_REQUESTS=1: urllib path)"""
+"""Items 57-60 for loadcap/client.py against local stub relay / coordinator servers (no network,
+never :7777).     python test_client_items3.py <dir containing client.py>      (LOADCAP_NO_REQUESTS=1: urllib path)"""
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-sys.path.insert(0, sys.argv[1]); import client as mlp  # noqa
+sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
-    mlp._rq = None
+    lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
           "LOADCAP_SESSION_ID", "KAGGLE_KERNEL_RUN_TYPE", "LOADCAP_OFFLINE"):
     os.environ.pop(k, None)
 os.environ["LOADCAP_POLL_SECONDS"] = "1000"
 NOWHERE = "http://127.0.0.1:9"       # default coordinator URL for these tests: never the live :7777
-mlp.DEFAULT_URL = NOWHERE
+lc.DEFAULT_URL = NOWHERE
 results = []
 TOKEN = "T" * 32
 
@@ -178,14 +178,14 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
-_consts = {k: getattr(mlp, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "MAX_LOSS_S", "LONG_STEP_S", "COLAB_DRIVE", "_ismount")}
+_consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "MAX_LOSS_S", "LONG_STEP_S", "COLAB_DRIVE", "_ismount")}
 
 def on_drive(path):
-    """Item 144 (FIX_PLAN_6): a Colab runtime is released for keep-warm only with its checkpoint_dir inside a mounted
-    Google Drive: tests of the release itself put the folder "on Drive" (mlp.COLAB_DRIVE, mlp._ismount)."""
-    if hasattr(mlp, "COLAB_DRIVE"):
-        mlp.COLAB_DRIVE = os.path.dirname(os.path.abspath(path))
-        mlp._ismount = lambda p: True
+    """Item 144: a Colab runtime is released for keep-warm only with its checkpoint_dir inside a mounted
+    Google Drive: tests of the release itself put the folder "on Drive" (lc.COLAB_DRIVE, lc._ismount)."""
+    if hasattr(lc, "COLAB_DRIVE"):
+        lc.COLAB_DRIVE = os.path.dirname(os.path.abspath(path))
+        lc._ismount = lambda p: True
 
 
 
@@ -202,14 +202,14 @@ def run(name, fn):
         os.chdir(cwd)
         for k, v in _consts.items():
             if v is not None:
-                setattr(mlp, k, v)
+                setattr(lc, k, v)
         os.environ.pop("KAGGLE_KERNEL_RUN_TYPE", None)
         shutil.rmtree(d, ignore_errors=True)
 
 
 def cloud(relay, d, **kw):
     kw.setdefault("label", "t")
-    return mlp.Controller(backend=kw.pop("backend", "colab"), checkpoint_dir=d, relay_url=relay.url, job_token=TOKEN, **kw)
+    return lc.Controller(backend=kw.pop("backend", "colab"), checkpoint_dir=d, relay_url=relay.url, job_token=TOKEN, **kw)
 
 
 def write_ckpt(path, step, label=None, run_id=None, w=1.0, meta=True):
@@ -245,7 +245,7 @@ def t_header_fallback(d):
     c = cloud(r, d); c._stop.set()
     c.restore({"step": 0}); c.log(loss=1.0); ctl = c._send(); c._send()
     olds = [p for m, p, a, i in r.reqs if not p.startswith("/api/job/")]
-    # item 86 (FIX_PLAN_4) reversed this: no automatic fallback to token-in-path routes (the relay must be redeployed)
+    # item 86 reversed this: no automatic fallback to token-in-path routes (the relay must be redeployed)
     check("57/86: an older relay without the header routes (plain 404): never falls back to the token-in-path routes",
           ctl is None and not olds and r.reqs, "old routes used: %d" % len(olds))
     r.stop()
@@ -264,7 +264,7 @@ run("header fallback", t_header_fallback)
 def kaggle_dirs(d):
     work, inp = os.path.join(d, "working"), os.path.join(d, "input")
     os.makedirs(work); os.makedirs(inp)
-    mlp.KAGGLE_WORKING, mlp.KAGGLE_INPUT = work, inp
+    lc.KAGGLE_WORKING, lc.KAGGLE_INPUT = work, inp
     os.environ["KAGGLE_KERNEL_RUN_TYPE"] = "Batch"
     return work, inp
 
@@ -276,7 +276,7 @@ def t_kaggle_restore(d):
     with open(os.path.join(prev, "ckpt-200.pt"), "wb") as f:
         f.write(b"truncated")                                   # newest is unreadable: skipped
     write_ckpt(os.path.join(inp, "other-data", "ckpt", "run1", "ckpt-900.pt"), 900, label="someone-else")
-    # item 82 (FIX_PLAN_4): only the notebook's own output, and only files whose sidecar matches this job's label,
+    # item 82: only the notebook's own output, and only files whose sidecar matches this job's label,
     # run id (from the job token on a new Kaggle version) and sha256
     rid = hashlib.sha256(("loadcap-run-id:" + TOKEN).encode()).hexdigest()[:12]
     for s_, p_ in ((100, os.path.join(prev, "ckpt-100.pt")), (200, os.path.join(prev, "ckpt-200.pt"))):
@@ -305,14 +305,14 @@ def t_kaggle_prefers_local(d):
     work, inp = kaggle_dirs(d)
     write_ckpt(os.path.join(inp, "k1", "ck", "ckpt-500.pt"), 500, label="k", w=9.0)
     write_ckpt(os.path.join(work, "ck", "ckpt-50.pt"), 50, label="k", w=2.0)
-    c = mlp.Controller(label="k", checkpoint_dir=os.path.join(work, "ck"), offline=True); c._stop.set()
+    c = lc.Controller(label="k", checkpoint_dir=os.path.join(work, "ck"), offline=True); c._stop.set()
     st = {}
     c.restore(st)
     check("57/I4: a valid local checkpoint wins; /kaggle/input is only looked at when there is none", st.get("w") == 2.0 and c.step_n == 50,
           "step %s" % c.step_n)
     os.environ.pop("KAGGLE_KERNEL_RUN_TYPE")
     shutil.rmtree(os.path.join(work, "ck"))
-    c = mlp.Controller(label="k", checkpoint_dir=os.path.join(work, "ck"), offline=True); c._stop.set()
+    c = lc.Controller(label="k", checkpoint_dir=os.path.join(work, "ck"), offline=True); c._stop.set()
     check("57/I4: not on Kaggle (KAGGLE_KERNEL_RUN_TYPE unset): /kaggle/input is not used", c.restore({}) is False)
 run("kaggle local", t_kaggle_prefers_local)
 
@@ -334,7 +334,7 @@ run("resumed fresh", t_resumed_fresh)
 
 def t_resumed_without_restore(d):
     co = Coord()
-    c = mlp.Controller(label="m", checkpoint_dir=d, url=co.url); c._stop.set()
+    c = lc.Controller(label="m", checkpoint_dir=d, url=co.url); c._stop.set()
     c._send()                              # the poller, before the script has restored anything
     before = [b for p, b in co.posts(lambda p: p.endswith("/progress"))]
     st = {"step": 0}
@@ -368,7 +368,7 @@ def with_clock(fn):
 def t_long_steps(d):
     co = Coord()
     def go(clk):
-        c = mlp.Controller(label="L", checkpoint_dir=d, url=co.url); c._stop.set()
+        c = lc.Controller(label="L", checkpoint_dir=d, url=co.url); c._stop.set()
         c.interval = 900.0      # the 15-min maximum: only the long-step rule can save earlier
         st = {"step": 0}
         c.restore(st)
@@ -414,7 +414,7 @@ run("long steps cloud", t_long_steps_cloud)
 def t_checkpoint_if_due(d):
     co = Coord()
     def go(clk):
-        c = mlp.Controller(label="V", checkpoint_dir=d, url=co.url); c._stop.set()
+        c = lc.Controller(label="V", checkpoint_dir=d, url=co.url); c._stop.set()
         c.interval = 720.0
         st = {"step": 0}
         c.restore(st)
@@ -426,15 +426,15 @@ def t_checkpoint_if_due(d):
     c, a, b0, b = with_clock(go)
     check("58: ctl.checkpoint_if_due(state) for long phases: saves only when due, returns whether it saved",
           (a, b0, b) == (False, True, False), "%s %s %s" % (a, b0, b))
-    doc = (mlp.Controller.checkpoint_if_due.__doc__ or "") + (mlp.__doc__ or "")
-    check("58: checkpoint_if_due is documented (docstring)", "checkpoint_if_due" in (mlp.__doc__ or "") and len(mlp.Controller.checkpoint_if_due.__doc__ or "") > 40)
+    doc = (lc.Controller.checkpoint_if_due.__doc__ or "") + (lc.__doc__ or "")
+    check("58: checkpoint_if_due is documented (docstring)", "checkpoint_if_due" in (lc.__doc__ or "") and len(lc.Controller.checkpoint_if_due.__doc__ or "") > 40)
     co.stop()
 run("checkpoint_if_due", t_checkpoint_if_due)
 
 
 def t_checkpoint_if_due_pause(d):
     co = Coord()
-    c = mlp.Controller(label="W", checkpoint_dir=d, url=co.url); c._stop.set()
+    c = lc.Controller(label="W", checkpoint_dir=d, url=co.url); c._stop.set()
     time.sleep = lambda s: None
     st = {"step": 0}
     c.restore(st); c.step(st)
@@ -452,25 +452,25 @@ run("checkpoint_if_due pause", t_checkpoint_if_due_pause)
 
 # ---------------------------------------------------------------------------------------------- 59
 def t_identity(d):
-    c = mlp.Controller(label="A", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="A", checkpoint_dir=d, offline=True); c._stop.set()
     c.save({"step": 0, "w": 1.0})
-    pk = mlp._load(c.latest_checkpoint())
+    pk = lc._load(c.latest_checkpoint())
     rid = (pk.get("loadcap") or {}).get("run_id")
     check("59: checkpoints carry the job label and a run id", (pk.get("loadcap") or {}).get("label") == "A" and isinstance(rid, str) and len(rid) >= 8, "%s" % pk.get("loadcap"))
     # (item 83: a second live run in the folder needs allow_foreign=True at init)
-    c2 = mlp.Controller(label="B", checkpoint_dir=d, offline=True, allow_foreign=True); c2._stop.set()
+    c2 = lc.Controller(label="B", checkpoint_dir=d, offline=True, allow_foreign=True); c2._stop.set()
     st = {"w": 0.0}
     got = c2.restore(st)
     check("59: restore() refuses a checkpoint of another label: starts fresh, state untouched", got is False and st == {"w": 0.0} and c2.step_n == 0)
-    c3 = mlp.Controller(label="B", checkpoint_dir=d, offline=True, allow_foreign=True); c3._stop.set()
+    c3 = lc.Controller(label="B", checkpoint_dir=d, offline=True, allow_foreign=True); c3._stop.set()
     check("59: ...unless allow_foreign=True", c3.restore(st, allow_foreign=True) is True and st.get("w") == 1.0)
     d2 = os.path.join(d, "old"); write_ckpt(os.path.join(d2, "ckpt-7.pt"), 7, meta=False, w=3.0)
-    c4 = mlp.Controller(label="C", checkpoint_dir=d2, offline=True); c4._stop.set()
+    c4 = lc.Controller(label="C", checkpoint_dir=d2, offline=True); c4._stop.set()
     st = {}
     check("59: an old checkpoint without metadata is accepted", c4.restore(st) is True and st.get("w") == 3.0)
-    d5 = os.path.join(d, "own"); a = mlp.Controller(label="A", checkpoint_dir=d5, offline=True); a._stop.set()
+    d5 = os.path.join(d, "own"); a = lc.Controller(label="A", checkpoint_dir=d5, offline=True); a._stop.set()
     a.save({"step": 0, "w": 1.0}); rid5 = a.run_id
-    c5 = mlp.Controller(label="A", checkpoint_dir=d5, offline=True); c5._stop.set()     # its relaunch (job file)
+    c5 = lc.Controller(label="A", checkpoint_dir=d5, offline=True); c5._stop.set()     # its relaunch (job file)
     c5.restore({})
     check("59: a resumed run keeps its run id", c5.run_id == rid5, "%s vs %s" % (getattr(c5, "run_id", None), rid5))
 run("identity", t_identity)
@@ -479,7 +479,7 @@ run("identity", t_identity)
 def t_no_prune_foreign(d):
     for s in (100, 200, 300):
         write_ckpt(os.path.join(d, "ckpt-%d.pt" % s), s, label="other")
-    c = mlp.Controller(label="mine", checkpoint_dir=d, offline=True, keep=2); c._stop.set()
+    c = lc.Controller(label="mine", checkpoint_dir=d, offline=True, keep=2); c._stop.set()
     st = {"step": 0}
     c.restore(st)
     for i in range(4):
@@ -494,7 +494,7 @@ run("no prune foreign", t_no_prune_foreign)
 
 def t_default_dir(d):
     os.chdir(d)
-    c = mlp.Controller(label="my run/1", offline=True); c._stop.set()
+    c = lc.Controller(label="my run/1", offline=True); c._stop.set()
     check("59: the default checkpoint_dir includes the label", os.path.dirname(c.dir) == os.path.join(os.path.realpath(d), "checkpoints")
           and os.path.basename(c.dir) not in ("checkpoints", "") and "my" in os.path.basename(c.dir) and "/" not in os.path.basename(c.dir), c.dir)
     os.makedirs("checkpoints2")
@@ -502,18 +502,18 @@ def t_default_dir(d):
     os.makedirs("checkpoints")
     json.dump({"job_id": None, "label": "legacy"}, open("checkpoints/loadcap_job.json", "w"))
     write_ckpt(os.path.join("checkpoints", "ckpt-40.pt"), 40, label="legacy")
-    c = mlp.Controller(label="legacy", offline=True); c._stop.set()
+    c = lc.Controller(label="legacy", offline=True); c._stop.set()
     st = {}
     check("59: ./checkpoints holding this label's job file (an older client.py's default) is still used", c.restore(st) and c.step_n == 40,
           "%s %s" % (c.dir, c.step_n))
-    c = mlp.Controller(label="newjob", offline=True); c._stop.set()
+    c = lc.Controller(label="newjob", offline=True); c._stop.set()
     check("59: ...but not for another label", c.dir.endswith(os.path.join("checkpoints", "newjob")), c.dir)
 run("default dir", t_default_dir)
 
 
 def t_privacy_jobfile(d):
     co = Coord(); co.sessions["s_1"] = {"status": "active", "private": True}
-    c = mlp.Controller(label="p", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
+    c = lc.Controller(label="p", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
     jf = json.load(open(os.path.join(d, "loadcap_job.json")))
     check("59: the job file records the session and the effective privacy (private session -> private)",
           jf.get("session_id") == "s_1" and jf.get("private") is True, "%s" % jf)
@@ -527,7 +527,7 @@ run("privacy jobfile", t_privacy_jobfile)
 
 def t_privacy_public(d):
     co = Coord(); co.sessions["s_1"] = {"status": "active", "private": False}
-    c = mlp.Controller(label="q", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
+    c = lc.Controller(label="q", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
     jf = json.load(open(os.path.join(d, "loadcap_job.json")))
     co.reset()
     c._send()
@@ -537,13 +537,13 @@ def t_privacy_public(d):
     co = Coord()
     d2 = os.path.join(d, "x"); os.makedirs(d2)
     json.dump({"job_id": "j_old", "label": "q", "session_id": None, "backend": "mac"}, open(os.path.join(d2, "loadcap_job.json"), "w"))
-    c = mlp.Controller(label="q", checkpoint_dir=d2, url=co.url); c._stop.set()
+    c = lc.Controller(label="q", checkpoint_dir=d2, url=co.url); c._stop.set()
     reg = co.posts(lambda p: p == "/jobs")[-1][1]
     check("59: an older job file (privacy unknown) naming a job the coordinator lost: re-registered private: true", reg.get("private") is True, "%s" % reg)
     co.stop()
     co = Coord(); co.sessions["s_2"] = {"status": "active", "private": False}
     d3 = os.path.join(d, "y"); os.makedirs(d3)
-    c = mlp.Controller(label="z", checkpoint_dir=d3, url=co.url, session_id="s_2", private=True); c._stop.set()
+    c = lc.Controller(label="z", checkpoint_dir=d3, url=co.url, session_id="s_2", private=True); c._stop.set()
     reg = co.posts(lambda p: p == "/jobs")[-1][1]
     check("59: init(private=True) registers the job private", reg.get("private") is True, "%s" % reg)
     co.stop()
@@ -552,12 +552,12 @@ run("privacy public", t_privacy_public)
 
 def t_jobfile_other_session(d):
     co = Coord(); co.sessions["s_a"] = {"status": "active"}; co.sessions["s_b"] = {"status": "active"}
-    c = mlp.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_a"); c._stop.set()
+    c = lc.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_a"); c._stop.set()
     first = c.job_id
     of = os.path.join(d, ".loadcap_owner.json")          # (item 83: the first run has stopped; otherwise s_b is refused)
     o = json.load(open(of)); o["updated_at"] = time.time() - 7200; json.dump(o, open(of, "w"))
-    c2 = mlp.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_b"); c2._stop.set()
-    c3 = mlp.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_b"); c3._stop.set()
+    c2 = lc.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_b"); c2._stop.set()
+    c3 = lc.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_b"); c3._stop.set()
     check("59: the job file of another session's job is not reattached (a new job is registered); the same session reattaches",
           c2.job_id != first and c3.job_id == c2.job_id, "%s %s %s" % (first, c2.job_id, c3.job_id))
     co.stop()
@@ -567,7 +567,7 @@ run("jobfile other session", t_jobfile_other_session)
 # ---------------------------------------------------------------------------------------------- 60
 def t_metrics_rejected(d):
     co = Coord(); co.metrics_limit = 100; co.metrics_reject = {"bad"}
-    c = mlp.Controller(label="m", checkpoint_dir=d, url=co.url); c._stop.set()
+    c = lc.Controller(label="m", checkpoint_dir=d, url=co.url); c._stop.set()
     for i in range(350):
         c.log(step=i, loss=float(i))
     c.log(step=5, bad=1.0)
@@ -592,7 +592,7 @@ run("metrics rejected", t_metrics_rejected)
 
 def t_paused_404(d):
     co = Coord()
-    c = mlp.Controller(label="z", checkpoint_dir=d, url=co.url); c._stop.set()
+    c = lc.Controller(label="z", checkpoint_dir=d, url=co.url); c._stop.set()
     st = {"step": 0}
     c.restore(st); c.step(st)
     co.jobs[c.job_id].update(desired="paused", reason="user")

@@ -22,9 +22,9 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 try:
-    from loadcap import client as mlp  # noqa: E402
+    from loadcap import client as lc  # noqa: E402
 except ImportError:  # run as a plain script from a copy of the folder
-    import client as mlp  # noqa: E402
+    import client as lc  # noqa: E402
 
 N, D, BS, LR = 512, 8, 16, 0.05
 
@@ -53,12 +53,12 @@ def train(args):
     X, y = dataset()
     model = Model()
     state = {"model": model, "step": 0, "epoch": 0, "batch": 0, "loss_ema": None}
-    ctl = mlp.init(label=args.label, checkpoint_dir=args.dir, session_id=args.session_id, tab_id=args.tab_id,
+    ctl = lc.init(label=args.label, checkpoint_dir=args.dir, session_id=args.session_id, tab_id=args.tab_id,
                    total_steps=args.steps, resume_cmd=args.resume_cmd, run=args.label)
     ctl.restore(state)
     steps_per_epoch = N // BS
     while state["step"] < args.steps:
-        sampler = mlp.ResumableSampler(N, seed=3, state=state, batch_size=BS)
+        sampler = lc.ResumableSampler(N, seed=3, state=state, batch_size=BS)
         order = list(iter(sampler))
         for b in range(len(order) // BS):
             idx = order[b * BS:(b + 1) * BS]

@@ -31,8 +31,8 @@ def call(base, method, path, body=None, auth=None):
 
 JOB = r'''
 import sys, os, math
-sys.path.insert(0, sys.argv[1]); import client as mlp
-c = mlp.Controller(label="compat", backend="colab", checkpoint_dir=sys.argv[2], relay_url=sys.argv[3], job_token=sys.argv[4])
+sys.path.insert(0, sys.argv[1]); import client as lc
+c = lc.Controller(label="compat", backend="colab", checkpoint_dir=sys.argv[2], relay_url=sys.argv[3], job_token=sys.argv[4])
 st = {"step": 0, "epoch": 0, "batch": 0, "w": 0.0}
 c.restore(st)
 for i in range(40):
@@ -50,7 +50,7 @@ def j6(base, cdir):
     report delivers the spool, in order, and empties it."""
     import hashlib, urllib.error
     sys.path.insert(0, cdir)
-    import client as mlp
+    import client as lc
     tok = "j6".ljust(32, "x"); h = hashlib.sha256(tok.encode()).hexdigest()
     call(base, "POST", "/__seed", {"token": tok, "doc": {"desired": "running", "state": "running", "finished": False,
                                                           "cancel": False, "keep_warm_minutes": 20}})
@@ -65,8 +65,8 @@ def j6(base, cdir):
                 full = e.code == 429 and body.get("error") == "metrics buffer full" and "control" in body
                 break
     check("J6: the relay at its metrics cap answers 429 {error: 'metrics buffer full', buffered, control}", full)
-    d = tempfile.mkdtemp(prefix="mlp-compat-j6-")
-    c = mlp.Controller(label="j6", backend="colab", checkpoint_dir=d, relay_url=base, job_token=tok); c._stop.set()
+    d = tempfile.mkdtemp(prefix="loadcap-compat-j6-")
+    c = lc.Controller(label="j6", backend="colab", checkpoint_dir=d, relay_url=base, job_token=tok); c._stop.set()
     c.restore({"step": 0})
     for i in range(100):
         c.log(step=i, loss=float(i))
@@ -94,12 +94,12 @@ def j117(base, cdir):
     refused events (memory + .loadcap_events.jsonl) and delivers them once the Mac has drained the list."""
     import hashlib, urllib.error
     sys.path.insert(0, cdir)
-    import client as mlp
+    import client as lc
     tok = "j117".ljust(32, "x"); h = hashlib.sha256(tok.encode()).hexdigest()
     call(base, "POST", "/__seed", {"token": tok, "doc": {"desired": "running", "state": "running", "finished": False,
                                                           "cancel": False, "keep_warm_minutes": 20}})
-    d = tempfile.mkdtemp(prefix="mlp-compat-j117-")
-    c = mlp.Controller(label="j117", backend="colab", checkpoint_dir=d, relay_url=base, job_token=tok); c._stop.set()
+    d = tempfile.mkdtemp(prefix="loadcap-compat-j117-")
+    c = lc.Controller(label="j117", backend="colab", checkpoint_dir=d, relay_url=base, job_token=tok); c._stop.set()
     st = {"step": 0}
     c.restore(st)
     c._event("early warning", level="warn")
@@ -145,12 +145,12 @@ def j146(base, cdir):
     the real client.py pages them: all 26 arrive once, in order, after the progress item."""
     import hashlib
     sys.path.insert(0, cdir)
-    import client as mlp
+    import client as lc
     tok = "j146".ljust(32, "x"); h = hashlib.sha256(tok.encode()).hexdigest()
     call(base, "POST", "/__seed", {"token": tok, "doc": {"desired": "running", "state": "running", "finished": False,
                                                           "cancel": False, "min_restore_step": None}})
-    d = tempfile.mkdtemp(prefix="mlp-compat-j146-")
-    c = mlp.Controller(label="j146", backend="colab", checkpoint_dir=d, relay_url=base, job_token=tok); c._stop.set()
+    d = tempfile.mkdtemp(prefix="loadcap-compat-j146-")
+    c = lc.Controller(label="j146", backend="colab", checkpoint_dir=d, relay_url=base, job_token=tok); c._stop.set()
     for i in range(26):
         c._event("ev-%d" % i)
     c.log(step=1, loss=1.0)
@@ -191,7 +191,7 @@ def main():
                 h = hashlib.sha256(tok.encode()).hexdigest()
                 call(base, "POST", "/__seed", {"token": tok, "doc": {"desired": "running", "state": "running", "finished": False,
                                                                        "cancel": False, "keep_warm_minutes": 20}})
-                d = tempfile.mkdtemp(prefix="mlp-compat-")
+                d = tempfile.mkdtemp(prefix="loadcap-compat-")
                 env = dict(os.environ, LOADCAP_POLL_SECONDS="1000")
                 for k in ("LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "KAGGLE_KERNEL_RUN_TYPE"):
                     env.pop(k, None)

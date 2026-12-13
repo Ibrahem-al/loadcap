@@ -141,7 +141,7 @@ def main():
         sys.exit("refusing: %d jobs x %.1f GB = %.1f GB is more than %.0f%% of the %.1f GB available now"
                  % (a.jobs, a.ram_gb, need, 100 * a.max_share, avail))
     home = tempfile.mkdtemp(prefix="loadcap-bench-")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("LOADCAP_", "MLP_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LOADCAP_")}
     env.update(LOADCAP_HOME=home, LOADCAP_PORT=str(a.port), LOADCAP_NO_SLEEPWATCH="1",
                PYTHONPATH=ROOT + os.pathsep + env.get("PYTHONPATH", ""))
     server = subprocess.Popen([sys.executable, "-m", "loadcap.server"], cwd=ROOT, env=env,

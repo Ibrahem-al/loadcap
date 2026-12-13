@@ -1,18 +1,18 @@
-"""Items 112-121 (review round 5, client side) for loadcap/client.py against local stub relay / coordinator
-servers (no network, never :7777).     python test_mlp_items5.py <dir containing client.py>     (LOADCAP_NO_REQUESTS=1: urllib)
-The stubs are those of test_mlp_items4.py, plus: the relay's events list with its cap (item 117: 429
+"""Items 112-121 (client side) for loadcap/client.py against local stub relay / coordinator
+servers (no network, never :7777).     python test_client_items5.py <dir containing client.py>     (LOADCAP_NO_REQUESTS=1: urllib)
+The stubs are those of test_client_items4.py, plus: the relay's events list with its cap (item 117: 429
 {"error": "events buffer full", buffered, refused: [indices], control}) and a coordinator that is down (503)."""
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-sys.path.insert(0, sys.argv[1]); import client as mlp  # noqa
+sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
-    mlp._rq = None
+    lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
           "LOADCAP_SESSION_ID", "KAGGLE_KERNEL_RUN_TYPE", "LOADCAP_OFFLINE", "LOADCAP_KAGGLE_SLUG"):
     os.environ.pop(k, None)
 os.environ["LOADCAP_POLL_SECONDS"] = "1000"
 NOWHERE = "http://127.0.0.1:9"       # default coordinator URL for these tests: never the live :7777
-mlp.DEFAULT_URL = NOWHERE
+lc.DEFAULT_URL = NOWHERE
 results = []
 TOKEN = "T" * 32
 
@@ -209,14 +209,14 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
-_consts = {k: getattr(mlp, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX", "COLAB_DRIVE", "_ismount")}
+_consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX", "COLAB_DRIVE", "_ismount")}
 
 def on_drive(path):
-    """Item 144 (FIX_PLAN_6): a Colab runtime is released for keep-warm only with its checkpoint_dir inside a mounted
-    Google Drive: tests of the release itself put the folder "on Drive" (mlp.COLAB_DRIVE, mlp._ismount)."""
-    if hasattr(mlp, "COLAB_DRIVE"):
-        mlp.COLAB_DRIVE = os.path.dirname(os.path.abspath(path))
-        mlp._ismount = lambda p: True
+    """Item 144: a Colab runtime is released for keep-warm only with its checkpoint_dir inside a mounted
+    Google Drive: tests of the release itself put the folder "on Drive" (lc.COLAB_DRIVE, lc._ismount)."""
+    if hasattr(lc, "COLAB_DRIVE"):
+        lc.COLAB_DRIVE = os.path.dirname(os.path.abspath(path))
+        lc._ismount = lambda p: True
 
 
 
@@ -239,7 +239,7 @@ def run(name, fn):
         os.chdir(cwd)
         for k, v in _consts.items():
             if v is not None:
-                setattr(mlp, k, v)
+                setattr(lc, k, v)
         os.environ.pop("KAGGLE_KERNEL_RUN_TYPE", None)
         os.environ.pop("LOADCAP_JOB_ID", None)
         os.environ.pop("LOADCAP_KAGGLE_SLUG", None)
@@ -249,7 +249,7 @@ def run(name, fn):
 
 def cloud(relay, d, **kw):
     kw.setdefault("label", "t")
-    return mlp.Controller(backend=kw.pop("backend", "colab"), checkpoint_dir=d, relay_url=relay.url, job_token=TOKEN, **kw)
+    return lc.Controller(backend=kw.pop("backend", "colab"), checkpoint_dir=d, relay_url=relay.url, job_token=TOKEN, **kw)
 
 
 class Boom(object):
@@ -279,7 +279,7 @@ def sidecar(path, **kw):
 def kaggle_dirs(d):
     work, inp = os.path.join(d, "working"), os.path.join(d, "input")
     os.makedirs(work); os.makedirs(inp)
-    mlp.KAGGLE_WORKING, mlp.KAGGLE_INPUT = work, inp
+    lc.KAGGLE_WORKING, lc.KAGGLE_INPUT = work, inp
     os.environ["KAGGLE_KERNEL_RUN_TYPE"] = "Batch"
     return work, inp
 
@@ -314,15 +314,15 @@ def refused(fn):
 # ---------------------------------------------------------------------------------------------- 112
 def t_explicit_job_id(d):
     co = Coord(); co.sessions.update({"s1": {"status": "active"}})
-    a = mlp.Controller(label="x", checkpoint_dir=d, url=co.url, session_id="s1"); a._stop.set()
+    a = lc.Controller(label="x", checkpoint_dir=d, url=co.url, session_id="s1"); a._stop.set()
     st = {"step": 0, "w": 1.0}
     a.restore(st); a.step(st); a.step(st); a.save(st)
     co.jobs["j_other"] = {"session_id": "s1", "private": False, "desired": "running", "state": "running", "reason": None}
-    err = refused(lambda: mlp.Controller(label="x", checkpoint_dir=d, url=co.url, session_id="s1", job_id="j_other")._stop.set())
+    err = refused(lambda: lc.Controller(label="x", checkpoint_dir=d, url=co.url, session_id="s1", job_id="j_other")._stop.set())
     check("112: an explicit, different job_id does not adopt the job file's run: the owner check applies (live owner -> refused)",
           bool(err) and "in use by another run" in err, "%s" % err)
     age_owner(d)
-    b = mlp.Controller(label="x", checkpoint_dir=d, url=co.url, session_id="s1", job_id="j_other"); b._stop.set()
+    b = lc.Controller(label="x", checkpoint_dir=d, url=co.url, session_id="s1", job_id="j_other"); b._stop.set()
     ok = b.restore({})
     check("112: ...and with the owner stale, it gets a new run identity (not the stale owner's) and restores nothing",
           b.run_id != a.run_id and ok is False and b.step_n == 0, "run %s vs %s restored %s" % (b.run_id, a.run_id, ok))
@@ -332,11 +332,11 @@ run("explicit job id", t_explicit_job_id)
 
 def t_same_job_relaunch(d):
     co = Coord(); co.sessions.update({"s1": {"status": "active"}})
-    a = mlp.Controller(label="y", checkpoint_dir=d, url=co.url, session_id="s1"); a._stop.set()
+    a = lc.Controller(label="y", checkpoint_dir=d, url=co.url, session_id="s1"); a._stop.set()
     st = {"step": 0}
     a.restore(st); a.step(st); a.save(st)
     os.environ["LOADCAP_JOB_ID"] = a.job_id        # what the coordinator sets when it relaunches the job
-    b = mlp.Controller(label="y", checkpoint_dir=d, url=co.url, session_id="s1"); b._stop.set()
+    b = lc.Controller(label="y", checkpoint_dir=d, url=co.url, session_id="s1"); b._stop.set()
     check("112: the same job (LOADCAP_JOB_ID = the job file's job) adopts the run and resumes", b.run_id == a.run_id and b.restore({}) and b.step_n == 1)
     os.environ.pop("LOADCAP_JOB_ID", None)
     co.stop()
@@ -353,7 +353,7 @@ def t_cloud_token_identity(d):
           jf.get("token_id") and TOKEN not in json.dumps(jf) and TOKEN not in open(os.path.join(d, ".loadcap_owner.json")).read(), "%s" % jf)
     age_owner(d)
     other = "U" * 32
-    b = mlp.Controller(backend="colab", label="t", checkpoint_dir=d, relay_url=r.url, job_token=other); b._stop.set()
+    b = lc.Controller(backend="colab", label="t", checkpoint_dir=d, relay_url=r.url, job_token=other); b._stop.set()
     check("112: another job token in the same folder does not adopt the run (new run id) and restores nothing",
           b.run_id != a.run_id and not b.restore({}), "run %s vs %s" % (b.run_id, a.run_id))
     r.stop()
@@ -362,8 +362,8 @@ run("cloud token identity", t_cloud_token_identity)
 
 HOLDER = r'''
 import sys, time, os
-sys.path.insert(0, sys.argv[1]); import client as mlp
-c = mlp.Controller(label="w", checkpoint_dir=sys.argv[2], offline=True); c._stop.set()
+sys.path.insert(0, sys.argv[1]); import client as lc
+c = lc.Controller(label="w", checkpoint_dir=sys.argv[2], offline=True); c._stop.set()
 st = {"step": 0}
 c.step(st); c.save(st)
 print("READY", c.run_id, flush=True)
@@ -380,10 +380,10 @@ def t_two_writers(d):
         o = owner(d)
         check("112: the owner file carries pid, process start time and host",
               o.get("pid") == p.pid and o.get("started") and o.get("host"), "%s" % o)
-        err = refused(lambda: mlp.Controller(label="w", checkpoint_dir=d, offline=True)._stop.set())
+        err = refused(lambda: lc.Controller(label="w", checkpoint_dir=d, offline=True)._stop.set())
         check("112: a second live process for the same run is refused", bool(err) and str(p.pid) in err, "%s" % err)
         try:
-            c = mlp.Controller(label="w", checkpoint_dir=d, offline=True, allow_foreign=True); c._stop.set(); ok = True
+            c = lc.Controller(label="w", checkpoint_dir=d, offline=True, allow_foreign=True); c._stop.set(); ok = True
         except RuntimeError:
             ok = False
         check("112: ...unless allow_foreign", ok)
@@ -394,23 +394,23 @@ def t_two_writers(d):
     p2.stdout.readline()
     p2.kill(); time.sleep(0.3)          # killed but not reaped yet (a zombie: its parent hasn't waited for it)
     try:
-        z = mlp.Controller(label="w", checkpoint_dir=os.path.join(d, "z"), offline=True); z._stop.set(); zok = z.restore({})
+        z = lc.Controller(label="w", checkpoint_dir=os.path.join(d, "z"), offline=True); z._stop.set(); zok = z.restore({})
     except RuntimeError as e:
         zok = "refused: %s" % e
     p2.wait()
     check("112: a killed owner that is not reaped yet (zombie) is not a live writer", zok is True, "%s" % zok)
-    c = mlp.Controller(label="w", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="w", checkpoint_dir=d, offline=True); c._stop.set()
     check("112: once that process is gone (kill -9), the relaunch takes the run over at once and resumes",
           c.run_id == line[1] and c.restore({}) and c.step_n == 1, "%s %s" % (c.run_id, line))
     o = owner(d); o["pid"] = 1; o["started"] = "not-the-real-start"; json.dump(o, open(os.path.join(d, ".loadcap_owner.json"), "w"))
-    c2 = mlp.Controller(label="w", checkpoint_dir=d, offline=True); c2._stop.set()
+    c2 = lc.Controller(label="w", checkpoint_dir=d, offline=True); c2._stop.set()
     check("112: a live pid with another start time (pid reused) is not the owner", c2.run_id == line[1])
     o = owner(d); o["host"] = "another-machine"; o["pid"] = 999999; o["updated_at"] = time.time()
     json.dump(o, open(os.path.join(d, ".loadcap_owner.json"), "w"))
-    err = refused(lambda: mlp.Controller(label="w", checkpoint_dir=d, offline=True)._stop.set())
+    err = refused(lambda: lc.Controller(label="w", checkpoint_dir=d, offline=True)._stop.set())
     check("112: an owner of the same run on another machine that saved moments ago is refused", bool(err), "%s" % err)
     age_owner(d, 600)
-    c3 = mlp.Controller(label="w", checkpoint_dir=d, offline=True); c3._stop.set()
+    c3 = lc.Controller(label="w", checkpoint_dir=d, offline=True); c3._stop.set()
     check("112: ...and taken over once it has been silent for minutes", c3.run_id == line[1])
 run("two writers", t_two_writers)
 
@@ -432,7 +432,7 @@ run("exit releases owner", t_exit_releases_owner)
 # ---------------------------------------------------------------------------------------------- 113
 def t_persisted_control_mac(d):
     co = Coord()
-    a = mlp.Controller(label="p", checkpoint_dir=d, url=co.url); a._stop.set()
+    a = lc.Controller(label="p", checkpoint_dir=d, url=co.url); a._stop.set()
     a.restore({"step": 0})
     co.jobs[a.job_id].update(desired="paused", reason="user"); co.extra = {"expected_step": 7}
     a._poll_control()
@@ -448,7 +448,7 @@ def t_persisted_control_mac(d):
             co.down = False
             co.jobs[a.job_id].update(desired="running", reason=None)
     time.sleep = fake_sleep
-    b = mlp.Controller(label="p", checkpoint_dir=d, url=co.url); b._stop.set()
+    b = lc.Controller(label="p", checkpoint_dir=d, url=co.url); b._stop.set()
     time.sleep = real_sleep
     check("113: Mac: relaunched while the coordinator is down and the last control said paused -> held (retrying) until "
           "a newer control (Resume) arrives", n["i"] >= 60 and b.job_id == a.job_id and (b.control or {}).get("desired") == "running",
@@ -459,24 +459,24 @@ run("persisted control mac", t_persisted_control_mac)
 
 def t_persisted_running_mac(d):
     co = Coord()
-    a = mlp.Controller(label="pr", checkpoint_dir=d, url=co.url); a._stop.set()
+    a = lc.Controller(label="pr", checkpoint_dir=d, url=co.url); a._stop.set()
     a.restore({"step": 0}); a._poll_control()
     co.down = True
     slept = []
     time.sleep = lambda s: slept.append(s)
-    b = mlp.Controller(label="pr", checkpoint_dir=d, url=co.url); b._stop.set()
+    b = lc.Controller(label="pr", checkpoint_dir=d, url=co.url); b._stop.set()
     time.sleep = real_sleep
     check("113: Mac: an existing job whose last control said running retries the read for ~2 min, then trains (warning)",
           110 <= sum(slept) <= 130, "slept %.0f" % sum(slept))
     slept.clear()
     time.sleep = lambda s: slept.append(s)
-    c = mlp.Controller(label="new", checkpoint_dir=os.path.join(d, "n"), url=co.url); c._stop.set()
+    c = lc.Controller(label="new", checkpoint_dir=os.path.join(d, "n"), url=co.url); c._stop.set()
     time.sleep = real_sleep
     check("113: a brand-new job (no job file, no LOADCAP_JOB_ID) starts at once while the coordinator is down", sum(slept) == 0, "slept %s" % slept)
     os.environ["LOADCAP_OFFLINE"] = "1"
     try:
         time.sleep = lambda s: (_ for _ in ()).throw(AssertionError("held"))
-        o = mlp.Controller(label="pr", checkpoint_dir=d, url=co.url); o._stop.set(); ok = True
+        o = lc.Controller(label="pr", checkpoint_dir=d, url=co.url); o._stop.set(); ok = True
     except AssertionError:
         ok = False
     finally:
@@ -582,7 +582,7 @@ run("restore pending no ckpt", t_restore_pending_no_ckpt)
 
 def t_new_job_down_never_held(d):
     co = Coord(); co.echo_step = True; co.down = True
-    c = mlp.Controller(label="nd", checkpoint_dir=d, url=co.url); c._stop.set()
+    c = lc.Controller(label="nd", checkpoint_dir=d, url=co.url); c._stop.set()
     def no_sleep(s):
         raise AssertionError("held (slept %s)" % s)
     time.sleep = no_sleep
@@ -620,7 +620,7 @@ run("no memory drop", t_no_memory_drop)
 
 def t_spool_loss_count(d):
     r = Relay(); r.met_room = 0
-    mlp.SPOOL_MAX = 20000
+    lc.SPOOL_MAX = 20000
     c = cloud(r, d); c._stop.set()
     c.restore({"step": 0})
     for i in range(1000):
@@ -803,7 +803,7 @@ run("kaggle never released", t_kaggle_never_released)
 # ---------------------------------------------------------------------------------------------- 121
 def t_throttle_steps(d):
     co = Coord()
-    c = mlp.Controller(label="th", checkpoint_dir=d, url=co.url); c._stop.set()
+    c = lc.Controller(label="th", checkpoint_dir=d, url=co.url); c._stop.set()
     st = {"step": 0}
     c.restore(st); c.step(st)
     co.extra = {"throttle": 3}
@@ -813,7 +813,7 @@ def t_throttle_steps(d):
     c._last_hook = time.monotonic() - 400
     c.step(st)
     warned = [b for p, b in co.posts(lambda p: p == "/events") if "one step took" in (b or {}).get("msg", "")]
-    # item 142 (FIX_PLAN_6) changed half of this: a throttled step still counts, at its raw duration, for the save
+    # item 142 changed half of this: a throttled step still counts, at its raw duration, for the save
     # estimate (the 15 min bound must hold while slowed); it is only left out of the long-step warning
     check("121/142: a step measured while the control said throttle > 0 is not warned about, but counts (raw) for the early-save estimate",
           not warned and max(c._units or [0]) >= 400, "units %s warned %d" % (list(c._units), len(warned)))

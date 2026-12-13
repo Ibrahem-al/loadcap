@@ -83,7 +83,7 @@ def _path_sub(m):
 
 # Values under these keys (exact names, any case) are never published, whatever they look like.
 SECRET_KEYS = {"token", "secret", "password", "passwd", "api_key", "apikey", "key", "auth", "bearer", "cookie", "session",
-               # round 5: request headers and the usual names of OAuth and cloud credentials
+               # request headers and the usual names of OAuth and cloud credentials
                "authorization", "proxy-authorization", "set-cookie", "x-api-key", "x-auth-token", "api-key",
                "access_token", "refresh_token", "id_token", "auth_token", "client_secret", "private_key", "secret_key",
                "access_key", "credentials", "passphrase"}

@@ -47,7 +47,7 @@ def main():
     home = tempfile.mkdtemp(prefix="loadcap-demo-")
     env = dict(os.environ, LOADCAP_HOME=home, LOADCAP_PORT=str(a.port), LOADCAP_NO_SLEEPWATCH="1",
                PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
-    for k in ("LOADCAP_URL", "LOADCAP_JOB_ID", "LOADCAP_SESSION_ID", "MLP_URL", "MLP_JOB_ID", "MLP_SESSION_ID"):
+    for k in ("LOADCAP_URL", "LOADCAP_JOB_ID", "LOADCAP_SESSION_ID"):
         env.pop(k, None)
     url = "http://127.0.0.1:%d" % a.port
     log = open(os.path.join(home, "coordinator.log"), "ab")

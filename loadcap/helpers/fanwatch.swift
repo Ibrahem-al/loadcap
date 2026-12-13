@@ -136,7 +136,7 @@ func thermal() -> String {
     case .fair: return "fair"
     case .serious: return "serious"
     case .critical: return "critical"
-    @unknown default: return "serious"     // a future state: J1 allows only the four values
+    @unknown default: return "serious"     // a future state: the output format allows only the four values
     }
 }
 

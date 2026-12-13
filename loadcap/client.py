@@ -2,16 +2,16 @@
 
 Dependencies: Python stdlib (+ `requests` if installed; falls back to urllib). torch/numpy optional.
 
-    from loadcap import client as mlp      # or, copied into a notebook: import loadcap_client as mlp
-    ctl = mlp.init(label="resnet18-cifar", checkpoint_dir="./ckpt", session_id=SID, tab_id=TID,
-                   total_steps=10000, resume_cmd="python train.py")        # Mac (talks to 127.0.0.1:7777)
-    # cloud: mlp.init(..., backend="kaggle", relay_url="https://<your-relay-host>", job_token=TOKEN,
-    #                 checkpoint_dir="/kaggle/working/ckpt")              # or /content/drive/MyDrive/... on Colab
+    from loadcap import client as lc       # or, copied into a notebook: import loadcap_client as lc
+    ctl = lc.init(label="resnet18-cifar", checkpoint_dir="./ckpt", session_id=SID, tab_id=TID,
+                  total_steps=10000, resume_cmd="python train.py")        # Mac (talks to 127.0.0.1:7777)
+    # cloud: lc.init(..., backend="kaggle", relay_url="https://<your-relay-host>", job_token=TOKEN,
+    #                checkpoint_dir="/kaggle/working/ckpt")              # or /content/drive/MyDrive/... on Colab
     # checkpoint_dir defaults to ./checkpoints/<label>; private=True registers the job private (Mac)
     state = {"model": model, "optimizer": opt, "scheduler": sched, "scaler": scaler,
              "step": 0, "epoch": 0, "batch": 0}
     ctl.restore(state)                    # loads the latest checkpoint into the live objects, if any
-    sampler = mlp.ResumableSampler(len(ds), seed=0, state=state)  # exact dataloader position on resume
+    sampler = lc.ResumableSampler(len(ds), seed=0, state=state)   # exact dataloader position on resume
     while state["epoch"] < EPOCHS:
         for batch in loader:              # loader built with sampler=sampler
             ...train...
@@ -208,7 +208,7 @@ def _status(e):
 def _err_json(e):
     """The JSON body of an HTTP error response (dict/list), or None (no response, or not JSON: e.g. a hosting
     platform's own "not found" page). Read once and kept on the exception."""
-    if not hasattr(e, "_mlp_body"):
+    if not hasattr(e, "_loadcap_body"):
         body = None
         try:
             resp = getattr(e, "response", None)
@@ -217,10 +217,10 @@ def _err_json(e):
         except Exception:
             body = None
         try:
-            e._mlp_body = body
+            e._loadcap_body = body
         except Exception:
             return body
-    return e._mlp_body
+    return e._loadcap_body
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -1834,7 +1834,7 @@ class Controller(object):
         mounts = self._kaggle_mounts()
         if not mounts:
             self._event("'%s': no checkpoint in %s, and this notebook's own previous output is not known (pass "
-                        "kaggle_slug=\"user/notebook\" to mlp.init or set LOADCAP_KAGGLE_SLUG), so /kaggle/input is not "
+                        "kaggle_slug=\"user/notebook\" to init() or set LOADCAP_KAGGLE_SLUG), so /kaggle/input is not "
                         "searched" % (self.label, self.dir), level="warn")
         found, seen = [], set()
         for mnt in mounts:

@@ -25,6 +25,8 @@ def request(m, url, json=None, timeout=None, **k):
         return _R(500, {"error": "boom", "job": {"job_token": TOKEN}})
     if MODE == "boundary" and p == "leases":      # the token straddles the 300-character cut of the message
         return _R(500, {"error": "x" * 270, "t": TOKEN})
+    if p == "state":                              # (smoke sizes a lease that can never fit from it)
+        return _R(200, {"mac": {"ram_total_gb": 16.0}})
     tok = {"job_token": TOKEN} if p == "jobs" else {}      # only job creation returns a token
     return _R(200, dict(tok, **{"session_id": "s1", "tab_id": "t1", "job_id": "j1", "lease_id": "l1",
                     "status": "refused", "desired": "paused", "state": "resuming", "flags": [1], "job_changes": [1],

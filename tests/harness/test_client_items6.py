@@ -1,19 +1,19 @@
-"""Items 141-147 and N1 (review round 6, client side) for loadcap/client.py against local stub relay /
-coordinator servers (no network, never :7777).   python test_mlp_items6.py <dir containing client.py>   (LOADCAP_NO_REQUESTS=1:
-urllib). The stubs are those of test_mlp_items5.py, plus: a relay that has lost the job's control doc (`lost`: its
+"""Items 141-147 and min_restore_step (client side) for loadcap/client.py against local stub relay /
+coordinator servers (no network, never :7777).   python test_client_items6.py <dir containing client.py>   (LOADCAP_NO_REQUESTS=1:
+urllib). The stubs are those of test_client_items5.py, plus: a relay that has lost the job's control doc (`lost`: its
 JSON 404 "unknown job" for every request) and a hook run before a POST is answered (`on_post(items)`: may sleep, or
 return a status to answer instead)."""
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time, types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-sys.path.insert(0, sys.argv[1]); import client as mlp  # noqa
+sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
-    mlp._rq = None
+    lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
           "LOADCAP_SESSION_ID", "KAGGLE_KERNEL_RUN_TYPE", "LOADCAP_OFFLINE", "LOADCAP_KAGGLE_SLUG"):
     os.environ.pop(k, None)
 os.environ["LOADCAP_POLL_SECONDS"] = "1000"
 NOWHERE = "http://127.0.0.1:9"       # default coordinator URL for these tests: never the live :7777
-mlp.DEFAULT_URL = NOWHERE
+lc.DEFAULT_URL = NOWHERE
 results = []
 TOKEN = "T" * 32
 
@@ -217,7 +217,7 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
-_consts = {k: getattr(mlp, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX", "COLAB_DRIVE", "_ismount")}
+_consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX", "COLAB_DRIVE", "_ismount")}
 real_mono = time.monotonic
 
 
@@ -242,7 +242,7 @@ def run(name, fn):
         os.chdir(cwd)
         for k, v in _consts.items():
             if v is not None:
-                setattr(mlp, k, v)
+                setattr(lc, k, v)
         os.environ.pop("KAGGLE_KERNEL_RUN_TYPE", None)
         os.environ.pop("LOADCAP_JOB_ID", None)
         os.environ.pop("LOADCAP_KAGGLE_SLUG", None)
@@ -252,7 +252,7 @@ def run(name, fn):
 
 def cloud(relay, d, **kw):
     kw.setdefault("label", "t")
-    return mlp.Controller(backend=kw.pop("backend", "colab"), checkpoint_dir=d, relay_url=relay.url, job_token=TOKEN, **kw)
+    return lc.Controller(backend=kw.pop("backend", "colab"), checkpoint_dir=d, relay_url=relay.url, job_token=TOKEN, **kw)
 
 
 class Boom(object):
@@ -282,7 +282,7 @@ def sidecar(path, **kw):
 def kaggle_dirs(d):
     work, inp = os.path.join(d, "working"), os.path.join(d, "input")
     os.makedirs(work); os.makedirs(inp)
-    mlp.KAGGLE_WORKING, mlp.KAGGLE_INPUT = work, inp
+    lc.KAGGLE_WORKING, lc.KAGGLE_INPUT = work, inp
     os.environ["KAGGLE_KERNEL_RUN_TYPE"] = "Batch"
     return work, inp
 
@@ -436,7 +436,7 @@ run("stale running", t_stale_running)
 
 def t_mac_replacement_hold(d):
     co = Coord()
-    a = mlp.Controller(label="rp", checkpoint_dir=d, url=co.url); a._stop.set()
+    a = lc.Controller(label="rp", checkpoint_dir=d, url=co.url); a._stop.set()
     a.restore({"step": 0})
     co.jobs[a.job_id].update(desired="paused", reason="user")
     a._poll_control()
@@ -446,7 +446,7 @@ def t_mac_replacement_hold(d):
         for j in co.jobs.values():
             j.update(desired="running", reason=None)
     time.sleep = counter_sleep(n, 20, resume)
-    b = mlp.Controller(label="rp", checkpoint_dir=d, url=co.url); b._stop.set()
+    b = lc.Controller(label="rp", checkpoint_dir=d, url=co.url); b._stop.set()
     time.sleep = real_sleep
     pauses = [p for p, _ in co.posts(lambda p: p.endswith("/pause"))]
     check("141: Mac: a replacement registration after a reset carries the known hold (registered, paused at once) and "
@@ -458,7 +458,7 @@ run("mac replacement hold", t_mac_replacement_hold)
 
 def t_mac_replacement_pause_fails(d):
     co = Coord()
-    a = mlp.Controller(label="rf", checkpoint_dir=d, url=co.url); a._stop.set()
+    a = lc.Controller(label="rf", checkpoint_dir=d, url=co.url); a._stop.set()
     a.restore({"step": 0})
     co.jobs[a.job_id].update(desired="paused", reason="user")
     a._poll_control()
@@ -470,7 +470,7 @@ def t_mac_replacement_pause_fails(d):
         for j in co.jobs.values():
             j.update(desired="running", reason=None)
     time.sleep = counter_sleep(n, 20, resume)
-    b = mlp.Controller(label="rf", checkpoint_dir=d, url=co.url); b._stop.set()
+    b = lc.Controller(label="rf", checkpoint_dir=d, url=co.url); b._stop.set()
     time.sleep = real_sleep
     pauses = [p for p, _ in co.posts(lambda p: p.endswith("/pause"))]
     check("141: Mac: the replacement's /pause fails -> the process holds by itself and retries it until it lands; then "
@@ -483,7 +483,7 @@ run("mac replacement pause fails", t_mac_replacement_pause_fails)
 # ---------------------------------------------------------------------------------------------- 142
 def t_throttled_bound(d):
     clk = use_clock()
-    c = mlp.Controller(label="tb", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="tb", checkpoint_dir=d, offline=True); c._stop.set()
     st = {"step": 0}
     c.restore(st)
     c.control = {"desired": "running", "throttle": 1}
@@ -503,7 +503,7 @@ def t_throttled_bound(d):
 run("throttled bound", t_throttled_bound)
 
 
-# ---------------------------------------------------------------------------------------------- 143 / N1
+# ---------------------------------------------------------------------------------------------- 143 / min_restore_step
 def t_min_restore_floor(d):
     r = Relay()
     a = cloud(r, d); a._stop.set()
@@ -522,7 +522,7 @@ def t_min_restore_floor(d):
     ok = b.restore(st2)
     time.sleep = real_sleep
     rep = [it for it in r.posted() if "resumed_from_step" in it]
-    check("143/N1: restored step 50 below min_restore_step 300 -> held before the first step, resumed_from_step reported, "
+    check("143: restored step 50 below min_restore_step 300 -> held before the first step, resumed_from_step reported, "
           "until Resume (accept_older, floor null)", ok and b.step_n == 50 and n["i"] >= 30 and rep and rep[-1]["resumed_from_step"] == 50,
           "ok %s step %d sleeps %d rep %s" % (ok, b.step_n, n["i"], rep[-1:]))
     check("143: ...the hold is not reported as a 'paused' state (the coordinator's own check holds the job)",
@@ -601,8 +601,8 @@ def t_colab_drive(d):
           out == "resumed" and len(ev) == 1 and not [it for it in r.posted() if it.get("released")], "%s ev %d" % (out, len(ev)))
     drive = os.path.join(d, "drive")
     os.makedirs(drive)
-    mlp.COLAB_DRIVE = drive
-    mlp._ismount = lambda p: os.path.realpath(p) == os.path.realpath(drive)
+    lc.COLAB_DRIVE = drive
+    lc._ismount = lambda p: os.path.realpath(p) == os.path.realpath(drive)
     c2 = cloud(r, os.path.join(drive, "MyDrive", "ck")); c2._stop.set()
     st = {"step": 0}
     c2.restore(st); c2.step(st)
@@ -658,7 +658,7 @@ def t_per_run_spool(d):
     old_tok, TOKEN = TOKEN, "U" * 32
     try:
         r.met_room, r.evt_room = 0, None
-        b = mlp.Controller(backend="colab", label="t", checkpoint_dir=d, relay_url=r.url, job_token=TOKEN); b._stop.set()
+        b = lc.Controller(backend="colab", label="t", checkpoint_dir=d, relay_url=r.url, job_token=TOKEN); b._stop.set()
         sb = {"step": 0}
         b.restore(sb)
         for i in range(10):
@@ -813,7 +813,7 @@ def t_notebook_exit(d):
         else:
             sys.modules.pop("IPython", None)
         dd = os.path.join(d, "nb" if nb else "script")
-        c = mlp.Controller(label="nb", checkpoint_dir=dd, url=co.url); c._stop.set()
+        c = lc.Controller(label="nb", checkpoint_dir=dd, url=co.url); c._stop.set()
         st = {"step": 0}
         c.restore(st); c.step(st)
         co.jobs[c.job_id].update(desired="paused", reason="guard"); co.extra = {"exit_after_save": True}
@@ -833,8 +833,8 @@ def t_notebook_exit(d):
     sys.modules["IPython"] = ipy
     r = Relay(); r.control = {"desired": "running"}
     drive = os.path.join(d, "drive"); os.makedirs(drive)
-    mlp.COLAB_DRIVE = drive
-    mlp._ismount = lambda p: os.path.realpath(p) == os.path.realpath(drive)
+    lc.COLAB_DRIVE = drive
+    lc._ismount = lambda p: os.path.realpath(p) == os.path.realpath(drive)
     c = cloud(r, os.path.join(drive, "ck")); c._stop.set()
     st = {"step": 0}
     c.restore(st); c.step(st)

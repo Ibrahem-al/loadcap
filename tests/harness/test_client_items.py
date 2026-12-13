@@ -1,9 +1,8 @@
 """Item 24 and 39 checks for loadcap/client.py against a local stub relay and stub coordinator (no network).
-    python test_mlp_items.py <dir containing client.py>"""
+    python test_client_items.py <dir containing client.py>"""
 import fcntl, json, os, shutil, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-sys.path.insert(0, sys.argv[1]); import client as mlp  # noqa
-mlp._rq = None   # exercise the urllib fallback
+sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN"): os.environ.pop(k, None)
 os.environ["LOADCAP_POLL_SECONDS"] = "1000"
 results = []
@@ -104,7 +103,7 @@ class Coord(object):
         return [(p, b) for m, p, b in self.bodies if m == "POST" and pred(p)]
 
 def cloud_ctl(relay, d):
-    return mlp.Controller(label="t", backend="colab", checkpoint_dir=d, relay_url=relay.url, job_token="T" * 32)
+    return lc.Controller(label="t", backend="colab", checkpoint_dir=d, relay_url=relay.url, job_token="T" * 32)
 
 real_sleep = time.sleep
 def run(name, fn):
@@ -118,26 +117,28 @@ def run(name, fn):
         shutil.rmtree(d, ignore_errors=True)
 
 def t_interval(d):
-    c = mlp.Controller(label="i", checkpoint_dir=d, offline=True)
+    c = lc.Controller(label="i", checkpoint_dir=d, offline=True)
     a = c.interval; c._stop.set()
-    c = mlp.Controller(label="i", checkpoint_dir=d, offline=True, interval_min=30); b = c.interval; c._stop.set()
-    os.environ["LOADCAP_CKPT_MIN"] = "60"; c = mlp.Controller(label="i", checkpoint_dir=d, offline=True); e = c.interval; c._stop.set()
+    c = lc.Controller(label="i", checkpoint_dir=d, offline=True, interval_min=30); b = c.interval; c._stop.set()
+    os.environ["LOADCAP_CKPT_MIN"] = "60"; c = lc.Controller(label="i", checkpoint_dir=d, offline=True); e = c.interval; c._stop.set()
     del os.environ["LOADCAP_CKPT_MIN"]
     check("checkpoint interval: default 12 min, capped at 15 min (arg and LOADCAP_CKPT_MIN)", (a, b, e) == (720, 900, 900), (a, b, e))
 run("interval", t_interval)
 
 def t_ckpt_names(d):
     for n in ("ckpt-3.pt", "ckpt-10.pt", "ckpt-final.pt", "ckpt-3 copy.pt", "ckpt-.pt"): open(os.path.join(d, n), "wb").close()
-    c = mlp.Controller(label="n", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="n", checkpoint_dir=d, offline=True); c._stop.set()
     got = [os.path.basename(p) for p in c.checkpoints()]
     check("checkpoints() ignores files whose name doesn't parse", got == ["ckpt-3.pt", "ckpt-10.pt"], got)
 run("ckpt names", t_ckpt_names)
 
 def t_best_fsync(d):
-    c = mlp.Controller(label="b", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="b", checkpoint_dir=d, offline=True); c._stop.set()
     synced, real = [], os.fsync
     def rec(fd):
-        try: synced.append(fcntl.fcntl(fd, 50, b"\0" * 1024).split(b"\0")[0].decode())   # F_GETPATH (macOS)
+        try:
+            if os.path.isdir("/proc/self/fd"): synced.append(os.readlink("/proc/self/fd/%d" % fd))     # Linux
+            else: synced.append(fcntl.fcntl(fd, 50, b"\0" * 1024).split(b"\0")[0].decode())        # F_GETPATH (macOS)
         except Exception: synced.append("?")
         return real(fd)
     os.fsync = rec
@@ -147,7 +148,7 @@ def t_best_fsync(d):
 run("best fsync", t_best_fsync)
 
 def t_pause_on_sleep(d):
-    c = mlp.Controller(label="s", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="s", checkpoint_dir=d, offline=True); c._stop.set()
     c.cloud = True
     c.control = {"desired": "running", "pause_on_sleep": True, "mac_asleep": False, "mac_last_seen": time.time() - 200}
     a = c._should_pause()
@@ -194,7 +195,7 @@ def t_terminal_retry(d):
 run("terminal retry", t_terminal_retry)
 
 def t_offline_no_retry(d):
-    c = mlp.Controller(label="o", checkpoint_dir=d, offline=True); c._stop.set()
+    c = lc.Controller(label="o", checkpoint_dir=d, offline=True); c._stop.set()
     t0 = time.time(); c.finish({"step": 1})
     check("offline finish() does not wait on retries", time.time() - t0 < 0.5, "%.2fs" % (time.time() - t0))
 run("offline", t_offline_no_retry)
@@ -245,9 +246,9 @@ run("410", t_410)
 # ---------------------------------------------------------------------------- item 39
 def t_self_pid(d):
     co = Coord(); co.sessions["s_1"] = "active"
-    c = mlp.Controller(label="p", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
+    c = lc.Controller(label="p", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
     c.log(loss=1.0); c._send(); c._report("paused", reason="user"); c._report("running")
-    c2 = mlp.Controller(label="p", checkpoint_dir=d, url=co.url); c2._stop.set()      # reattach by job file: POST state
+    c2 = lc.Controller(label="p", checkpoint_dir=d, url=co.url); c2._stop.set()      # reattach by job file: POST state
     with_pid = [(p, b) for p, b in co.posts() if isinstance(b, dict) and "pid" in b]
     paths = sorted(set(p.split("/")[-1] for p, b in with_pid))
     good = with_pid and all(b.get("self_pid") is True and b["pid"] == os.getpid() for p, b in with_pid)
@@ -258,16 +259,16 @@ run("self_pid", t_self_pid)
 
 def t_relay_https(d):
     bad, good = [], []
-    real_http = mlp._http
+    real_http = lc._http
     def no_net(method, url, *a, **k):     # a refused URL must never be contacted (and this test never goes online)
         if not url.startswith(("http://127.0.0.1:", "http://localhost:")):
             raise RuntimeError("network call to a non-local URL attempted")
         return real_http(method, url, *a, **k)
-    mlp._http = no_net
+    lc._http = no_net
     for u in ("http://example.com", "http://127.0.0.1.evil.com", "http://localhost@evil.com", "http://localhost.evil.com:80",
               "ftp://127.0.0.1", "http://10.0.0.1:3000", "//example.com", "example.com"):
         try:
-            mlp.Controller(label="h", backend="colab", checkpoint_dir=d, relay_url=u, job_token="T" * 32)._stop.set()
+            lc.Controller(label="h", backend="colab", checkpoint_dir=d, relay_url=u, job_token="T" * 32)._stop.set()
             bad.append(u)
         except ValueError:
             pass
@@ -275,21 +276,21 @@ def t_relay_https(d):
             bad.append("%s (%s)" % (u, type(e).__name__))
     os.environ["LOADCAP_RELAY_URL"] = "http://example.com"
     try:
-        mlp.Controller(label="h", backend="kaggle", checkpoint_dir=d, job_token="T" * 32)._stop.set(); bad.append("env LOADCAP_RELAY_URL")
+        lc.Controller(label="h", backend="kaggle", checkpoint_dir=d, job_token="T" * 32)._stop.set(); bad.append("env LOADCAP_RELAY_URL")
     except ValueError:
         pass
     finally:
         del os.environ["LOADCAP_RELAY_URL"]
     r = Relay()
     # (one folder each: this stub relay answers GET control with "unknown job", and an existing job (a job file in its
-    # folder) holds on that until the relay has a control for it, item 141 of FIX_PLAN_6)
+    # folder) holds on that until the relay has a control for it, item 141)
     for i, u in enumerate((r.url, r.url.replace("127.0.0.1", "localhost"))):
         try:
-            mlp.Controller(label="h", backend="colab", checkpoint_dir=os.path.join(d, str(i)), relay_url=u, job_token="T" * 32)._stop.set(); good.append(u)
+            lc.Controller(label="h", backend="colab", checkpoint_dir=os.path.join(d, str(i)), relay_url=u, job_token="T" * 32)._stop.set(); good.append(u)
         except Exception as e:    # noqa
             bad.append("refused test URL %s (%r)" % (u, e))
-    ok_https = all(getattr(mlp, "_relay_url_ok", lambda u: False)(u) for u in ("https://relay.example.com", "https://x.example/"))
-    mlp._http = real_http
+    ok_https = all(getattr(lc, "_relay_url_ok", lambda u: False)(u) for u in ("https://relay.example.com", "https://x.example/"))
+    lc._http = real_http
     check("39: a non-https relay URL is refused (only http://127.0.0.1 / localhost allowed)", not bad and len(good) == 2 and ok_https,
           "accepted %s; https ok %s" % (bad, ok_https))
     r.srv.shutdown()
@@ -336,7 +337,7 @@ run("buffered", t_buffered)
 def t_attachment_lost(d):
     import io, contextlib
     co = Coord(); co.sessions["s_1"] = "active"
-    c = mlp.Controller(label="a", checkpoint_dir=d, url=co.url, session_id="s_1", tab_id="t_1"); c._stop.set()
+    c = lc.Controller(label="a", checkpoint_dir=d, url=co.url, session_id="s_1", tab_id="t_1"); c._stop.set()
     first = c.job_id
     co.reset()                                      # coordinator restarted on a new database
     err = io.StringIO()
@@ -362,14 +363,14 @@ run("attachment lost", t_attachment_lost)
 def t_attachment_lost_race(d):
     import io, contextlib
     co = Coord(); co.sessions["s_1"] = "active"
-    c = mlp.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
+    c = lc.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
     co.jobs.clear()
-    real_http, gate = mlp._http, threading.Event()
+    real_http, gate = lc._http, threading.Event()
     def slow(method, url, *a, **k):        # the replacement registration is slow: the poller wakes up meanwhile
         if method == "POST" and url.endswith("/jobs"):
             gate.set(); time.sleep(0.3)
         return real_http(method, url, *a, **k)
-    mlp._http = slow
+    lc._http = slow
     try:
         with contextlib.redirect_stderr(io.StringIO()):
             t = threading.Thread(target=c._send); t.start()
@@ -378,7 +379,7 @@ def t_attachment_lost_race(d):
                 c._attach(c._reg[0], c._reg[1], quiet=True)
             t.join(5)
     finally:
-        mlp._http = real_http
+        lc._http = real_http
     n = len(co.posts(lambda p: p == "/jobs"))
     check("39: the poller and the attachment-loss recovery never both register a replacement", n == 2 and c.job_id in co.jobs,
           "registrations %d" % n)
@@ -388,7 +389,7 @@ run("attachment lost race", t_attachment_lost_race)
 def t_attachment_lost_valid_session(d):
     import io, contextlib
     co = Coord(); co.sessions["s_1"] = "active"
-    c = mlp.Controller(label="v", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
+    c = lc.Controller(label="v", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
     co.jobs.clear()                                 # only the job is gone; the session is still active
     with contextlib.redirect_stderr(io.StringIO()):
         c._send()
@@ -398,7 +399,7 @@ def t_attachment_lost_valid_session(d):
     c._stop.set()
     co.reset(); co.sessions["s_2"] = "ended"
     # (its own folder: item 83 refuses a second live run in the first one's checkpoint_dir)
-    c = mlp.Controller(label="e", checkpoint_dir=os.path.join(d, "e"), url=co.url, session_id="s_2"); c._stop.set()   # first registration: session given
+    c = lc.Controller(label="e", checkpoint_dir=os.path.join(d, "e"), url=co.url, session_id="s_2"); c._stop.set()   # first registration: session given
     co.jobs.clear()
     with contextlib.redirect_stderr(io.StringIO()):
         c._send()
@@ -413,7 +414,7 @@ def t_jobfile_stale_session(d):
     co = Coord()
     json.dump({"job_id": "j_old", "label": "f", "session_id": "s_gone", "backend": "mac"}, open(os.path.join(d, "loadcap_job.json"), "w"))
     with contextlib.redirect_stderr(io.StringIO()):
-        c = mlp.Controller(label="f", checkpoint_dir=d, url=co.url); c._stop.set()
+        c = lc.Controller(label="f", checkpoint_dir=d, url=co.url); c._stop.set()
     check("39: relaunch with a job file naming an unknown job and session: registers a replacement without the stale session",
           c.job_id in co.jobs and c.session_id is None, "job %r session %r" % (c.job_id, c.session_id))
     co.srv.shutdown()

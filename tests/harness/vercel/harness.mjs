@@ -605,7 +605,7 @@ const D = (body) => run(drain, "POST", "/api/progress-drain", { body, auth: "pub
     `${r.payload.items[H]?.length}`);
   clearJob(H);
 }
-// N1 (FIX_PLAN_6): the control doc's min_restore_step (an int, or null) reaches the job unchanged through both
+// the control doc's min_restore_step (an int, or null) reaches the job unchanged through both
 // routes that answer with the control (GET control, POST progress)
 {
   const N1 = "N1TOKEN_" + "n".repeat(24);
@@ -614,7 +614,7 @@ const D = (body) => run(drain, "POST", "/api/progress-drain", { body, auth: "pub
     store.set(`ctl:${sha(N1)}`, JSON.stringify({ desired: "running", state: "running", min_restore_step: v, accept_older: v === null }));
     r = await run(hControl, "GET", "/api/job/control", { headers: hdr });
     const r2 = await run(hProgress, "POST", "/api/job/progress", { headers: hdr, body: { items: [{ kind: "progress", step: 1 }] } });
-    check(`N1: min_restore_step ${v} passes through GET control and POST progress`,
+    check(`min_restore_step ${v} passes through GET control and POST progress`,
       r.statusCode === 200 && r.payload.min_restore_step === v && "min_restore_step" in r.payload &&
       r2.statusCode === 200 && r2.payload.control.min_restore_step === v, `status ${r.statusCode}/${r2.statusCode}`);
   }
