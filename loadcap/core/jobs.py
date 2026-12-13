@@ -160,8 +160,9 @@ class JobsMixin(object):
         left = group_members(g["pgid"])
         if left is None:
             return "unknown"
-        child_alive = g["child"] is not None and g["child"].poll() is None
-        if left or child_alive:
+        # (poll() only once no member is left: it reaps the leader, and the leader's pid is the group id, so
+        # reaping it while a worker still runs would let the id be reused and lose the right to signal the group)
+        if left or (g["child"] is not None and g["child"].poll() is None):
             return "alive"
         self.groups.pop(jid, None)
         self.children.pop(g["pgid"], None)

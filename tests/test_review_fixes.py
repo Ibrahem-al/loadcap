@@ -4,8 +4,8 @@ and for reviews/FIX_PLAN_2.md (items 30-38, coordinator) and reviews/FIX_PLAN_3.
 and for what the real relay test found afterwards (item 65: a relaunch right after Resume), and for the later
 rounds up to reviews/FIX_PLAN_6.md (items 130-140, coordinator side).
 
-    venv/bin/python tests/test_review_fixes.py            # everything
-    venv/bin/python tests/test_review_fixes.py 4 11       # only the tests of items 4 and 11
+    python tests/test_review_fixes.py            # everything
+    python tests/test_review_fixes.py 4 11       # only the tests of items 4 and 11
 
 Self-contained and isolated: every Core runs in-process on a temp DB, and the HTTP checks start their
 own coordinator on LOADCAP_TEST_PORT (default 7783, or a free port if that is taken) with LOADCAP_HOME / LOADCAP_DB
@@ -2494,7 +2494,13 @@ def test_30_group_authority_survives_the_worker_reporting_its_own_pid():
 
 def test_30_signal_authority_is_never_read_from_the_database():
     """A restarted coordinator, or a test instance opened on a copy of the live database, finds pids
-    and process groups in it. It may signal none of them until client.py has reported to it."""
+    and process groups in it. It may signal none of them until client.py has reported to it.
+
+    Changed on purpose since (boot re-adoption, see _adopt_running_jobs and test_fast_throttle.py test_05):
+    a restarted coordinator re-adopts a row's process group or client.py pid when, and only when, that pid
+    still runs with exactly the creation time on record. So the property checked here is now: a row whose
+    process is not verifiably the same one (its pid belongs to another process now) gives no authority, and
+    is signalled by nothing until client.py has reported to this coordinator."""
     import signal
     lead, _ = _child()
     kid_alive = None
@@ -2509,11 +2515,42 @@ def test_30_signal_authority_is_never_read_from_the_database():
             kid_alive = _watch(int(kid))
             assert c._authority(c.job(own))[0] == "pid" and c._authority(c.job(grp))[0] == "group"
             c.db.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            # the rows exactly as they are: the very same processes (pid and creation time) are re-adopted
+            same = os.path.join(TMP, "same-as-%s" % os.path.basename(c.db.path))
+            shutil.copy(c.db.path, same)
+            c3 = Core(DB(same))
+            assert c3._authority(c3.job(own)) == ("pid", lead.pid, c.job(own)["pid_started"]), c3._authority(c3.job(own))
+            assert c3._authority(c3.job(grp)) == ("group", first.pid, c.job(grp)["launch_started"]), c3._authority(c3.job(grp))
+            assert not sig.calls, "re-adopting signalled something: %s" % sig.calls
+            # rows whose pids belong to other processes now (another creation time): nothing is adopted, and a guard
+            # trip signals nothing
+            reused = os.path.join(TMP, "reused-%s" % os.path.basename(c.db.path))
+            shutil.copy(c.db.path, reused)
+            rdb = DB(reused)
+            rdb.update("jobs", "id", own, {"pid_started": c.job(own)["pid_started"] + 5})
+            rdb.update("jobs", "id", grp, {"launch_started": c.job(grp)["launch_started"] + 5,
+                                           "pid_started": (c.job(grp)["pid_started"] or 0) + 5})
+            c4 = Core(rdb)
+            assert c4._authority(c4.job(own))[0] is None and c4._authority(c4.job(grp))[0] is None, \
+                (c4._authority(c4.job(own)), c4._authority(c4.job(grp)))
+            c4.guard_tick(sample())
+            _trip(c4, avail=5)
+            for _ in range(3):
+                for jid in list(c4._stops):
+                    _grace_over(c4, jid)
+                c4.guard_tick(sample(avail=5))
+            assert not sig.calls and not _forced(c4), "signalled a pid on record that is another process now: %s" % sig.calls
+            # rows without a creation time for the process (as rows from before the column existed): its identity
+            # cannot be verified, so nothing is adopted; the guard asks, and can only ask
             copy = os.path.join(TMP, "copy-of-%s" % os.path.basename(c.db.path))
             shutil.copy(c.db.path, copy)
-            c2 = Core(DB(copy))
+            tampered = DB(copy)
+            tampered.update("jobs", "id", own, {"pid_started": None})
+            tampered.update("jobs", "id", grp, {"launch_started": None})
+            c2 = Core(tampered)
             assert c2.job(own)["pid_self"] and c2.job(grp)["launch_pgid"] == first.pid       # it is all in the rows
-            assert c2._authority(c2.job(own))[0] is None and c2._authority(c2.job(grp))[0] is None
+            assert c2._authority(c2.job(own))[0] is None and c2._authority(c2.job(grp))[0] is None, \
+                (c2._authority(c2.job(own)), c2._authority(c2.job(grp)))
             c2.guard_tick(sample())
             for jid in (own, grp):                                   # newest first: own, then the launched one
                 _trip(c2, avail=5) if c2.guard["status"] != "tripped" else c2.guard_tick(sample(avail=5))
@@ -5300,49 +5337,66 @@ def test_80_over_the_limit_slows_jobs_level_by_level():
             c, sid = _heat_core("balanced")
             jid = _own_job(c, sid, p)
             ev = lambda: [e["msg"] for e in c.db.q("SELECT msg FROM events WHERE msg LIKE 'Fans%' ORDER BY id")]  # noqa
-            t = time.time()
-            t = _fan_time(c, 3400, t, 120)                       # under the limit: nothing
-            assert c.heat["status"] == "ok" and c.heat["level"] == 0 and not h.policy() and not ev()
-            t = _fan_time(c, 3600, t, 25)                        # over, but not for 30 s yet
-            assert c.heat["status"] == "ok" and c.heat["level"] == 0
-            _fans(c, 3400, t + 1)                                # one reading under the limit: the 30 s start again
-            t = _fan_time(c, 3600, t + 1, 25)
-            assert c.heat["level"] == 0
-            t = _fan_time(c, 3600, t, 10)
-            assert c.heat["status"] == "over" and c.heat["level"] == 1 and c.heat["limit_rpm"] == 3500, c.heat
-            assert c.heat["since"] and c.heat["action"], c.heat
-            assert h.policy() == [("-b", p.pid)], "level 1 is background priority: %s" % h.run.calls
-            assert not h.calls and c.throttle_plan is None, "level 1 stops nothing"
-            assert len(ev()) == 1 and "3600" in ev()[0] and "3500" in ev()[0], ev()
-            assert c.build_state()["jobs"][0]["throttle"] == 1
-            for level, duty in ((2, 0.75), (3, 0.5), (4, 0.35), (5, 0.2)):
-                t = _fan_time(c, 3600, t, 55)
-                assert c.heat["level"] == level - 1, "stepped up before 60 s: %s" % c.heat
-                t = _fan_time(c, 3600, t, 5)
-                assert c.heat["level"] == level and c.heat["status"] == "over", c.heat
+            # (changed on purpose, "cut fast, recover slowly": over the limit for HEAT_OVER_S = 6 s (was 30 s) jumps
+            # straight to level 3, then one level up per HEAT_STEP_S = 12 s (was 60 s); down again one level per
+            # HEAT_COOL_STEP_S = 30 s below limit - 300 (was 60 s). Levels 1 and 2 are now only passed on the way down.)
+            def slice_ok(duty):
                 assert c.throttle_plan is not None and abs(c.throttle_plan[0] - duty) < 1e-9, c.throttle_plan
                 slept = []
                 del h.calls[:]
                 assert c.throttle_cycle(sleep=slept.append) is True
                 assert h.calls == [("kill", p.pid, stop), ("kill", p.pid, cont)], "only that process, stopped and continued: %s" % h.calls
                 assert len(slept) == 2 and abs(slept[0] - 2.0 * (1 - duty)) < 1e-6 and abs(slept[1] - 2.0 * duty) < 1e-6, slept
-            t = _fan_time(c, 3600, t, 120)
+            t = time.time()
+            t = _fan_time(c, 3400, t, 120)                       # under the limit: nothing
+            assert c.heat["status"] == "ok" and c.heat["level"] == 0 and not h.policy() and not ev()
+            _fans(c, 3600, t + 1)                                # over, but not for 6 s yet
+            _fans(c, 3600, t + 6)
+            assert c.heat["status"] == "ok" and c.heat["level"] == 0
+            _fans(c, 3400, t + 7)                                # one reading under the limit: the 6 s start again
+            _fans(c, 3600, t + 8)
+            _fans(c, 3600, t + 13)                               # (12 s after the first reading over, 5 s after the last start)
+            assert c.heat["level"] == 0 and not h.policy() and not h.calls, c.heat
+            t += 14
+            _fans(c, 3600, t)                                    # 6 s over: over the limit, and cut fast to level 3
+            assert c.heat["status"] == "over" and c.heat["level"] == 3 and c.heat["limit_rpm"] == 3500, c.heat
+            assert c.heat["since"] and c.heat["action"], c.heat
+            assert h.policy() == [("-b", p.pid)], "every level is background priority as well: %s" % h.run.calls
+            assert not h.calls, "nothing is stopped outside a slice"
+            assert len(ev()) == 1 and "3600" in ev()[0] and "3500" in ev()[0], ev()
+            assert c.build_state()["jobs"][0]["throttle"] == 3
+            slice_ok(0.5)
+            for level, duty in ((4, 0.35), (5, 0.2)):
+                _fans(c, 3600, t + 11)
+                assert c.heat["level"] == level - 1, "stepped up before 12 s: %s" % c.heat
+                t += 12
+                _fans(c, 3600, t)
+                assert c.heat["level"] == level and c.heat["status"] == "over", c.heat
+                assert c.build_state()["jobs"][0]["throttle"] == level
+                slice_ok(duty)
+            t = _fan_time(c, 3600, t, 55)                        # (under HEAT_PAUSE_S = 60 s at level 5: no heat pause yet)
             assert c.heat["level"] == 5, "there is no level above 5"
+            assert c.job(jid)["desired"] == "running", "paused for heat before 60 s at level 5"
             assert h.policy() == [("-b", p.pid)], "background priority was applied again and again: %s" % h.policy()
             assert len(ev()) == 1, "an event per level or per sample: %s" % ev()
-            # below limit - 300: one level down per 60 s. (Round 5, item 109: between limit - 300 and the limit it
-            # is one level per 3 minutes, see test_109; it used to be "nothing changes", for as long as the fans stayed there.)
-            t = _fan_time(c, 3300, t, 60)
+            # below limit - 300: one level down per 30 s. (Round 5, item 109: between limit - 300 and the limit it
+            # is one level per HEAT_ATLIMIT_S = 60 s, see test_109; it used to be "nothing changes", for as long as the
+            # fans stayed there. Kept short here so that the 60 s at the limit do not run out during the 30 s steps below.)
+            t = _fan_time(c, 3300, t, 25)
             assert c.heat["level"] == 5 and c.heat["status"] == "cooling", c.heat
-            t = _fan_time(c, 3100, t, 5)                         # the first reading below limit - 300: the 60 s start here
+            t = _fan_time(c, 3100, t, 5)                         # the first reading below limit - 300: the 30 s start here
             for level in (4, 3, 2, 1):
-                t = _fan_time(c, 3100, t, 55)
+                t = _fan_time(c, 3100, t, 25)
                 assert c.heat["level"] == level + 1, c.heat
                 t = _fan_time(c, 3100, t, 5)
                 assert c.heat["level"] == level, c.heat
+                if level >= 2:
+                    slice_ok(core_mod.HEAT_DUTY[level])
+            # level 1 (now reached on the way down only) is background priority and nothing else
             assert c.throttle_plan is None and c.throttle_cycle(sleep=lambda s: None) is False, "still duty-cycling at level 1"
+            assert c.build_state()["jobs"][0]["throttle"] == 1 and h.policy() == [("-b", p.pid)], h.policy()
             del h.calls[:]
-            t = _fan_time(c, 3100, t, 60)
+            t = _fan_time(c, 3100, t, 30)
             assert c.heat["level"] == 0 and c.heat["status"] == "ok" and not c._throttled, c.heat
             assert h.policy() == [("-b", p.pid), ("-B", p.pid)], "background priority was not undone: %s" % h.policy()
             # (round 5, item 102: nothing is stopped at this moment, so nothing is "continued" either)
@@ -5353,15 +5407,18 @@ def test_80_over_the_limit_slows_jobs_level_by_level():
             t = _fan_time(c, 6500, t, 300)
             assert c.heat["level"] == 0 and c.heat["status"] == "ok" and c.heat["limit_rpm"] is None
             c.update_settings({"fan_limit": "quiet"})
-            t = _fan_time(c, 2100, t, 100)
-            assert c.heat["level"] == 2 and c.heat["limit_rpm"] == 2000, c.heat
+            # (level 5, the top: the last reading still counts for HEAT_STALE_S = 30 s after the monitor died, and
+            # with 12 s steps the level would otherwise go on rising during those 30 s; it used to be 60 s steps)
+            t = _fan_time(c, 2100, t, 45)
+            assert c.heat["level"] == 5 and c.heat["limit_rpm"] == 2000, c.heat
             del h.calls[:]
             for _ in range(8):                                   # the monitor died: 40 s without a line
                 t += 5
                 c.heat_tick(t)
             # (round 5, item 108: no readings is neither "quiet" nor a reason to let go at once: the level stays, and
             # it is said. After 30 minutes the limit is suspended, see test_108.)
-            assert c.heat["level"] == 2 and c.heat["status"] == "no_readings" and c._throttled, c.heat
+            assert c.heat["level"] == 5 and c.heat["status"] == "no_readings" and c._throttled, c.heat
+            assert c.job(jid)["desired"] == "running", "paused for heat on readings that are not there"
             for _ in range(360):
                 t += 5
                 c.heat_tick(t)
@@ -5391,8 +5448,8 @@ def test_80_only_processes_the_coordinator_may_signal_are_slowed():
             lead, (kid,) = _launch(c, j_grp)
             c.progress(j_grp, {"step": 1})
             c.peer_pgids = frozenset([os.getpgid(queued.pid)])     # the peer throttler controls that group already
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
-            assert c.heat["level"] == 2
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3
             assert set(c._throttled) == {j_own, j_grp}, "slowed: %s" % sorted(c.job(j)["label"] for j in c._throttled)
             members = sorted(core_mod.group_members(lead.pid))
             assert int(kid) in members and len(members) >= 2
@@ -5401,7 +5458,7 @@ def test_80_only_processes_the_coordinator_may_signal_are_slowed():
             assert sorted(h.calls) == sorted([("kill", own.pid, stop), ("kill", own.pid, cont),
                                               ("killpg", lead.pid, stop), ("killpg", lead.pid, cont)]), h.calls
             st = {j["label"]: j["throttle"] for j in c.build_state()["jobs"]}
-            assert st == {"hand": 0, "bare": 0, "cloud": 0, "own": 2, "in peer": 0, "launched": 2}, st
+            assert st == {"hand": 0, "bare": 0, "cloud": 0, "own": 3, "in peer": 0, "launched": 3}, st
             # a job that leaves the peer throttler's list is ours to slow; one that enters it is let go at once
             del h.calls[:]
             c.peer_pgids = frozenset([os.getpgid(own.pid)])
@@ -5459,8 +5516,8 @@ def test_80_nothing_is_left_stopped():
             def slowed(**kw):
                 c, sid = _heat_core("quiet", **kw)
                 jid = _own_job(c, sid, p)
-                t = _fan_time(c, 2500, time.time(), 35 + 60)
-                assert c.heat["level"] == 2 and jid in c._throttled and c.throttle_plan
+                t = _fan_time(c, 2500, time.time(), 15)          # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+                assert c.heat["level"] == 3 and jid in c._throttled and c.throttle_plan
                 del h.calls[:]
                 del h.run.calls[:]
                 return c, sid, jid, t
@@ -5488,8 +5545,13 @@ def test_80_nothing_is_left_stopped():
             assert h.calls == [("kill", p.pid, stop), ("kill", p.pid, cont)], h.calls
 
             def act(c, sid, jid, t, what):
+                # (changed on purpose, see Core._throttle_ok and test_fast_throttle.py test_04: a job that is only
+                # "pausing" is still slowed, so that one stuck there does not run at full speed; it is let go the
+                # moment it is paused, which client.py confirms with its report)
                 if what == "pause":
                     c.request_pause(jid, "user")
+                    assert c.job(jid)["state"] == "pausing" and jid in c._throttled
+                    c.report_state(jid, {"state": "paused", "reason": "user"})
                 elif what == "cancel":
                     c.cancel(jid)
                 elif what == "guard":
@@ -5504,6 +5566,8 @@ def test_80_nothing_is_left_stopped():
                     c.heat_shutdown()
                 elif what == "session pause":
                     c.pause_session(sid)
+                    assert c.job(jid)["state"] == "pausing" and jid in c._throttled
+                    c.report_state(jid, {"state": "paused", "reason": "user"})
                 elif what == "full":
                     c.update_settings({"fan_limit": "full"})
                     c.heat_tick(t + 1)
@@ -5542,6 +5606,8 @@ def test_80_nothing_is_left_stopped():
             c, sid, jid, t = slowed()
             taken = c.throttle_plan
             c.request_pause(jid, "user")
+            c.report_state(jid, {"state": "paused", "reason": "user"})     # (released once paused, see act above)
+            assert jid not in c._throttled and c.throttle_plan is None, c.throttle_plan
             c.throttle_plan = None
             cls = type("Late", (core_mod.Core,), {})
             late = c
@@ -5567,7 +5633,8 @@ def test_80_nothing_is_left_stopped():
         rec, old = Recorder(), core_mod.subprocess.run
         core_mod.subprocess.run = rec
         try:
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
+            t = _fan_time(c, 2500, time.time(), 15)
+            assert c.heat["level"] == 3 and c.throttle_plan, c.heat
             seen = []
             status = lambda: psutil.Process(p.pid).status()      # noqa
             wait_for = lambda want: _until(lambda: status() == want or None, "the process to be %s" % want, 5)  # noqa
@@ -5614,10 +5681,12 @@ def test_80_jobs_are_paused_for_heat_and_resumed_when_it_is_cool():
             c.report_state(j_user, {"state": "paused", "reason": "user"})
             j_cloud = c.create_job({"session_id": low, "backend": "kaggle", "label": "cloud"})["job_id"]
             paused = lambda: sorted(c.job(j)["label"] for j in (j_own, j_old, j_new, j_cloud) if c.job(j)["reason"] == "heat")  # noqa
-            t = _fan_time(c, 3600, time.time(), 35 + 4 * 60)
-            assert c.heat["level"] == 5 and not paused()
-            t = _fan_time(c, 3600, t, 175)
-            assert not paused(), "paused before 3 minutes at level 5"
+            # (changed on purpose: level 5 now comes 6 + 2 * 12 s after the fans went over the limit, and a job is
+            # paused per HEAT_PAUSE_S = 60 s at level 5, was 3 minutes; resumed per HEAT_RESUME_S = 120 s, was 5 minutes)
+            t = _fan_time(c, 3600, time.time(), 45)
+            assert c.heat["level"] == 5 and not paused(), c.heat
+            t = _fan_time(c, 3600, t, 55)
+            assert not paused(), "paused before 60 s at level 5"
             t = _fan_time(c, 3600, t, 10)
             assert paused() == ["low-new"], "the lowest-priority, newest Mac job goes first: %s" % paused()
             j = c.job(j_new)
@@ -5626,11 +5695,11 @@ def test_80_jobs_are_paused_for_heat_and_resumed_when_it_is_cool():
             assert len(cmds) == 1 and cmds[0]["job_id"] == j_new and cmds[0]["reason"] == "heat", \
                 "its session is not told to pause it (stop_job, reason heat): %s" % cmds
             c.report_state(j_new, {"state": "paused", "reason": "heat"})
-            t = _fan_time(c, 3600, t, 170)
-            assert paused() == ["low-new"], "a second job before another 3 minutes"
+            t = _fan_time(c, 3600, t, 50)
+            assert paused() == ["low-new"], "a second job before another 60 s"
             t = _fan_time(c, 3600, t, 15)
             assert paused() == ["low-new", "low-old"]
-            t = _fan_time(c, 3600, t, 185)
+            t = _fan_time(c, 3600, t, 65)
             assert paused() == ["low-new", "low-old", "own"], paused()
             assert c.job(j_own)["state"] == "pausing" and j_own in c._throttled, "a job that has not paused yet runs at full speed again"
             c.report_state(j_own, {"state": "paused", "reason": "heat", "pid": p.pid, "self_pid": True})
@@ -5642,13 +5711,15 @@ def test_80_jobs_are_paused_for_heat_and_resumed_when_it_is_cool():
             c.on_sleep()
             c.on_wake("test")
             assert paused() == ["low-new", "low-old", "own"]
-            # cool: after 5 minutes under limit - 300 they come back, the most important first, one per 5 minutes
+            # cool: after 2 minutes under limit - 300 they come back, the most important first, one per 2 minutes
             # (round 5, item 109: fans that settle between limit - 300 and the limit let them come back too, see test_109)
-            t = _fan_time(c, 3000, t, 295)
+            t = _fan_time(c, 3000, t, 115)
             assert len(paused()) == 3 and c.heat["status"] == "cooling", c.heat
             t = _fan_time(c, 3000, t, 10)
             assert paused() == ["low-new", "low-old"] and c.job(j_own)["desired"] == "running", paused()
-            t = _fan_time(c, 3000, t, 300)
+            t = _fan_time(c, 3000, t, 110)
+            assert paused() == ["low-new", "low-old"], "a second job before another 2 minutes"
+            t = _fan_time(c, 3000, t, 10)
             assert paused() == ["low-new"]
             c.request_pause(j_new, "user")                       # the user takes it over: it is not resumed by itself
             t = _fan_time(c, 3000, t, 400)
@@ -5660,7 +5731,7 @@ def test_80_jobs_are_paused_for_heat_and_resumed_when_it_is_cool():
             c.db.update("jobs", "id", j_old, {"state": "paused", "desired": "paused", "reason": "heat"})
             c2 = Core(c.db)
             c2.guard_tick(sample())
-            t = _fan_time(c2, 3000, t, 290)
+            t = _fan_time(c2, 3000, t, 110)
             assert c2.job(j_old)["reason"] == "heat" and c2.heat["status"] == "cooling", c2.heat
             t = _fan_time(c2, 3000, t, 15)
             assert c2.job(j_old)["desired"] == "running"
@@ -5834,6 +5905,9 @@ def test_80_a_watchdog_continues_what_was_stopped_if_the_coordinator_dies():
         # the coordinator keeps one for exactly what it is slowing, and none otherwise
         with _Heat() as h:
             c, sid = _heat_core("quiet")
+            # Tier 3 off: it would add whatever busy child processes other coding agents on this machine
+            # happen to have to the watchdog's list, and this check is about the job's own processes
+            c.update_settings({"throttle_agent_children": False})
             c.heat_live = True
             jid = _own_job(c, sid, p)
             assert c._wd is None
@@ -6818,8 +6892,9 @@ def test_97_a_process_that_attaches_to_another_job_takes_its_authority_along():
                 lid = c.request_lease({"session_id": sid, "job_id": a, "backend": "mac", "cpu_cores": 1, "ram_gb": 1})["lease_id"]
                 me = c._authority(c.job(a))
                 assert me[0] == "pid" and me[1] == p.pid, me
-                t = _fan_time(c, 2500, time.time(), 35 + 60)             # over the limit: level 2, job A is sliced
-                assert c.heat["level"] == 2 and a in c._throttled and c.throttle_plan, (c.heat, c._throttled)
+                t = _fan_time(c, 2500, time.time(), 15)                  # over the limit: level 3, job A is sliced
+                # (6 s over the limit cuts straight to level 3 now; it was level 2 after 95 s)
+                assert c.heat["level"] == 3 and a in c._throttled and c.throttle_plan, (c.heat, c._throttled)
                 # the same kernel calls mlp.init() again, for another job: same pid, same start time
                 if attach == "create":
                     b = c.create_job({"session_id": sid, "backend": "mac", "label": "job-b", "pid": p.pid, "self_pid": True})["job_id"]
@@ -7125,13 +7200,19 @@ def test_111_the_control_docs_carry_the_throttle_level():
             hand = c.create_job({"session_id": sid, "backend": "mac", "label": "hand", "pid": os.getpid()})["job_id"]
             co = c.create_job({"session_id": sid, "backend": "colab", "label": "co"})["job_id"]
             assert c.control(c.job(jid)).get("throttle") == 0 and c.relay_control_doc(c.job(co)).get("throttle") == 0
-            t = _fan_time(c, 2500, time.time(), 35)
-            assert c.heat["level"] == 1 and c.control(c.job(jid))["throttle"] == 1
-            t = _fan_time(c, 2500, t, 60 * 3)
+            # (changed on purpose: 6 s over the limit cuts straight to level 3, then one level per 12 s; levels 1 and 2
+            # are reached on the way down, one per 30 s below the release threshold. It was level 1 after 35 s.)
+            t = _fan_time(c, 2500, time.time(), 15)
+            assert c.heat["level"] == 3 and c.control(c.job(jid))["throttle"] == 3, (c.heat, c.control(c.job(jid)))
+            t = _fan_time(c, 2500, t, 15)
             assert c.heat["level"] == 4 and c.control(c.job(jid))["throttle"] == 4, (c.heat, c.control(c.job(jid)))
             assert c.progress(jid, {"step": 2, "pid": p.pid, "self_pid": True})["throttle"] == 4, "what client.py reads with every report"
             assert c.control(c.job(hand))["throttle"] == 0, "a job that is not slowed says it is"
             assert c.relay_control_doc(c.job(co))["throttle"] == 0
+            t = _fan_time(c, 1000, t, 5 + 30 * 3)                # quiet again: 4 -> 3 -> 2 -> 1
+            assert c.heat["level"] == 1 and c.control(c.job(jid))["throttle"] == 1, (c.heat, c.control(c.job(jid)))
+            assert c.progress(jid, {"step": 3, "pid": p.pid, "self_pid": True})["throttle"] == 1
+            assert c.control(c.job(hand))["throttle"] == 0 and c.relay_control_doc(c.job(co))["throttle"] == 0
             c.heat_release_all("test")
             assert c.control(c.job(jid))["throttle"] == 0
     finally:
@@ -7389,8 +7470,8 @@ def test_102_only_what_this_coordinator_stopped_or_backgrounded_is_undone():
             # the review's case: a pid is put into a slice plan and taken out again; no SIGSTOP ever went out
             c, sid = _heat_core("quiet")
             jid = _own_job(c, sid, p)
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
-            assert c.heat["level"] == 2 and c.throttle_plan and not h.calls
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3 and c.throttle_plan and not h.calls
             c._throttle_release(jid)
             assert not h.calls, "SIGCONT for a process this coordinator never stopped (the battery guard may have): %s" % h.calls
             # a process that was at background priority before us is not ours to bring back
@@ -7400,8 +7481,8 @@ def test_102_only_what_this_coordinator_stopped_or_backgrounded_is_undone():
                 c, sid = _heat_core("quiet")
                 jid = _own_job(c, sid, p)
                 del h.run.calls[:]
-                t = _fan_time(c, 2500, time.time(), 35 + 60)
-                assert jid in c._throttled and c.heat["level"] == 2
+                t = _fan_time(c, 2500, time.time(), 15)
+                assert jid in c._throttled and c.heat["level"] == 3
                 c.heat_release_all("test")
                 assert ("-B", p.pid) not in h.policy(), "background priority somebody else had set was undone: %s" % h.policy()
                 assert ("-b", p.pid) not in h.policy(), h.policy()
@@ -7409,7 +7490,8 @@ def test_102_only_what_this_coordinator_stopped_or_backgrounded_is_undone():
                 c, sid = _heat_core("quiet")
                 jid = _own_job(c, sid, p)
                 del h.run.calls[:]
-                t = _fan_time(c, 2500, time.time(), 35 + 60)
+                t = _fan_time(c, 2500, time.time(), 15)
+                assert jid in c._throttled and c.heat["level"] == 3
                 c.heat_release_all("test")
                 assert not h.policy(), h.policy()
             finally:
@@ -7422,7 +7504,7 @@ def test_102_only_what_this_coordinator_stopped_or_backgrounded_is_undone():
             c.peer_on = True                                       # (as on the real coordinator; a test instance never asks cq)
             jid = _own_job(c, sid, p)
             del h.run.calls[:]
-            t = _fan_time(c, 2500, time.time(), 35 + 60 * 3)
+            t = _fan_time(c, 2500, time.time(), 30)              # (level 3 after 6 s over, level 4 12 s later; was 215 s)
             assert c.heat["level"] == 4 and jid in c._throttled
             assert c.throttle_plan is None and c.throttle_of(jid) == 1, \
                 "sliced on a list that is older than the job: plan %s" % (c.throttle_plan,)
@@ -7437,7 +7519,8 @@ def test_102_only_what_this_coordinator_stopped_or_backgrounded_is_undone():
             c, sid = _heat_core("quiet")
             c.peer_on = True
             jid = _own_job(c, sid, p)
-            t = _fan_time(c, 2500, time.time(), 35 + 60 * 3)
+            t = _fan_time(c, 2500, time.time(), 30)
+            assert c.heat["level"] == 4 and jid in c._throttled
             del h.calls[:]
             del h.run.calls[:]
             c.peer_update(frozenset([os.getpgid(p.pid)]))
@@ -7492,8 +7575,8 @@ def test_104_the_plan_is_enabled_only_with_a_watchdog_that_knows_each_process():
             jid = _own_job(c, sid, p)
             real_spawn = c._watchdog_spawn
             c._watchdog_spawn = lambda *a_, **kw: (_ for _ in ()).throw(OSError("no more processes"))
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
-            assert c.heat["level"] == 2 and jid in c._throttled
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3 and jid in c._throttled
             assert c.throttle_plan is None and c._wd is None, "slicing is enabled although no watchdog could be armed: %s" % (c.throttle_plan,)
             assert c.throttle_cycle(sleep=lambda s_: None) is False and not h.calls
             assert c.throttle_of(jid) == 1, "(background priority stays)"
@@ -7552,7 +7635,8 @@ def test_104_the_plan_is_enabled_only_with_a_watchdog_that_knows_each_process():
         with _Heat() as h:
             c, sid = _heat_core("quiet")
             jid = _own_job(c, sid, p)
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
+            t = _fan_time(c, 2500, time.time(), 15)
+            assert c.heat["level"] == 3
             rec = c._throttled[jid]
             rec["bg"].append((gpid, gstarted))
             c.heat_tick(t + 1)
@@ -7581,7 +7665,7 @@ def test_108_a_sensor_that_cannot_be_read_is_not_a_quiet_fan():
                 jid = _own_job(c, sid, p)
                 held = c.create_job({"session_id": sid, "backend": "mac", "label": "heat-paused"})["job_id"]
                 c.progress(held, {"step": 1})
-                t = _fan_time(c, 2500, time.time(), 35 + 60 * 2)
+                t = _fan_time(c, 2500, time.time(), 15)          # (6 s over the limit: level 3 at once; was 155 s)
                 assert c.heat["level"] == 3 and c.heat["status"] == "over"
                 c.request_pause(held, "heat")
                 c.report_state(held, {"state": "paused", "reason": "heat"})
@@ -7656,9 +7740,11 @@ def test_109_the_release_threshold_follows_the_fans_minimum():
                     t += 5
                     fan(rpm, t)
                 return t
-            t = hold(1900, time.time(), 35 + 60 * 2)
+            # (changed on purpose: 6 s over the limit is level 3 at once, was 155 s; down one level per 30 s below the
+            # release threshold, was 60 s)
+            t = hold(1900, time.time(), 15)
             assert c.heat["level"] == 3
-            t = hold(1450, t, 60 * 3 + 5)                        # idling just above their minimum: under 1350 + 150
+            t = hold(1450, t, 30 * 3 + 5)                        # idling just above their minimum: under 1350 + 150
             assert c.heat["level"] == 0 and c.heat["status"] == "ok" and not c._throttled, \
                 "never released: the release threshold is under the fans' own minimum: %s" % c.heat
             assert c.fan_min == 1350
@@ -7679,38 +7765,39 @@ def test_109_the_release_threshold_follows_the_fans_minimum():
             c3, _sid = _heat_core("custom", fan_max_rpm=1500)
             assert c3.fan_min is None and c3.fan_release_rpm(1500) == 1200
         with _Heat() as h:
-            # fans that settle between limit - 300 and the limit: one level down per 3 minutes, and what was
-            # paused for heat comes back (it used to stay slowed and paused for as long as they sat there)
+            # fans that settle between limit - 300 and the limit: one level down per HEAT_ATLIMIT_S (60 s; it was 3
+            # minutes), and what was paused for heat comes back after HEAT_RESUME_S (120 s; it was 5 minutes) (it used
+            # to stay slowed and paused for as long as they sat there)
             c, sid = _heat_core("balanced")
             jid = _own_job(c, sid, p)
             held = c.create_job({"session_id": sid, "backend": "mac", "label": "heat-paused"})["job_id"]
             c.progress(held, {"step": 1})
-            t = _fan_time(c, 3600, time.time(), 35 + 60 * 2)
+            t = _fan_time(c, 3600, time.time(), 15)
             assert c.heat["level"] == 3
             c.request_pause(held, "heat")
             c.report_state(held, {"state": "paused", "reason": "heat"})
             c._heat["paused"] = True
-            t = _fan_time(c, 3400, t, 5)                         # the first reading at or under the limit: the 3 minutes start here
+            t = _fan_time(c, 3400, t, 5)                         # the first reading at or under the limit: the 60 s start here
             for level in (2, 1, 0):
-                t = _fan_time(c, 3400, t, 175)
-                assert c.heat["level"] == level + 1, "stepped down before 3 minutes at the limit: %s" % c.heat
+                t = _fan_time(c, 3400, t, 55)
+                assert c.heat["level"] == level + 1, "stepped down before 60 s at the limit: %s" % c.heat
                 t = _fan_time(c, 3400, t, 5)
-                assert c.heat["level"] == level, "still at level %d after 3 minutes at or under the limit" % c.heat["level"]
+                assert c.heat["level"] == level, "still at level %d after 60 s at or under the limit" % c.heat["level"]
             assert c.heat["status"] == "cooling" and c.job(held)["desired"] == "paused"
-            t = _fan_time(c, 3500, t, 290)                       # exactly at the limit counts
+            t = _fan_time(c, 3500, t, 110)                       # exactly at the limit counts
             assert c.job(held)["desired"] == "paused"
             t = _fan_time(c, 3500, t, 15)
             assert c.job(held)["desired"] == "running", "a heat pause is never resumed while the fans sit at the limit"
             assert c.heat["status"] == "ok"
-            # one reading over the limit starts the 3 minutes again
-            t = _fan_time(c, 3600, t, 35 + 60)
-            assert c.heat["level"] == 2
-            t = _fan_time(c, 3400, t, 170)
+            # one reading over the limit starts the 60 s again
+            t = _fan_time(c, 3600, t, 15)
+            assert c.heat["level"] == 3
+            t = _fan_time(c, 3400, t, 50)
             _fans(c, 3550, t + 1)
-            t = _fan_time(c, 3400, t + 1, 175)
-            assert c.heat["level"] == 2
+            t = _fan_time(c, 3400, t + 1, 55)
+            assert c.heat["level"] == 3
             t = _fan_time(c, 3400, t, 10)
-            assert c.heat["level"] == 1
+            assert c.heat["level"] == 2
     finally:
         _reap_kids()
 
@@ -7789,8 +7876,8 @@ def test_110_on_the_way_out_dashboards_are_let_go_and_nothing_stays_slowed():
             c.update_settings({"fan_limit": "quiet"})
             sid = c.register_session({"name": "s110"})["session_id"]
             jid = _own_job(c, sid, p, label="slowed110")
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
-            assert c.heat["level"] == 2 and jid in c._throttled and c.throttle_plan
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3 and jid in c._throttled and c.throttle_plan
             seen = []
 
             def mid(s_):
@@ -8106,8 +8193,8 @@ def test_133_a_process_someone_else_stopped_is_never_sliced_or_continued():
         with _Heat() as h:
             c, sid = _heat_core("quiet")
             jid = _own_job(c, sid, p)
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
-            assert c.heat["level"] == 2 and jid in c._throttled
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3 and jid in c._throttled
             assert not (c.throttle_plan and [x for x in c.throttle_plan[1] if x[1] == p.pid]), \
                 "a process that was already stopped is in the slice plan: %s" % (c.throttle_plan,)
             c.throttle_cycle(sleep=lambda s_: None)
@@ -8142,8 +8229,8 @@ def test_133_a_group_with_a_stopped_member_is_never_sliced():
             member = int(words[0])
             _really(signal.SIGSTOP, member)
             _until(lambda: psutil.Process(member).status() == psutil.STATUS_STOPPED or None, "the member to stop", 5)
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
-            assert c.heat["level"] == 2 and jid in c._throttled
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3 and jid in c._throttled
             assert not c.throttle_plan, "a group with a stopped member is sliced: %s" % (c.throttle_plan,)
             c.throttle_cycle(sleep=lambda s_: None)
             assert not [x for x in h.calls if x[0] == "killpg"], h.calls
@@ -8160,27 +8247,28 @@ def test_133_a_group_with_a_stopped_member_is_never_sliced():
         _reap_kids()
 
 
-def test_133_slicing_waits_while_the_battery_guards_answer_is_old_or_failed():
+def test_133_slicing_waits_while_the_peer_throttlers_answer_is_old_or_failed():
     p, _ = _child()
     try:
         with _Heat() as h:
             c, sid = _heat_core("quiet")
             c.peer_on = True
             jid = _own_job(c, sid, p)
-            t = _fan_time(c, 2500, time.time(), 35 + 60)
+            t = _fan_time(c, 2500, time.time(), 15)              # (6 s over the limit: level 3, sliced; was 95 s for level 2)
+            assert c.heat["level"] == 3 and jid in c._throttled
             c.peer_update(frozenset())
             c.heat_tick(t + 1)
-            assert c.throttle_plan and c.throttle_of(jid) == 2, (c.throttle_plan,)
+            assert c.throttle_plan and c.throttle_of(jid) == 3, (c.throttle_plan,)
             c.peer_at -= 61                                       # the last answer is over a minute old
             c.heat_tick(t + 2)
             assert c.throttle_plan is None and c.throttle_of(jid) == 1, "sliced on an answer over a minute old"
             assert c.throttle_cycle(sleep=lambda s_: None) is False
             c.peer_update(frozenset())
             c.heat_tick(t + 3)
-            assert c.throttle_plan and c.throttle_of(jid) == 2
+            assert c.throttle_plan and c.throttle_of(jid) == 3
             c.peer_update(None)                                   # the last refresh failed
             c.heat_tick(t + 4)
-            assert c.throttle_plan is None and c.throttle_of(jid) == 1, "sliced although the last cq refresh failed"
+            assert c.throttle_plan is None and c.throttle_of(jid) == 1, "sliced although the last peer throttler refresh failed"
             # ...and a slice already planned does not stop anything once the answer is stale
             c.peer_update(frozenset())
             c.heat_tick(t + 5)
@@ -8276,6 +8364,7 @@ LEADER_EXITS = ("import subprocess, sys; k = subprocess.Popen([sys.executable, '
 
 def test_135_the_guard_stops_a_launched_group_whose_leader_has_exited():
     import signal
+    import psutil
     leader = l2 = None
     try:
         c = mk()
@@ -8310,14 +8399,21 @@ def test_135_the_guard_stops_a_launched_group_whose_leader_has_exited():
         c2.db.update("jobs", "id", jid2, {"reported": 1})
         l2, w2 = _launch(c2, jid2)
         _until(lambda: core_mod.proc_state(l2.pid, c2.job(jid2)["pid_started"]) == "dead" or None, "the leader to exit", 10)
+        # (changed on purpose, see request_pause and test_fast_throttle.py test_05: a user Pause of a process group
+        # the coordinator started freezes it in place with SIGSTOP to the group, so it lands "paused" at once; it
+        # used to wait in "pausing". Still never taken to be stopped: not exited, and its worker is what is frozen.)
         c2.request_pause(jid2, "user")
-        assert c2.job(jid2)["state"] == "pausing" and not c2.job(jid2)["exited"], c2.job(jid2)["state"]
+        j2 = c2.job(jid2)
+        assert j2["state"] == "paused" and not j2["exited"] and jid2 in c2._frozen, (j2["state"], j2["exited"], c2._frozen)
+        _until(lambda: psutil.Process(int(w2[0])).status() == psutil.STATUS_STOPPED or None,
+               "the group's worker to be frozen", 5)
         c2.cancel(jid2)
         assert c2.job(jid2)["state"] != "finished", "cancelled at once although its group still runs"
     finally:
         for x in (leader, l2):
             if x is not None:
                 try:
+                    os.killpg(x.pid, signal.SIGCONT)        # (l2's group may be frozen)
                     os.killpg(x.pid, signal.SIGKILL)        # the groups this test's Cores started
                 except OSError:
                     pass
