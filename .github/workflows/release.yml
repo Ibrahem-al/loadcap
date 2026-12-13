@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write      # create the GitHub release
+  id-token: write      # PyPI trusted publishing
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      sdist_sha256: ${{ steps.sha.outputs.sdist_sha256 }}
+      publish: ${{ steps.pypi.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build the dashboard into the package
+        working-directory: web
+        run: npm ci && npm run build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the package version
+        run: |
+          v=$(python -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('loadcap/__init__.py').read()).group(1))")
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != version $v"; exit 1; }
+      - run: pip install build && python -m build
+      - id: pypi
+        name: Is PyPI publishing set up?
+        env:
+          HAS_TOKEN: ${{ secrets.PYPI_API_TOKEN != '' }}
+          TRUSTED: ${{ vars.PYPI_TRUSTED_PUBLISHING == 'true' }}
+        run: |
+          if [ "$HAS_TOKEN" = true ] || [ "$TRUSTED" = true ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; else echo "publish=false" >> "$GITHUB_OUTPUT"; fi
+      - id: sha
+        run: echo "sdist_sha256=$(sha256sum dist/*.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Create the release with the wheel and sdist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "loadcap ${GITHUB_REF_NAME}" \
+            --notes "See CHANGELOG.md. sdist sha256: ${{ needs.build.outputs.sdist_sha256 }}" --verify-tag
+      - name: Formula with the sha256 filled in
+        run: |
+          sed -e "s/__VERSION__/${GITHUB_REF_NAME#v}/g" -e "s/__SHA256__/${{ needs.build.outputs.sdist_sha256 }}/" \
+            packaging/homebrew/loadcap.rb > loadcap.rb
+          cat loadcap.rb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homebrew-formula
+          path: loadcap.rb
+
+  pypi:
+    # Publishes only when the repository is set up for it: either a PyPI trusted publisher for this
+    # workflow (preferred), or a PYPI_API_TOKEN secret. Without either, this job is skipped.
+    needs: build
+    runs-on: ubuntu-latest
+    if: needs.build.outputs.publish == 'true'
+    environment: pypi
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}

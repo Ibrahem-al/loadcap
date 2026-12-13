@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    name: test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev]'
+      - name: Unit tests
+        run: python -m pytest -q
+      - name: Regression suites (isolated instances, never port 7777)
+        env:
+          LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
+        run: python tests/run_all.py
+      - name: Upload suite logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suite-logs-${{ matrix.os }}-py${{ matrix.python }}
+          path: ${{ runner.temp }}/loadcap-test-logs
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - name: The public (relay) build leaks no control endpoints
+        working-directory: web
+        run: npm run build:public && npm run check:public
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard
+          path: loadcap/dashboard
+
+  swift-helpers:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile sleepwatch and fanwatch
+        run: |
+          mkdir -p build
+          swiftc -O -o build/sleepwatch loadcap/helpers/sleepwatch.swift
+          swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
+          file build/sleepwatch build/fanwatch
+
+  wheel:
+    needs: dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dashboard
+          path: loadcap/dashboard
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - name: The wheel ships the dashboard
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          whl = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(whl).namelist()
+          assert "loadcap/dashboard/index.html" in names, names[:20]
+          assert any(n.startswith("loadcap/helpers/") and n.endswith(".swift") for n in names)
+          print(whl, len(names), "files")
+          PY
+      - name: Install the wheel and run the CLI
+        run: |
+          python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl
+          /tmp/v/bin/loadcap --version
+          export LOADCAP_HOME=$(mktemp -d) LOADCAP_PORT=7860
+          /tmp/v/bin/loadcap run --cpu 1 --ram 0.5 -- python -c "print('ok')"
+          /tmp/v/bin/loadcap status
+          /tmp/v/bin/loadcap shutdown
