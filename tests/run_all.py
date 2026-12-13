@@ -23,23 +23,26 @@ PKG = os.path.join(ROOT, "loadcap")
 MAC = platform.system() == "Darwin"
 
 # name: (argv, needs an instance, on Linux, needs node). On Linux: True = required, "experimental" = run but
-# not counted (these suites exercise macOS process semantics and have not been proven on Linux CI yet)
+# not counted (these suites exercise macOS process semantics and have not been proven on Linux CI yet).
+# An instance has relaunch off, as a fresh install does, unless the suite is in RELAUNCH.
 SUITES = {
-    "review-fixes": ([PY, os.path.join(HERE, "test_review_fixes.py")], False, "experimental", False),
-    "fast-throttle": ([PY, os.path.join(HERE, "test_fast_throttle.py")], False, "experimental", False),
+    "review-fixes": ([PY, os.path.join(HERE, "test_review_fixes.py")], False, True, False),
+    "fast-throttle": ([PY, os.path.join(HERE, "test_fast_throttle.py")], False, True, False),
     "smoke": ([PY, os.path.join(HERE, "smoke_api.py")], True, True, False),
     "e2e": ([PY, os.path.join(HERE, "e2e_local.py")], True, True, False),
     "selftest": ([PY, os.path.join(PKG, "selftest.py")], True, True, False),
-    "client-items": ([PY, os.path.join(HERE, "harness", "test_mlp_items.py"), PKG], False, True, False),
-    "client-items-urllib": ([PY, os.path.join(HERE, "harness", "test_mlp_items_urllib.py"), PKG], False, True, False),
-    "client-items3": ([PY, os.path.join(HERE, "harness", "test_mlp_items3.py"), PKG], False, True, False),
-    "client-items4": ([PY, os.path.join(HERE, "harness", "test_mlp_items4.py"), PKG], False, True, False),
-    "client-items5": ([PY, os.path.join(HERE, "harness", "test_mlp_items5.py"), PKG], False, True, False),
-    "client-items6": ([PY, os.path.join(HERE, "harness", "test_mlp_items6.py"), PKG], False, True, False),
+    "client-items": ([PY, os.path.join(HERE, "harness", "test_client_items.py"), PKG], False, True, False),
+    "client-items-urllib": ([PY, os.path.join(HERE, "harness", "test_client_items_urllib.py"), PKG], False, True, False),
+    "client-items3": ([PY, os.path.join(HERE, "harness", "test_client_items3.py"), PKG], False, True, False),
+    "client-items4": ([PY, os.path.join(HERE, "harness", "test_client_items4.py"), PKG], False, True, False),
+    "client-items5": ([PY, os.path.join(HERE, "harness", "test_client_items5.py"), PKG], False, True, False),
+    "client-items6": ([PY, os.path.join(HERE, "harness", "test_client_items6.py"), PKG], False, True, False),
     "relaunch-stale": ([PY, os.path.join(HERE, "harness", "harness_relaunch_stale.py"), PKG], False, True, False),
     "smoke-leak": ([PY, os.path.join(HERE, "harness", "harness_smoke_leak.py")], False, True, False),
     "relay-compat": ([PY, os.path.join(HERE, "harness", "test_relay_compat.py"), PKG], False, True, True),
 }
+
+RELAUNCH = {"e2e"}      # suites that exercise the coordinator relaunching a job from its resume_cmd
 
 
 def run(name, argv, needs_instance):
@@ -48,8 +51,10 @@ def run(name, argv, needs_instance):
     env = clean_env()
     try:
         if needs_instance:
-            inst = Instance().start()
+            inst = Instance(allow_relaunch=name in RELAUNCH).start()
             env = clean_env(LOADCAP_URL=inst.url, LOADCAP_HOME=inst.home)
+            if name in RELAUNCH:
+                env["LOADCAP_ALLOW_RELAUNCH"] = "1"     # (e2e starts a second coordinator of its own)
         p = subprocess.run(argv, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         out, rc = p.stdout, p.returncode
     finally:

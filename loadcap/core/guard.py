@@ -32,7 +32,7 @@ class GuardMixin(object):
             self.db.kv_set("swap_baseline_mb", sw)
         reasons, watch = [], []
         if sample["ram_available_gb"] < st["ram_headroom_gb"]:
-            reasons.append("only %.1f GB free, under the %.0f GB headroom" % (sample["ram_available_gb"], st["ram_headroom_gb"]))
+            reasons.append("only %.1f GB free, under the %g GB headroom" % (sample["ram_available_gb"], st["ram_headroom_gb"]))
         elif sample["ram_available_gb"] < st["ram_headroom_gb"] * 1.25:
             watch.append("free RAM close to the headroom")
         if st["guard_mode"] == "strict" and sw > 0:
@@ -60,7 +60,7 @@ class GuardMixin(object):
             tripped = self._guard_bad >= self.guard_trip_samples
             self._guard_ram, self._guard_good = tripped and ram_short, 0
         if tripped and not bad:
-            watch = ["waiting for free RAM to stay above %.0f GB" % (st["ram_headroom_gb"] + self.guard_clear_margin_gb)]
+            watch = ["waiting for free RAM to stay above %g GB" % (st["ram_headroom_gb"] + self.guard_clear_margin_gb)]
         g["status"] = "tripped" if tripped else ("watch" if (watch or reasons) else "ok")
         g["reason"] = "; ".join(reasons or watch)
         if g["status"] != prev:

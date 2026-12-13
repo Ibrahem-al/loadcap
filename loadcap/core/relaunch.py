@@ -6,7 +6,8 @@ import re
 import shlex
 import subprocess
 
-from .config import (ALLOW_KAGGLE, DECLARE, HOME, LOG, LOG_DIR, OLD_RUNNING, ONE_AT_A_TIME, PORT, RUN_DIR, WAITING)
+from .config import (ALLOW_KAGGLE, ALLOW_RELAUNCH, DECLARE, HOME, LOCAL, LOG, LOG_DIR, OLD_RUNNING, ON_MAC, ONE_AT_A_TIME, PORT,
+    RELAUNCH_OFF, RUN_DIR, WAITING)
 from .procs import (kaggle_cli, now, proc_started, proc_state)
 from .validate import (fnum, lease_sized, new_id)
 
@@ -101,7 +102,7 @@ class RelaunchMixin(object):
         jid, b = j["id"], j["backend"]
         st = self.settings()
         if not st["backends"].get(b, True):
-            return "wait", "off", "the %s backend is switched off" % {"mac": "Mac", "kaggle": "Kaggle"}.get(b, b), False
+            return "wait", "off", "the %s backend is switched off" % {"mac": "Mac" if ON_MAC else "local", "kaggle": "Kaggle"}.get(b, b), False
         if b == "mac":
             if self.guard["status"] == "tripped":
                 return "wait", "guard", "the swap/RAM guard is active", False
@@ -163,7 +164,7 @@ class RelaunchMixin(object):
 
     @staticmethod
     def _mac_jobs_words(n):
-        return ONE_AT_A_TIME if n == 1 else "at most %d Mac jobs at a time (your setting)" % n
+        return ONE_AT_A_TIME if n == 1 else "at most %d %sjobs at a time (your setting)" % (n, LOCAL)
 
     def _private_inputs(self, backend, skip=None):
         """Does anything private count in the admission of a lease on this backend: a capacity report
@@ -186,17 +187,17 @@ class RelaunchMixin(object):
         if st["max_ram_gb"] and (l["ram_gb"] or 0) > st["max_ram_gb"]:
             return "asks for %.1f GB RAM, more than your cap of %g GB" % (l["ram_gb"], st["max_ram_gb"])
         if l["gpu"] and int(st["mac_gpu_slots"]) <= 0:
-            return "Mac GPU jobs are switched off (your cap is 0)"
+            return "%sGPU jobs are switched off (your cap is 0)" % LOCAL
         return None
 
     def launch_mac_job(self, j):
         """Start resume_cmd as the leader of a new session and process group. That group is the one
         thing besides client.py's own pid that the guard may signal for this job (see _authority)."""
+        if not ALLOW_RELAUNCH:      # (request_resume never queues one then; this is the backstop)
+            return False, RELAUNCH_OFF
         if self._group_state(j["id"]) in ("alive", "unknown"):
             return False, "the process group of its previous launch is still running"
         try:
-            os.makedirs(LOG_DIR, exist_ok=True)
-            log = open(os.path.join(LOG_DIR, "job_%s.log" % j["id"]), "ab")
             s = self.session(j["session_id"], must=False) if j["session_id"] else None
             # Where the job was started: the launch directory recorded for the job itself (client.py sends
             # it), else its session's folder. If neither is on record, or the one that is has gone,
@@ -211,8 +212,10 @@ class RelaunchMixin(object):
             env = dict(os.environ, LOADCAP_JOB_ID=j["id"], LOADCAP_SESSION_ID=j["session_id"] or "",
                        LOADCAP_URL="http://127.0.0.1:%d" % PORT,
                        PATH="/opt/homebrew/bin:/usr/local/bin:%s/.local/bin:%s" % (HOME, os.environ.get("PATH", "/usr/bin:/bin")))
-            p = subprocess.Popen(j["resume_cmd"], shell=True, cwd=cwd, env=env, stdout=log, stderr=log,
-                                 stdin=subprocess.DEVNULL, start_new_session=True)
+            os.makedirs(LOG_DIR, exist_ok=True)
+            with open(os.path.join(LOG_DIR, "job_%s.log" % j["id"]), "ab") as log:    # (the child keeps its own copy)
+                p = subprocess.Popen(j["resume_cmd"], shell=True, cwd=cwd, env=env, stdout=log, stderr=log,
+                                     stdin=subprocess.DEVNULL, start_new_session=True)
             started = proc_started(p.pid)
             self.children[p.pid] = p
             self.groups[j["id"]] = {"pgid": p.pid, "started": started, "child": p}
@@ -357,7 +360,7 @@ class RelaunchMixin(object):
         for j in self.db.q("SELECT id FROM jobs WHERE backend IN ('colab','kaggle') AND (state != 'finished' OR updated_at > ?)",
                            (now() - 86400,)):
             self.relay_dirty.add(j["id"])
-        # Round 6 (final drain): cloud jobs that finished in the last 7 days, before finished jobs were drained, may
+        # Final drain: cloud jobs that finished in the last 7 days, before finished jobs were drained, may
         # have left what they sent last at the relay. Once, at the first start of this version, they get a final
         # drain too (a drain that finds their lists empty ends it).
         if not self.db.kv_get("final_drain_marked", False):

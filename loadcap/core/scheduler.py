@@ -4,7 +4,7 @@ import math
 import psutil
 
 from .config import (FLAG_COOLDOWN_MAX_S, FLAG_KEEP_DAYS, HEARTBEAT_TIMEOUT_S, HOUSEKEEPING_EVERY_S, JOB_ALIVE_S,
-    KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S)
+    KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, LOCAL, THE_MACHINE)
 from .procs import (group_members, now, proc_footprint)
 from .validate import (ApiError, _Local, fnum, new_id)
 
@@ -54,10 +54,10 @@ class SchedulerMixin(object):
         elif backend == "mac":
             total = self.mac["ram_total_gb"]
             if row["ram_gb"] + st["ram_headroom_gb"] > total:
-                row.update(status="refused", reason="needs %.1f GB + %.0f GB headroom but the Mac has %.0f GB"
-                           % (row["ram_gb"], st["ram_headroom_gb"], total))
+                row.update(status="refused", reason="needs %.1f GB + %g GB headroom but %s has %.0f GB"
+                           % (row["ram_gb"], st["ram_headroom_gb"], THE_MACHINE, total))
             elif row["cpu_cores"] > self.mac["cores"]:
-                row.update(status="refused", reason="asks for more cores than the Mac has")
+                row.update(status="refused", reason="asks for more cores than %s has" % THE_MACHINE)
             elif self._never_fits(row):
                 row.update(status="refused", reason=self._never_fits(row))
                 self._lease_local[lid] = True       # (it quotes a cap: its line stays on the Mac)
@@ -195,9 +195,9 @@ class SchedulerMixin(object):
             promised = sum(self._promised_gb(g, inspect=caps is None) for g in mine)
             free_after = self.mac["ram_available_gb"] - promised - (l["ram_gb"] or 0)
             if free_after < st["ram_headroom_gb"]:
-                return False, "would leave %.1f GB free, under the %.0f GB headroom" % (free_after, st["ram_headroom_gb"])
+                return False, "would leave %.1f GB free, under the %g GB headroom" % (free_after, st["ram_headroom_gb"])
             if l["gpu"] and sum(1 for g in mine if g["gpu"]) >= int(st["mac_gpu_slots"]):
-                return False, "Mac GPU is in use by another session"
+                return False, "%sGPU is in use by another session" % (LOCAL or "the ")
             return True, "fits with %.1f GB to spare" % free_after
         if not l["gpu"]:
             return True, "granted"

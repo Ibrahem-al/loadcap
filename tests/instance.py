@@ -25,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIVE_PORT = 7777
 # variables a parent `loadcap run` sets for its child: inherited by a test, they would make the training
 # client attach to a job that does not exist on the test instance
-WRAPPER_VARS = ("LOADCAP_JOB_ID", "LOADCAP_SESSION_ID", "LOADCAP_URL", "MLP_JOB_ID", "MLP_SESSION_ID", "MLP_URL")
+WRAPPER_VARS = ("LOADCAP_JOB_ID", "LOADCAP_SESSION_ID", "LOADCAP_URL")
 
 
 def free_port():
@@ -40,7 +40,7 @@ def free_port():
 
 def clean_env(**extra):
     env = {k: v for k, v in os.environ.items() if k not in WRAPPER_VARS}
-    for k in ("LOADCAP_ALLOW_RELAY_TOKEN", "LOADCAP_ALLOW_KAGGLE", "LOADCAP_DEV", "LOADCAP_ISOLATED"):
+    for k in ("LOADCAP_ALLOW_RELAY_TOKEN", "LOADCAP_ALLOW_KAGGLE", "LOADCAP_DEV", "LOADCAP_ISOLATED", "LOADCAP_ALLOW_RELAUNCH"):
         env.pop(k, None)
     env["PYTHONPATH"] = ROOT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env.update(extra)
@@ -48,7 +48,7 @@ def clean_env(**extra):
 
 
 class Instance(object):
-    def __init__(self, port=None, home=None, python=None):
+    def __init__(self, port=None, home=None, python=None, allow_relaunch=False):
         self.port = int(port or os.environ.get("LOADCAP_TEST_PORT") or free_port())
         if self.port == LIVE_PORT:
             raise SystemExit("refusing: 7777 is the default (live) coordinator port")
@@ -57,8 +57,12 @@ class Instance(object):
         self.python = python or sys.executable
         self.url = "http://127.0.0.1:%d" % self.port
         self.proc = None
+        # off by default, as in a fresh install; suites that exercise the coordinator's relaunches turn it on
+        self.allow_relaunch = allow_relaunch
 
     def env(self, **extra):
+        if self.allow_relaunch:
+            extra.setdefault("LOADCAP_ALLOW_RELAUNCH", "1")
         return clean_env(LOADCAP_PORT=str(self.port), LOADCAP_HOME=self.home,
                          LOADCAP_DB=os.path.join(self.home, "test.db"), LOADCAP_NO_SLEEPWATCH="1", **extra)
 

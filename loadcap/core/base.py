@@ -5,8 +5,8 @@ import threading
 import time
 
 from .. import sysmon
-from .config import (ALLOW_PEER, DEFAULT_SETTINGS, EXTERNAL_CAP_PATH, FAN_PRESETS, HEAT_LIMIT_OVER_MIN_RPM,
-    INT_SETTINGS, ISOLATED, LOCAL_SETTINGS, LOG, REMOVED_SETTINGS)
+from .config import (ALLOW_PEER, DEFAULT_SETTINGS, EXTERNAL_CAP_PATH, default_ram_headroom_gb, FAN_PRESETS, HEAT_LIMIT_OVER_MIN_RPM,
+    INT_SETTINGS, ISOLATED, LOCAL_SETTINGS, LOG, REMOVED_SETTINGS, API_LOCKED_SETTINGS)
 from .procs import now
 from .validate import (ApiError, fnum, src, text)
 
@@ -25,7 +25,7 @@ class CoreBase(object):
         self.last_wake_at = db.kv_get("last_wake_at", 0) or 0
         self.mac = sysmon.sample()
         self.guard = {"mode": "growth", "status": "ok", "reason": "", "swap_baseline_mb": None,
-                      "headroom_gb": 8, "free_gb": None, "last_action": "", "last_action_at": None}
+                      "headroom_gb": default_ram_headroom_gb(self.mac.get("ram_total_gb")), "free_gb": None, "last_action": "", "last_action_at": None}
         self._target = None            # the job the current trip waits for (see _guard_target)
         self._guard_asked = set()      # jobs already asked to stop during the current trip
         # The guard's stop requests, one record per job (see _stop_open): job id -> {gen, asked_at,
@@ -85,7 +85,7 @@ class CoreBase(object):
                      db.one("SELECT MIN(updated_at) AS t FROM panels WHERE COALESCE(session_id,'') != ''")["t"]]
             db.kv_set("legacy_rows_before", min([t for t in first if t] or [now()]))
         self.legacy_rows_before = db.kv_get("legacy_rows_before", 0) or 0
-        # Round 4. Metric rows with a lower id were written while a batch could lose its owner and its
+        # Databases from older versions. Metric rows with a lower id were written while a batch could lose its owner and its
         # "private" on the way in: one that names no owner at all is withheld while anything is private.
         # Events with a lower id may quote a capacity report or reservation that was private (a relaunch
         # waiting for its lease). Both lines are drawn once, at what is there when this version first starts.
@@ -94,7 +94,7 @@ class CoreBase(object):
                 db.kv_set(key, (db.one("SELECT MAX(id) AS m FROM %s" % table)["m"] or 0) + 1)
         self.legacy_metrics_before = int(db.kv_get("legacy_metrics_before", 0) or 0)
         self.quoted_events_before = int(db.kv_get("quoted_events_before", 0) or 0)
-        # Round 5. The visibility boundary: health, plan, facts, recaps and metrics from before it were written
+        # The visibility boundary (older databases): health, plan, facts, recaps and metrics from before it were written
         # by a version that could drop the "private" of the envelope they came in, also under a public owner.
         # Nothing in the rows says which ones were meant to be private, so all of them are withheld from the
         # public snapshot until the user says otherwise (settings: publish_pre_2026_11_30). Drawn once, when
@@ -198,12 +198,17 @@ class CoreBase(object):
         if self._settings is None:
             s = dict(DEFAULT_SETTINGS)
             s["backends"] = dict(DEFAULT_SETTINGS["backends"])
+            self._headroom_saved = False
             for r in self.db.q("SELECT key, value FROM settings"):
                 if r["key"] == "backends" and isinstance(r["value"], dict):
                     s["backends"].update(r["value"])
                 elif r["key"] in DEFAULT_SETTINGS:
                     s[r["key"]] = r["value"]
+                    self._headroom_saved = self._headroom_saved or r["key"] == "ram_headroom_gb"
             self._settings = s
+        if not self._headroom_saved:
+            # scaled to the machine as last sampled, unless the user saved a value
+            self._settings["ram_headroom_gb"] = default_ram_headroom_gb((getattr(self, "mac", None) or {}).get("ram_total_gb"))
         return self._settings
 
     def update_settings(self, patch):
@@ -214,6 +219,8 @@ class CoreBase(object):
         cur = self.settings()
         new = {}
         for k in patch:
+            if k in API_LOCKED_SETTINGS:
+                raise ApiError(403, "%s: %s" % (k, API_LOCKED_SETTINGS[k]))
             if k in REMOVED_SETTINGS:
                 raise ApiError(400, "%s: %s" % (k, REMOVED_SETTINGS[k]))
         for k, v in patch.items():
@@ -271,6 +278,7 @@ class CoreBase(object):
         self.db.tx([("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", (k, self.db._enc("value", v)))
                     for k, v in new.items()])
         self._settings = s
+        self._headroom_saved = self._headroom_saved or "ram_headroom_gb" in new
         if "pause_cloud_on_sleep" in new or "keep_warm_minutes" in new:
             for j in self.active_jobs(cloud=True):
                 self.relay_dirty.add(j["id"])

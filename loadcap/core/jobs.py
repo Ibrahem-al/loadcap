@@ -4,7 +4,7 @@ import os
 import secrets
 
 from .config import (CONFIRM_STOPPED, DETACHED_REASON, LINGER_FLAG_S, LOG, MAX_CWD, PAUSE_REASONS, PAUSING_FREEZE_S,
-    PID_START_TOLERANCE_S, SILENT_S)
+    PID_START_TOLERANCE_S, SILENT_S, ON_MAC, ALLOW_RELAUNCH, RELAUNCH_OFF)
 from .procs import (group_members, job_descendants, now, proc_started, proc_state)
 from .validate import (ApiError, fnum, new_id, src, text)
 
@@ -264,7 +264,7 @@ class JobsMixin(object):
 
     def _attached(self, jid, pid, started):
         """client.py's own process (pid, creation time) reports for job `jid`: from now on that process is
-        this job's and nobody else's. A notebook kernel that calls mlp.init() again for another job keeps
+        this job's and nobody else's. A notebook kernel that calls client.init() again for another job keeps
         its pid, and the first job's poller is gone: every other job that still holds that identity (it
         reported the same process as its own, has it on record, or was launched as the group the process
         is in) is detached, so that a guard stop or the fan limit can never reach this job's process
@@ -396,7 +396,7 @@ class JobsMixin(object):
             self._relaunch_why.pop(jid, None)
             self.release_job_leases(jid, "job stopped")
             return self.control(j)
-        # Coordinator-owned non-client.py process groups (e.g. run.sh, SimRNA, `loadcap run`): freeze in place
+        # Coordinator-owned non-client.py process groups (e.g. a shell script or a `loadcap run` command): freeze in place
         # with SIGSTOP on Pause so CPU drops to 0 immediately with 0 work lost (RAM stays held; Resume
         # continues instantly with SIGCONT; Stop or memory guard escalates to SIGTERM + SIGCONT).
         kind, pid, started = self._authority(j)
@@ -436,7 +436,7 @@ class JobsMixin(object):
 
     @staticmethod
     def reason_words(r):
-        return {"user": "requested by you", "sleep": "Mac going to sleep", "guard": "swap/RAM guard",
+        return {"user": "requested by you", "sleep": "%s going to sleep" % ("Mac" if ON_MAC else "machine"), "guard": "swap/RAM guard",
                 "quota": "out of quota", "heat": "fans over your limit"}.get(r, r or "")
 
     def request_resume(self, jid, actor="user"):
@@ -485,14 +485,16 @@ class JobsMixin(object):
             ghost = j["backend"] == "mac" and bool(j.get("presumed_gone")) and not j["pid"] and self._group_state(jid) is None
             ses = self.session(j["session_id"], must=False) if j["session_id"] else None
             live = ses is not None and ses["status"] == "active"
-            if ghost and j["resume_cmd"] and not live and not j.get("relaunch_confirm"):
+            # (relaunch from here is off unless the user turned it on outside the API: see ALLOW_RELAUNCH)
+            here = j["backend"] == "mac" and bool(j["resume_cmd"]) and ALLOW_RELAUNCH
+            if ghost and here and not live and not j.get("relaunch_confirm"):
                 j = self._job_update(j, {"relaunch_confirm": 1, "reason": CONFIRM_STOPPED},
                                      "'%s' was taken to be gone because it went silent; nothing confirms that it has stopped, "
                                      "and its session is not there to ask. Check that the old run is not still going, then "
                                      "press Resume again to relaunch it" % j["label"], level="warn", source=src_)
                 return self.control(j)
             base.update(relaunch_confirm=0)
-            if j["backend"] == "mac" and j["resume_cmd"] and not (ghost and live):
+            if here and not (ghost and live):
                 # Never started from here: the relaunch waits (state resuming) until relaunch_tick
                 # admits it, which it tries at once.
                 base.update(presumed_gone=0)
@@ -514,10 +516,13 @@ class JobsMixin(object):
             else:
                 # (every such Resume is a launch of its own, as for Kaggle: a command that an older one
                 # left in the outbox is not delivered any more, see _superseded)
+                off = j["backend"] == "mac" and bool(j["resume_cmd"]) and not ALLOW_RELAUNCH
+                extra = {"reason": RELAUNCH_OFF} if off else {}
                 j = self._job_update(j, dict(base, state="needs_relaunch", launch_gen=int(j.get("launch_gen") or 0) + 1,
-                                             relaunches=int(j.get("relaunches") or 0) + 1),
+                                             relaunches=int(j.get("relaunches") or 0) + 1, **extra),
                                      "'%s' needs an agent session to relaunch it (%s)" % (
                                          j["label"], "Colab notebook" if j["backend"] == "colab" else
+                                         "relaunch from the coordinator is off (LOADCAP_ALLOW_RELAUNCH)" if off else
                                          "it was only taken to be gone: its session has to check that the old run has stopped"
                                          if ghost and j["resume_cmd"] else "no resume command"),
                                      source=src_)

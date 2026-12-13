@@ -4,7 +4,8 @@ import os
 import re
 import socket
 
-from .config import (DETACHED, DETACHED_REASON, JOB_STATES, LOWER_IS_BETTER, VERSION, WAITING)
+from .config import (ALLOW_RELAUNCH, DETACHED, DETACHED_REASON, JOB_STATES, LOWER_IS_BETTER, RELAUNCH_SOURCE, VERSION,
+    WAITING)
 from .scrub import (SECRET_KEYS, _APP_RE, _AUTH_HEADER_RE, _BEARER_RE, _COOKIE_HEADER_RE, _EMAIL_RE, _HEX_RE,
     _IP4_RE, _IP6_RE, _JWT_RE, _KEYQUOTE_RE, _KEYVAL_RE, _OPAQUE_RE, _PATH_RE, _PREFIX_RE, _QPATH_RE, _URL_ANY_RE,
     _URL_RE, _WEBHOOK_RE, _WPATH_RE, _ip4, _ip6, _opaque, _path_sub, _try, _url_sub, machine_names, redact_json_text,
@@ -50,7 +51,7 @@ class SnapshotMixin(object):
 
     def _inputs_public(self, lo, any_private, old_ok):
         """May a flag (or its line) computed from metric rows from id `lo` on be published? Not if that
-        is unknown (written before round 6), and not if those rows include any that are withheld now as a
+        is unknown (written by an older version), and not if those rows include any that are withheld now as a
         class: from before the visibility boundary (unless the user included them), or an old batch that
         names no owner while anything is private. (Owner privacy is the flag's own: see hidden().)"""
         if lo is None:
@@ -169,7 +170,9 @@ class SnapshotMixin(object):
                        "mac_awake": self.mac_awake, "last_wake_at": self.last_wake_at, "public": False,
                        "publish": {"last_at": self.publish.get("last_at"), "last_ok": self.publish.get("last_ok"),
                                    "last_error": self.publish.get("last_error"), "site_url": st["public_site_url"],
-                                   "configured": bool(st["public_site_url"])}},
+                                   "configured": bool(st["public_site_url"])},
+                       # read-only here: only the user turns it on, outside the API (config.ALLOW_RELAUNCH)
+                       "relaunch": {"allowed": ALLOW_RELAUNCH, "source": RELAUNCH_SOURCE}},
             "mac": self.mac_view(), "guard": dict(self.guard), "heat": dict(self.heat),
             "cpu_cap": dict(self.cpu_cap),
             "cloud": {"colab": caps.get("colab"), "kaggle": caps.get("kaggle")},

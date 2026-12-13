@@ -1,6 +1,8 @@
 """Paths, ports, instance isolation, default settings and the timing constants every part uses."""
+import json
 import logging
 import os
+import platform
 import re
 import shutil
 
@@ -35,6 +37,38 @@ ALLOW_PEER = not ISOLATED or os.environ.get("LOADCAP_ALLOW_PEER") == "1"
 PEER_PIDS_CMD = os.environ.get("LOADCAP_PEER_PIDS_CMD", "")
 
 
+
+
+def _read_user_config():
+    """LOADCAP_HOME/config.json: settings only the user changes, outside the HTTP API. Read once, at startup."""
+    try:
+        with open(os.path.join(DATA, "config.json")) as f:
+            cfg = json.load(f)
+        return cfg if isinstance(cfg, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+USER_CONFIG = _read_user_config()
+# Relaunching a job's resume_cmd from the coordinator (Resume of a job whose process has exited) runs a
+# shell command that came in over the local HTTP API. Off unless the user turns it on outside that API:
+# LOADCAP_ALLOW_RELAUNCH=1 in the service's environment, or "allow_relaunch": true in LOADCAP_HOME/config.json
+# (the environment variable wins). PUT /settings refuses to change it. Off: Resume of an exited job asks
+# its agent session to relaunch it (the "relaunch" command), as for a job without a resume_cmd.
+_RELAUNCH_ENV = os.environ.get("LOADCAP_ALLOW_RELAUNCH", "").strip().lower()
+if _RELAUNCH_ENV in ("1", "true", "yes", "on"):
+    ALLOW_RELAUNCH = True
+elif _RELAUNCH_ENV in ("0", "false", "no", "off"):
+    ALLOW_RELAUNCH = False
+else:
+    ALLOW_RELAUNCH = USER_CONFIG.get("allow_relaunch") is True
+RELAUNCH_SOURCE = ("LOADCAP_ALLOW_RELAUNCH" if _RELAUNCH_ENV else
+                   "config.json" if "allow_relaunch" in USER_CONFIG else "default")
+# jobs.reason of a job whose Resume would have relaunched it here, with relaunch off
+RELAUNCH_OFF = ("relaunch from the coordinator is off: its agent session (or you) must start it again; "
+                "to let loadcap relaunch it, set LOADCAP_ALLOW_RELAUNCH=1 or allow_relaunch in config.json")
+
+
 def check_instance():
     """A test instance may never open the live database."""
     live = os.path.join(os.path.realpath(DEFAULT_DATA), "state.db")
@@ -44,7 +78,7 @@ def check_instance():
 
 DEFAULT_SETTINGS = {
     "backends": {"mac": True, "colab": True, "kaggle": True},
-    "ram_headroom_gb": 8,
+    "ram_headroom_gb": 8,            # placeholder: the default scales with the machine (default_ram_headroom_gb)
     "guard_mode": "growth",          # growth | strict
     "swap_growth_mb": 64,
     "pause_cloud_on_sleep": False,
@@ -69,6 +103,21 @@ DEFAULT_SETTINGS = {
     # envelope they came in. True: the user has looked at them and wants them published.
     "publish_pre_2026_11_30": False,
 }
+
+
+def default_ram_headroom_gb(total_gb):
+    """The RAM headroom when the user has not set one: 15% of the machine's RAM, at least 1.5 GB and at
+    most 8 GB (8 GB -> 1.5, 16 GB -> 2.4, 32 GB -> 4.8, 64 GB and up -> 8). A fixed 8 GB would refuse every
+    lease on an 8 GB laptop and keep the guard tripped on a busy 16 GB one."""
+    try:
+        total = float(total_gb)
+    except (TypeError, ValueError):
+        return 8.0
+    if not total > 0:
+        return 8.0
+    return min(8.0, max(1.5, round(total * 0.15, 1)))
+
+
 FAN_PRESETS = {"quiet": 2000, "balanced": 3500, "full": None}
 # whole numbers, with their bounds
 INT_SETTINGS = {"fan_max_rpm": (1500, 7000), "max_cpu_cores": (0, None), "max_mac_jobs": (0, None), "mac_gpu_slots": (0, None),
@@ -79,6 +128,10 @@ LOCAL_SETTINGS = {"fan_limit", "fan_max_rpm", "max_cpu_cores", "max_ram_gb", "ma
 # Settings that no longer exist: a stored value is removed at startup, and PUT /settings refuses them.
 REMOVED_SETTINGS = {"publish_auto_minutes": "timed auto-publish was removed: publishing is manual, a snapshot is "
                                             "sent only when Publish is pressed (POST /publish)"}
+# Settings the HTTP API may never change, whoever asks (an agent can reach the API): PUT /settings refuses them.
+API_LOCKED_SETTINGS = {"allow_relaunch": "can only be changed by you, outside the API: set LOADCAP_ALLOW_RELAUNCH=1 "
+                                         "in the service's environment or \"allow_relaunch\": true in "
+                                         "LOADCAP_HOME/config.json, then restart loadcap"}
 JOB_STATES = {"running", "pausing", "paused", "resuming", "needs_relaunch", "finished"}
 PAUSE_REASONS = {"user", "sleep", "guard", "quota", "heat"}
 SOURCES = {"agent", "research", "user"}
@@ -150,5 +203,9 @@ TASKPOLICY = "/usr/sbin/taskpolicy"  # macOS, level 1 and up: background priorit
 PS = "/bin/ps" if os.path.exists("/bin/ps") else (shutil.which("ps") or "/bin/ps")
 # Tier 2: the active CPU cap, published for cooperating tools to read (see docs/configuration.md)
 EXTERNAL_CAP_PATH = os.path.join(RUN_DIR, "external_cap.json")
-ONE_AT_A_TIME = "one Mac job at a time (your setting)"
+# The local backend is called "mac" in the API; what people read names the machine they are on
+ON_MAC = platform.system() == "Darwin"
+THE_MACHINE = "the Mac" if ON_MAC else "this machine"
+LOCAL = "Mac " if ON_MAC else ""                 # "one Mac job at a time" / "one job at a time"
+ONE_AT_A_TIME = "one %sjob at a time (your setting)" % LOCAL
 LOG = logging.getLogger("loadcap")
