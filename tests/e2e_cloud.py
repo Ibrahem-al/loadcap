@@ -10,9 +10,9 @@ relay retired those routes: 410). The relay keeps three lists per job (prog:, co
 and state reports; met:, metrics); the coordinator drains and acknowledges all three.
 
 The coordinator under test must hold the publish token to push control docs to the relay, and an isolated
-instance reads the Keychain only when started with LOADCAP_ALLOW_KEYCHAIN=1:
+instance reads the relay token only when started with LOADCAP_ALLOW_RELAY_TOKEN=1:
 
-    LOADCAP_ALLOW_KEYCHAIN=1 tests/test_instance.sh && LOADCAP_URL=http://127.0.0.1:7778 venv/bin/python tests/e2e_cloud.py
+    LOADCAP_ALLOW_RELAY_TOKEN=1 LOADCAP_ISOLATED=1 python tests/instance.py --port 7778 && LOADCAP_URL=http://127.0.0.1:7778 python tests/e2e_cloud.py
 
 Any Redis error (HTTP error or an `error` reply) stops the test; it is never read as "no value".
 """
@@ -43,7 +43,7 @@ except ValueError:
     sys.exit("bad LOADCAP_URL %r" % U)
 if _port == 7777:
     sys.exit("refusing to run against %s: :7777 is the live coordinator with real jobs. Use the isolated "
-             "instance (tests/test_instance.sh, LOADCAP_URL=http://127.0.0.1:7778)" % U)
+             "instance (python tests/instance.py --port 7778, LOADCAP_URL=http://127.0.0.1:7778)" % U)
 
 
 def api(m, p, b=None):
@@ -105,8 +105,8 @@ def kv_cmd(*args):
 RELAY_KEYS = ("ctl:", "prog:", "met:", "seq:", "metb:", "mark:", "evt:")     # what the relay keeps per job
 
 NO_TOKEN = ("no control doc reached the relay within 60 s: the coordinator at %s has no publish token. An isolated "
-            "instance reads the Keychain only when started with LOADCAP_ALLOW_KEYCHAIN=1 "
-            "(LOADCAP_ALLOW_KEYCHAIN=1 tests/test_instance.sh), and its public_site_url must be the relay." % U)
+            "instance reads the relay token only when started with LOADCAP_ALLOW_RELAY_TOKEN=1 "
+            "(LOADCAP_ALLOW_RELAY_TOKEN=1 LOADCAP_ISOLATED=1 python tests/instance.py --port 7778), and its public_site_url must be the relay." % U)
 
 
 def api_any(m, p, b=None):

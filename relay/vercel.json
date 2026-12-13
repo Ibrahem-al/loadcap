@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "echo 'prebuilt locally by ~/.loadcap/deploy-public.sh'",
+  "buildCommand": "echo 'dist is built beforehand: cd web && npm run build:public'",
   "installCommand": "echo 'no dependencies'",
   "outputDirectory": "dist",
   "headers": [

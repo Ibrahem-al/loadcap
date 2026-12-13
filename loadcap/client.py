@@ -2,7 +2,7 @@
 
 Dependencies: Python stdlib (+ `requests` if installed; falls back to urllib). torch/numpy optional.
 
-    import mlp
+    from loadcap import client as mlp      # or, copied into a notebook: import loadcap_client as mlp
     ctl = mlp.init(label="resnet18-cifar", checkpoint_dir="./ckpt", session_id=SID, tab_id=TID,
                    total_steps=10000, resume_cmd="python train.py")        # Mac (talks to 127.0.0.1:7777)
     # cloud: mlp.init(..., backend="kaggle", relay_url="https://<your-relay-host>", job_token=TOKEN,
@@ -83,7 +83,7 @@ items per request (the relay's limit), and those the relay refuses (its events l
 (retrying for up to 2 minutes), then reports finished; what could not be delivered is reported as "N metrics not
 delivered" and stays in the spool file.
 
-Self-test: python selftest.py   (kill -9 mid-run, resume, compare with an uninterrupted run)
+Self-test: python -m loadcap.selftest   (kill -9 mid-run, resume, compare with an uninterrupted run)
 """
 import collections
 import glob

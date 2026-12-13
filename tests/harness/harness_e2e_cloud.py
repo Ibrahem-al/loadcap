@@ -158,7 +158,7 @@ for publish in (False, True):
             chk(tag + " publish check skipped", "SKIP  publish" in r["out"] and ("GET", "/publish/preview") not in r["apis"])
 
 spec = importlib.util.spec_from_file_location("e2e_cloud_src", os.path.expanduser("~/.loadcap/tests/e2e_cloud.py"))
-src = open(os.path.expanduser("~/.loadcap/tests/e2e_cloud.py")).read()
+src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tests", "e2e_cloud.py")).read()
 chk("e2e_cloud.py has no snapshot write path (no PUBLISH_CAS_LUA / RESTORE_LUA, no SET/EVAL on 'snapshot') (88)",
     "PUBLISH_CAS_LUA" not in src and "RESTORE_LUA" not in src and '"snapshot"' not in src)
 
@@ -192,12 +192,12 @@ relay_keys = set(_re.findall(r"(\w+): `\1:\$\{h\}`", kvsrc.split("export const j
 chk("122: e2e_cloud's RELAY_KEYS cover every per-job key the relay keeps (%s)" % ", ".join(sorted(relay_keys)),
     {k.rstrip(":") for k in m.RELAY_KEYS} == relay_keys)
 
-# no publish token on the isolated instance: a clear error naming LOADCAP_ALLOW_KEYCHAIN=1, cleanup still runs
+# no publish token on the isolated instance: a clear error naming LOADCAP_ALLOW_RELAY_TOKEN=1, cleanup still runs
 r = run(False, None, None, no_token=True)
-chk("[no publish token] clear error naming LOADCAP_ALLOW_KEYCHAIN=1, non-zero exit, test keys still cleaned up",
-    isinstance(r["exc"], SystemExit) and "LOADCAP_ALLOW_KEYCHAIN=1" in str(r["exc"]) and ("DEL", CTL_KEY) in r["log"])
-chk("module docstring documents LOADCAP_ALLOW_KEYCHAIN=1",
-    "LOADCAP_ALLOW_KEYCHAIN=1" in (open(os.path.expanduser("~/.loadcap/tests/e2e_cloud.py")).read().split('"""')[1]))
+chk("[no publish token] clear error naming LOADCAP_ALLOW_RELAY_TOKEN=1, non-zero exit, test keys still cleaned up",
+    isinstance(r["exc"], SystemExit) and "LOADCAP_ALLOW_RELAY_TOKEN=1" in str(r["exc"]) and ("DEL", CTL_KEY) in r["log"])
+chk("module docstring documents LOADCAP_ALLOW_RELAY_TOKEN=1",
+    "LOADCAP_ALLOW_RELAY_TOKEN=1" in (open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tests", "e2e_cloud.py")).read().split('"""')[1]))
 
 # wait() counts time awake: a Mac that slept mid-test (the wall clock leaps, nothing ran meanwhile) does not use
 # up a wait. (2026-11-30: the lid was closed for 129 s of a 150 s wait: "timeout waiting for cloud job paused".)

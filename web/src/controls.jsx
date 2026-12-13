@@ -521,7 +521,7 @@ export function PreviewToggle({ previewing, onPreview, state }) {
       // (the real preview is the coordinator's public snapshot: no settings, heat, fan data, throttle or
       // local paths, and queue reasons reworded generically)
       // r17 (R7b): the same field allowlists as the coordinator's public snapshot (core.py _public_snapshot), so the mock preview shows
-      // exactly what friends would see: e.g. no stop_after_save / stop_after_epoch, throttle, frozen or running_since on a job, no lease reasons, no settings
+      // exactly what the public snapshot would show: e.g. no stop_after_save / stop_after_epoch, throttle, frozen or running_since on a job, no lease reasons, no settings
       // r18 (R7c): every section is picked the way core.py _public_snapshot picks it (server, mac, guard, cloud, sessions, tabs and
       // their parts, jobs, leases, queue, events, flags, versions, baselines, panels, metrics); anything else (settings, heat, …) is dropped
       const rest = state;
@@ -574,7 +574,7 @@ export function PreviewToggle({ previewing, onPreview, state }) {
   }
   return (
     <button type="button" className={`btn btn-toggle btn-preview ${previewing ? 'on' : ''}`} aria-pressed={!!previewing} onClick={toggle} disabled={loading}>
-      {loading ? 'Loading…' : previewing ? 'Exit friend preview' : 'Preview as friend'}
+      {loading ? 'Loading…' : previewing ? 'Exit public preview' : 'Preview public snapshot'}
     </button>
   );
 }
@@ -710,7 +710,7 @@ export function QueueNote({ job }) {
   return <div className="small muted">Queued{typeof l.reason === 'string' && l.reason ? `: ${l.reason}` : ''}</div>;
 }
 
-// ---- Fans and heat (local only: this module is not in the public build, and controls are off in friend preview)
+// ---- Fans and heat (local only: this module is not in the public build, and controls are off in public preview)
 const isNum = (x) => typeof x === 'number' && isFinite(x);
 const rpmText = (x) => `${Math.round(x).toLocaleString('en-US')} RPM`;
 const THERMAL = { nominal: ['ok', 'Normal'], fair: ['watch', 'Fair'], serious: ['bad', 'Serious'], critical: ['bad', 'Critical'] };
@@ -1042,8 +1042,8 @@ export function SettingsPanel() {
 // r5 (A8): the Computers view's "Your controls" card is gone: it repeated the header (desktop) and the ⋯ sheet (phone).
 // Pause all / Resume all explain themselves in their tooltips and in the sheet; Publish lives in the header popover.
 
-// r12 (A4): desktop header: one "Share ▾" button (was [Preview as friend][Publish ▾]). Its popover holds both actions, one click
-// each: "Preview as friend", then the public site (last published, the site link, "Publish to public site"). Escape or a click
+// r12 (A4): desktop header: one "Share ▾" button (was [Preview public snapshot][Publish ▾]). Its popover holds both actions, one click
+// each: "Preview public snapshot", then the public site (last published, the site link, "Publish to public site"). Escape or a click
 // outside closes it and focus goes back to Share.
 function SharePopover({ previewing, onPreview, state }) {
   const [open, setOpen] = useState(false);
@@ -1069,14 +1069,14 @@ function SharePopover({ previewing, onPreview, state }) {
   return (
     <div className="pub-pop-wrap share-wrap">
       <button type="button" ref={btn} className="btn btn-share" aria-expanded={open} aria-controls={open ? 'share-pop' : undefined}
-        title="Preview what friends see, or publish the public site" onClick={() => setOpen((v) => !v)}>
+        title="Preview what the public snapshot shows, or publish the public site" onClick={() => setOpen((v) => !v)}>
         <UploadIcon /><span>Share</span><span className="chev" aria-hidden="true" />
       </button>
       {open && createPortal(
         <div className="pub-pop share-pop" id="share-pop" role="group" aria-label="Share" ref={pop}
           style={pos ? { top: pos.top, right: pos.right } : { visibility: 'hidden' }}>
           <section className="share-sec">
-            <h3>What friends see</h3>
+            <h3>What the public snapshot shows</h3>
             <PreviewToggle previewing={previewing} onPreview={(x) => { setOpen(false); onPreview(x); }} state={state} />
             <p className="small muted">The read-only page, exactly as the last snapshot shows it. No controls.</p>
           </section>
@@ -1100,7 +1100,7 @@ const GearIcon = () => (
 
 const MoreIcon = DotsIcon;
 
-// Phone only: Pause all, Resume all, Preview as friend and Publish in a bottom sheet (r2, A5).
+// Phone only: Pause all, Resume all, Preview public snapshot and Publish in a bottom sheet (r2, A5).
 function MoreSheet({ onClose, returnTo, previewing, onPreview, state }) {
   const ref = useRef(null);
   useModal(ref, onClose, returnTo);
@@ -1121,7 +1121,7 @@ function MoreSheet({ onClose, returnTo, previewing, onPreview, state }) {
           <ThemeControl label="Appearance" />
         </section>
         <section className="sheet-sec">
-          <h3>What friends see</h3>
+          <h3>What the public snapshot shows</h3>
           <PreviewToggle previewing={previewing} onPreview={onPreview} state={state} />
         </section>
         <section className="sheet-sec">
@@ -1154,7 +1154,7 @@ export function HeaderActions({ settingsOpen, onSettings, settingsRef, previewin
       <button type="button" ref={settingsRef} className="btn btn-settings" aria-expanded={!!settingsOpen} aria-label="Settings" title="Settings" onClick={onSettings}>
         <GearIcon /><span className="btn-text">Settings</span>
       </button>
-      {/* r12 (A4): what friends see, in one "Share ▾" popover: preview it, publish it */}
+      {/* r12 (A4): what the public snapshot shows, in one "Share ▾" popover: preview it, publish it */}
       <SharePopover previewing={previewing} onPreview={onPreview} state={state} />
       <button type="button" ref={moreRef} className="btn btn-icon-only btn-more-actions" aria-expanded={more} aria-label="More actions" onClick={() => setMore(true)}>
         <MoreIcon />

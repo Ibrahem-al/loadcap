@@ -2608,7 +2608,7 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
    r10 (phase 2, round 2): chrome density, dark polish, defects
    ===================================================================================================================== */
 /* ---- A1 desktop header row 1 (56 px): brand · Demo, the KPI group, then Guard · [Pause all | Resume all | (i)] | Settings ·
-   [Preview as friend][Publish ▾]. Read-only views: brand · "Read-only · snapshot 37 min ago", KPIs, Guard, Friend preview · Exit */
+   [Preview public snapshot][Publish ▾]. Read-only views: brand · "Read-only · snapshot 37 min ago", KPIs, Guard, Public preview · Exit */
 .demo-tag { display: inline-flex; align-items: center; align-self: center; height: 18px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line-2);
   font-size: 11px; font-weight: 500; line-height: 1; color: var(--muted); letter-spacing: 0.01em; cursor: help; }
 .ro-age { font-weight: 400; margin-left: 4px; }
@@ -2654,7 +2654,7 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
 }
 
 /* ---- A2 phone chrome: header row 48 px, one 44 px KPI row ("2 Running"), the picker row 44 px + 8 px padding.
-   Experiment tabs: one 32 px summary line instead of the strip (tap to open it). Friend preview: "Read-only" in the header,
+   Experiment tabs: one 32 px summary line instead of the strip (tap to open it). Public preview: "Read-only" in the header,
    Exit preview at its end, the snapshot age as a 12 px line under the strip */
 @media (max-width: 720px) {
   header.top { padding: 0 0 8px; }
@@ -2699,7 +2699,7 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
   header.top .kpi-sum[aria-expanded="true"] .chev { transform: rotate(-135deg) translateY(-1px); }
   header.top .kpi-sum:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 6px; }
   header.top.on-tab.sum-open .top-kpi { margin-bottom: 2px; }
-  /* friend preview: the brand mark only, then "Read-only", the tab switcher and Exit preview */
+  /* public preview: the brand mark only, then "Read-only", the tab switcher and Exit preview */
   header.top.is-preview .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   header.top .ro-age, header.top .top-preview .preview-note { display: none; }
   header.top .top-preview { grid-area: actions; display: flex; align-items: center; gap: 6px; margin: 0; }
@@ -2756,7 +2756,7 @@ table.jobs td.cell-progress .progress-num { white-space: nowrap; min-width: 40px
 .meter-limit-label { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; line-height: 15px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .meter-limit-label.at-end { transform: translateX(-100%); }
 .meter-limit-label.at-start { transform: none; }
-/* the friend preview's "Read-only" pill keeps the old banner's tint, so the owner never mistakes the preview for their own view */
+/* the public preview's "Read-only" pill keeps the old banner's tint, so the owner never mistakes the preview for their own view */
 header.top.is-preview .ro-pill { background: var(--banner); color: var(--banner-text); border-color: var(--banner-line); font-weight: 600; }
 /* History: Steps and Result span the row's lines too, so a two-line result never pushes the job's second line down */
 @media (min-width: 1000px) { .history-card .h-row > .h-meta > .h-steps, .history-card .h-row > .h-meta > .h-metric { grid-row: 1 / span 3; } }
@@ -2920,7 +2920,7 @@ svg .ref-label { font-size: 11.5px; fill: var(--muted); paint-order: stroke; str
 svg .ref-label .ref-name { fill: var(--text); }
 .panel svg .ref-label { stroke: var(--panel-2); }
 
-/* ---- A4: desktop header: one "Share ▾" button; its popover holds Preview as friend and the public site */
+/* ---- A4: desktop header: one "Share ▾" button; its popover holds Preview public snapshot and the public site */
 .btn-share { display: inline-flex; align-items: center; gap: 7px; padding-left: 12px; padding-right: 12px; }
 .btn-share .chev { margin-left: 1px; }
 .share-pop { width: 380px; gap: 12px; }
@@ -2928,7 +2928,7 @@ svg .ref-label .ref-name { fill: var(--text); }
 .share-pop .share-sec + .share-sec { border-top: 1px solid var(--line); padding-top: 12px; }
 .share-pop .btn-preview { align-self: flex-start; }
 
-/* ---- A5 phone: one compact status line on every page (Overview, experiment tabs, friend preview): 13 px, one 36 px line,
+/* ---- A5 phone: one compact status line on every page (Overview, experiment tabs, public preview): 13 px, one 36 px line,
    "2 Running · 1 Needs you · 0 Queued (2 held) · 4 Paused", Guard (dot + "Guard") at the right end. It never wraps; when it
    can't fit it scrolls sideways with an edge fade. Connection / refresh problems stay their own line above it (F038/F041) */
 @media (max-width: 720px) {
@@ -3135,7 +3135,7 @@ svg .ref-label .ref-name { fill: var(--text); }
 
 /* ---- A3 phone: the status line may wrap to 2 lines and shows every count: "2 Running · 1 Needs you · 0 Queued (2 held)" /
    "4 Paused · 2 sessions", then "● Guard · watching" at the right end (or below). An item never splits; a line never starts
-   with "·" (the item that starts a line has class ls). The friend preview / public site put the snapshot age in the
+   with "·" (the item that starts a line has class ls). The public preview / public site put the snapshot age in the
    Read-only pill, so there is no separate snapshot bar. */
 @media (max-width: 720px) {
   /* separators: every item has its "·" in the 13 px gap to its left; the list is shifted 13 px left and that strip is clipped, so
@@ -3160,7 +3160,7 @@ svg .ref-label .ref-name { fill: var(--text); }
   header.top .top-kpi nav.stats > .kpi-more .kpi-more-w { order: 2; display: inline; position: static; width: auto; height: auto; clip: auto; overflow: visible;
     font-size: 13px; font-weight: 400; color: var(--muted); line-height: 18px; margin: 0; }
   header.top .top-kpi nav.stats > .kpi-more .chev { order: 3; margin: 0 0 3px 2px; }
-  /* r13 fix (F040): only the friend preview moves the age into its pill; the public site keeps "Snapshot published … ago" as its own line */
+  /* r13 fix (F040): only the public preview moves the age into its pill; the public site keeps "Snapshot published … ago" as its own line */
   header.top.is-preview .top-kpi .snap-line { display: none; }
   header.top.is-preview .ro-pill { flex-direction: column; align-items: flex-start; justify-content: center; line-height: 1.15; padding: 3px 10px; border-radius: 10px; min-height: 34px; }
   header.top.is-preview .ro-pill .ro-l2 { display: flex; flex-direction: column; }
@@ -3334,7 +3334,7 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
   /* "2 sessions" (number first, the short label) keeps the one header row clear of the actions */
   header.top .stats .stat-sessions .k-long { display: none; }
   header.top .stats .stat-sessions .k-short { display: inline; }
-  /* the friend preview's notice takes two short lines, so the wider chips, the Guard pill and Exit preview share row 1 without overlap */
+  /* the public preview's notice takes two short lines, so the wider chips, the Guard pill and Exit preview share row 1 without overlap */
   header.top .top-preview { gap: 10px; }
   header.top .top-preview .preview-note { white-space: normal; max-width: 104px; line-height: 1.2; font-size: 12px; text-align: right; }
   header.top.is-preview .top-kpi { min-width: 0; }
@@ -3344,7 +3344,7 @@ svg .bar-track { fill: var(--line-2); opacity: 0.7; }
   .attn-band .c-row.jrow, #sec-paused .c-row.jrow { grid-template-columns: minmax(0, 2fr) minmax(0, 2fr) 224px; }
 }
 
-/* A8a: friend preview / public: rows and cards take their content height (no empty strip where buttons were) */
+/* A8a: public preview / public: rows and cards take their content height (no empty strip where buttons were) */
 @media (min-width: 721px) {
   .app.is-readonly .attn-band .c-row.jrow, .app.is-readonly #sec-paused .c-row.jrow, .app.is-readonly .c-row.jrow {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "title info" "meta info" "prog info" "mods info"; grid-template-rows: auto auto auto auto; }
@@ -3497,7 +3497,7 @@ main .act-msg, main .feed-item, main .decision-what, main .step-text, main .idea
   .facts-toggle { padding-right: 8px; }
 }
 
-/* A8: friend preview. Desktop: "Friend preview" on one line. Phone: a full-width 32 px strip under the header with the snapshot age and Exit */
+/* A8: public preview. Desktop: "Public preview" on one line. Phone: a full-width 32 px strip under the header with the snapshot age and Exit */
 .top-preview .preview-note .pn-age { display: none; }
 @media (min-width: 721px) {
   header.top .top-preview .preview-note { white-space: nowrap; max-width: none; font-size: 12.5px; text-align: left; }
@@ -4371,7 +4371,7 @@ header.top.is-preview .ro-pill { background: var(--panel); color: var(--text); b
 }
 
 /* ---- r19 (A1-A4, owner LOCK amended 2026-12-04): section navigation = a chip row on desktop and phone (Overview views and
-   tab-page sections, owner, friend preview and public alike). Bordered pill chips: label + count badge, the current one filled
+   tab-page sections, owner, public preview and public alike). Bordered pill chips: label + count badge, the current one filled
    with the primary fill (light near-black / white text; dark #d5dbe2 / #0f1216), a chip whose view holds a Needs-you item
    outlined in amber. Desktop 32 px chips 8 px apart; phone 36 px visual inside a 44 px hit area (4 px transparent top / bottom
    border, the ring is an inset shadow), one sideways-scrolling row with scroll-snap, a 16 px inset and a fade on the side
@@ -4416,7 +4416,7 @@ nav.chipnav .secnav-scroll, nav.chipnav .jump-scroll { position: relative; min-w
   nav.chipnav .chip-row > .chip.tone-watch { border-color: transparent; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--watch) 65%, var(--line-2)); }
   nav.chipnav .chip-row > .chip.is-active, nav.chipnav .chip-row > .chip.is-active:hover { border: 4px solid transparent; border-left-width: 0; border-right-width: 0; box-shadow: inset 0 0 0 1px var(--primary); }
   nav.chipnav .chip-row > .chip:focus-visible { outline-offset: -2px; }
-  /* read-only phone (friend preview / public): "How to read this" is a 44 px (i) after the row (the owner has it in the ⋯ sheet) */
+  /* read-only phone (public preview / public): "How to read this" is a 44 px (i) after the row (the owner has it in the ⋯ sheet) */
   nav.viewbar.chipnav:not(.how-in-sheet) .chip-row { margin-right: 0; padding-right: 0; }
   nav.viewbar.chipnav:not(.how-in-sheet) .secnav-how { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0;
     justify-content: center; gap: 0; border: 1px solid var(--line-2); border-radius: 999px; background: var(--panel); }

@@ -1052,7 +1052,7 @@ export function QueueBoard({ board }) {
 
 // ---------------------------------------------------------------- Paused / Needs you
 const PAUSED_BY = { user: 'you', sleep: 'Mac sleep', guard: 'swap/RAM guard', quota: 'out of quota', heat: 'cool-down' };
-// r5: read-only views (public site, friend preview) name the owner, not "you"
+// r5: read-only views (public site, public preview) name the owner, not "you"
 export function ownerWords(t, controls) { return !controls && t === 'Paused by you' ? 'Paused by the owner' : t; }
 export function pausedBy(j, controls) {
   const local = controls && controls.pausedBy && controls.pausedBy(j);
@@ -1174,7 +1174,7 @@ const ATTN = { hold: 'Held', confirm: 'Confirm it stopped', detached: 'Detached'
 // r3 (A1): the first block of Now. Each item with its actions inline; one quiet line when nothing needs the user.
 export function AttentionList({ board }) {
   const { controls } = useApp();
-  // r2 (A7): "Needs you" everywhere; the read-only views (public site, friend preview) say "Needs the owner"
+  // r2 (A7): "Needs you" everywhere; the read-only views (public site, public preview) say "Needs the owner"
   const who = controls ? 'you' : 'the owner';
   const n = board.attention.length;
   if (!n) {

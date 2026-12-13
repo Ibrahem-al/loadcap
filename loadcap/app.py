@@ -1219,4 +1219,4 @@ else:
     async def placeholder():
         return HTMLResponse("<body style='background:#0b0d10;color:#ddd;font-family:sans-serif'>"
                             "<h1>loadcap</h1><p>Coordinator running; dashboard not built yet "
-                            "(cd ~/.loadcap/web &amp;&amp; npm run build).</p></body>")
+                            "(cd web &amp;&amp; npm ci &amp;&amp; npm run build, in a source checkout).</p></body>")

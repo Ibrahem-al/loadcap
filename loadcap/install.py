@@ -120,14 +120,17 @@ Description=loadcap compute coordinator (127.0.0.1:{port})
 [Service]
 ExecStart={argv}
 WorkingDirectory={home}
-{env}Restart=always
+{env}StandardOutput=append:{log}
+StandardError=append:{log}
+Restart=always
 RestartSec=10
 # a job loadcap launched keeps running when the coordinator restarts
 KillMode=process
 
 [Install]
 WantedBy=default.target
-""".format(port=service.port(), argv=argv, home=service.home(), env=env)
+""".format(port=service.port(), argv=argv, home=service.home(), env=env,
+           log=os.path.join(service.home(), "logs", "coordinator.log"))
 
 
 def _write_if_changed(path, text):

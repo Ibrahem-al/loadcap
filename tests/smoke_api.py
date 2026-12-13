@@ -1,11 +1,11 @@
 """Quick API contract smoke test against the isolated test coordinator (refuses the live one on :7777).
 
-    tests/test_instance.sh && LOADCAP_URL=http://127.0.0.1:7778 venv/bin/python tests/smoke_api.py
+    python tests/instance.py --port 7778 && LOADCAP_URL=http://127.0.0.1:7778 python tests/smoke_api.py
 """
 import json, sys, time, requests, warnings
 warnings.filterwarnings("ignore")
 import os
-U = os.environ.get("LOADCAP_URL", "http://127.0.0.1:7778")   # the isolated test instance (tests/test_instance.sh)
+U = os.environ.get("LOADCAP_URL", "http://127.0.0.1:7778")   # the isolated test instance (python tests/instance.py --port 7778)
 
 def _refuse_live(url):
     """Never run against the live coordinator on :7777 (the user's real jobs)."""
@@ -17,7 +17,7 @@ def _refuse_live(url):
         sys.exit("bad LOADCAP_URL %r" % url)
     if port == 7777:
         sys.exit("refusing to run against %s: :7777 is the live coordinator with real jobs. Start the isolated "
-                 "instance (tests/test_instance.sh) and use LOADCAP_URL=http://127.0.0.1:7778" % url)
+                 "instance (python tests/instance.py --port 7778) and use LOADCAP_URL=http://127.0.0.1:7778" % url)
 
 
 _refuse_live(U)

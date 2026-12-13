@@ -9,7 +9,7 @@ From Python:
         requests.get(inst.url + "/health")
 
 A test instance never reads the relay token, never calls the kaggle CLI, never runs the sleep watcher or
-the fan monitor and never asks a peer throttler (see ISOLATED in loadcap/core.py).
+the fan monitor and never asks a peer throttler (see ISOLATED in loadcap/core/config.py).
 """
 import argparse
 import os

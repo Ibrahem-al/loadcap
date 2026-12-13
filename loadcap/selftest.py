@@ -93,6 +93,8 @@ def run_test():
     me = os.path.abspath(__file__)
     steps = 400
     env = dict(os.environ, LOADCAP_CKPT_SECONDS="0.3", LOADCAP_POLL_SECONDS="1")
+    if not os.environ.get("LOADCAP_URL"):     # no coordinator named: test the client on its own
+        env["LOADCAP_OFFLINE"] = "1"
     ref_env = dict(env, LOADCAP_OFFLINE="1")
     print("[selftest] 1/3 uninterrupted reference run")
     subprocess.check_call([sys.executable, me, "train", "--dir", os.path.join(tmp, "ref"), "--steps", str(steps),

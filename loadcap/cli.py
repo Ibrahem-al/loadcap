@@ -77,6 +77,7 @@ def cmd_status(_args):
                                                       heat.get("level", 0),
                                                       "| " + heat["action"] if heat.get("action") else ""))
     active = [j for j in (st.get("jobs") or []) if j.get("state") != "finished"]
+    waiting = {lease.get("job_id") for lease in (st.get("leases") or []) if lease.get("status") == "queued"}
     if not active:
         print("Active jobs: none")
     else:
@@ -90,7 +91,8 @@ def cmd_status(_args):
             if j.get("reason"):
                 extra.append(j["reason"])
             tag = " [%s]" % ", ".join(extra) if extra else ""
-            print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], j["state"], str(j.get("pid") or "-"), j["label"], tag))
+            state = "queued" if j["id"] in waiting and not j.get("pid") else j["state"]
+            print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], state, str(j.get("pid") or "-"), j["label"], tag))
     queued = [lease for lease in (st.get("leases") or []) if lease.get("status") == "queued"]
     if queued:
         print("Queued leases: %d" % len(queued))
@@ -165,6 +167,7 @@ def cmd_run(args):
     jid = None
     lid = None
     proc = None
+    launched = False
     stop_hb = threading.Event()
 
     def hb_loop():
@@ -200,9 +203,13 @@ def cmd_run(args):
         })
         lid = lr.get("lease_id")
         status = lr.get("status")
+
+        def _quit_waiting(signum, _frame):
+            raise SystemExit(128 + signum)      # unwinds through `finally`: the queued job and lease are cleaned up
+        for s in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(s, _quit_waiting)
         if status == "refused":
             print("loadcap run: lease refused: %s" % lr.get("reason", "unknown"), file=sys.stderr)
-            api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "refused"})
             return 1
         told = False
         while status == "queued":
@@ -223,6 +230,7 @@ def cmd_run(args):
 
         env = dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url())
         proc = subprocess.Popen(cmd, env=env, start_new_session=True)
+        launched = True
         _keep_awake_while(os.getpid())
         # the child is its own process group: the coordinator may throttle / freeze / stop exactly that group
         try:
@@ -260,6 +268,11 @@ def cmd_run(args):
         return rc
     finally:
         stop_hb.set()
+        if jid and not launched:    # refused, or interrupted while queued: the job never ran
+            try:
+                api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "cancelled"})
+            except Exception:
+                pass
         if lid:
             try:
                 api("DELETE", "/leases/%s" % lid)

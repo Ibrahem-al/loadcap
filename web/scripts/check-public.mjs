@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const dir = new URL('../../relay/dist/', import.meta.url).pathname;
 const banned = ['/pause-all', '/resume-all', '/resume', '/pause', '/settings', '/notes', '/publish',
-  '/cancel', '/priority', 'stop-after-epoch', '/stream', 'EventSource', 'makeMockState', 'Mock mode', 'Preview as friend', 'Your controls', 'Pause all', 'Only visible on this Mac', 'Session controls', 'Note to this session', 'Publish to public site',
+  '/cancel', '/priority', 'stop-after-epoch', '/stream', 'EventSource', 'makeMockState', 'Mock mode', 'Preview public snapshot', 'Your controls', 'Pause all', 'Only visible on this Mac', 'Session controls', 'Note to this session', 'Publish to public site',
   // local-only fan/heat/caps settings and job notes (item 90)
   'fan_limit', 'fan_max_rpm', 'max_cpu_cores', 'max_ram_gb', 'max_mac_jobs', 'mac_gpu_slots', 'slowed (fans)', 'Fan limit', 'Thermal state', 'one Mac job at a time',
   // item 120: local-only publish toggle, fan-readings state, Mac-jobs note

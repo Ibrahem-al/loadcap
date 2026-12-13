@@ -1,8 +1,8 @@
 """End-to-end test of the local coordinator with real client.py training processes.
-Run against the isolated test instance (tests/test_instance.sh -> :7778) because it simulates
+Run against the isolated test instance (python tests/instance.py --port 7778 -> :7778) because it simulates
 sleep, trips the guard and uses pause-all, which would also touch real jobs on :7777.
 
-    LOADCAP_URL=http://127.0.0.1:7778 venv/bin/python tests/e2e_local.py
+    LOADCAP_URL=http://127.0.0.1:7778 python tests/e2e_local.py
 """
 import json
 import os
@@ -33,7 +33,7 @@ def _refuse_live(url):
     """Never run against the live coordinator on :7777 (the user's real jobs)."""
     if _port_of(url) == 7777:
         sys.exit("refusing to run against %s: :7777 is the live coordinator with real jobs. Start the isolated "
-                 "instance (tests/test_instance.sh) and use LOADCAP_URL=http://127.0.0.1:7778" % url)
+                 "instance (python tests/instance.py --port 7778) and use LOADCAP_URL=http://127.0.0.1:7778" % url)
 
 
 _refuse_live(U)
@@ -42,7 +42,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = sys.executable
 SELFTEST = os.path.join(BASE, "loadcap", "selftest.py")
 # where the coordinator under test writes logs/ and run/: LOADCAP_HOME if given, else the temp home that
-# tests/test_instance.sh uses for this port ($TMPDIR/loadcap-test, or loadcap-test-<port> for LOADCAP_TEST_PORT)
+# python tests/instance.py --port 7778 uses for this port ($TMPDIR/loadcap-test, or loadcap-test-<port> for LOADCAP_TEST_PORT)
 _T = os.path.join(os.environ.get("TMPDIR") or "/tmp", "loadcap-test" + ("" if _port_of(U) == 7778 else "-%d" % _port_of(U)))
 LOADCAP_HOME = os.environ.get("LOADCAP_HOME") or (_T if os.path.isdir(_T) else BASE)
 TMP = tempfile.mkdtemp(prefix="loadcap-e2e-")

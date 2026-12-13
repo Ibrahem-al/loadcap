@@ -167,7 +167,7 @@ function Header({ state, liveState, conn, mock, now, preview, setPreview, readOn
   const swapWhy = swap ? `swap ${swap}: memory the Mac has spilled to disk. Jobs pause before it grows past the guard's limit` : null;
   // polish (r18): "Guard: <state>" is its own run (.g-head) that never shrinks; only the swap detail (.g-swap) may ellipsize
   const guardLabel = /^Memory guard: /.test(g[1]) ? <span className="g-lbl"><span className="g-head"><span className="g-long">Memory guard</span><span className="g-short">Guard</span>: {g[1].slice(14)}</span>{swapPart}</span> : <span className="g-lbl"><span className="g-head">{g[1]}</span>{swapPart}</span>;
-  // r12 (A5): on a phone every page (Overview, experiment tabs, the friend preview) has the same one-line status strip; the
+  // r12 (A5): on a phone every page (Overview, experiment tabs, the public preview) has the same one-line status strip; the
   // experiment tabs' separate summary line (r10/r11) is gone. A connection or refresh problem (F038/F041) is its own line above it.
   const connAlertText = connAlert ? (conn === 'stale' ? "Couldn't refresh, showing last copy" : 'Disconnected, reconnecting…') : null;
   const guardPill = guardDetail && !readOnly ? (
@@ -187,11 +187,11 @@ function Header({ state, liveState, conn, mock, now, preview, setPreview, readOn
           <span className="brand-mark" aria-hidden="true" />
           <span className="brand-name">loadcap</span>
           {demo && <span className="demo-tag" title="Mock data (?mock=1): nothing here is real">Demo</span>}
-          {/* r5 (R1): the public site and the friend preview always say so, on every tab and on a phone too.
+          {/* r5 (R1): the public site and the public preview always say so, on every tab and on a phone too.
               r10 (A1): on a wide screen the pill also says how old the snapshot is ("Read-only · snapshot 37 min ago") */}
-          {readOnly && <span className="ro-pill" title={`${preview ? 'Previewing what friends see: ' : ''}Read-only view: a published snapshot, nothing here can be changed. Snapshot published ${age}`}>{/* r13 (A3): on a phone the pill also carries the snapshot age (no snapshot bar under the status line); the friend preview's
-              phone pill reads "Read-only" (public site) or "Friend preview" (the preview) over "37 min old"; the full wording is its title */}
-            {preview && <span className="ro-fp">Friend preview</span>}
+          {readOnly && <span className="ro-pill" title={`${preview ? 'Previewing the public snapshot: ' : ''}Read-only view: a published snapshot, nothing here can be changed. Snapshot published ${age}`}>{/* r13 (A3): on a phone the pill also carries the snapshot age (no snapshot bar under the status line); the public preview's
+              phone pill reads "Read-only" (public site) or "Public preview" (the preview) over "37 min old"; the full wording is its title */}
+            {preview && <span className="ro-fp">Public preview</span>}
             <span className="ro-l2"><span className="ro-k">Read-only</span>{conn !== 'stale' && <span className="ro-age"><span className="ro-dot"> · </span><span className="ro-snap">snapshot </span><span className="ro-ago">{age}</span><span className="ro-old">{oldText}</span></span>}</span></span>}
         </div>
         {state && onTab && phoneNav && <a className="top-back" href="#tab=overview" aria-label="Back to Overview" title="Back to Overview"><span aria-hidden="true">←</span></a>}
@@ -242,9 +242,9 @@ function Header({ state, liveState, conn, mock, now, preview, setPreview, readOn
               </span>
             </span>
             {/* r7 (R1): the public site on a phone says how old its snapshot is, as visible text under the chips.
-                r10 (A2): the friend preview too (its notice is in the header now, not a banner card) */}
+                r10 (A2): the public preview too (its notice is in the header now, not a banner card) */}
             {(PUBLIC_BUILD || preview) && (
-              <p className="snap-line">{preview && <><b className="snap-prev">Previewing what friends see</b><span className="snap-sep"> · </span></>}
+              <p className="snap-line">{preview && <><b className="snap-prev">Previewing the public snapshot</b><span className="snap-sep"> · </span></>}
                 {conn === 'stale' ? "Couldn't refresh, showing last copy" : `${preview ? 'snapshot' : 'Snapshot'} published ${age}`}</p>
             )}
           </div>
@@ -252,12 +252,12 @@ function Header({ state, liveState, conn, mock, now, preview, setPreview, readOn
         {state && connAlertText && (
           <p className={`kpi-alert tone-${conn === 'stale' ? 'watch' : 'bad'}`} role="status"><span className="kpi-alert-dot" aria-hidden="true" />{connAlertText}</p>
         )}
-        {/* r10 (A1/A2): the friend preview's notice and its one exit live in the header row (no separate banner row) */}
+        {/* r10 (A1/A2): the public preview's notice and its one exit live in the header row (no separate banner row) */}
         {preview && (
           <div className="top-actions top-preview" role="status">
-            {/* r15 (A8): desktop: the badge "Friend preview" on one line (the Read-only pill carries the age); phone: this is the full-width
-                32 px strip under the header, "Friend preview · snapshot 37 min old · Exit preview" (the 2-line header pill is gone) */}
-            <span className="preview-note" title={`Previewing what friends see: the exact public snapshot, published ${age}`}><b>Friend preview</b><span className="pn-age"> · snapshot {oldText}</span><span className="preview-note-sub sr-only"> · previewing what friends see, the exact public snapshot</span></span>
+            {/* r15 (A8): desktop: the badge "Public preview" on one line (the Read-only pill carries the age); phone: this is the full-width
+                32 px strip under the header, "Public preview · snapshot 37 min old · Exit preview" (the 2-line header pill is gone) */}
+            <span className="preview-note" title={`Previewing the public snapshot: the exact public snapshot, published ${age}`}><b>Public preview</b><span className="pn-age"> · snapshot {oldText}</span><span className="preview-note-sub sr-only"> · previewing what the public snapshot shows, the exact public snapshot</span></span>
             <button type="button" className="btn btn-exit-preview" onClick={() => setPreview(null)}>Exit preview</button>
           </div>
         )}
@@ -365,7 +365,7 @@ export default function App() {
   useStickyVars([!!preview, !!view, settingsOpen]);
   useEffect(() => { if (preview) setSettingsOpen(false); }, [preview]);
   // R2: entering the preview focuses "Exit preview" (r10: in the header row); leaving it focuses the button it was started from:
-  // r12 (A4) "Share" on a wide screen (Preview as friend is in its popover), the More button on a phone (it is in that sheet)
+  // r12 (A4) "Share" on a wide screen (Preview public snapshot is in its popover), the More button on a phone (it is in that sheet)
   const wasPreview = useRef(false);
   useEffect(() => {
     if (!!preview === wasPreview.current) return;
@@ -417,7 +417,7 @@ export default function App() {
 
   const page = (
     <div className={`app ${readOnly ? 'is-readonly' : ''}`}>
-      {/* r10 (A1/A2): the friend preview's read-only notice and Exit preview moved into the header row (was a banner row above it) */}
+      {/* r10 (A1/A2): the public preview's read-only notice and Exit preview moved into the header row (was a banner row above it) */}
       <Ctx.Provider value={ctx}>
         <Boundary label="The header">
           <Header state={view} liveState={state} conn={conn} mock={mock} now={now} preview={preview} setPreview={setPreview} readOnly={readOnly}
@@ -433,7 +433,7 @@ export default function App() {
         <p className="foot-text">{readOnly
           ? <>Read-only view. This is a snapshot the owner publishes by hand from their Mac, so it can be a little behind. Nothing here can be changed.</>
           : <>Local dashboard, live from the coordinator on this Mac. Only you can see the controls.</>}</p>
-        {/* r9 (D1): the public site (and the friend preview of it) has no Settings: its viewers pick light or dark here. A viewer
+        {/* r9 (D1): the public site (and the public preview of it) has no Settings: its viewers pick light or dark here. A viewer
             preference stored in their browser, not a control of jobs */}
         {readOnly && <div className="foot-theme"><span className="foot-theme-k" id="foot-theme-k">Theme</span><ThemeControl label="Theme" compact /></div>}
       </footer>
