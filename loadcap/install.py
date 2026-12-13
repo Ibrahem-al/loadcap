@@ -145,12 +145,24 @@ def _write_if_changed(path, text):
     return True
 
 
+def _port_busy(port):
+    import socket
+    sock = socket.socket()
+    try:
+        return sock.connect_ex(("127.0.0.1", port)) == 0
+    finally:
+        sock.close()
+
+
 def install_service(say=print, load=True):
     """-> a short description of what was done."""
     if os.environ.get("LOADCAP_PORT") and int(os.environ["LOADCAP_PORT"]) != service.DEFAULT_PORT:
         return "skipped: the background service is only installed for the default port 7777"
     if os.environ.get("LOADCAP_HOME"):
         return "skipped: the background service is only installed for the default home (~/.loadcap)"
+    if load and not service.healthy() and _port_busy(service.port()):
+        return ("skipped: port %d is already used by another program (not a loadcap coordinator); free it, or "
+                "run loadcap on another port with LOADCAP_PORT and `loadcap start`" % service.port())
     if platform.system() == "Darwin":
         path = service.plist_path()
         changed = _write_if_changed(path, plist_text())
