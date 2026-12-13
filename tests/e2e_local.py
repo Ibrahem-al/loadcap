@@ -384,8 +384,13 @@ def main():
     api("POST", "/jobs/%s/pause" % jid, {"reason": "user"})
     api("POST", "/jobs/%s/resume" % jid)
     wait(lambda: job(jid)["state"] == "running", "quick toggle settles", timeout=20)
-    s0 = job(jid)["step"]; time.sleep(2)
-    check("quick pause->resume settles on running (no stuck 'Resuming…')", job(jid)["step"] > s0)
+    s0 = job(jid)["step"]
+    try:        # (it makes steps again; a slow CI runner may take more than a couple of seconds)
+        wait(lambda: job(jid)["state"] == "running" and job(jid)["step"] > s0, "steps after the quick toggle", timeout=15)
+        moved = True
+    except AssertionError:
+        moved = False
+    check("quick pause->resume settles on running (no stuck 'Resuming…')", moved, (job(jid)["state"], s0, job(jid)["step"]))
 
     # 6c. jobs without an client.py reporter (registered by a session with a bare POST /jobs)
     bare = api("POST", "/jobs", {"session_id": sid, "tab_id": tid, "backend": "mac", "label": "e2e-bare"})["job_id"]

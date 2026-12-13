@@ -1504,6 +1504,7 @@ def test_19_auto_publish_hash_ignores_volatile_fields():
     jid = c.create_job({"session_id": sid, "backend": "mac", "label": "hash-job"})["job_id"]
     old_publish = dict(c.publish)
     snaps = lambda: len([x for x in r.sent if "snapshot" in (x["payload"] or {})])  # noqa
+    c.guard_tick(sample(avail=20.0))        # the same (synthetic) machine for both publishes: its size sets the headroom
     try:
         first = _run(a.publish_now(manual=False))
         assert first.get("ok") and snaps() == 1, first
@@ -1773,8 +1774,8 @@ def test_25_force_stop_never_signals_the_wrong_process():
     term, kill = int(signal.SIGTERM), int(signal.SIGKILL)
     kid, _ = _child(new_session=False)              # in our own process group, not its leader
     lead, _ = _child()                              # leader of a group of its own
-    stale = lambda c, jid: c.db.update("jobs", "id", jid, {"pid_started": 1.0})       # noqa: the pid was reused
-    legacy = lambda c, jid: c.db.update("jobs", "id", jid, {"pid_started": None})     # noqa: from before the upgrade
+    stale = lambda c, jid: c.db.update("jobs", "id", jid, {"pid_started": 1.0})       # (the pid was reused)
+    legacy = lambda c, jid: c.db.update("jobs", "id", jid, {"pid_started": None})     # (from before the upgrade)
     try:
         assert os.getpgid(kid.pid) == os.getpgrp() and os.getpgid(lead.pid) == lead.pid
         with _FakeSignals() as sig:
@@ -2188,7 +2189,7 @@ def _watch(pid):
 def test_30_a_pid_registered_by_hand_is_cooperative_only():
     kid, _ = _child(new_session=False)              # in our own process group
     lead, _ = _child()                              # leader of a group of its own
-    by_session = lambda c, jid: c.progress(jid, {"step": 2, "pid": lead.pid})                      # noqa: a report without the marker
+    by_session = lambda c, jid: c.progress(jid, {"step": 2, "pid": lead.pid})                      # (a report without the marker)
     by_state = lambda c, jid: c.report_state(jid, {"state": "pausing", "pid": lead.pid})          # noqa
     try:
         with _FakeSignals() as sig:
@@ -2963,7 +2964,7 @@ def test_34_anomaly_inputs_use_current_owner_visibility():
     c = mk()
     sid = c.register_session({"name": "s"})["session_id"]
     tid = c.create_tab({"session_id": sid, "title": "private tab", "private": True})["tab_id"]
-    old = lambda run, name, step, value: c.db.insert("metrics", {     # noqa: as stored before owners were checked: private=0
+    old = lambda run, name, step, value: c.db.insert("metrics", {     # (as stored before owners were checked: private=0)
         "run": run, "name": name, "step": step, "value": value, "tab_id": tid, "session_id": sid, "private": 0,
         "source": "agent", "created_at": time.time()})
     for i in range(12):
@@ -5286,7 +5287,7 @@ def test_80_settings_for_the_fan_limit_and_the_caps_are_validated():
                 {"max_mac_jobs": -1}, {"max_mac_jobs": 1.5}, {"mac_gpu_slots": -1}, {"mac_gpu_slots": 0.5}):
         before = dict(c.settings())
         raises(400, c.update_settings, dict(bad, ram_headroom_gb=3))
-        assert c.settings() == before and c.settings()["ram_headroom_gb"] == 8, "a rejected patch left something behind: %s" % bad
+        assert c.settings() == before and c.settings()["ram_headroom_gb"] != 3, "a rejected patch left something behind: %s" % bad
     c.update_settings({"max_cpu_cores": 6, "max_ram_gb": 20.5, "max_mac_jobs": 1, "mac_gpu_slots": 0})
     s = c.settings()
     assert (s["max_cpu_cores"], s["max_ram_gb"], s["max_mac_jobs"], s["mac_gpu_slots"]) == (6, 20.5, 1, 0), s
@@ -5851,7 +5852,7 @@ def test_80_one_mac_job_at_a_time():
         c.update_settings({"max_mac_jobs": 1})
         assert c.build_state()["settings"]["max_mac_jobs"] == 1
         b = ask()                                                # (no cores, no RAM: it still counts)
-        assert b["status"] == "queued" and b["reason"] == "one Mac job at a time (your setting)", b
+        assert b["status"] == "queued" and b["reason"] == core_mod.ONE_AT_A_TIME, b
         cl = c.request_lease({"session_id": sid, "backend": "kaggle", "gpu": True})
         assert cl["status"] == "granted", "cloud leases are not affected"
         assert [q["reason"] for q in c.public_snapshot()["queue"]] == ["waiting"]
@@ -5867,7 +5868,7 @@ def test_80_one_mac_job_at_a_time():
         # (item 105: it waits with a lease of its own too, of 0 cores and 0 GB, in line behind the others)
         msgs = [e["msg"] for e in c.db.q("SELECT msg FROM events WHERE job_id=? AND msg LIKE '%waiting:%'", (j_bare,))]
         assert msgs and "its lease is queued" in msgs[-1], msgs
-        assert "one Mac job at a time" in status(b)["reason"], status(b)
+        assert core_mod.ONE_AT_A_TIME in status(b)["reason"], status(b)
         c.release_lease(a["lease_id"])                           # the slot is free: the first in line gets it, and only that one
         c.schedule()
         assert status(b)["status"] == "granted" and _adopt(c) == 0
@@ -5883,10 +5884,10 @@ def test_80_one_mac_job_at_a_time():
         c.update_settings({"max_mac_jobs": 2})
         if c.db.q("SELECT id FROM leases WHERE job_id=? AND status='granted'", (j_bare,)):
             x, z = ask(), ask()                                  # (item 105: the relaunched job holds one of the two slots)
-            assert (x["status"], z["status"]) == ("granted", "queued") and "2 Mac jobs at a time" in z["reason"], z
+            assert (x["status"], z["status"]) == ("granted", "queued") and "2 %sjobs at a time" % core_mod.LOCAL in z["reason"], z
         else:
             x, y, z = ask(), ask(), ask()
-            assert (x["status"], y["status"], z["status"]) == ("granted", "granted", "queued") and "2 Mac jobs at a time" in z["reason"], z
+            assert (x["status"], y["status"], z["status"]) == ("granted", "granted", "queued") and "2 %sjobs at a time" % core_mod.LOCAL in z["reason"], z
     finally:
         _reap_kids()
 
@@ -7305,9 +7306,9 @@ def test_105_resume_all_respects_the_cap_for_jobs_that_never_had_a_lease():
         other = c.request_lease({"session_id": sid, "backend": "mac"})
         assert other["status"] == "queued", other
         why = c.db.one("SELECT reason FROM leases WHERE job_id=? AND status='queued'", (j2,))["reason"]
-        assert "one Mac job at a time" in why, why
+        assert core_mod.ONE_AT_A_TIME.split(" (")[0] in why, why
         text_ = snap_text(c)
-        assert "your setting" not in text_ and "one Mac job" not in text_
+        assert "your setting" not in text_ and "one %sjob" % core_mod.LOCAL not in text_
         # the first one stops: its slot goes, and the next in line starts
         c.release_lease(other["lease_id"])
         c.report_state(j1, {"state": "finished"})
