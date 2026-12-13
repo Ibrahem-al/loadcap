@@ -35,3 +35,74 @@ def test_sysmon_sample_has_the_fields_the_guard_reads():
     for k in ("cpu_pct", "cores", "ram_total_gb", "ram_available_gb", "pressure", "swap_used_mb", "swap_total_mb"):
         assert k in s
     assert s["pressure"] in ("normal", "warn", "critical")
+
+
+def test_a_command_killed_by_a_signal_exits_128_plus_the_signal(monkeypatch):
+    monkeypatch.setattr(cli, "ensure_up", lambda: False)        # (no coordinator: the command runs directly)
+    assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "sh", "-c", "kill -TERM $$"])) == 143
+    assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "sh", "-c", "exit 42"])) == 42
+    assert cli.shell_rc(-9) == 137 and cli.shell_rc(0) == 0
+
+
+def test_cancel_is_a_command_and_job_actions_take_json():
+    a = cli.build_parser().parse_args(["cancel", "j_1"])
+    assert a.job_id == "j_1" and a.json is False
+    assert cli.build_parser().parse_args(["stop", "j_1", "--json"]).json is True
+
+
+def test_job_actions_print_one_line_for_people():
+    stopped = {"job_id": "j_1", "state": "pausing", "desired": "paused", "reason": "user"}
+    line = cli.job_line("stop", "j_1", stopped)
+    assert line.startswith("j_1: stop requested (now pausing)") and "loadcap cancel j_1" in line
+    assert cli.job_line("cancel", "j_1", {"job_id": "j_1", "state": "finished"}) == "j_1: cancelled (now finished)"
+    off = cli.job_line("resume", "j_1", {"job_id": "j_1", "state": "needs_relaunch", "reason": "relaunch ... is off"})
+    assert "needs_relaunch, relaunch ... is off" in off and "start the command again" in off
+
+
+def test_bad_cap_and_fan_values_are_usage_errors(capsys):
+    for argv in (["cap", "nope"], ["fan", "loud"]):
+        with pytest.raises(SystemExit) as e:
+            cli.main(argv)
+        assert e.value.code == 2
+        err = capsys.readouterr().err
+        assert err.startswith("loadcap %s: expected" % argv[0]) and "invalid literal" not in err, err
+
+
+def test_http_errors_show_the_coordinators_message():
+    import io
+    import urllib.error
+    e = urllib.error.HTTPError("u", 400, "Bad Request", {}, io.BytesIO(b'{"error":"cpu_cap_pct must be 0 (off)"}'))
+    assert cli.http_error_text(e) == "cpu_cap_pct must be 0 (off)"
+    e = urllib.error.HTTPError("u", 502, "Bad Gateway", {}, io.BytesIO(b"<html>oops</html>"))
+    assert cli.http_error_text(e) == "HTTP 502: <html>oops</html>"
+
+
+def test_ensure_up_never_starts_a_coordinator_for_someone_elses_url(monkeypatch):
+    from loadcap import service
+    monkeypatch.setattr(service, "healthy", lambda **k: False)
+    monkeypatch.setattr(service, "start", lambda **k: "started")
+    monkeypatch.setattr(service, "port", lambda: 7777)
+    monkeypatch.setenv("LOADCAP_URL", "http://127.0.0.1:77770")
+    assert cli.ensure_up() is False
+    monkeypatch.setenv("LOADCAP_URL", "http://127.0.0.1:7777/")
+    assert cli.ensure_up() == "started"
+
+
+def test_default_ram_headroom_scales_with_the_machine():
+    from loadcap.core.config import default_ram_headroom_gb as d
+    assert [d(t) for t in (7, 8, 16, 32, 64, 128)] == [1.5, 1.5, 2.4, 4.8, 8.0, 8.0]
+    assert d(None) == 8.0 and d(0) == 8.0
+
+
+def test_the_default_headroom_follows_the_machine_until_the_user_saves_one(tmp_path):
+    from loadcap.core import Core
+    from loadcap.db import DB
+    c = Core(DB(str(tmp_path / "h.db")))
+    c.mac = dict(c.mac, ram_total_gb=16.0)
+    assert c.settings()["ram_headroom_gb"] == 2.4
+    c.mac = dict(c.mac, ram_total_gb=64.0)
+    assert c.settings()["ram_headroom_gb"] == 8.0
+    c.update_settings({"ram_headroom_gb": 3})
+    c.mac = dict(c.mac, ram_total_gb=8.0)
+    assert c.settings()["ram_headroom_gb"] == 3
+    assert Core(c.db).settings()["ram_headroom_gb"] == 3         # (stored: a restart keeps it)

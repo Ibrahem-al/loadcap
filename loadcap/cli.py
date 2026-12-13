@@ -7,7 +7,7 @@
   loadcap status                     the machine, the CPU cap, the fan limit and every active job
   loadcap cap <pct|off>              live CPU cap for jobs started through loadcap (10-95 %)
   loadcap fan <quiet|balanced|full|RPM>   fan limit (macOS)
-  loadcap pause|resume|stop <job_id> control one job
+  loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all]
   loadcap install | uninstall [--purge]
@@ -53,7 +53,8 @@ def api(method, path, body=None, timeout=10):
 def ensure_up():
     if service.healthy(timeout=1.5):
         return True
-    if os.environ.get("LOADCAP_URL") and not os.environ["LOADCAP_URL"].startswith("http://127.0.0.1:%d" % service.port()):
+    given = os.environ.get("LOADCAP_URL", "").rstrip("/")
+    if given and given not in ("http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port()):
         return False        # someone else's coordinator: never start one for it
     return service.start(quiet=True, wait=10)
 
@@ -84,6 +85,9 @@ def cmd_status(_args):
         print("Active jobs (%d):" % len(active))
         for j in active:
             extra = []
+            gone = bool(j.get("exited"))
+            if gone:
+                extra.append("exited")
             if j.get("frozen"):
                 extra.append("frozen")
             if j.get("throttle"):
@@ -92,16 +96,27 @@ def cmd_status(_args):
                 extra.append(j["reason"])
             tag = " [%s]" % ", ".join(extra) if extra else ""
             state = "queued" if j["id"] in waiting and not j.get("pid") else j["state"]
-            print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], state, str(j.get("pid") or "-"), j["label"], tag))
+            pid = "-" if gone else str(j.get("pid") or "-")     # (an exited job's last pid may belong to someone else now)
+            print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], state, pid, j["label"], tag))
     queued = [lease for lease in (st.get("leases") or []) if lease.get("status") == "queued"]
     if queued:
         print("Queued leases: %d" % len(queued))
     return 0
 
 
+class UsageError(Exception):
+    """A bad argument: printed as `loadcap <cmd>: <message>`, exit code 2."""
+
+
 def cmd_cap(args):
     val = args.value.strip().lower().rstrip("%")
-    pct = 0 if val in ("off", "none", "full", "0") else int(val)
+    if val in ("off", "none", "full", "0"):
+        pct = 0
+    else:
+        try:
+            pct = int(val)
+        except ValueError:
+            raise UsageError("cap: expected a whole number from 10 to 95, or off (got %r)" % args.value)
     res = api("PUT", "/settings", {"cpu_cap_pct": pct})
     print("cpu_cap_pct = %s%%" % res.get("cpu_cap_pct") if res.get("cpu_cap_pct") else "cpu_cap_pct = off")
     return 0
@@ -113,7 +128,10 @@ def cmd_fan(args):
         res = api("PUT", "/settings", {"fan_limit": val})
         print("fan_limit = %s" % res.get("fan_limit"))
     else:
-        rpm = int(val)
+        try:
+            rpm = int(val)
+        except ValueError:
+            raise UsageError("fan: expected quiet, balanced, full or a speed in RPM (got %r)" % args.value)
         res = api("PUT", "/settings", {"fan_limit": "custom", "fan_max_rpm": rpm})
         print("fan_limit = custom (%s RPM)" % res.get("fan_max_rpm"))
     if platform.system() != "Darwin":
@@ -121,9 +139,32 @@ def cmd_fan(args):
     return 0
 
 
-def cmd_job_action(action, jid):
+DONE = {"pause": "pause requested", "resume": "resume requested", "stop": "stop requested",
+        "cancel": "cancelled", "stop-after-save": "will stop after its next save"}
+
+
+def job_line(action, jid, res):
+    """One line for a person: what was asked, and the state the job is in now."""
+    state, desired = res.get("state"), res.get("desired")
+    words = DONE.get(action, action)
+    if action == "cancel" and state != "finished":
+        words = "cancel requested"
+    now_ = state or "?"
+    if state == "pausing" and desired == "paused":
+        now_ = "pausing"
+    line = "%s: %s (now %s%s)" % (res.get("job_id") or jid, words, now_,
+                                  ", " + res["reason"] if res.get("reason") and res["reason"] not in ("user",) else "")
+    tips = []
+    if action == "stop" and state != "finished":
+        tips.append("it stays listed until it is resumed or cancelled: `loadcap cancel %s` drops it" % (res.get("job_id") or jid))
+    if state == "needs_relaunch":
+        tips.append("nothing restarts it by itself: start the command again yourself, or let its agent do it")
+    return line + "".join("\n  " + t for t in tips)
+
+
+def cmd_job_action(action, jid, as_json=False):
     res = api("POST", "/jobs/%s/%s" % (jid, action), {})
-    print(json.dumps(res, indent=2))
+    print(json.dumps(res, indent=2) if as_json else job_line(action, jid, res))
     return 0
 
 
@@ -138,6 +179,11 @@ def _keep_awake_while(pid):
             pass
 
 
+def shell_rc(rc):
+    """A child's return code as a shell reports it: killed by signal N -> 128 + N (SIGTERM -> 143)."""
+    return 128 - rc if rc < 0 else rc
+
+
 def cmd_run(args):
     cmd = args.cmd
     if cmd and cmd[0] == "--":
@@ -148,7 +194,7 @@ def cmd_run(args):
 
     if not ensure_up():
         print("loadcap run: coordinator unavailable, running the command directly", file=sys.stderr)
-        return subprocess.call(cmd)
+        return shell_rc(subprocess.call(cmd))
 
     cwd = os.getcwd()
     label = args.label or " ".join(cmd)[:120]
@@ -265,7 +311,7 @@ def cmd_run(args):
             })
         except Exception:
             pass
-        return rc
+        return shell_rc(rc)       # a command killed by a signal exits as in a shell: 128 + the signal
     finally:
         stop_hb.set()
         if jid and not launched:    # refused, or interrupted while queued: the job never ran
@@ -372,10 +418,10 @@ def cmd_awake(args):
         if argv:
             subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            return p.wait()
+            return shell_rc(p.wait())
         except KeyboardInterrupt:
             p.send_signal(signal.SIGINT)
-            return p.wait()
+            return shell_rc(p.wait())
     if args.off:
         awake_release()
         print("keep-awake released")
@@ -506,14 +552,13 @@ def build_parser():
     f.set_defaults(fn=cmd_fan)
 
     for act, helptext in (("pause", "pause a job"), ("resume", "resume a job"),
-                          ("stop", "stop a job and free its memory")):
+                          ("stop", "stop a job and free its memory"),
+                          ("cancel", "end a job and drop it from the list (stops it first if it still runs)"),
+                          ("stop-after-save", "stop a training job right after its next checkpoint")):
         sp = sub.add_parser(act, help=helptext)
         sp.add_argument("job_id")
-        sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id))
-
-    sas = sub.add_parser("stop-after-save", help="stop a training job right after its next checkpoint")
-    sas.add_argument("job_id")
-    sas.set_defaults(fn=lambda a: cmd_job_action("stop-after-save", a.job_id))
+        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer")
+        sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
 
     aw = sub.add_parser("awake", help="keep the machine from idle-sleeping")
     aw.add_argument("--minutes", "-m", type=float, default=60.0, help="how long (default 60)")
@@ -553,13 +598,29 @@ def build_parser():
     return p
 
 
+def http_error_text(e):
+    """The coordinator's own words for an HTTP error ({"error": ...}), else the status and body."""
+    raw = e.read().decode("utf-8", "replace")
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        doc = None
+    if isinstance(doc, dict):
+        msg = doc.get("error") or doc.get("detail")
+        if isinstance(msg, str) and msg:
+            return msg
+    return "HTTP %s: %s" % (e.code, raw.strip()[:300] or e.reason)
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
         sys.exit(args.fn(args))
+    except UsageError as e:
+        print("loadcap %s" % e, file=sys.stderr)
+        sys.exit(2)
     except urllib.error.HTTPError as e:
-        msg = e.read().decode("utf-8", "replace")
-        print("loadcap: HTTP %s: %s" % (e.code, msg), file=sys.stderr)
+        print("loadcap: %s" % http_error_text(e), file=sys.stderr)
         sys.exit(1)
     except urllib.error.URLError as e:
         print("loadcap: cannot reach the coordinator at %s (%s); start it with `loadcap start`" % (base_url(), e.reason),
