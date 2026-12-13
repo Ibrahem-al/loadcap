@@ -54,7 +54,7 @@ def test_job_actions_print_one_line_for_people():
     stopped = {"job_id": "j_1", "state": "pausing", "desired": "paused", "reason": "user"}
     line = cli.job_line("stop", "j_1", stopped)
     assert line.startswith("j_1: stop requested (now pausing)") and "loadcap cancel j_1" in line
-    assert cli.job_line("cancel", "j_1", {"job_id": "j_1", "state": "finished"}) == "j_1: cancelled (now finished)"
+    assert cli.job_line("cancel", "j_1", {"job_id": "j_1", "state": "finished", "reason": "old"}) == "j_1: cancelled (now finished)"
     off = cli.job_line("resume", "j_1", {"job_id": "j_1", "state": "needs_relaunch", "reason": "relaunch ... is off"})
     assert "needs_relaunch, relaunch ... is off" in off and "start the command again" in off
 

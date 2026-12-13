@@ -153,7 +153,7 @@ def job_line(action, jid, res):
     if state == "pausing" and desired == "paused":
         now_ = "pausing"
     line = "%s: %s (now %s%s)" % (res.get("job_id") or jid, words, now_,
-                                  ", " + res["reason"] if res.get("reason") and res["reason"] not in ("user",) else "")
+                                  ", " + res["reason"] if res.get("reason") and res["reason"] != "user" and state != "finished" else "")
     tips = []
     if action == "stop" and state != "finished":
         tips.append("it stays listed until it is resumed or cancelled: `loadcap cancel %s` drops it" % (res.get("job_id") or jid))
