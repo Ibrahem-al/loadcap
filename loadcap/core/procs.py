@@ -55,10 +55,17 @@ def group_members(pgid):
     out = []
     for pid in pids:
         try:
-            if os.getpgid(pid) == pgid:
-                out.append(pid)
-        except OSError:         # gone meanwhile, a zombie, or not ours to look at
-            pass
+            if os.getpgid(pid) != pgid:
+                continue
+        except OSError:         # gone meanwhile, a zombie (macOS), or not ours to look at
+            continue
+        try:
+            # Linux answers getpgid for a zombie too: an exited, unreaped leader is not a member that runs
+            if psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+                continue
+        except psutil.Error:
+            continue
+        out.append(pid)
     return out
 
 

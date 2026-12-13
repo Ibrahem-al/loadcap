@@ -285,7 +285,7 @@ class ThrottleMixin(object):
                     rec["kids"] = [p for p in job_descendants(pid) if not has_terminal(p[0])]
                 self.changed()
             elif kind == "pid" and do_desc_scan:
-                # Rescan descendants every 5 s so late-forked DataLoader / SimRNA workers are caught
+                # Rescan descendants every 5 s so late-forked DataLoader / multiprocessing workers are caught
                 old_kids = set(rec.get("kids", ()))
                 new_kids = [p for p in job_descendants(pid) if not has_terminal(p[0])]
                 gone_kids = [p for p in old_kids if p not in set(new_kids)]
@@ -531,8 +531,13 @@ class ThrottleMixin(object):
                 if started is None:
                     return False
                 if kind == "group":
-                    if proc_state(pid, started) != "alive" and psutil.Process(pid).status() != psutil.STATUS_ZOMBIE:
-                        return False
+                    # the leader is still that process, or it has exited and is our own unreaped child (a
+                    # zombie whose parent is this process: its pid cannot have gone to anyone else), as in
+                    # _signal_job, which asks the same of its tracked Popen
+                    if proc_state(pid, started) != "alive":
+                        lead = psutil.Process(pid)
+                        if lead.status() != psutil.STATUS_ZOMBIE or lead.ppid() != os.getpid():
+                            return False
                     left = group_members(pid)
                     if not left or os.getpid() in left:
                         return False
