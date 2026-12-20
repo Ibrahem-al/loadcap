@@ -145,7 +145,7 @@ class ProgressMixin(object):
                 if j["state"] != "running":
                     note = "'%s' is running" % j["label"]
         elif st == "finished":
-            er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped") else "done"
+            er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped", "refused") else "done"
             f.update({"end_reason": er, "exited": 1})
             self.pending_kaggle.discard(jid)
             if not self._linger_fields(j, b, f).get("linger_since"):

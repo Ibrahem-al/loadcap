@@ -170,7 +170,7 @@ that clients read from their control document.
 | `paused` | not running; `reason` says why; `exited` says whether its process is gone |
 | `resuming` | asked to resume; waiting for the job to confirm, or (Mac relaunch) waiting for admission with reason `waiting for resources` |
 | `needs_relaunch` | its process or runtime is gone and Resume must start it again |
-| `finished` | done for good; `end_reason` is `done`, `failed`, `cancelled` or `stopped` |
+| `finished` | done for good; `end_reason` is `done`, `failed`, `cancelled`, `stopped` or `refused` |
 
 Main transitions (`core/jobs.py`, `core/progress.py`, `core/guard.py`):
 

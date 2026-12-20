@@ -76,8 +76,8 @@ A `private: true` on a wrapper object applies to every item in it.
 ## Jobs
 
 States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`. Pause reasons: `user`,
-`sleep`, `guard`, `quota`, `heat`. `finished` carries `end_reason`: `done`, `failed`, `cancelled` or
-`stopped`. See [architecture.md](architecture.md#the-job-state-machine) for the transitions.
+`sleep`, `guard`, `quota`, `heat`. `finished` carries `end_reason`: `done`, `failed`, `cancelled`,
+`stopped` or `refused`. See [architecture.md](architecture.md#the-job-state-machine) for the transitions.
 
 - `POST /jobs {session_id, tab_id?, backend: mac|colab|kaggle, label, resume_cmd?, checkpoint_dir?,
   cwd?, needs_mac?, pid?, self_pid?, self_pgid?, total_steps?, source?, private?}` ->

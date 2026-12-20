@@ -1,3 +1,5 @@
+import signal
+
 import pytest
 
 from loadcap import cli, external_cap
@@ -42,6 +44,76 @@ def test_a_command_killed_by_a_signal_exits_128_plus_the_signal(monkeypatch):
     assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "sh", "-c", "kill -TERM $$"])) == 143
     assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "sh", "-c", "exit 42"])) == 42
     assert cli.shell_rc(-9) == 137 and cli.shell_rc(0) == 0
+
+
+@pytest.fixture
+def signals_restored():
+    saved = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+    yield
+    for s, h in saved.items():
+        signal.signal(s, h)
+
+
+def _fake_coordinator(monkeypatch, lease_status):
+    """api() for one `loadcap run`: a session, a job, and a lease in lease_status. -> the calls made."""
+    calls = []
+    lease = {"id": "l_1", "status": lease_status, "reason": "machine busy"}
+
+    def fake_api(method, path, body=None, timeout=10):
+        calls.append((method, path, body))
+        if (method, path) == ("POST", "/sessions"):
+            return {"session_id": "s_1"}
+        if (method, path) == ("POST", "/jobs"):
+            return {"job_id": "j_1"}
+        if (method, path) == ("POST", "/leases"):
+            return {"lease_id": "l_1", "status": lease["status"], "reason": lease["reason"]}
+        if (method, path) == ("GET", "/leases"):
+            return [dict(lease)] if lease["status"] in ("queued", "granted") else []
+        return {}
+
+    monkeypatch.setattr(cli, "ensure_up", lambda: True)
+    monkeypatch.setattr(cli, "api", fake_api)
+    return calls, lease
+
+
+def _job_reports(calls):
+    return [b for m, p, b in calls if (m, p) == ("POST", "/jobs/j_1/state")]
+
+
+def test_run_interrupted_while_queued_finishes_the_job(monkeypatch, signals_restored):
+    calls, _lease = _fake_coordinator(monkeypatch, "queued")
+
+    def interrupted(_seconds):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(cli.time, "sleep", interrupted)
+
+    with pytest.raises(KeyboardInterrupt):
+        cli.cmd_run(cli.build_parser().parse_args(["run", "--", "echo", "hi"]))
+
+    reports = _job_reports(calls)
+    assert reports and reports[-1]["state"] == "finished" and reports[-1]["exited"] is True
+    assert reports[-1]["end_reason"] in ("cancelled", "refused")
+    assert ("DELETE", "/leases/l_1", None) in calls and ("DELETE", "/sessions/s_1", None) in calls
+
+
+def test_run_refused_lease_finishes_the_job(monkeypatch, signals_restored):
+    calls, _lease = _fake_coordinator(monkeypatch, "refused")
+
+    assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "echo", "hi"])) == 1
+
+    reports = _job_reports(calls)
+    assert reports and reports[-1] == {"state": "finished", "exited": True, "end_reason": "refused"}
+
+
+def test_report_state_keeps_a_refused_end_reason(tmp_path):
+    from loadcap.core import Core
+    from loadcap.db import DB
+    c = Core(DB(str(tmp_path / "refused.db")))
+    sid = c.register_session({"name": "agent"})["session_id"]
+    jid = c.create_job({"session_id": sid, "backend": "mac", "label": "never ran"})["job_id"]
+    c.report_state(jid, {"state": "finished", "exited": True, "end_reason": "refused"})
+    j = c.job(jid)
+    assert (j["state"], j["end_reason"]) == ("finished", "refused")
 
 
 def test_cancel_is_a_command_and_job_actions_take_json():
