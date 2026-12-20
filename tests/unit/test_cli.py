@@ -1,12 +1,147 @@
+import os
+import signal
+
 import pytest
 
 from loadcap import cli, external_cap
 
 
-def test_run_defaults_are_two_cores_and_two_gb():
+def test_run_cpu_and_ram_are_not_given_by_default():
     a = cli.build_parser().parse_args(["run", "--", "echo", "hi"])
-    assert (a.cpu, a.ram, a.gpu) == (2.0, 2.0, False)
+    # None, not 2.0: "not given" must be told apart from a --cpu 2 the user typed,
+    # so the per-command table can fill in only what was left out.
+    assert (a.cpu, a.ram, a.gpu) == (None, None, False)
     assert a.cmd[-2:] == ["echo", "hi"]
+    assert cli.resolve_run_sizes(a.cpu, a.ram, a.cmd) == (2.0, 2.0)
+
+
+def test_run_explicit_two_is_given_not_the_default():
+    a = cli.build_parser().parse_args(["run", "--cpu", "2", "--ram", "2", "--", "cargo", "build"])
+    assert (a.cpu, a.ram) == (2.0, 2.0)
+    assert cli.resolve_run_sizes(a.cpu, a.ram, a.cmd) == (2.0, 2.0)       # not the cargo sizes
+
+
+def test_command_default_sizes_match_on_basename_and_subcommand():
+    cases = [
+        (["cargo", "build", "--release"], (6.0, 8.0)),
+        (["/opt/homebrew/bin/cargo", "test"], (4.0, 4.0)),
+        (["next", "build"], (4.0, 6.0)),
+        (["xcodebuild", "-scheme", "App"], (6.0, 8.0)),
+        (["npm", "run", "build"], (4.0, 4.0)),
+        (["./gradlew", "build"], (4.0, 6.0)),
+        (["pytest", "-q"], (4.0, 4.0)),
+        (["python3", "-m", "pytest", "tests"], (4.0, 4.0)),
+        (["py.test", "-q"], (4.0, 4.0)),
+        (["npx", "next", "build"], (4.0, 6.0)),
+        (["make", "-C", "dir", "build"], (4.0, 4.0)),          # a flag value in the subcommand slot
+        (["echo", "hi"], None),
+        (["sh", "-c", "true"], None),
+    ]
+    for cmd, expected in cases:
+        assert cli.command_default_sizes(cmd) == expected, cmd
+        assert cli.resolve_run_sizes(None, None, cmd) == (expected or (2.0, 2.0)), cmd
+
+
+def test_parallelism_in_the_command_sets_cpu():
+    cases = [
+        (["pytest", "-n", "3"], (3.0, 4.0)),
+        (["pytest", "-n3"], (3.0, 4.0)),
+        (["pytest", "--numprocesses", "5"], (5.0, 4.0)),
+        (["pytest", "--numprocesses=2"], (2.0, 4.0)),
+        (["pytest", "-n", "auto"], (4.0, 4.0)),                # no number: the table value
+        (["make", "-j8"], (8.0, 4.0)),
+        (["make", "-j", "8", "build"], (8.0, 4.0)),
+        (["make", "--jobs=3"], (3.0, 4.0)),
+        (["make", "--jobs", "3"], (3.0, 4.0)),
+        (["make", "-j"], (4.0, 4.0)),                          # bare -j is "unlimited": no number
+        (["make", "-j", "build"], (4.0, 4.0)),
+        (["cargo", "build", "-j2"], (2.0, 8.0)),
+        (["cargo", "build", "-j", "2"], (2.0, 8.0)),
+        (["ninja", "-j16"], (16.0, 4.0)),
+        (["python3", "-m", "pytest", "-n", "6"], (6.0, 4.0)),
+        (["py.test", "-n2"], (2.0, 4.0)),
+        (["echo", "-j8"], (2.0, 2.0)),                         # not a known parallel program: ignored
+    ]
+    for cmd, expected in cases:
+        assert cli.resolve_run_sizes(None, None, cmd) == expected, cmd
+
+
+def test_explicit_flags_win_over_parallelism_and_the_table_per_flag():
+    assert cli.resolve_run_sizes(1.0, None, ["pytest", "-n", "4"]) == (1.0, 4.0)
+    assert cli.resolve_run_sizes(None, 1.0, ["make", "-j8"]) == (8.0, 1.0)
+    assert cli.resolve_run_sizes(1.0, 1.0, ["cargo", "build", "--release"]) == (1.0, 1.0)
+    assert cli.resolve_run_sizes(1.0, None, ["cargo", "build"]) == (1.0, 8.0)
+
+
+def _run_with_fake_coordinator(monkeypatch, argv):
+    """cmd_run against a fake coordinator: returns (exit code, lease bodies); the command is never run."""
+    leases = []
+
+    class FakeProc:
+        def __init__(self, *_a, **_k):
+            self.pid = 4242
+
+        def poll(self):
+            return 0
+
+        def wait(self):
+            return 0
+
+    def fake_api(method, path, body=None, timeout=10):
+        if method == "POST" and path == "/sessions":
+            return {"session_id": "s_1"}
+        if method == "POST" and path == "/jobs":
+            return {"job_id": "j_1"}
+        if method == "POST" and path == "/leases":
+            leases.append(body)
+            return {"lease_id": "l_1", "status": "granted"}
+        if method == "GET" and path == "/leases":
+            return []
+        return {}
+
+    monkeypatch.setattr(cli, "ensure_up", lambda: True)
+    monkeypatch.setattr(cli, "api", fake_api)
+    monkeypatch.setattr(cli.subprocess, "Popen", FakeProc)
+    monkeypatch.setattr(signal, "signal", lambda *_a, **_k: None)
+    rc = cli.cmd_run(cli.build_parser().parse_args(argv))
+    return rc, leases
+
+
+def test_run_leases_table_sizes_and_says_so(monkeypatch, capsys):
+    rc, leases = _run_with_fake_coordinator(monkeypatch, ["run", "--", "cargo", "build", "--release"])
+    assert rc == 0
+    assert (leases[0]["cpu_cores"], leases[0]["ram_gb"]) == (6.0, 8.0)
+    assert "leasing 6 cores and 8 GB RAM" in capsys.readouterr().err
+
+
+def test_run_quiet_says_nothing_about_the_sizes(monkeypatch, capsys):
+    rc, leases = _run_with_fake_coordinator(monkeypatch, ["run", "-q", "--", "cargo", "build", "--release"])
+    assert rc == 0 and leases[0]["cpu_cores"] == 6.0
+    assert "leasing" not in capsys.readouterr().err
+
+
+def test_run_plain_command_leases_plain_defaults_without_saying_so(monkeypatch, capsys):
+    rc, leases = _run_with_fake_coordinator(monkeypatch, ["run", "--", "echo", "hi"])
+    assert rc == 0
+    assert (leases[0]["cpu_cores"], leases[0]["ram_gb"]) == (2.0, 2.0)
+    assert "leasing" not in capsys.readouterr().err
+
+
+def test_run_sizes_are_said_even_when_the_command_runs_directly(monkeypatch, capsys, tmp_path):
+    fake = tmp_path / "cargo"
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path) + os.pathsep + os.environ.get("PATH", ""))
+    monkeypatch.setattr(cli, "ensure_up", lambda: False)        # no coordinator: runs directly
+    assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "cargo", "build"])) == 0
+    err = capsys.readouterr().err
+    assert "leasing 6 cores and 8 GB RAM" in err and "coordinator unavailable" in err
+
+
+def test_run_explicit_cpu_wins_over_the_commands_parallelism(monkeypatch, capsys):
+    rc, leases = _run_with_fake_coordinator(monkeypatch, ["run", "--cpu", "1", "--", "pytest", "-n", "4"])
+    assert rc == 0
+    assert (leases[0]["cpu_cores"], leases[0]["ram_gb"]) == (1.0, 4.0)
 
 
 def test_screen_command_is_gone():

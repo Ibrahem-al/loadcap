@@ -56,7 +56,7 @@ The built dashboard is committed in `loadcap/dashboard`; Node.js is only needed 
 
 ```bash
 loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
-loadcap run -- pytest -n 4                 # no flags: 2 cores, 2 GB
+loadcap run -- pytest -n 4                 # no flags: sizes from the -n (4 cores, 4 GB)
 loadcap status                             # the machine, the caps, every job
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
 loadcap fan quiet                          # macOS: slow jobs down when the fans pass ~2000 RPM

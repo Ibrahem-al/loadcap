@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `loadcap run` now sizes leases per command when `--cpu` and/or `--ram` are not given, from the
+  small `COMMAND_DEFAULTS` table in `loadcap/cli.py` (for example `cargo build` 6 cores / 8 GB,
+  `next build` 4 / 6, `xcodebuild` 6 / 8), with the plain defaults (2 cores, 2 GB) for anything
+  else. Explicit flags win per flag, and a parallelism flag in the command itself (`pytest -n N`,
+  `make -jN`) sets the CPU size. The chosen sizes are printed to stderr when they differ from the
+  plain defaults, unless `-q`/`--quiet` is given.
+
 ## [0.1.0] - 2026-12-13
 
 First public release, extracted from a private tool. Early and macOS-first; the core also runs on
