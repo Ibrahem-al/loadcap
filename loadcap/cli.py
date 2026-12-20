@@ -11,6 +11,7 @@
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all]
   loadcap install | uninstall [--purge]
+  loadcap doctor                     check the installation, service, helpers and configuration (read-only)
   loadcap start | shutdown | serve   start in the background / stop / run in the foreground
 """
 import argparse
@@ -460,6 +461,11 @@ def cmd_uninstall(args):
     return 0 if install.uninstall(purge=args.purge) else 1
 
 
+def cmd_doctor(_args):
+    from . import doctor
+    return doctor.run()
+
+
 def _agent_names(args, default_all=False):
     from . import agents
     names = [n for n in agents.TARGETS if getattr(args, n, False)]
@@ -581,6 +587,8 @@ def build_parser():
     un = sub.add_parser("uninstall", help="remove the service (keeps data unless --purge)")
     un.add_argument("--purge", action="store_true", help="also delete the loadcap home folder")
     un.set_defaults(fn=cmd_uninstall)
+
+    sub.add_parser("doctor", help="check the installation, service, helpers and configuration").set_defaults(fn=cmd_doctor)
 
     ag = sub.add_parser("agents", help="add/remove loadcap rules in agent instruction files")
     ag.add_argument("action", choices=("install", "uninstall", "show"))
