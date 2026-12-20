@@ -214,6 +214,7 @@ def cmd_run(args):
     lid = None
     proc = None
     launched = False
+    end_reason = "cancelled"       # how a job that never ran is reported finished: refused or interrupted
     stop_hb = threading.Event()
 
     def hb_loop():
@@ -256,6 +257,7 @@ def cmd_run(args):
             signal.signal(s, _quit_waiting)
         if status == "refused":
             print("loadcap run: lease refused: %s" % lr.get("reason", "unknown"), file=sys.stderr)
+            end_reason = "refused"
             return 1
         told = False
         while status == "queued":
@@ -272,6 +274,7 @@ def cmd_run(args):
             status = cur.get("status")
             if status == "refused":
                 print("loadcap run: lease refused: %s" % cur.get("reason", "unknown"), file=sys.stderr)
+                end_reason = "refused"
                 return 1
 
         env = dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url())
@@ -316,7 +319,7 @@ def cmd_run(args):
         stop_hb.set()
         if jid and not launched:    # refused, or interrupted while queued: the job never ran
             try:
-                api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "cancelled"})
+                api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": end_reason})
             except Exception:
                 pass
         if lid:

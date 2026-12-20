@@ -2,7 +2,7 @@
 
     python tests/instance.py --port 7778 && LOADCAP_URL=http://127.0.0.1:7778 python tests/smoke_api.py
 """
-import json, sys, time, requests, warnings
+import json, signal, subprocess, sys, time, requests, warnings
 warnings.filterwarnings("ignore")
 import os
 U = os.environ.get("LOADCAP_URL", "http://127.0.0.1:7778")   # the isolated test instance (python tests/instance.py --port 7778)
@@ -156,4 +156,35 @@ c("POST", f"/jobs/{jid}/state", {"state": "finished"})
 c("POST", f"/jobs/{cj['job_id']}/cancel")
 c("DELETE", f"/leases/{l['lease_id']}")
 c("DELETE", f"/sessions/{sid}")
+
+# `loadcap run` interrupted while its lease is queued finishes the job (issue #16): no active job is left
+st = c("GET", "/state")
+bid = c("POST", "/sessions", {"name": "queue-blocker", "task": "fill the machine", "priority": 1})["session_id"]
+bjid = c("POST", "/jobs", {"session_id": bid, "backend": "mac", "label": "queue-blocker"})["job_id"]
+bl = c("POST", "/leases", {"session_id": bid, "job_id": bjid, "backend": "mac", "cpu_cores": st["mac"]["cores"], "ram_gb": 1})
+assert bl["status"] == "granted", bl
+env = {k: v for k, v in os.environ.items() if k not in ("LOADCAP_JOB_ID", "LOADCAP_SESSION_ID")}
+p = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "--cpu", "2", "--ram", "1", "--label", "smoke-queued",
+                      "--", "sleep", "60"], env=dict(env, LOADCAP_URL=U),
+                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+out = ""
+try:
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        mine = [j["id"] for j in c("GET", "/state")["jobs"] if j["label"] == "smoke-queued"]
+        if mine and any(q["job_id"] == mine[0] for q in c("GET", "/state")["queue"]):
+            break
+        time.sleep(0.25)
+    p.send_signal(signal.SIGINT)
+    out = p.communicate(timeout=20)[0]
+finally:
+    if p.poll() is None:
+        p.kill()
+        p.communicate()
+c("DELETE", f"/leases/{bl['lease_id']}")
+c("DELETE", f"/sessions/{bid}")
+time.sleep(0.5)
+left = [j for j in c("GET", "/state")["jobs"] if j["label"] == "smoke-queued" and j["state"] != "finished"]
+assert not left, (left, out)
+print("queued run interrupt ok")
 print("SMOKE PASS")
