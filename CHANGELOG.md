@@ -58,6 +58,8 @@ Linux with the macOS-only parts disabled.
   for bit after a SIGKILL.
 - React dashboard served by the coordinator, live over Server-Sent Events.
 - HTTP API for sessions, heartbeats, jobs, leases, settings and dashboard records (`docs/API.md`).
+- `GET /prometheus`: machine, guard, cap and queue gauges in the Prometheus text exposition format, for
+  existing Prometheus or Grafana setups (local-only, like the rest of the API).
 - Optional self-hosted relay (`relay/`, off by default) for cloud jobs' control and progress, and for a
   read-only public snapshot published by hand.
 - Local-only API protections: Host and Origin checks, refusal of cross-site browser requests, framing and

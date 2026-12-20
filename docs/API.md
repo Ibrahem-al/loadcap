@@ -16,6 +16,34 @@ Errors are JSON: `{"error": "..."}` with a 4xx or 5xx status.
 
 - `GET /health` -> plain text `ok`.
 - `GET /state` -> the full local state (see [State shape](#state-shape)).
+- `GET /prometheus` -> machine, guard, cap and queue gauges in the Prometheus text exposition format
+  (`text/plain; version=0.0.4`), for an existing Prometheus or Grafana:
+
+  ```
+  loadcap_cpu_percent               CPU used, percent of the whole machine
+  loadcap_ram_available_bytes       RAM available now
+  loadcap_ram_total_bytes           RAM on the machine
+  loadcap_swap_used_bytes          swap in use
+  loadcap_swap_total_bytes         swap configured
+  loadcap_memory_pressure          0 normal, 1 warn, 2 critical
+  loadcap_guard_status             0 ok, 1 watch, 2 tripped
+  loadcap_guard_active             1 while the guard is tripped or has paused a job
+  loadcap_guard_ram_headroom_bytes  free RAM the guard wants kept
+  loadcap_guard_ram_free_bytes     free RAM at the last sample
+  loadcap_cpu_cap_limit_percent    the CPU cap (0: none)
+  loadcap_cpu_cap_duty            how much of the time capped processes run (1: always)
+  loadcap_cpu_cap_active          1 while the CPU cap holds anything back
+  loadcap_fan_limit_rpm           the fan limit (0: none)
+  loadcap_fan_limit_level         how far the fan limit slows jobs, 0-5
+  loadcap_jobs{state="..."}       jobs per state (only the state is a label)
+  loadcap_leases{status="granted|queued"}
+  ```
+
+  Every metric has its `# HELP` and `# TYPE` line. Labels are low-cardinality and fixed: no job,
+  session or backend labels, no free text in a label value. It is a local endpoint like every other
+  one: Prometheus must scrape it with `Host: 127.0.0.1:<port>` (a scrape config such as
+  `targets: ["127.0.0.1:7777"]` sends exactly that). `GET /metrics` is something else: the stored
+  training metrics.
 - `GET /stream` -> Server-Sent Events. On connect: `event: state` with the full state. Then
   `event: state` (full state, at most every 250 ms) after any change, and `event: sys` with
   `{mac, guard, heat, cpu_cap, ts}` every round of the fast loop (2 s, or 1 s while a CPU cap or the fan

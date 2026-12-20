@@ -27,6 +27,24 @@ PUBLIC_ROW = ("(COALESCE(m.private,0)=0 AND (COALESCE(m.session_id,'')='' OR m.s
               "AND (COALESCE(m.tab_id,'')='' OR m.tab_id IN (%s)) AND (COALESCE(m.job_id,'')='' OR m.job_id IN (%s)))"
               % (_PUB_S, _PUB_T, _PUB_J))
 
+# GET /prometheus (the text exposition format): fixed scales, so that every value is a plain number
+_PRESSURE = {"normal": 0, "warn": 1, "critical": 2}
+_GUARD = {"ok": 0, "watch": 1, "tripped": 2}
+
+
+def _num(v):
+    """A gauge value as the exposition format wants it: a finite number (NaN when it is not)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return "NaN"
+    return repr(f) if math.isfinite(f) else ("NaN" if math.isnan(f) else ("+Inf" if f > 0 else "-Inf"))
+
+
+def _bytes(v, scale=1073741824.0):
+    """A value in GB (or `scale` bytes per unit) as bytes, or None."""
+    return None if v is None else float(v) * scale
+
 
 class SnapshotMixin(object):
     """The dashboard state, job views, metric series and the allow-listed public snapshot."""
@@ -184,6 +202,61 @@ class SnapshotMixin(object):
             "panels": db.q("SELECT * FROM panels ORDER BY updated_at"),
             "metrics": self.metric_series(),
         }
+
+    def prometheus(self):
+        """GET /prometheus: machine, guard, cap and queue numbers in the Prometheus text exposition
+        format. Low cardinality only: no job, session or backend labels, no free text (a reason or a
+        name) in a label value. Local matters (the fan limit, the CPU cap, the guard) are here as
+        plain numbers: this endpoint is local-only, like the rest of the API, and is never published."""
+        db = self.rdb
+        mac, guard, heat, cap = self.mac, self.guard, self.heat, self.cpu_cap
+
+        def g(name, value, help_):
+            if value is None:
+                return []
+            return ["# HELP %s %s" % (name, help_), "# TYPE %s gauge" % name, "%s %s" % (name, _num(value))]
+
+        lines = []
+        lines += g("loadcap_cpu_percent", mac.get("cpu_pct"), "CPU used, in percent of the whole machine.")
+        lines += g("loadcap_ram_available_bytes", _bytes(mac.get("ram_available_gb")),
+                   "RAM available now, in bytes.")
+        lines += g("loadcap_ram_total_bytes", _bytes(mac.get("ram_total_gb")), "RAM on the machine, in bytes.")
+        lines += g("loadcap_swap_used_bytes", _bytes(mac.get("swap_used_mb"), 1048576.0),
+                   "Swap in use, in bytes.")
+        lines += g("loadcap_swap_total_bytes", _bytes(mac.get("swap_total_mb"), 1048576.0),
+                   "Swap configured, in bytes.")
+        # memory pressure as one number: 0 normal, 1 warn, 2 critical (the same scale the guard uses)
+        lines += g("loadcap_memory_pressure", _PRESSURE.get(mac.get("pressure")),
+                   "Memory pressure: 0 normal, 1 warn, 2 critical.")
+        # the guard: 0 ok, 1 watch, 2 tripped; and 1 while any job is paused for it
+        lines += g("loadcap_guard_status", _GUARD.get(guard.get("status")),
+                   "Swap/RAM guard: 0 ok, 1 watch, 2 tripped.")
+        lines += g("loadcap_guard_active",
+                   1 if guard.get("status") == "tripped" or db.one(
+                       "SELECT 1 AS x FROM jobs WHERE state != 'finished' AND reason='guard' LIMIT 1") else 0,
+                   "1 while the guard is tripped or has paused a job.")
+        lines += g("loadcap_guard_ram_headroom_bytes", _bytes(guard.get("headroom_gb")),
+                   "Free RAM the guard wants kept, in bytes.")
+        lines += g("loadcap_guard_ram_free_bytes", _bytes(guard.get("free_gb")), "Free RAM at the last sample, in bytes.")
+        # the CPU cap: its limit (0: none) and the duty the capped processes run at (1 = full speed)
+        lines += g("loadcap_cpu_cap_limit_percent", cap.get("limit_pct"), "The CPU cap, in percent (0: no cap).")
+        lines += g("loadcap_cpu_cap_duty", cap.get("duty"), "How much of the time capped processes run (1: always).")
+        lines += g("loadcap_cpu_cap_active", 1 if cap.get("active") else 0, "1 while the CPU cap holds anything back.")
+        # the fan limit: the RPM limit (0: none) and its level 0-5 (0: not slowing anything)
+        limit = self.fan_limit_rpm()
+        lines += g("loadcap_fan_limit_rpm", limit or 0, "The fan limit, in RPM (0: no limit).")
+        lines += g("loadcap_fan_limit_level", heat.get("level") or 0, "How far the fan limit slows jobs, 0-5.")
+        # jobs and leases per state: one series each, the state (a fixed word from JOB_STATES, or the
+        # lease status) is the only label
+        lines += ["# HELP loadcap_jobs Jobs per state.", "# TYPE loadcap_jobs gauge"]
+        for state in sorted(JOB_STATES):
+            lines.append('loadcap_jobs{state="%s"} %d' % (state, db.one(
+                "SELECT COUNT(*) AS n FROM jobs WHERE state=?", (state,))["n"] or 0))
+        lines += ["# HELP loadcap_leases Leases granted and queued.", "# TYPE loadcap_leases gauge"]
+        for status in ("granted", "queued"):
+            lines.append('loadcap_leases{status="%s"} %d' % (status, db.one(
+                "SELECT COUNT(*) AS n FROM leases WHERE status=?", (status,))["n"] or 0))
+        return "\n".join(lines) + "\n"
 
     def job_view(self, j):
         """A job row as the local state and GET /jobs show it: with its progress (0-1), how far the fan

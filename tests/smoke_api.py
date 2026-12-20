@@ -2,7 +2,7 @@
 
     python tests/instance.py --port 7778 && LOADCAP_URL=http://127.0.0.1:7778 python tests/smoke_api.py
 """
-import json, sys, time, requests, warnings
+import json, re, sys, time, requests, warnings
 warnings.filterwarnings("ignore")
 import os
 U = os.environ.get("LOADCAP_URL", "http://127.0.0.1:7778")   # the isolated test instance (python tests/instance.py --port 7778)
@@ -151,6 +151,23 @@ x = c("POST", f"/jobs/{kj}/state", {"state": "running"})
 assert x["desired"] == "paused" and x["reason"] == "user" and x["state"] != "running", x
 c("POST", f"/jobs/{kj}/cancel")
 print("regression checks ok")
+
+# --- GET /prometheus: the Prometheus text exposition format, low-cardinality gauges only ------------
+ptext = requests.get(U + "/prometheus", timeout=10).text      # text/plain: read it as text, not as JSON
+for line in ptext.splitlines():
+    if line:
+        assert re.match(r'^(# (HELP|TYPE) loadcap_\w+ .*|loadcap_\w+(\{(state|status)="[a-z_]+"\})? [0-9.eE+-]+|loadcap_\w+ NaN)$',
+                        line), "bad exposition line: " + line
+for name in ("loadcap_cpu_percent", "loadcap_ram_available_bytes", "loadcap_ram_total_bytes", "loadcap_swap_used_bytes",
+             "loadcap_swap_total_bytes", "loadcap_memory_pressure", "loadcap_guard_status", "loadcap_guard_active",
+             "loadcap_cpu_cap_limit_percent", "loadcap_cpu_cap_duty", "loadcap_cpu_cap_active",
+             "loadcap_fan_limit_rpm", "loadcap_fan_limit_level", "loadcap_jobs", "loadcap_leases"):
+    assert any(l.startswith(name + " ") or l.startswith(name + "{") for l in ptext.splitlines()), "missing " + name
+assert 'loadcap_jobs{state="running"}' in ptext and 'loadcap_leases{status="granted"}' in ptext
+assert 'loadcap_leases{status="queued"}' in ptext
+# local-only, like every route: a foreign Host is refused (Prometheus must scrape with Host: 127.0.0.1:<port>)
+assert requests.get(U + "/prometheus", headers={"Host": "evil.example"}, timeout=10).status_code == 403
+print("prometheus ok; bytes", len(ptext))
 
 c("POST", f"/jobs/{jid}/state", {"state": "finished"})
 c("POST", f"/jobs/{cj['job_id']}/cancel")
