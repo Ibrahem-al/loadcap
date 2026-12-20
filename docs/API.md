@@ -63,9 +63,10 @@ before delivery (the job was resumed, paused, cancelled or relaunched again) are
   `GET /tabs/{id}`. `DELETE /tabs/{id}` deletes the tab with its recaps, decisions, baselines and panels.
 - `PUT /tabs/{id}/idea {idea, why, success, source?, private?}`
 - `PUT /tabs/{id}/plan [{step, state: done|running|next|skipped, note, private?}]` (a bare array, or
-  `{private?, plan: [...]}`; an item may also be a plain string)
+  `{private?, plan: [...]}` or `{private?, steps: [...]}`; an item may also be a plain string)
 - `PUT /tabs/{id}/health [{metric, now, expected, verdict: normal|watch|unusual|not_comparable, why,
-  private?}]` (a bare array, or `{private?, health: [...]}`; stored with `checked_at`)
+  private?}]` (a bare array, or `{private?, health: [...]}` or `{private?, rows: [...]}`; stored with
+  `checked_at`)
 - `PUT /tabs/{id}/facts [{label, value, source, private?}]` (a bare array, or `{private?, facts: [...]}`)
 - `POST /tabs/{id}/recap [{msg, source}]` (a bare array, one object, or `{private?, items: [...]}`; at
   most 4 items are kept per call, appended with a timestamp)

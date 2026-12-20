@@ -31,9 +31,11 @@ class CoreBase(object):
         # The guard's stop requests, one record per job (see _stop_open): job id -> {gen, asked_at,
         # stage: asked|term|kill|coop, at, kind: group|pid|None, pid, started, prev}
         self._stops = {}
-        # Signal authority lives in this process only, never in the database (a copy of the database, or
-        # a restart, gives none): the process groups this coordinator started (job id -> {pgid, started,
-        # child}), and the pids client.py reported about itself to this coordinator (job id -> (pid, started)).
+        # Signal authority lives in this process's memory, not in the database: a copy of the database gives
+        # none, and after a restart _adopt_running_jobs (jobs.py) re-adopts only the process groups and
+        # client pids whose pid and creation time still match. Kept here: the process groups this
+        # coordinator started (job id -> {pgid, started, child}), and the pids client.py reported about
+        # itself to this coordinator (job id -> (pid, started)).
         self.groups = {}
         self._self_pids = {}
         self._owed = True              # look for kept Resumes (jobs.resume_owed) once the guard is not tripped
