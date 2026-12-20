@@ -29,7 +29,6 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 ## CLI and usability
 
 - `loadcap doctor`: check the installation, helpers, service and configuration in one command.
-- Default `--cpu`/`--ram` sizes for well-known commands when none are given.
 - Small CLI edge cases (for example `loadcap run` when the wait is interrupted).
 
 ## Dashboard

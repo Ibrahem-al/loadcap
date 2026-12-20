@@ -9,7 +9,10 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
   ```bash
   loadcap run --cpu <cores> --ram <gb> --label "<what this is>" -- <command...>
   ```
-  `loadcap run -- <command>` with no flags leases 2 cores and 2 GB. Estimate high rather than low.
+  `loadcap run -- <command>` with no flags leases per-command sizes for well-known commands
+  (builds and test suites; see `COMMAND_DEFAULTS` in `loadcap/cli.py`), and 2 cores and 2 GB for
+  anything else. A parallelism flag in the command itself (`pytest -n 4`, `make -j4`) sets the
+  CPU size. Estimate high rather than low.
   It waits while the machine is full, runs the command in its own process group, keeps its exit code,
   and releases the lease when the command ends.
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use

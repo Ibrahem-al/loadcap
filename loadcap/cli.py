@@ -32,6 +32,38 @@ from . import __version__, service
 DEFAULT_CPU = 2.0
 DEFAULT_RAM = 2.0
 
+# Sizes `loadcap run` leases when --cpu and/or --ram are not given, by command.
+# A key is the command words to match: the basename of the program name plus
+# its first non-flag word(s) (the subcommand, where a command has one); a
+# one-word key matches that program whatever subcommand it was given. Values
+# are (CPU cores, RAM GB). Explicit --cpu/--ram always win, per flag. A
+# parallelism flag inside the command itself (`pytest -n 4`, `make -j4`)
+# wins over the table for CPU only. Anything not listed here leases the
+# plain defaults above. Keep this table small and honest: it exists so the
+# everyday heavy commands are not squeezed into 2 cores and 2 GB by default.
+COMMAND_DEFAULTS = {
+    ("cargo", "build"): (6.0, 8.0),
+    ("cargo", "test"): (4.0, 4.0),
+    ("cargo", "check"): (4.0, 4.0),
+    ("xcodebuild",): (6.0, 8.0),
+    ("next", "build"): (4.0, 6.0),
+    ("vite", "build"): (4.0, 4.0),
+    ("npm", "run", "build"): (4.0, 4.0),
+    ("yarn", "build"): (4.0, 4.0),
+    ("pnpm", "run", "build"): (4.0, 4.0),
+    ("make",): (4.0, 4.0),
+    ("gmake",): (4.0, 4.0),
+    ("ninja",): (4.0, 4.0),
+    ("cmake",): (4.0, 4.0),
+    ("pytest",): (4.0, 4.0),
+    ("playwright", "test"): (4.0, 4.0),
+    ("go", "build"): (4.0, 4.0),
+    ("go", "test"): (4.0, 4.0),
+    ("gradle",): (4.0, 6.0),
+    ("gradlew",): (4.0, 6.0),
+    ("ffmpeg",): (4.0, 4.0),
+}
+
 
 def base_url():
     return service.url()
@@ -184,6 +216,140 @@ def shell_rc(rc):
     return 128 - rc if rc < 0 else rc
 
 
+def _program_name(word):
+    """The basename of a program word, so `/usr/local/bin/cargo` matches `cargo`."""
+    name = os.path.basename(word or "")
+    return name[:-4] if name.lower().endswith(".exe") else name
+
+
+def _command_words(cmd):
+    """The words a command is matched against: program basename first, then its own arguments.
+
+    `python -m pytest ...` is matched as `pytest ...` and `npx next build` as
+    `next build`, because the program that does the work is the second word.
+    """
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        return []
+    prog = _program_name(cmd[0])
+    rest = list(cmd[1:])
+    if prog.startswith("python") and len(rest) >= 2 and rest[0] == "-m":
+        prog, rest = _program_name(rest[1]), rest[2:]
+    elif prog in ("npx", "bunx") and rest and not rest[0].startswith("-"):
+        prog, rest = _program_name(rest[0]), rest[1:]
+    if prog == "py.test":
+        prog = "pytest"
+    return [prog] + rest
+
+
+def command_default_sizes(cmd):
+    """The (cpu, ram) table entry for a command, or None if the command is not listed.
+
+    Matching is by program basename plus the first non-flag word(s) (the
+    subcommand); the longest match wins, then a program-only entry. Flag
+    values that look like words can occupy a subcommand slot (for example
+    `make -C dir build`); the program-only entry still catches those.
+    """
+    words = _command_words(cmd)
+    if not words:
+        return None
+    subs = []
+    for w in words[1:]:
+        if w == "--":
+            continue
+        if not w.startswith("-"):
+            subs.append(w)
+        if len(subs) == 2:
+            break
+    keys = []
+    if len(subs) == 2:
+        keys.append((words[0], subs[0], subs[1]))
+    if subs:
+        keys.append((words[0], subs[0]))
+    keys.append((words[0],))
+    for key in keys:
+        if key in COMMAND_DEFAULTS:
+            return COMMAND_DEFAULTS[key]
+    return None
+
+
+def _jobs_from(text):
+    """A parallelism count from an argument value, or None for `auto`, `0`, junk and friends."""
+    try:
+        n = int(text)
+    except (TypeError, ValueError):
+        return None
+    return float(n) if n > 0 else None
+
+
+# Programs whose own parallelism flag says how many cores the command will use.
+_JOBS_PROG_FLAGS = {"make": ("-j", "--jobs"), "gmake": ("-j", "--jobs"), "ninja": ("-j", "--jobs"),
+                    "cargo": ("-j", "--jobs"), "cmake": ("-j", "--jobs"),
+                    "pytest": ("-n", "--numprocesses")}
+
+
+def _parallel_jobs(words):
+    """The CPU count a command asks for itself (`pytest -n 4`, `make -j4`, `cargo build -j 2`), or None.
+
+    Accepts the separate (`-j 4`), attached (`-j4`, also inside a short-flag
+    cluster like `-kj4`) and `--flag=value` spellings. A bare `-j` means
+    "unlimited" to make, and `-n auto` to pytest-xdist: both give no number,
+    so they fall back to the table. The last spelling on the command line wins.
+    """
+    if not words:
+        return None
+    prog = words[0]
+    flags = _JOBS_PROG_FLAGS.get(prog)
+    if not flags:
+        return None
+    short, long_ = flags
+    jobs = None
+    i = 1
+    while i < len(words):
+        w = words[i]
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        if w == short or w == long_:
+            n = _jobs_from(nxt)
+            if n is not None:
+                jobs = n
+            i += 2 if nxt is not None else 1
+            continue
+        if w.startswith(long_ + "="):
+            n = _jobs_from(w[len(long_) + 1:])
+            if n is not None:
+                jobs = n
+        elif w.startswith("-") and not w.startswith("--") and short[1] in w[1:]:
+            suffix = w[w.index(short[1]) + 1:]
+            if suffix.isdigit():
+                jobs = float(suffix)
+            elif suffix == "":
+                n = _jobs_from(nxt)
+                if n is not None:
+                    jobs = n
+                i += 1          # the next word was this flag's value (or its target): do not rescan it
+        i += 1
+    return jobs
+
+
+def resolve_run_sizes(cpu, ram, cmd):
+    """The (cpu, ram) `loadcap run` leases for a command.
+
+    Precedence, per size: an explicit flag value (None means the flag was
+    not given) wins; for CPU only, a parallelism flag in the command itself
+    (`pytest -n N`, `make -jN`) beats the table; then the per-command table
+    in COMMAND_DEFAULTS; then the plain defaults, DEFAULT_CPU/DEFAULT_RAM.
+    """
+    table = command_default_sizes(cmd) or (DEFAULT_CPU, DEFAULT_RAM)
+    if cpu is None:
+        cpu = _parallel_jobs(_command_words(cmd))
+    if cpu is None:
+        cpu = table[0]
+    if ram is None:
+        ram = table[1]
+    return float(cpu), float(ram)
+
+
 def cmd_run(args):
     cmd = args.cmd
     if cmd and cmd[0] == "--":
@@ -191,6 +357,10 @@ def cmd_run(args):
     if not cmd:
         print("loadcap run: missing command after --", file=sys.stderr)
         return 2
+
+    cpu, ram = resolve_run_sizes(getattr(args, "cpu", None), getattr(args, "ram", None), cmd)
+    if not getattr(args, "quiet", False) and (cpu, ram) != (DEFAULT_CPU, DEFAULT_RAM):
+        print("loadcap run: leasing %g cores and %g GB RAM" % (cpu, ram), file=sys.stderr)
 
     if not ensure_up():
         print("loadcap run: coordinator unavailable, running the command directly", file=sys.stderr)
@@ -241,8 +411,8 @@ def cmd_run(args):
             "session_id": sid,
             "job_id": jid,
             "backend": "mac",
-            "cpu_cores": args.cpu,
-            "ram_gb": args.ram,
+            "cpu_cores": cpu,
+            "ram_gb": ram,
             "gpu": bool(args.gpu),
             "vram_gb": args.vram,
             "est_minutes": args.est,
@@ -525,8 +695,10 @@ def build_parser():
     sub.required = True
 
     r = sub.add_parser("run", help="lease resources and run a command in its own process group")
-    r.add_argument("--cpu", type=float, default=DEFAULT_CPU, help="CPU cores the command needs (default 2)")
-    r.add_argument("--ram", type=float, default=DEFAULT_RAM, help="peak RAM in GB (default 2)")
+    r.add_argument("--cpu", type=float, default=None,
+                   help="CPU cores the command needs (default: per-command table, else 2; a -j/-n in the command sets it)")
+    r.add_argument("--ram", type=float, default=None,
+                   help="peak RAM in GB (default: per-command table, else 2)")
     r.add_argument("--gpu", action="store_true", help="the command uses the GPU")
     r.add_argument("--vram", type=float, default=0.0, help="GPU memory in GB")
     r.add_argument("--est", type=float, default=10.0, help="expected minutes (default 10)")
@@ -536,7 +708,8 @@ def build_parser():
     r.add_argument("--name", default="", help="session name, when no session is given")
     r.add_argument("--session", default="", help="existing session id (default: $LOADCAP_SESSION_ID)")
     r.add_argument("--tab", default=None, help=argparse.SUPPRESS)
-    r.add_argument("-q", "--quiet", action="store_true", help="don't say when the job is queued")
+    r.add_argument("-q", "--quiet", action="store_true",
+                   help="don't say when the job is queued, or which sizes were picked")
     r.add_argument("cmd", nargs=argparse.REMAINDER, help="the command, after --")
     r.set_defaults(fn=cmd_run)
 
