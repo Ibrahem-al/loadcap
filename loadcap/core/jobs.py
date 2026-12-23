@@ -315,11 +315,11 @@ class JobsMixin(object):
 
     def _authority(self, j):
         """What the coordinator may signal for this job, as (kind, pid, start time). There are exactly
-        two cases. ("group", pgid, leader's start time): a process group this running coordinator
-        created for the job in launch_mac_job and has tracked ever since. ("pid", pid, start time): a
-        process that client.py reported as its own ("self_pid": true) to this running coordinator, and
-        that is still the pid and creation time on record for the job. Anything else (a pid registered
-        by hand or reported by a session, a job read from a database this process never heard from) is
+        two cases. ("group", pgid, leader's start time): a process group a coordinator created for the
+        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs). ("pid",
+        pid, start time): a process that client.py reported as its own ("self_pid": true), and that is
+        still the pid and creation time on record for the job. Anything else (a pid registered by hand
+        or reported by a session, a process on record whose creation time no longer matches) is
         (None, 0, None): cooperative only, never signalled."""
         me = self._self_pids.get(j["id"])
         if not (me and j["pid"] and j.get("pid_self") and me == (int(j["pid"]), j.get("pid_started"))):

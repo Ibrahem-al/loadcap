@@ -17,12 +17,14 @@ class FansMixin(object):
     # ------------------------------------------------------------------ fan limit ("heat")
     # The user sets how fast the fans may spin (settings: fan_limit). While any fan is over that for
     # HEAT_OVER_S, the Mac jobs the coordinator may signal (_authority: the process groups it started
-    # itself, and processes client.py reported as its own) are slowed, one level per HEAT_STEP_S: level 1 is
-    # background priority (taskpolicy -b), levels 2-5 also stop and continue them in slices of
-    # HEAT_SLICE_S so that they run 75/50/35/20 % of the time. Still over after HEAT_PAUSE_S at level 5:
-    # the least important, newest Mac job is paused with reason "heat" (also one that can only be asked).
-    # It all unwinds the same way once every fan is under the limit by HEAT_MARGIN_RPM. Nothing is ever
-    # left stopped: see _throttle_release, throttle_cycle and _watchdog_spawn. None of this is published.
+    # itself, and processes client.py reported as its own) are slowed: straight to level 3 (background
+    # priority, taskpolicy -b, and 50 % duty), then one level per HEAT_STEP_S up to 5. Level 1 is background
+    # priority alone; levels 2-5 also stop and continue them in slices of HEAT_SLICE_S so that they run
+    # 75/50/35/20 % of the time. Still over after HEAT_PAUSE_S at level 5: the least important, newest Mac
+    # job is paused with reason "heat" (also one that can only be asked). It unwinds slowly: one level down
+    # per HEAT_COOL_STEP_S below the release threshold (HEAT_MARGIN_RPM under the limit), or per
+    # HEAT_ATLIMIT_S at or under the limit. Nothing is ever left stopped: see _throttle_release,
+    # throttle_cycle and _watchdog_spawn. None of this is published.
     def fan_limit_rpm(self):
         """The limit in RPM, or None when there is none ("full")."""
         st = self.settings()

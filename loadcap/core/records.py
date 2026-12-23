@@ -42,7 +42,8 @@ class RecordsMixin(object):
             raise ApiError(400, "idea must be an object")
         return self.tab_set(tid, "idea", clean_idea(b))
 
-    # A list can be sent as it is or inside an object ({"plan": [...]}, {"health": [...]}, {"facts": [...]},
+    # A list can be sent as it is or inside an object: {"plan": [...]} or {"steps": [...]} for the plan,
+    # {"health": [...]} or {"rows": [...]} for health, and {"facts": [...]} for facts (recaps read
     # {"items": [...]}). "private": true on that object holds for every item in it (it used to be dropped,
     # and the items were published).
     def set_plan(self, tid, b):
