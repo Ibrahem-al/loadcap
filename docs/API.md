@@ -35,7 +35,7 @@ Errors are JSON: `{"error": "..."}` with a 4xx or 5xx status.
   loadcap_cpu_cap_active          1 while the CPU cap holds anything back
   loadcap_fan_limit_rpm           the fan limit (0: none)
   loadcap_fan_limit_level         how far the fan limit slows jobs, 0-5
-  loadcap_jobs{state="..."}       jobs per state (only the state is a label)
+  loadcap_jobs{state="..."}       jobs per state (only the state is a label; finished counts all past jobs)
   loadcap_leases{status="granted|queued"}
   ```
 

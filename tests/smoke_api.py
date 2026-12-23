@@ -153,7 +153,9 @@ c("POST", f"/jobs/{kj}/cancel")
 print("regression checks ok")
 
 # --- GET /prometheus: the Prometheus text exposition format, low-cardinality gauges only ------------
-ptext = requests.get(U + "/prometheus", timeout=10).text      # text/plain: read it as text, not as JSON
+presp = requests.get(U + "/prometheus", timeout=10)
+assert presp.status_code == 200 and presp.headers["Content-Type"].startswith("text/plain; version=0.0.4"), presp.headers
+ptext = presp.text      # text/plain: read it as text, not as JSON
 for line in ptext.splitlines():
     if line:
         assert re.match(r'^(# (HELP|TYPE) loadcap_\w+ .*|loadcap_\w+(\{(state|status)="[a-z_]+"\})? [0-9.eE+-]+|loadcap_\w+ NaN)$',

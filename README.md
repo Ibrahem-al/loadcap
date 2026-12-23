@@ -228,8 +228,7 @@ More: [docs/faq.md](docs/faq.md).
 ## Roadmap
 
 Linux fan and thermal backends, background priority and cgroup v2 on Linux, GPU monitoring off macOS,
-a Prometheus endpoint, editor status-bar integrations, agent hooks that wrap heavy commands
-automatically, Windows. The list, with the issues that track it: [docs/ROADMAP.md](docs/ROADMAP.md).
+editor status-bar integrations, agent hooks that wrap heavy commands automatically, Windows. The list, with the issues that track it: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing
 
