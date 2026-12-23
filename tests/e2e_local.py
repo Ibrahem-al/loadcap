@@ -366,9 +366,16 @@ def main():
     check("SIGKILL detected: job marked needs_relaunch", True, "last checkpoint %.0fs before kill" % (time.time() - ck))
     api("POST", "/jobs/%s/resume" % jid)
     wait(lambda: job(jid)["state"] == "running" and job(jid)["pid"] and job(jid)["pid"] != p.pid, "relaunched", timeout=30)
-    jl = open(os.path.join(LOADCAP_HOME, "logs", "job_%s.log" % jid)).read()
-    check("relaunch resumed from the latest checkpoint", "resumed from ckpt-" in jl,
-          [l for l in jl.splitlines() if "resumed from" in l][-1:])
+
+    def resumed():
+        with open(os.path.join(LOADCAP_HOME, "logs", "job_%s.log" % jid)) as f:
+            return [l for l in f.read().splitlines() if "resumed from ckpt-" in l]
+    # the job reports running when it attaches, just before it loads its checkpoint and logs this line
+    try:
+        wait(resumed, "the resume line", timeout=15)
+    except AssertionError:
+        pass
+    check("relaunch resumed from the latest checkpoint", resumed(), resumed()[-1:])
 
     # 4. sleep / wake with a second, user-paused job
     p2, jid2 = start_job(sid, tid, "e2e-user-paused")
