@@ -233,6 +233,13 @@ async def state():
     return await jthread(core.build_state)
 
 
+@app.get("/prometheus")
+async def prometheus():
+    """Machine, guard, cap and queue gauges for Prometheus (docs/API.md). /metrics is the training
+    metrics; this one is text. Local-only like every route: scrape it with Host: 127.0.0.1:<port>."""
+    return Response(await asyncio.to_thread(core.prometheus), media_type="text/plain; version=0.0.4; charset=utf-8")
+
+
 @app.get("/stream")
 async def stream(request: Request):
     q = asyncio.Queue(maxsize=4)

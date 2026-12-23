@@ -24,7 +24,6 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 - Agent hooks that wrap heavy shell commands in `loadcap run` automatically, where agents support hooks.
 - An MCP server exposing loadcap's status and controls as tools.
 - A VS Code status bar extension.
-- A Prometheus / OpenMetrics endpoint for machine and queue metrics.
 
 ## CLI and usability
 
