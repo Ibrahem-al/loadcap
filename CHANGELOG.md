@@ -14,6 +14,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `client.py`: a process forked from a training job (a DataLoader worker, `multiprocessing`) could ignore a
+  SIGTERM sent right after it started, leaving whoever sent it waiting. It now dies on the first one.
 - With a proxy configured (`http_proxy`, or in the macOS network settings), loadcap asked the proxy for the
   coordinator on this machine, did not reach it, and ran commands without a lease. Requests to this machine
   now never go through a proxy.
