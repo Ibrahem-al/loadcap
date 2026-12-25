@@ -208,7 +208,7 @@ enabled = true
 ```
 
 With it, sandboxed commands reach every service on `127.0.0.1`, not only loadcap, and still nothing outside (checked
-with Codex CLI 0.180.0 on macOS). It replaces `sandbox_mode`; see Codex's
+with Codex CLI 0.180.0 on macOS). Codex ignores the profile while `sandbox_mode` is set anywhere; see its
 [permissions documentation](https://learn.chatgpt.com/docs/permissions) before you combine it with settings of your own.
 `network_access = true` under `[sandbox_workspace_write]` works too, but opens the whole network. loadcap does not
 change these settings for you.
