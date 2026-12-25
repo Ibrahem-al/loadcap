@@ -45,7 +45,9 @@ jobs:
         run: |
           brew --version
           brew tap-new --no-git local/test
-          cp "$TAP/Formula/loadcap.rb" "$(brew --repository local/test)/Formula/"
+          repo=$(brew --repository local/test)
+          rm -rf "$repo/.github"
+          cp -R "$TAP/." "$repo/"     # the tap's workflows too, so that `brew style` lints them
           brew trust local/test
       - run: brew style local/test
       - run: brew install --build-from-source --verbose local/test/loadcap
