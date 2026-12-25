@@ -158,6 +158,9 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
   numbers >= 0. The session must exist and not be ended; a `job_id` must belong to that session, must
   not be finished and must run on the same backend (400 otherwise).
 - `GET /leases` -> granted and queued leases, with `waiting_since` for queued ones.
+- `GET /leases/check?cpu_cores=&ram_gb=&gpu=` -> `{status: granted|queued|refused, reason}`: what a local
+  (`mac`) lease of that size would get if it were asked for now at normal priority. A dry run: nothing is
+  stored, queued or logged, and the answer is not a reservation.
 - `DELETE /leases/{id}` -> release.
 
 Granted leases are announced in the session's `lease_changes`. Admission rules (RAM headroom, caps, the
