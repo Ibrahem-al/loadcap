@@ -1,0 +1,63 @@
+# Installs the formula on real runners. Runs only when packaging/homebrew (or this file) changes.
+name: Homebrew
+
+on:
+  push:
+    branches: [main]
+    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml"]
+  pull_request:
+    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  formula:
+    name: formula (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      TAP: packaging/homebrew/tap
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tap's formula is the template filled in
+        run: |
+          url=$(sed -n 's/^  url "\(.*\)"/\1/p' "$TAP/Formula/loadcap.rb")
+          version=$(basename "$url" .tar.gz); version=${version#loadcap-}
+          sha=$(sed -n 's/^  sha256 "\(.*\)"/\1/p' "$TAP/Formula/loadcap.rb")
+          sed -e "s/__VERSION__/$version/g" -e "s/__SHA256__/$sha/" packaging/homebrew/loadcap.rb | diff - "$TAP/Formula/loadcap.rb"
+      - name: Set up Homebrew
+        run: |
+          [ "$RUNNER_OS" != Linux ] || eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew update
+          dirname "$(command -v brew)" >> "$GITHUB_PATH"
+      - name: Create a local tap
+        run: |
+          brew --version
+          brew tap-new --no-git local/test
+          cp "$TAP/Formula/loadcap.rb" "$(brew --repository local/test)/Formula/"
+          brew trust local/test
+      - run: brew style local/test
+      - run: brew install --build-from-source --verbose local/test/loadcap
+      - run: brew test --verbose local/test/loadcap
+      - run: brew audit --strict --online local/test/loadcap
+      - name: loadcap init writes a service that survives brew upgrade (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          export LOADCAP_HOME="$RUNNER_TEMP/lc" LOADCAP_PORT=7862
+          loadcap init
+          plist=$(grep -l "$LOADCAP_HOME" "$HOME"/Library/LaunchAgents/*.plist)
+          grep -F "$(brew --prefix)/opt/loadcap/libexec/bin/python" "$plist"
+          sleep 5
+          loadcap status
+          loadcap uninstall
