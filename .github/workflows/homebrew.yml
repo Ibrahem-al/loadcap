@@ -45,11 +45,15 @@ jobs:
         run: |
           brew --version
           brew tap-new --no-git local/test
-          repo=$(brew --repository local/test)
-          rm -rf "$repo/.github"
-          cp -R "$TAP/." "$repo/"     # the tap's workflows too, so that `brew style` lints them
+          cp "$TAP/Formula/loadcap.rb" "$(brew --repository local/test)/Formula/"
           brew trust local/test
       - run: brew style local/test
+      - name: Lint the tap's workflows
+        run: |
+          brew install actionlint shellcheck
+          cp -R "$TAP" "$RUNNER_TEMP/tap" && cd "$RUNNER_TEMP/tap"
+          git init -q    # actionlint resolves the reusable workflow from the repository root
+          actionlint
       - run: brew install --build-from-source --verbose local/test/loadcap
       - run: brew test --verbose local/test/loadcap
       - run: brew audit --strict --online local/test/loadcap
