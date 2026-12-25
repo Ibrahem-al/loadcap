@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 LABEL = "dev.loadcap.coordinator"
@@ -44,9 +45,20 @@ def unit_path():
     return os.path.join(base, "systemd", "user", UNIT)
 
 
+_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def urlopen(req, timeout):
+    """urllib's urlopen, except that a request to this machine never goes to a proxy (http_proxy, or the one
+    set in macOS): a proxy cannot reach our loopback address, so loadcap would look as if it were down."""
+    host = urllib.parse.urlsplit(req if isinstance(req, str) else req.full_url).hostname or ""
+    local = host in ("localhost", "::1") or host.startswith("127.")
+    return (_direct.open if local else urllib.request.urlopen)(req, timeout=timeout)
+
+
 def healthy(timeout=1.0, base=None):
     try:
-        with urllib.request.urlopen((base or url()) + "/health", timeout=timeout) as r:
+        with urlopen((base or url()) + "/health", timeout=timeout) as r:
             return r.read().decode().strip() == "ok"
     except Exception:
         return False

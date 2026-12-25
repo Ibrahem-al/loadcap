@@ -45,7 +45,7 @@ def api(method, path, body=None, timeout=10):
         method=method,
         headers={"Content-Type": "application/json"} if data is not None else {},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with service.urlopen(req, timeout=timeout) as r:
         raw = r.read().decode("utf-8", "replace")
         return json.loads(raw) if raw.strip() else {}
 

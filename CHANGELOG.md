@@ -12,6 +12,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `GET /prometheus`: machine, guard, cap and queue gauges in the Prometheus text exposition format, for
   existing Prometheus or Grafana setups (local-only, like the rest of the API).
 
+### Fixed
+
+- With a proxy configured (`http_proxy`, or in the macOS network settings), loadcap asked the proxy for the
+  coordinator on this machine, did not reach it, and ran commands without a lease. Requests to this machine
+  now never go through a proxy.
+
 ## [0.1.0] - 2026-12-13
 
 First public release, extracted from a private tool. Early and macOS-first; the core also runs on
