@@ -69,11 +69,15 @@ if sys.argv[1] == "hijack":         # repeats a client's hello under its number,
             time.sleep(0.01)
             continue
         try:
-            for at in copy(n) if seen else []: lock(at)
+            said = copy(n) if seen else []
+            for at in said: lock(at)
         except OSError: continue
-        if not ack(n):
+        if not said and not ack(n):
             time.sleep(0.001)
             continue
+        # Until the coordinator has heard one of the two. Never the next client's number before that: it may know this
+        # process under the first one by now, does not answer it again, and the locks here would hide the client's.
+        while not ack(n) and sq.getlk(fd, sq.slot_base(n, 1), sq.INDEX): time.sleep(0.001)
         for seq, m in ((2, dict(op="job", name="x", label="hijacked", priority=1)),
                        (3, dict(op="sizes", keys=[])),
                        (4, dict(op="lease", cpu=1e6, ram=0, gpu=False, vram=0, est=0, guessed=[]))):
