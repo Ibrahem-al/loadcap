@@ -10,6 +10,7 @@
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all]
+  loadcap mcp                        stdio MCP server, for agents that speak the Model Context Protocol
   loadcap install | uninstall [--purge]
   loadcap start | shutdown | serve   start in the background / stop / run in the foreground
 """
@@ -436,6 +437,11 @@ def cmd_awake(args):
 
 
 # -------------------------------------------------------------------------------- service and install
+def cmd_mcp(_args):
+    from . import mcp_server
+    return mcp_server.main()
+
+
 def cmd_serve(_args):
     from . import server
     server.main()
@@ -592,6 +598,7 @@ def build_parser():
     ag.add_argument("--no-skill", action="store_true", help="with --claude: don't install the skill folder")
     ag.set_defaults(fn=cmd_agents)
 
+    sub.add_parser("mcp", help="stdio MCP server (tools for agents; see docs/agent-integration.md)").set_defaults(fn=cmd_mcp)
     sub.add_parser("start", help="start the coordinator in the background").set_defaults(fn=cmd_start)
     sub.add_parser("shutdown", help="stop the coordinator").set_defaults(fn=cmd_shutdown)
     sub.add_parser("serve", help="run the coordinator in the foreground").set_defaults(fn=cmd_serve)

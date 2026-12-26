@@ -203,3 +203,85 @@ loadcap run: lease refused: needs 60.0 GB + 8 GB headroom but the Mac has 64 GB
 ```
 
 `-q` / `--quiet` suppresses the queued message.
+
+## MCP server
+
+`loadcap mcp` is a stdio [Model Context Protocol](https://modelcontextprotocol.io) server, so an agent can
+ask loadcap directly instead of parsing CLI output. It comes with loadcap, needs no extra packages and
+talks only to the coordinator's local HTTP API.
+
+| Tool | What it does |
+|---|---|
+| `status` | machine load, memory guard, CPU cap, fan limit and job counts |
+| `would_fit` (`cores`, `ram_gb`) | whether a local job of that size would start now, queue or be refused; reserves nothing |
+| `list_jobs` | the unfinished jobs: id, label, state, session, why one waits |
+| `pause_job` (`job_id`) | pause a job |
+| `resume_job` (`job_id`) | resume a job |
+| `stop_job` (`job_id`) | **destructive**: end the job's process; unsaved work is lost |
+| `set_cpu_cap` (`percent`) | cap the CPU of loadcap jobs, machine-wide (10-95, or 0 for no cap) |
+
+The tools carry MCP annotations (`stop_job` is marked destructive, the first three read-only), and your
+agent decides from those and its own settings when to ask you before a call. The server does not replace
+`loadcap run`: heavy commands still go through that.
+
+The coordinator has to be running (`loadcap init` once, or `loadcap start`); the server never starts one,
+and says so when it cannot reach it. After upgrading loadcap, restart the coordinator (`loadcap shutdown`,
+`loadcap start`): `would_fit` needs a coordinator at least as new as the MCP server.
+
+### Codex CLI
+
+```bash
+codex mcp add loadcap -- loadcap mcp
+```
+
+or in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.loadcap]
+command = "loadcap"
+args = ["mcp"]
+```
+
+`codex mcp list` or `/mcp` shows it. If the coordinator uses another port, pass it on:
+`codex mcp add loadcap --env LOADCAP_PORT=7801 -- loadcap mcp`
+([Codex MCP documentation](https://developers.openai.com/codex/mcp)).
+
+### Claude Code
+
+```bash
+claude mcp add --scope user loadcap -- loadcap mcp
+claude mcp get loadcap
+```
+
+`--scope user` makes it available in every project. For another port add
+`--env LOADCAP_PORT=7801 --transport stdio` before the name
+([Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)).
+
+### Gemini CLI
+
+```bash
+gemini mcp add --scope user loadcap loadcap mcp
+```
+
+The first `loadcap` is the server's name, `loadcap mcp` is the command. Without `--scope user` it is added
+to the current project only. The same in `~/.gemini/settings.json`
+([Gemini CLI MCP documentation](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md)):
+
+```json
+{
+  "mcpServers": {
+    "loadcap": { "command": "loadcap", "args": ["mcp"] }
+  }
+}
+```
+
+### Desktop apps and the MCP bundle
+
+A client started from the desktop may not have `loadcap` on its `PATH`: use the full path that
+`command -v loadcap` prints as the command.
+
+Releases after 0.1.0 also attach `loadcap-mcp-<version>.mcpb`, an
+[MCP bundle](https://github.com/modelcontextprotocol/mcpb) for apps that install those, such as Claude
+Desktop, and are listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.Ibrahem-al/loadcap`. The bundle holds only this server: install loadcap itself as well, and have
+`python3` 3.9 or newer on the `PATH`. It works on macOS and Linux.

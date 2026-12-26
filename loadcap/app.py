@@ -522,6 +522,11 @@ async def r_leases_list():
     return jresp(rows)
 
 
+@app.get("/leases/check")
+async def r_leases_check(cpu_cores: str = None, ram_gb: str = None, gpu: str = None):
+    return jresp(core.check_lease({"cpu_cores": cpu_cores, "ram_gb": ram_gb, "gpu": gpu}))
+
+
 @app.delete("/leases/{lid}")
 async def r_lease_del(lid: str):
     return jresp(core.release_lease(lid))
