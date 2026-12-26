@@ -9,7 +9,7 @@ wraps heavy commands by itself, whether or not the agent remembered the rules.
 
 | Agent | Rules block | Hook that wraps commands | Plugin |
 |---|---|---|---|
-| Codex CLI | yes | yes, after you trust it once; by default its sandbox cannot reach loadcap ([details](#codex-and-its-sandbox)) | yes |
+| Codex CLI | yes | yes, after you trust it once; works in its default sandbox ([details](#codex-and-its-sandbox)) | yes |
 | Claude Code | yes, and a skill | yes | yes |
 | Gemini CLI | yes | not yet (it has a `BeforeTool` hook that could do the same) | no |
 | Cursor | yes, per project | no | no |
@@ -199,34 +199,34 @@ command, and it runs only for commands the agent starts as a shell command.
 ### Codex and its sandbox
 
 In Codex's default sandbox (`workspace-write` without network access) commands cannot open connections, not even to
-`127.0.0.1`. `loadcap run` then prints `coordinator unavailable (stopped, or this agent's sandbox blocks 127.0.0.1),
-running the command directly` and runs the command **without a lease**: nothing breaks, but nothing is queued either. This is the same with and without the hook. Commands
-get leases with full access, or when the sandbox allows the connection. The narrow way is a permission profile in
-`~/.codex/config.toml` that opens only this machine:
+`127.0.0.1`. `loadcap run` queues there all the same, with nothing to configure: it talks to the coordinator through
+locks on a file in the loadcap home that the sandbox can read and not write. The job is one like any other: it waits
+its turn, shows in `loadcap status` and on the dashboard, counts for the caps, and can be paused and stopped from
+there. It works in Codex's `read-only` mode too. Checked with Codex CLI 0.180.0 on macOS, Ubuntu 22.04 and Ubuntu 24.04
+(where Codex's own sandbox starts only once unprivileged user namespaces are allowed).
 
-```toml
-default_permissions = "loadcap"
+What is different inside the sandbox:
 
-[features]
-network_proxy = true
+- Only `loadcap run` works this way. `loadcap status`, `cap`, `pause` and the rest, and the training client, need the
+  network connection and do not get through.
+- The coordinator must be running already: a sandboxed command cannot start it. `loadcap init` installs it as a service.
+  After an upgrade from 0.2.1 or older, restart it once: `loadcap shutdown`, `loadcap start`.
+- If the coordinator does not answer, or the sandbox may not read `~/.loadcap`, `loadcap run` prints `coordinator
+  unavailable (<why>), running the command directly` and runs the command without a lease, as everywhere. That is also
+  how it ends when the coordinator goes away while the command waits, and does not come back within a minute.
+- [Learned sizes](#sizes-learned-from-earlier-runs) are used but not changed: a run inside the sandbox gets the size that
+  earlier runs outside it have taught, and teaches nothing itself. (It could name any project's commands and make itself
+  look as big or as small as it likes.) If all your runs are sandboxed, there is nothing to learn from: give `--cpu` and
+  `--ram`, or let the hook estimate them.
+- Such a job is private: it is on your own dashboard and never in the snapshot that Publish sends out.
+- The coordinator does not get the command line or the folder of such a job, so it never relaunches one.
 
-[permissions.loadcap]
-extends = ":workspace"
+To turn it off, put `"sandbox_queue": false` in `~/.loadcap/config.json` and restart the coordinator. What a sandboxed
+command can and cannot do through it is in [SECURITY_REVIEW.md](SECURITY_REVIEW.md#the-sandbox-queue). If you added a
+permission profile or `network_access` to Codex only for loadcap, you can remove it again.
 
-[permissions.loadcap.network]
-enabled = true
-
-[permissions.loadcap.network.domains]
-"127.0.0.1" = "allow"
-```
-
-With it, sandboxed commands reach every service on `127.0.0.1`, not only loadcap, and still nothing outside (checked
-with Codex CLI 0.180.0 on macOS). Codex ignores the profile while `sandbox_mode` is set anywhere; see its
-[permissions documentation](https://learn.chatgpt.com/docs/permissions) before you combine it with settings of your own.
-`network_access = true` under `[sandbox_workspace_write]` works too, but opens the whole network. loadcap does not
-change these settings for you.
-
-Claude Code's optional sandbox can block the coordinator in the same way, with the same fallback.
+Claude Code's optional sandbox: the same way works in its sandbox package (`sandbox-runtime` 0.0.84) on macOS; it has
+not been tested on Linux or in a Claude Code session.
 
 ## Codex CLI
 

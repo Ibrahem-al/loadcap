@@ -31,14 +31,19 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, process_id, run_nested, run_retry, run_sizes, run_wait, service
+from . import __version__, process_id, run_nested, run_retry, run_sizes, run_wait, sandbox_queue, service
 
 
 def base_url():
     return service.url()
 
 
+_box = None     # in an agent's sandbox: the way around the network (sandbox_queue.Client), set by cmd_run
+
+
 def api(method, path, body=None, timeout=10):
+    if _box is not None:
+        return _box.api(method, path, body)
     data = None if body is None else json.dumps(body).encode("utf-8")
     req = urllib.request.Request(
         base_url() + path,
@@ -59,8 +64,8 @@ def ensure_up():
         service.problem = "nothing answers at LOADCAP_URL=%s" % given
         return False        # someone else's coordinator: never start one for it
     if service.sandboxed():
-        service.problem = "stopped, or this agent's sandbox blocks 127.0.0.1"
-        return False        # starting one can't help
+        service.problem = "it cannot be started from inside this agent's sandbox"
+        return False        # (it may well run: sandbox_queue.connect finds out)
     return service.start(quiet=True, wait=20)
 
 
@@ -214,6 +219,7 @@ def _not_started(cmd, e):
 
 
 def cmd_run(args):
+    global _box
     cmd = args.cmd
     if cmd and cmd[0] == "--":
         cmd = cmd[1:]
@@ -221,12 +227,14 @@ def cmd_run(args):
         print("loadcap run: missing command after --", file=sys.stderr)
         return 2
 
-    if not ensure_up():
+    up = ensure_up()
+    _box = None if up else sandbox_queue.connect()
+    if not up and _box is None:
         return _run_directly(cmd, service.problem)
 
     ask = run_retry.Patient(api, args.quiet)    # from here on nothing starts a coordinator: it is waited for
     try:
-        outer = run_nested.outer_lease(ask)
+        outer = run_nested.outer_lease(ask) if _box is None else _box.outer
     except run_retry.Gone as e:
         return _run_directly(cmd, str(e))
     if outer is not None:
@@ -628,8 +636,8 @@ def _agent_hooks(names, action, quiet=False):
             rc = 1
     if "codex" in done:
         print("codex: the next time you start Codex it asks to review the hook: trust it (also under /hooks). Until then Codex skips it.\n"
-              "  Codex's default sandbox blocks 127.0.0.1, so commands run there without a lease until you allow it:\n"
-              "  https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox")
+              "  Commands in Codex's default sandbox queue like any other; restart the coordinator after an upgrade:\n"
+              "  loadcap shutdown; loadcap start")
     if "claude" in done:
         print("claude: the hook works in new sessions; /hooks lists it")
     return rc
@@ -795,8 +803,8 @@ def connection_error_text(e):
         return http_error_text(e)
     if isinstance(e, urllib.error.URLError):
         if service.sandboxed():
-            return ("cannot reach the coordinator at %s from inside this agent's sandbox: it is stopped, or the "
-                    "sandbox blocks 127.0.0.1: %s" % (base_url(), service.SANDBOX_DOC))
+            return ("cannot reach the coordinator at %s from inside this agent's sandbox, which blocks 127.0.0.1: only "
+                    "`loadcap run` works in here: %s" % (base_url(), service.SANDBOX_DOC))
         return "cannot reach the coordinator at %s (%s); start it with `loadcap start`" % (base_url(), e.reason)
     return str(e)
 

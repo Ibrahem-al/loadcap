@@ -39,6 +39,17 @@ another `loadcap run` it registers nothing and runs the command in the lease of 
 On macOS it also starts `caffeinate -i -w <pid>` so the machine does not idle-sleep while the command
 runs.
 
+### Sandbox queue (`loadcap/sandbox_queue.py`)
+
+Used by `loadcap run` only, and only inside an agent's sandbox that blocks `127.0.0.1`. `Client.api` takes the place
+of the HTTP calls, so `cmd_run` is the same code in both cases. The coordinator owns an empty file,
+`run/sandbox-<port>/box`, which the sandbox can open for reading. The client sends a message by taking one-byte read
+locks on it, far beyond its end: the offsets are the bytes of the message. The coordinator lists them with `F_GETLK`,
+which also gives the pid of the process that holds each lock, from the kernel. It answers with a small file in the same
+folder. A client is there as long as its process is (pid and start time). With no client the coordinator asks the
+kernel one question every 0.5 s, which costs about a microsecond; an idle coordinator with and without it uses the same
+CPU time within the precision of the measurement (0.15 % of a core).
+
 Other commands: `status`, `cap`, `fan`, `pause`, `resume`, `stop`, `stop-after-save`, `awake`, `init`,
 `install`, `uninstall`, `agents`, `start`, `shutdown`, `serve`. Run `loadcap <command> --help`.
 
@@ -302,9 +313,11 @@ The coordinator sends signals from exactly two functions.
 
 - `("group", pgid, start time)`: a process group this coordinator created for the job (a relaunch via
   `launch_mac_job`, or a `loadcap run` child that reported itself with `self_pid` and `self_pgid` and is
-  verifiably the leader of its own group), and has tracked since. Once the group has had its SIGTERM this
-  also holds without the leader, for as long as a process that was in the group at that moment (same pid
-  and creation time) is still in it: the SIGKILL then reaches a worker that ignored the SIGTERM;
+  verifiably the leader of its own group), and has tracked since. From inside a sandbox only a child of the
+  reporting process counts, by the kernel's word (see [SECURITY_REVIEW.md](SECURITY_REVIEW.md#the-sandbox-queue)).
+  Once the group has had its SIGTERM this also holds without the leader, for as long as a process that was in the
+  group at that moment (same pid and creation time) is still in it: the SIGKILL then reaches a worker that ignored
+  the SIGTERM;
 - `("pid", pid, start time)`: a pid the training client reported as its own (`self_pid: true`), still
   matching the pid and creation time on record.
 

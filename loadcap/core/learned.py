@@ -74,14 +74,23 @@ class LearnedMixin(object):
     def learn_start(self, jid, b):
         """A new job. -> what earlier runs of its command taught ({ram_gb, cpu_cores, runs, similar}), or None."""
         keys = b.get("size_keys")
-        if not self.settings()["learn_sizes"] or not isinstance(keys, list) or not 0 < len(keys) <= 2 or \
-                not all(isinstance(k, str) and KEY_RE.match(k) for k in keys):
+        if not self.settings()["learn_sizes"] or not self._keys_ok(keys):
             return None
         name = re.sub(r"[^A-Za-z0-9._+-]", "", str(b.get("size_name") or ""))[:40]
         while len(self._learning) >= 500:       # (runs that never said how they ended)
             self._learning.pop(next(iter(self._learning)))
         self._learning[jid] = {"keys": keys, "name": name, "ram": 0.0, "n": 0, "hurt": False, "due": 0.0,
                                "cpu_s": None, "run_s": None}
+        return self.learned_for(keys)
+
+    @staticmethod
+    def _keys_ok(keys):
+        return isinstance(keys, list) and 0 < len(keys) <= 2 and all(isinstance(k, str) and KEY_RE.match(k) for k in keys)
+
+    def learned_for(self, keys):
+        """The same for its keys, without measuring anything (all that a job from an agent's sandbox gets)."""
+        if not self.settings()["learn_sizes"] or not self._keys_ok(keys):
+            return None
         for i, key in enumerate(keys):
             row = self.db.one("SELECT data FROM command_sizes WHERE key=? AND updated_at > ?",
                               (key, now() - SIZE_KEEP_DAYS * 86400.0))

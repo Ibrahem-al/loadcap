@@ -53,9 +53,13 @@ def known(who):
     return None, None
 
 
-def ancestors():
-    """The pids of the processes this one descends from, the parent first."""
-    out, pid = [], os.getppid()
+def ancestors(of=None):
+    """The pids of the processes this one (or process `of`) descends from, the parent first."""
+    try:
+        pid = os.getppid() if of is None else psutil.Process(of).ppid()
+    except Exception:
+        return []
+    out = []
     while pid > 1 and pid not in out and len(out) < 200:
         out.append(pid)
         try:

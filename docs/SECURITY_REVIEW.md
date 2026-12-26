@@ -21,6 +21,58 @@ certified the code, and passing checks do not prove there are no bugs. Please re
 - A test instance (any port but 7777, or another home) never opens the default database, never reads the
   relay token and never runs the `kaggle` CLI.
 
+- A sandboxed process that uses the sandbox queue gets nothing from the coordinator but a place in the line for a job
+  of its own (see [below](#the-sandbox-queue)).
+
+## The sandbox queue
+
+`loadcap run` inside a sandbox that blocks `127.0.0.1` reaches the coordinator through `loadcap/sandbox_queue.py`. The
+coordinator runs outside the sandbox, as the user, so everything it takes from there is hostile until checked. The
+tests are in `tests/unit/test_sandbox_queue.py`.
+
+**How it works.** The coordinator owns `LOADCAP_HOME/run/sandbox-<port>/` (mode 700) and an empty file `box` in it. A
+sandboxed client opens `box` read-only and takes read locks on it; their offsets spell a message of at most 640 bytes.
+The coordinator lists the locks with `F_GETLK` and answers with one small file per client in that folder. It holds a
+write lock on byte 0 while it runs, and that lock is how a client knows it. The kernel gives such a lock (`fcntl`) only on
+a file that is open for writing, which the sandbox does not allow. `flock()` is different: on macOS it works on a file
+that is open for reading only, and `F_GETLK` then lists it as a write lock too, but without a process id (-1). Such a lock
+is not taken for a coordinator, neither by clients nor by a coordinator that starts; that one makes a new file, and
+waiting clients move to it. So a process id under a write lock proves that its owner could write the file. A client in the
+sandbox cannot check more than that about it: the sandbox may not let it look at processes outside.
+
+**Why not a shared folder in `/tmp`.** That was the first idea. The coordinator would then open files that hostile code
+made, and have to get links, FIFOs, huge files, swapped folders and other users right every time. One case cannot be
+told from the file alone: a sandboxed process can move a file from the project into the folder while a program outside
+the sandbox (a dev server with an SQLite database, say) holds a lock on it, and the lock's holder would then pass for the
+caller. Here the coordinator opens nothing that a sandbox can write, and only a process that takes exactly these locks
+itself is a caller.
+
+| Threat | What prevents it |
+|---|---|
+| A false pid, or speaking for another client | The sender is the lock's holder, as the kernel says, bound to its start time and read again after that (on Linux it must also have `box` open: a lock can outlive the process it names there). A message from any other process under a client's number is ignored. |
+| Repeating a client's first message to be taken for it | Whoever can open `box` can read what is said there. An answer names the process that the coordinator heard (pid, birth, on Linux the pid namespace), and a client believes only one that names itself; otherwise it takes another number, and after 10 s runs without the queue. So nobody else can get a command refused. |
+| Making loadcap signal a foreign process | The process to signal must be a direct child of the caller (the kernel's parent pid) that leads a session of its own; only its own descendants can be in its group. It is checked again after it is recorded. From there the usual rules hold (`_authority`, `_signal_job`). On Linux the pid of the sandbox's own namespace is looked up among the caller's children only. |
+| Posing as the coordinator | Only a write lock with a process id counts (macOS: see above), and answers come from a folder the sandbox cannot write. |
+| Keeping a command from running | A failure before the command has started, whatever it is (all numbers look taken, messages are hidden, a refusal, no answer for 10 s to the first message or 30 s to a later one, a coordinator gone for a minute), ends in running it directly. What it had asked for is withdrawn. |
+| Reading about other jobs | A client learns about its own job only. Whether it runs inside another loadcap job, and in which lease, the coordinator works out from the process tree (`Server._outer`); the client cannot name one. |
+| Teaching wrong sizes | Learned sizes are read only: a client names keys (hashes that anyone can work out for any project's commands) and gets a size; its run is not measured. A size that the client says is a guess is only ever cut. |
+| Getting data out through a published snapshot | The session, job and lease of a sandboxed client are private: name and label are text of its choice, and the snapshot that Publish sends leaves them out. |
+| More than queueing | Six messages with fixed fields, types and limits (`FIELDS`); one job per process. No settings, no other jobs, no `resume_cmd`, folder, URL or path. The coordinator never opens or runs anything a message names. |
+| Writing outside the sandbox through a planted link | Answers go to a folder the sandbox cannot write. In case it can (a sandbox whose workspace is the home folder), files are made new (`O_EXCL`, `O_NOFOLLOW`, relative to the open folder) and renamed into place; the folder and `run` above it are opened without following a link, and refused if they are one or somebody else's; a replaced one is noticed. |
+| FIFOs, devices | Only `box` and answer files are opened, without waiting, and only if they are regular files of the user. |
+| Endless input, thousands of requests | A look at the locks ends after 4000 questions or 25 ms, runs outside the event loop, and is made every 3 s instead of every 0.5 s while there is more. 64 clients at once; 60 new ones, then one every two seconds. Each message counts once per client (only a lease that was taken back can be asked for again), and a client is heard ten times, then once a second. One round handles messages for 50 ms; the rest waits, and who was heard last comes last. |
+| Control characters in a label | Removed: `loadcap status` prints labels in the user's terminal. |
+| Pid reuse, a client killed at any point | A client is its pid and start time. When it is gone, or says that its command has ended, its job and lease end; if the command, or something it started in its process group, still runs, when that has ended. No such job stays listed as crashed, since nothing could start it again; only one that the user stopped stays until they cancel it. |
+| Two coordinators, a restart | The write lock on byte 0 admits one. A new file has no permissions until it is locked, so nobody can lock it first. Clients are kept in the database and checked again by pid and start time. |
+| Another instance's data | The folder belongs to one home and one port. |
+
+**What remains.** A sandboxed process can ask for the whole machine and hold it, or fill the 64 places: other work then
+waits, or runs without a lease, until the user cancels the job. It can hide other clients' messages by locking the whole
+file; they then run without a lease. Each job leaves a few rows in the database. Its label, which other agents may read
+through `loadcap status` or the MCP server, is text of its choice. The answers tell it whether the machine is busy, what a
+command it can name needed before, and while it waits the label of the job that holds the most memory.
+None of this was possible from a sandbox before; `"sandbox_queue": false` in `config.json` takes it all away.
+
 ## Regression checks
 
 `tests/test_review_fixes.py` holds one or more checks per coordinator issue, named after its number (for
@@ -151,7 +203,7 @@ allowed. Test scripts refuse to run against port 7777 and do not print token val
 ## Known limits, documented instead of changed
 
 - The API is unauthenticated: any process running as the user can call it, including an agent whose
-  sandbox allows loopback connections. Such a process can make loadcap signal processes of the user's
+  sandbox allows loopback connections (one that does not has only the sandbox queue). Such a process can make loadcap signal processes of the user's
   (which it could usually signal itself) and, if the user enabled relaunch, run commands. Relaunch is off
   by default for this reason.
 

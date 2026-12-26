@@ -67,6 +67,18 @@ refuses `allow_relaunch` with 403, and `GET /state` shows the current value as
 `needs_relaunch`, sends its agent session a `relaunch` command (see [API.md](API.md)) and says why in the
 job's reason; `loadcap status` and the dashboard show that reason.
 
+### Commands in an agent's sandbox (`sandbox_queue`)
+
+`loadcap run` also queues from inside a sandbox that blocks `127.0.0.1`, such as Codex CLI's default one
+([how](agent-integration.md#codex-and-its-sandbox)). It is on by default. To turn it off:
+
+```bash
+echo '{"sandbox_queue": false}' > ~/.loadcap/config.json    # then restart: loadcap shutdown; loadcap start
+```
+
+Sandboxed commands then run directly, without a lease. (`config.json` is one JSON object: if you also use
+`allow_relaunch`, put both in it.) Like `allow_relaunch`, it cannot be changed over the API.
+
 ### Set by loadcap for the commands it runs
 
 | Variable | Set by | Meaning |
@@ -168,6 +180,7 @@ In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
 | `logs/job_<job_id>.log` | Output of a job the coordinator relaunched from its `resume_cmd`. |
 | `run/coordinator.pid` | Pid of a coordinator started without a service. |
 | `run/start.lock/` | Short-lived lock while a coordinator is being started without a service. |
+| `run/sandbox-<port>/` | The way in for `loadcap run` inside an agent's sandbox: `box`, an empty file whose locks carry the messages, and a short-lived answer file per client. |
 | `run/awake.json` | State of `loadcap awake` (the process that keeps the machine awake, and until when). |
 | `run/external_cap.json` | Tier 2 external cap (see below). Present only while something is throttled. |
 | `bin/sleepwatch`, `bin/fanwatch` | macOS helpers compiled by `loadcap install` (needs `swiftc`). |

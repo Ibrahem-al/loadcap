@@ -69,6 +69,12 @@ RELAUNCH_OFF = ("relaunch from the coordinator is off: its agent session (or you
                 "to let loadcap relaunch it, set LOADCAP_ALLOW_RELAUNCH=1 or allow_relaunch in config.json")
 
 
+# `loadcap run` inside an agent's sandbox that blocks 127.0.0.1 queues through loadcap/sandbox_queue.py.
+# "sandbox_queue": false in LOADCAP_HOME/config.json turns that off. The folder belongs to this home and this port.
+SANDBOX_QUEUE = USER_CONFIG.get("sandbox_queue") is not False
+SANDBOX_DIR = os.path.join(RUN_DIR, "sandbox-%d" % PORT)
+
+
 def check_instance():
     """A test instance may never open the live database."""
     live = os.path.join(os.path.realpath(DEFAULT_DATA), "state.db")
@@ -171,6 +177,7 @@ RELAY_SEQ_RESET_S = 60               # a lower relay seq this much later than th
 RESUME_LOSS_S = 15 * 60              # a relaunch that lost more work than this (at the job's recent rate) is flagged
 # housekeeping (Core.housekeeping): what is deleted, and how often. Events and metrics are kept for good.
 OUTBOX_KEEP_DAYS = 14                # delivered heartbeat items (commands, notes, changes)
+SANDBOX_END_S = 15                   # a sandboxed `loadcap run` says how its command ended within this time
 LEASE_KEEP_DAYS = 30                 # released and refused leases
 FLAG_KEEP_DAYS = 90                  # resolved anomaly flags
 SIZE_KEEP_DAYS = 60                  # learned sizes of a command that has not run since

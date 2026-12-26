@@ -85,7 +85,8 @@ the roadmap but not started.
 - **A `loadcap run` that cannot reach the coordinator** runs the command directly, so a build is never
   blocked by loadcap being down. If the coordinator goes away while the command waits for its turn, `loadcap run`
   keeps trying for about a minute: after a restart it goes on waiting in the same place, otherwise it runs the
-  command directly. The exit code is the command's own in every case.
+  command directly. The exit code is the command's own in every case. (Codex's default sandbox is no such case: `loadcap run` queues
+  there too.)
 
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.
@@ -118,8 +119,9 @@ on Linux than signal slicing and is on the roadmap.
   ([both, not only the port](configuration.md#another-port)).
 - **"LOADCAP_PORT=... needs its own data folder"**: the same line fixes it.
 - **"cannot write to loadcap's data folder"**: the disk is full or the folder is not yours.
-- **"this agent's sandbox blocks 127.0.0.1"**: it works in a terminal but not inside Codex or Claude Code. The setting is
-  in [agent-integration.md](agent-integration.md#codex-and-its-sandbox).
+- **"cannot be started from inside this agent's sandbox"**: start it in a terminal. `loadcap run` then queues inside the
+  sandbox of Codex or Claude Code too; the other commands work in a terminal only
+  ([details](agent-integration.md#codex-and-its-sandbox)).
 - **"it stopped right after starting: ..."**: the line after it is the coordinator's own last message; the log is in
   `~/.loadcap/logs/coordinator.log`.
 

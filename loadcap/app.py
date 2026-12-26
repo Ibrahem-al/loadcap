@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, Response, Streami
 from fastapi.staticfiles import StaticFiles
 
 from . import own_command
+from . import sandbox_queue
 from . import sysmon
 from . import core as core_mod
 from .core import Core, ApiError, BASE, LOG_DIR, PORT, DB_PATH, ISOLATED, now
@@ -1266,6 +1267,8 @@ async def startup():
     _loop["v"] = asyncio.get_running_loop()
     for coro in (loop_fast(), loop_broadcast(), loop_slow(), loop_relay(), loop_sleepwatch(), loop_fanwatch()):
         asyncio.ensure_future(coro)
+    if core_mod.SANDBOX_QUEUE:
+        asyncio.ensure_future(sandbox_queue.serve(core, core_mod.SANDBOX_DIR))
 
 
 # --------------------------------------------------------------------------- website
