@@ -4,12 +4,14 @@
 
 The same N jobs are started at once, then the same N jobs through `loadcap run` against an isolated
 coordinator (temp home, port 7880). THIS OVERLOADS THE MACHINE ON PURPOSE: the "at once" side swaps and has
-jobs killed by the kernel's out-of-memory killer. Run it on a throwaway Linux machine, as
-.github/workflows/bench-oversubscribed.yml does; it refuses to run on macOS.
+jobs killed by the kernel's out-of-memory killer. Run it on a throwaway machine, as
+.github/workflows/bench-oversubscribed.yml does; on macOS it runs on a CI runner only.
 
 Modes: `solo` (one job alone, for reference), `at-once`, `loadcap` (each job declares its measured size with
 --cpu/--ram) and `loadcap-default` (plain `loadcap run -- cmd`: the default 2 cores and 2 GB, whatever the job
-really needs). Everything is read from the kernel's own counters in /proc. Method and limits: docs/benchmark.md.
+really needs). Everything is read from the kernel's own counters: /proc on Linux, machine_macos.py on macOS.
+On macOS a small command is also started every second, to see whether the machine is still usable (Probe).
+Method and limits: docs/benchmark.md.
 """
 import argparse
 import ctypes
@@ -32,6 +34,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 WORKLOAD = os.path.join(HERE, "workload.py")
 GB = 1024.0 ** 3
+MAC = platform.system() == "Darwin"
+if MAC:
+    import machine_macos as mac
 
 
 def synthetic(ram_gb):
@@ -45,12 +50,20 @@ SCENARIOS = {
     "synthetic-24gb": {"jobs": 6, "cpu": 2, "ram": 4, "argv": synthetic(4)},
     # `pnpm run build` of Grafana 13.4.1 (production frontend build)
     "grafana": {"jobs": 6, "cpu": 3, "ram": 4.5, "argv": ["pnpm", "run", "build"]},
+    # macOS runners have 3 cores and 7 GB. These jobs read their memory all the time, and do a fixed amount of work.
+    "macos-synthetic": {"jobs": 5, "cpu": 1, "ram": 1.5, "argv": [
+        sys.executable, WORKLOAD, "--ram-gb", "1.5", "--fill", "half-random", "--passes", "20"]},
+    "macos-excalidraw": {"jobs": 4, "cpu": 2, "ram": 2, "argv": ["yarn", "build"]},
+    "macos-grafana": {"jobs": 4, "cpu": 3, "ram": 4.5, "argv": ["pnpm", "run", "build"]},
+    "macos-swift-format": {"jobs": 4, "cpu": 3, "ram": 2, "clean": [".build"], "argv": ["swift", "build"]},
     # the type-check of VS Code 1.151.1
     "vscode": {"jobs": 4, "cpu": 3, "ram": 7.5, "argv": ["pnpm", "run", "typecheck-client"]},
 }
 # Sets its own OOM score, notes when it started, then becomes the command. The jobs get the highest score in
 # every mode, so that the kernel kills a job and not the CI runner's agent.
-LAUNCH = 'echo "$1" > /proc/self/oom_score_adj; [ -z "$2" ] || date +%s.%N > "$2"; shift 2; exec "$@"'
+# (macOS has no such score, and its `date` no fractions of a second.)
+LAUNCH = ('shift; [ -z "$1" ] || perl -MTime::HiRes=time -e "print time" > "$1"; shift; exec "$@"' if MAC else
+          'echo "$1" > /proc/self/oom_score_adj; [ -z "$2" ] || date +%s.%N > "$2"; shift 2; exec "$@"')
 JOB_OOM, NORMAL_OOM = 1000, 500         # 500 is what a GitHub Actions step has
 
 
@@ -78,7 +91,7 @@ def psi():
 
 def cpu_busy_s():
     t = psutil.cpu_times()
-    return t.user + t.nice + t.system + t.irq + t.softirq
+    return t.user + t.nice + t.system + getattr(t, "irq", 0) + getattr(t, "softirq", 0)      # (no irq times on macOS)
 
 
 def sudo(*cmd):
@@ -117,6 +130,36 @@ def own_cgroup():
                 % os.getpid()).returncode == 0
 
 
+class Probe(threading.Thread):
+    """Is the machine still usable? Every second, start a shell that lists a folder and reads a 1 MB file, and
+    note how long that took. The next one starts a second after the last one started, or when that one is done."""
+
+    def __init__(self, work):
+        threading.Thread.__init__(self, daemon=True)
+        self.path, self.stop_ev, self.rows = os.path.join(work, "probe.bin"), threading.Event(), []
+        if not os.path.exists(self.path):
+            with open(self.path, "wb") as f:
+                f.write(os.urandom(1 << 20))
+        self.t0 = time.time()
+
+    def once(self):
+        t = time.time()
+        subprocess.run(["/bin/sh", "-c", 'ls -l / > /dev/null; cat "$1" > /dev/null', "sh", self.path])
+        return time.time() - t
+
+    def run(self):
+        while not self.stop_ev.is_set():
+            t = time.time()
+            self.rows.append((round(t - self.t0, 2), round(self.once(), 4)))
+            self.stop_ev.wait(max(0.0, 1.0 - (time.time() - t)))
+
+    def result(self):
+        v = sorted(x[1] for x in self.rows)
+        return {"probes": len(v), "median_ms": round(1000 * v[len(v) // 2], 1), "p95_ms": round(1000 * v[int(0.95 * (len(v) - 1))], 1),
+                "worst_ms": round(1000 * v[-1], 1), "over_1s": sum(x > 1 for x in v),
+                "seconds_in_probes_over_1s": round(sum(x for x in v if x > 1), 1), "rows": self.rows}
+
+
 class Sampler(threading.Thread):
     EVERY = 0.25
 
@@ -127,6 +170,11 @@ class Sampler(threading.Thread):
 
     def run(self):
         while True:
+            if MAC:
+                self.rows.append((time.time() - self.t0,) + mac.sample() + (self.running(),))
+                if self.stop_ev.wait(self.EVERY):
+                    return
+                continue
             m, p = meminfo(), psi()
             self.rows.append((time.time() - self.t0, (m["MemTotal"] - m["MemAvailable"]) / GB,
                               (m["SwapTotal"] - m["SwapFree"]) / GB, p["some"][0], p["full"][0], self.running()))
@@ -181,10 +229,21 @@ def kill_tree(p):
             pass
 
 
+def tree_footprint_gb(pid):
+    """macOS: the private memory of a job's processes, as loadcap itself measures it."""
+    from loadcap.core.procs import proc_footprint
+    try:
+        p = psutil.Process(pid)
+        return sum(proc_footprint(x.pid) or 0 for x in [p] + p.children(recursive=True)) / GB
+    except psutil.Error:
+        return 0.0
+
+
 def batch(sc, which, mode, env, work, deadline, live=None):
     """Start the jobs numbered in `which` together and wait for all of them -> one record per job."""
     jobs, procs = live if live is not None else [], []
     logs = tempfile.mkdtemp(prefix="logs-", dir=work)
+    peak, looked = 0.0, 0.0
     for i in which:
         cwd = os.path.join(work, "job%d" % i)
         os.makedirs(cwd, exist_ok=True)
@@ -202,10 +261,15 @@ def batch(sc, which, mode, env, work, deadline, live=None):
         for j, p in zip(jobs, procs):
             if j["exit"] is None and p.poll() is not None:
                 j["exit"], j["ended_at"] = p.returncode, time.time()
-        if time.time() > deadline:
+        if MAC and mode == "solo" and time.time() - looked > 0.5:
+            peak, looked = max(peak, tree_footprint_gb(procs[0].pid)), time.time()
+        disk_low = MAC and mac.disk_free_gb() < mac.MIN_DISK_GB
+        if time.time() > deadline or (disk_low and deadline != float("inf")):
             for j, p in zip(jobs, procs):
                 if j["exit"] is None:
                     j["timed_out"] = True
+                    if disk_low:
+                        j["given_up_because"] = "disk almost full"
                     kill_tree(p)
             deadline = float("inf")
         time.sleep(0.05)
@@ -219,11 +283,85 @@ def batch(sc, which, mode, env, work, deadline, live=None):
             text = f.read()
         if j["exit"] != 0:
             j["output_tail"] = text[-600:]
+        if peak:
+            j["peak_footprint_gb"] = round(peak, 2)
     shutil.rmtree(logs, ignore_errors=True)
     return jobs
 
 
+def run_mode_macos(sc, mode, a):
+    mac.reset()
+    probe = Probe(a.work)
+    idle = sorted(probe.once() for _ in range(9))
+    before = mac.state()
+    coord = Coordinator(a.port) if mode.startswith("loadcap") else None
+    env = coord.env if coord else {k: v for k, v in os.environ.items() if not k.startswith("LOADCAP_")}
+    which = [0] if mode == "solo" else list(range(sc["jobs"]))
+    reports, c0, busy0, live = mac.jetsam_reports(), mac.counters(), cpu_busy_s(), []
+    s = Sampler(lambda: sum(1 for j in list(live) if j["exit"] is None and os.path.exists(j["_stamp"])))
+    probe.t0 = s.t0 = t0 = time.time()
+    s.start()
+    probe.start()
+    jobs = batch(sc, which, mode, env, a.work, t0 + a.timeout, live)
+    wall = time.time() - t0
+    s.stop_ev.set()
+    probe.stop_ev.set()
+    s.join()
+    probe.join()
+    c1, busy1 = mac.counters(), cpu_busy_s()
+    retries, left, all_done = start_failed_again(sc, mode, a, env, jobs, t0, wall)
+    tidy(jobs, t0)
+    out = {"mode": mode, "jobs": len(which), "wall_s": round(wall, 1),
+           "jobs_ok": sum(j["exit"] == 0 for j in jobs), "jobs_failed": sum(j["exit"] != 0 for j in jobs),
+           "timed_out": sum(j["timed_out"] for j in jobs),
+           "wall_until_all_succeeded_s": all_done, "retries": retries, "still_failing_after_retries": left,
+           "before": before, "probe_idle_median_ms": round(1000 * idle[4], 1), "probe": probe.result(),
+           "cpu_busy_core_s": round(busy1 - busy0, 1), "max_jobs_at_once": max(r[-1] for r in s.rows),
+           "longest_sampling_gap_s": round(max([b[0] - x[0] for x, b in zip(s.rows, s.rows[1:])] or [0]), 2),
+           "job_records": jobs,
+           "series": {"columns": mac.COLUMNS, "rows": [[round(x, 2) for x in r] for r in s.rows[::4]]}}
+    out.update(mac.summary(s.rows, c0, c1))
+    if mode != "solo":
+        out["kernel_log"] = mac.kernel_kills(t0)
+        out["new_jetsam_reports"] = len(mac.jetsam_reports() - reports)
+    if coord:
+        finish(coord, out, t0)
+    return out
+
+
+def finish(coord, out, t0):
+    out["loadcap_settings"] = coord.settings
+    out["loadcap_events"] = [{"t_s": round(e["created_at"] - t0, 1), "level": e["level"], "text": e["msg"]}
+                             for e in coord.close()]
+
+
+def start_failed_again(sc, mode, a, env, jobs, t0, wall):
+    """What the user still has to do: start the jobs that failed again, together and in the same mode."""
+    retries, left = [], [j["job"] for j in jobs if j["exit"] != 0]
+    while left and len(retries) < a.retries and mode != "solo" and time.time() < t0 + a.total_timeout - 5:
+        r0 = time.time()
+        again = batch(sc, left, mode, env, a.work, min(r0 + a.timeout, t0 + a.total_timeout))
+        retries.append({"jobs": left, "wall_s": round(time.time() - r0, 1), "exit_codes": [j["exit"] for j in again],
+                        "timed_out": sum(j["timed_out"] for j in again)})
+        left = [j["job"] for j in again if j["exit"] != 0]
+    return retries, left, round(wall + sum(r["wall_s"] for r in retries), 1) if not left else None
+
+
+def tidy(jobs, t0):
+    """Times of the job records as seconds since the start of the batch."""
+    for j in jobs:
+        for k in ("asked_at", "started_at", "ended_at"):
+            j[k.replace("_at", "_s")] = round(j[k] - t0, 1) if j.get(k) else None
+            j.pop(k, None)
+        j.pop("_stamp")
+
+
 def run_mode(sc, mode, a):
+    for i in range(sc["jobs"]):             # what an earlier build left behind that would make the next one shorter
+        for path in sc.get("clean", []):
+            shutil.rmtree(os.path.join(a.work, "job%d" % i, path), ignore_errors=True)
+    if MAC:
+        return run_mode_macos(sc, mode, a)
     reset_machine()
     coord = Coordinator(a.port) if mode.startswith("loadcap") else None
     env = coord.env if coord else {k: v for k, v in os.environ.items() if not k.startswith("LOADCAP_")}
@@ -243,20 +381,8 @@ def run_mode(sc, mode, a):
     s.join()
     v1, p1, c1 = vmstat(), psi(), cpu_busy_s()
     killed = re.findall(r"Out of memory: Killed process \d+ \(([^)]*)\)", sudo("dmesg").stdout)
-    # What the user still has to do: start the jobs that failed again, together and in the same mode.
-    retries, left = [], [j["job"] for j in jobs if j["exit"] != 0]
-    while left and len(retries) < a.retries and mode != "solo" and time.time() < t0 + a.total_timeout - 5:
-        r0 = time.time()
-        again = batch(sc, left, mode, env, a.work, min(r0 + a.timeout, t0 + a.total_timeout))
-        retries.append({"jobs": left, "wall_s": round(time.time() - r0, 1), "exit_codes": [j["exit"] for j in again],
-                        "timed_out": sum(j["timed_out"] for j in again)})
-        left = [j["job"] for j in again if j["exit"] != 0]
-    all_done = round(wall + sum(r["wall_s"] for r in retries), 1) if not left else None
-    for j in jobs:
-        for k in ("asked_at", "started_at", "ended_at"):
-            j[k.replace("_at", "_s")] = round(j[k] - t0, 1) if j.get(k) else None
-            j.pop(k, None)
-        j.pop("_stamp")
+    retries, left, all_done = start_failed_again(sc, mode, a, env, jobs, t0, wall)
+    tidy(jobs, t0)
     rows = s.rows
     out = {
         "mode": mode, "jobs": len(which), "wall_s": round(wall, 1),
@@ -279,13 +405,13 @@ def run_mode(sc, mode, a):
                    "rows": [[round(x, 2) for x in r] for r in rows[::4]]},
     }
     if coord:
-        out["loadcap_settings"] = coord.settings
-        out["loadcap_events"] = [{"t_s": round(e["created_at"] - t0, 1), "level": e["level"], "text": e["msg"]}
-                                 for e in coord.close()]
+        finish(coord, out, t0)
     return out
 
 
 def machine():
+    if MAC:
+        return mac.machine()
     m = meminfo()
     with open("/proc/cpuinfo") as f:
         cpu = re.search(r"model name\s*:\s*(.*)", f.read())
@@ -310,8 +436,11 @@ def main():
     ap.add_argument("--note", default="", help="recorded in the result")
     ap.add_argument("--yes-overload-this-machine", action="store_true")
     a = ap.parse_args()
-    if platform.system() != "Linux":
-        sys.exit("refusing: this overloads the machine on purpose, and measures through /proc. Use a throwaway Linux machine")
+    if platform.system() not in ("Linux", "Darwin"):
+        sys.exit("refusing: this measures through /proc (Linux) or Mach (macOS)")
+    if MAC and os.environ.get("GITHUB_ACTIONS") != "true" and set(a.order.split(",")) != {"solo"}:
+        sys.exit("refusing: this overloads the machine on purpose. On macOS it runs on a GitHub Actions runner only; "
+                 "`--order solo` (one job) runs anywhere")
     if not a.yes_overload_this_machine:
         sys.exit("refusing: this makes the machine swap and run out of memory. On a throwaway machine, "
                  "add --yes-overload-this-machine")
@@ -329,7 +458,9 @@ def main():
                "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")),
            "jobs": sc["jobs"], "declared_cpu": sc["cpu"], "declared_ram_gb": sc["ram"],
            "command": [os.path.basename(x) if os.path.isabs(x) else x for x in sc["argv"]],
-           "timeout_s": a.timeout, "total_timeout_s": a.total_timeout, "own_cgroup": own_cgroup(), "sampler_protected": protect_self(), "results": []}
+           "timeout_s": a.timeout, "total_timeout_s": a.total_timeout, "results": []}
+    if not MAC:
+        out.update(own_cgroup=own_cgroup(), sampler_protected=protect_self())
     path = a.out or os.path.join(HERE, "results", "oversubscribed-%s-%s.json" % (a.scenario, time.strftime("%Y%m%d-%H%M%S")))
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     for mode in out["order"]:
@@ -337,7 +468,7 @@ def main():
         out["results"].append(r)
         with open(path, "w") as f:          # after every run: a later one may take the machine down
             json.dump(out, f, separators=(",", ":"))
-        print(json.dumps({k: v for k, v in r.items() if k not in ("series", "loadcap_settings", "loadcap_events")}), flush=True)
+        print(json.dumps({k: v for k, v in r.items() if k not in ("series", "probe", "loadcap_settings", "loadcap_events")}), flush=True)
         for e in r.get("loadcap_events", []):
             print("   ", e["t_s"], e["level"], e["text"], flush=True)
     print("wrote", path)
