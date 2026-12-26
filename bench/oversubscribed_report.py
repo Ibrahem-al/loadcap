@@ -3,6 +3,7 @@
     python bench/oversubscribed_report.py bench/results/oversubscribed-20261226 --svg docs/assets/benchmark-oversubscribed.svg
 
 Prints Markdown: a summary (medians, with the lowest and highest run) and one row for every run.
+Results from macOS get their own columns, and no chart.
 """
 import argparse
 import glob
@@ -13,6 +14,7 @@ from statistics import median
 
 SCENARIOS = [("grafana", "Grafana production build"), ("vscode", "VS Code type-check"),
              ("synthetic-17gb", "Synthetic, just over the RAM"), ("synthetic-24gb", "Synthetic, far over the RAM")]
+MACOS_SCENARIOS = [("macos-excalidraw", "Excalidraw production build"), ("macos-synthetic", "Synthetic")]
 MODES = [("at-once", "All at once"), ("loadcap", "loadcap, sizes declared"), ("loadcap-default", "loadcap, no sizes given")]
 
 
@@ -69,6 +71,47 @@ def tables(data):
                     "never" if done is None else "%.1f" % done, len(r["retries"]), r["peak_ram_in_use_gb"], r["peak_swap_gb"],
                     r["swapped_out_gb"], r["swapped_in_gb"], r["major_faults"], r["psi_some_s"], r["psi_full_s"],
                     r["max_jobs_at_once"], r["cpu_busy_core_s"]))
+
+
+def macos_done(runs):
+    """As done_words, with the time a run was given when it did not get there: it might have, later."""
+    ok = [r["wall_until_all_succeeded_s"] for _, _, r, _ in runs if r["wall_until_all_succeeded_s"] is not None]
+    late = "not within %.0f s in %d of %d runs" % (runs[0][3]["timeout_s"], len(runs) - len(ok), len(runs))
+    return "; ".join(([spread(ok) + " s"] if ok else []) + ([late] if len(ok) < len(runs) else []))
+
+
+def macos_tables(data):
+    print("| Workload | How | Runs | Jobs not finished after the first batch | Every job had succeeded after | A tiny command took, median "
+          "| ...slowest 5 % | ...worst | Memory pressure raised for | Peak compressed memory (GB held) | Decompressed (GB) | Swap growth (GB) |")
+    print("|" + "---|" * 12)
+    for sc, title in MACOS_SCENARIOS:
+        for mode, name in [("solo", "One job alone")] + MODES:
+            runs = data.get((sc, mode))
+            if not runs:
+                continue
+            rs = [r for _, _, r, _ in runs]
+            print("| %s | %s | %d | %d of %d | %s | %s ms | %s ms | %s ms | %s s | %s | %s | %s |" % (
+                title, name, len(rs), sum(r["jobs_failed"] for r in rs), sum(r["jobs"] for r in rs), macos_done(runs),
+                spread([r["probe"]["median_ms"] for r in rs]), spread([r["probe"]["p95_ms"] for r in rs]),
+                spread([r["probe"]["worst_ms"] for r in rs]),
+                spread([r["pressure_warn_s"] + r["pressure_critical_s"] for r in rs]),
+                spread([r["peak_in_compressor_gb"] for r in rs], 1), spread([r["decompressions_gb"] for r in rs], 1),
+                spread([r["swap_growth_gb"] for r in rs], 1)))
+    print("\n| Workload | Rep. | Place | Mode | Batch (s) | OK | Failed | Given up | Failed by themselves or killed | All succeeded (s) | Restarts | At once "
+          "| Free before (GB) | Swap before / peak (GB) | Swapped out / in (GB) | Decompressed (GB) | Pressure warn / critical (s) "
+          "| Tiny command idle / median / p95 / worst (ms) | Over 1 s | CPU (core-s) |")
+    print("|" + "---|" * 20)
+    for sc, _ in MACOS_SCENARIOS:
+        for mode in ["solo"] + [m for m, _ in MODES]:
+            for rep, n, r, _ in data.get((sc, mode), []):
+                p, done = r["probe"], r["wall_until_all_succeeded_s"]
+                print("| %s | %d | %d | %s | %.1f | %d | %d | %d | %d | %s | %d | %d | %.1f | %.2f / %.2f | %.1f / %.1f | %.1f | %.0f / %.0f "
+                      "| %.0f / %.0f / %.0f / %.0f | %d of %d | %.0f |" % (
+                          sc[6:], rep, n + 1, mode, r["wall_s"], r["jobs_ok"], r["jobs_failed"], r["timed_out"], r["jobs_failed"] - r["timed_out"],
+                          "no" if done is None else "%.1f" % done, len(r["retries"]), r["max_jobs_at_once"],
+                          r["before"]["available_gb"], r["before"]["swap_gb"], r["peak_swap_gb"], r["swapouts_gb"], r["swapins_gb"],
+                          r["decompressions_gb"], r["pressure_warn_s"], r["pressure_critical_s"], r["probe_idle_median_ms"],
+                          p["median_ms"], p["p95_ms"], p["worst_ms"], p["over_1s"], p["probes"], r["cpu_busy_core_s"]))
 
 
 STYLE = """
@@ -142,6 +185,8 @@ def main():
     ap.add_argument("--svg", default="")
     a = ap.parse_args()
     data = load(a.folder)
+    if any(sc.startswith("macos-") for sc, _ in data):
+        return macos_tables(data)
     tables(data)
     if a.svg:
         with open(a.svg, "w") as f:

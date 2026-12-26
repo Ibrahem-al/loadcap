@@ -4,6 +4,11 @@ name: Benchmark (oversubscribed)
 
 on:
   workflow_dispatch:
+    inputs:
+      machine:
+        type: choice
+        options: [linux, macos, macos-trial]
+        default: linux
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ concurrency:
 
 jobs:
   bench:
+    if: inputs.machine == 'linux'
     name: ${{ matrix.scenario }} (${{ matrix.repetition }})
     runs-on: ubuntu-26.04       # 4 vCPU, 16 GB RAM, 3 GB swap (pinned: ubuntu-latest moves)
     timeout-minutes: 28
@@ -60,6 +66,53 @@ jobs:
           esac
           python bench/oversubscribed.py --scenario ${{ matrix.scenario }} --repetition ${{ matrix.repetition }} \
             --order $order --work "$RUNNER_TEMP/work" --yes-overload-this-machine \
+            --out "out/oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}
+          path: out
+
+  macos:
+    if: inputs.machine == 'macos'
+    name: ${{ matrix.scenario }} (${{ matrix.repetition }})
+    runs-on: macos-26           # Apple M1 (virtual), 3 cores, 7 GB RAM
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        repetition: [1, 2, 3, 4]
+        scenario: [macos-synthetic, macos-excalidraw]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - uses: actions/setup-node@v4
+        if: matrix.scenario == 'macos-excalidraw'
+        with:
+          node-version: "22.22.0"
+      - name: One checkout of the project per job
+        if: matrix.scenario == 'macos-excalidraw'
+        run: |
+          mkdir -p "$RUNNER_TEMP/work" && cd "$RUNNER_TEMP/work"
+          git clone -q --depth 1 -b v0.18.1 https://github.com/excalidraw/excalidraw job0
+          npm install -g yarn@1.22.22 --force
+          (cd job0 && yarn install --frozen-lockfile > install.log 2>&1) || { tail -30 job0/install.log; exit 1; }
+          if [ -n "$(find job0/node_modules -maxdepth 2 -type l -lname '/*')" ]; then echo "absolute links: a copy would use job0"; exit 1; fi
+          for i in 1 2 3; do cp -cR job0 job$i; done      # each its own files, made by APFS in seconds
+      - name: Run
+        run: |
+          case ${{ matrix.repetition }} in      # no mode always has the same place
+            1) order=solo,at-once,loadcap,loadcap-default ;;
+            2) order=solo,loadcap-default,loadcap,at-once ;;
+            3) order=solo,loadcap,at-once,loadcap-default ;;
+            4) order=solo,loadcap-default,at-once,loadcap ;;
+          esac
+          python bench/oversubscribed.py --scenario ${{ matrix.scenario }} --repetition ${{ matrix.repetition }} \
+            --order $order --work "$RUNNER_TEMP/work" --yes-overload-this-machine --timeout 300 --total-timeout 400 \
             --out "out/oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}.json"
       - uses: actions/upload-artifact@v4
         if: always()
