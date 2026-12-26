@@ -269,15 +269,17 @@ def test_a_rewritten_command_runs_through_a_real_coordinator(env, tmp_path, monk
     (bin_ / "cargo").write_text("#!%s\nimport os, sys\nprint(sys.argv[1:], bool(os.environ.get('LOADCAP_JOB_ID')))\nsys.exit(3)\n"
                                 % sys.executable)
     with Instance() as inst:
+        def settings(**s):
+            urllib.request.urlopen(urllib.request.Request(inst.url + "/settings", json.dumps(s).encode(),
+                                                          {"Content-Type": "application/json"}, method="PUT"), timeout=10).close()
+        settings(ram_headroom_gb=0)         # (it is to run at once, also on a machine that has little memory free)
         e = inst.env(PATH=os.environ["PATH"])
         out = run_hook("codex", event("cargo test -- 'a b' --label x; echo rc=$?", env), **e)
         new = out["hookSpecificOutput"]["updatedInput"]["command"]
         p = subprocess.run(["/bin/sh", "-c", new], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         assert p.stdout.decode() == "['test', '--', 'a b', '--label', 'x'] True\nrc=3\n", (p.stdout, p.stderr)
         # an agent that runs inside a job itself: the same, in the lease of that job (here: every core there may be)
-        http = urllib.request.Request(inst.url + "/settings", json.dumps({"max_cpu_cores": 2, "ram_headroom_gb": 0}).encode(),
-                                      {"Content-Type": "application/json"}, method="PUT")
-        urllib.request.urlopen(http, timeout=10).close()
+        settings(max_cpu_cores=2)
         p = subprocess.run([str(bin_ / "loadcap"), "run", "--cpu", "2", "--ram", "0.1", "--", "/bin/sh", "-c", new], env=e,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         assert p.stdout.decode() == "['test', '--', 'a b', '--label', 'x'] True\nrc=3\n", (p.stdout, p.stderr)

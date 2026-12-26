@@ -7,6 +7,41 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
+**After upgrading, run `loadcap init` again.** It restarts the coordinator service. Until then, the new command and agent hook may still be talking to an older coordinator that lacks these features.
+
+### Added
+
+- `loadcap run` learns CPU and memory needs from earlier runs in the same project. Explicit `--cpu` and `--ram` flags still win (#39).
+- `loadcap sizes` shows local history. Use `forget` to clear it, `off` to disable learning and `on` to resume it (#39).
+- Waiting commands show their queue position, what they need, what’s free and which jobs hold the rest (#39).
+- Commands now queue in Codex CLI’s default and read-only sandboxes without network access. Set `"sandbox_queue": false` in `config.json` and restart the coordinator to disable this (#40).
+- A benchmark on a Mac with 7 GB: four builds started at once were not done after 5 minutes in any of four runs. Through
+  loadcap 0.2.1 they took 2.4 to 3.2 minutes ([numbers and limits](docs/benchmark.md#on-a-mac)) (#44).
+
+### Changed
+
+- Startup errors explain what went wrong and how to fix it. `loadcap init` suggests a first job to try on the dashboard (#42).
+- `loadcap agents install` follows `CODEX_HOME` and `CLAUDE_CONFIG_DIR`, uses the configured port and reminds you to open a new session (#42).
+- The website adds a benchmark figure and guides to exit code 137, JavaScript heap errors and running agents in parallel Git worktrees (#38).
+- The [Linux documentation](docs/architecture.md#background-priority-on-linux) explains why background priority has no effect there. An ordinary user can lower CPU priority but may lack permission to restore it (#37).
+
+### Fixed
+
+- Waiting commands survive a coordinator restart. If it stays down for about a minute, they run directly and return their own exit code (#39).
+- Rerunning `loadcap init` after a macOS upgrade restarts the coordinator even when the service file hasn’t changed (#42).
+- Setup works without a systemd user session. In that case, `loadcap run` starts the coordinator on demand (#42).
+- Commands still run when loadcap can’t write its data folder. Missing commands exit with code 127 (#42).
+- Abandoned requests no longer block the queue. Raising the memory reserved for the system drops requests that can no longer fit (#41).
+- Loadcap checks free memory and current job usage together to avoid promising the same memory twice (#41).
+- Pauses and stops survive restarts, and workers no longer stay frozen or slow after loadcap releases them (#41).
+- CPU and fan limits stay active when a worker exits. Fan limits pause running jobs instead of queued commands (#41).
+- On macOS, changing the system clock no longer makes running jobs appear to have exited (#41).
+- Stop and Cancel reach workers even after their parent exits. Termination signals also reach commands during startup (#41).
+- Force-killing a waiting `loadcap run` normally frees its queue position within about 15 seconds, even in a shared session (#43).
+- Nested commands share the outer job’s reservation so they can’t get stuck waiting for resources it holds (#43).
+
 ## [0.2.1] - 2026-12-26
 
 ### Added

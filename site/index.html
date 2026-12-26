@@ -32,7 +32,7 @@
   "codeRepository": "https://github.com/Ibrahem-al/loadcap",
   "programmingLanguage": "Python",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
-  "version": "0.2.1"
+  "version": "0.3.0"
 }
 </script>
 </head>
@@ -60,7 +60,7 @@
     </div>
     <div class="plate">
       <dl>
-        <div><dt>Version</dt><dd>0.2.1, early</dd></div>
+        <div><dt>Version</dt><dd>0.3.0, early</dd></div>
         <div><dt>Runs on</dt><dd>macOS; the core also on Linux</dd></div>
         <div><dt>Needs</dt><dd>Python 3.9 or newer, no root</dd></div>
         <div><dt>Privacy</dt><dd>No account, no telemetry</dd></div>
@@ -158,12 +158,12 @@ Queued leases: 1</span><span data-t="9.7" data-s="b"></span><span data-t="10" da
         <h3>1. Install loadcap and start its service</h3>
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap
 loadcap init</code></pre></div>
-        <p>Without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>, then <code>loadcap init</code>.</p>
+        <p>Without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>, then <code>loadcap init</code>. To upgrade later: <code>brew upgrade loadcap</code> (or <code>pipx upgrade loadcap</code>, <code>uv tool upgrade loadcap</code>), then <code>loadcap init</code> again.</p>
       </div>
       <div>
         <h3>2. Run something heavy through it</h3>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
-        <p><code>--cpu</code> is the cores it will keep busy and <code>--ram</code> its peak memory in GB. Without them it asks for 2 cores and 2 GB.</p>
+        <p><code>--cpu</code> is the cores it will keep busy and <code>--ram</code> its peak memory in GB. Without them it uses what the command needed in earlier runs, and 2 cores and 2 GB the first time.</p>
       </div>
       <div>
         <h3>3. Tell your agents</h3>
@@ -174,7 +174,7 @@ loadcap agents install --cursor .   # this project's Cursor rules</code></pre></
         <p>This adds a short, marked block of rules to the agent’s instructions and backs up the file first. <code>loadcap agents uninstall --all</code> removes the Codex, Claude Code and Gemini blocks. Details: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md">agent integration</a>.</p>
         <p>Agents forget rules. For Codex and Claude Code, a hook can put <code>loadcap run</code> in front of heavy commands for them:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
-        <p>Codex asks you to trust the hook once, and its default sandbox needs <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">one setting</a> before commands can queue. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
+        <p>Codex asks you to trust the hook once. Commands in its default sandbox <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">queue too</a>, with nothing to configure. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
         <p>To let an agent ask how busy the machine is, connect the <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server">MCP server</a>: <code>codex mcp add loadcap -- loadcap mcp</code>.</p>
       </div>
     </div>
