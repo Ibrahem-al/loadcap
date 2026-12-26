@@ -60,10 +60,9 @@ jobs:
       - name: loadcap init writes a service that survives brew upgrade (macOS)
         if: runner.os == 'macOS'
         run: |
-          # init installs the service only on the default port; the runner is thrown away afterwards
-          export LOADCAP_HOME="$RUNNER_TEMP/lc"
+          # init installs the service only for the default port and home; the runner is thrown away afterwards
           loadcap init
-          plist=$(grep -l "$LOADCAP_HOME" "$HOME"/Library/LaunchAgents/*.plist)
+          plist=$(ls "$HOME"/Library/LaunchAgents/*loadcap*.plist)
           grep -F "$(brew --prefix)/opt/loadcap/libexec/bin/python" "$plist"
           sleep 5
           loadcap status
