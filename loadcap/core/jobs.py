@@ -608,6 +608,17 @@ class JobsMixin(object):
             n += 1
         return {"ok": True, "jobs": n}
 
+    def _refreeze(self, j):
+        """A job that is paused by being frozen, and whose processes run: the coordinator was restarted (it continues
+        everything when it goes), or it was paused before `loadcap run` had started its command. It is frozen
+        (again); otherwise it would run on for good, neither held back nor slowed, while it is shown as paused."""
+        if j["state"] != "paused" or j["desired"] != "paused" or j["reason"] not in ("user", "heat") or j["exit_after_save"] or \
+                j.get("pid_self") or j["id"] in self._frozen or j["id"] in self._stops:
+            return
+        kind, pid, started = self._authority(j)
+        if kind == "group" and self._freeze_job(j, kind, pid, started):
+            self._job_update(j, {}, "'%s' is paused, but its processes were running: frozen in place" % j["label"])
+
     def check_jobs(self):
         """Detect Mac job processes that died without saying so."""
         # The leader of a group this coordinator started is reaped here, once no member of the group is
@@ -620,6 +631,7 @@ class JobsMixin(object):
             if j["state"] == "resuming" and now() - (j["updated_at"] or 0) < 60 and not j.get("resume_owed"):
                 continue
             if groups.get(j["id"]) in ("alive", "unknown"):
+                self._refreeze(j)
                 # 90 s fallback: if a job is still stuck in 'pausing' without confirming, freeze it so it stops burning CPU
                 if j["state"] == "pausing" and j["desired"] == "paused" and j["id"] not in self._frozen and \
                         not j["exit_after_save"] and now() - (j["updated_at"] or 0) >= PAUSING_FREEZE_S:

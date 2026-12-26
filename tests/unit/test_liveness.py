@@ -73,3 +73,23 @@ def test_a_client_that_vanished_while_queued_does_not_keep_the_guard_tripped(sim
     ticks(sim, 6)
     assert sim.core.guard["status"] != "tripped", sim.core.guard
     assert a.stage == c.stage == "over"
+
+
+@pytest.mark.parametrize("crash", [False, True])
+def test_a_paused_job_is_frozen_again_after_a_restart(sim, crash):
+    a = _client(sim)
+    sim.core.request_pause(a.jid)
+    sim.down(crash)                                     # it is continued when the coordinator goes, whatever way
+    assert a.proc.stopped is None
+    ticks(sim, 4)
+    assert a.proc.stopped == "us" and sim.core.job(a.jid)["state"] == "paused"
+    sim.core.request_resume(a.jid)
+    assert a.proc.stopped is None and sim.core.job(a.jid)["state"] == "running"
+
+
+def test_a_job_paused_while_it_was_queued_does_not_run_once_it_is_granted(sim):
+    first, second = _client(sim, cores=8, life=5), _client(sim, cores=8)
+    sim.core.request_pause(second.jid)
+    ticks(sim, 15)                                      # the first one ends, the second one's command starts
+    assert first.stage == "over" and second.running()
+    assert second.proc.stopped == "us"

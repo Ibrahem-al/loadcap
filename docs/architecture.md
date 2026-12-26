@@ -421,7 +421,8 @@ checking every process by pid and start time (`ps -o lstart=`) so a reused pid i
 
 Slicing is only enabled once a watchdog that knows exactly those processes is running; if one cannot be
 started, nothing is sliced. On a normal shutdown (SIGTERM, SIGINT, `loadcap shutdown`) the coordinator
-continues everything it stopped, frozen jobs included, and restores priorities before it exits.
+continues everything it stopped, frozen jobs included, and restores priorities before it exits. A job that is still
+paused (by you or for the fan limit) is frozen again within seconds of the next start, if it can be re-adopted.
 
 ## Sleep and wake
 
