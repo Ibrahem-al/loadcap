@@ -54,7 +54,7 @@ jobs:
       - name: Regression suites (isolated instances, never port 7777)
         env:
           LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
-        run: python tests/run_all.py
+        run: python tests/run_all.py -j 3      # mostly waiting; one at a time takes about 15 minutes
       - name: Upload suite logs
         if: failure()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Ibrahem-al/loadcap",
+  "title": "loadcap",
+  "description": "Check machine load and control heavy jobs run by parallel AI coding agents (needs loadcap).",
+  "repository": {
+    "url": "https://github.com/Ibrahem-al/loadcap",
+    "source": "github",
+    "id": "1494722882"
+  },
+  "websiteUrl": "https://github.com/Ibrahem-al/loadcap#install",
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/Ibrahem-al/loadcap/releases/download/v0.1.0/loadcap-mcp-0.1.0.mcpb",
+      "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -48,6 +48,7 @@ make lint PY=.venv/bin/python    # ruff
 ```bash
 .venv/bin/python tests/run_all.py --list          # the suites
 .venv/bin/python tests/run_all.py smoke e2e       # only these
+.venv/bin/python tests/run_all.py -j 3            # three suites at a time, as in CI
 LOADCAP_TEST_LOGS=/tmp/loadcap-logs .venv/bin/python tests/run_all.py   # keep each suite's full output
 ```
 

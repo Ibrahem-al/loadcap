@@ -2,10 +2,12 @@
 
     python tests/run_all.py                 # everything that runs on this platform
     python tests/run_all.py smoke e2e       # only these suites
+    python tests/run_all.py -j 3            # three at a time (each suite has its own coordinator and home)
     python tests/run_all.py --list
 
 Exit code 0 only if every selected suite passed. `make test` runs this plus the pytest unit tests.
 """
+import concurrent.futures
 import os
 import platform
 import shutil
@@ -65,7 +67,13 @@ def run(name, argv, needs_instance):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    args, jobs = [], 1
+    rest = iter(sys.argv[1:])
+    for a in rest:
+        if a == "-j":
+            jobs = max(1, int(next(rest, "1")))
+        elif not a.startswith("-"):
+            args.append(a)
     if "--list" in sys.argv:
         for n in SUITES:
             print(n)
@@ -83,8 +91,11 @@ def main():
         chosen.append((n, argv, inst, (not MAC) and linux == "experimental"))
     failed, soft = [], []
     logdir = os.environ.get("LOADCAP_TEST_LOGS")
-    for n, argv, inst, experimental in chosen:
-        rc, secs, out, tail = run(n, argv, inst)
+    pool = concurrent.futures.ThreadPoolExecutor(jobs)
+    running = {pool.submit(run, n, argv, inst): (n, experimental) for n, argv, inst, experimental in chosen}
+    for done in concurrent.futures.as_completed(running):
+        n, experimental = running[done]
+        rc, secs, out, tail = done.result()
         word = "PASS" if rc == 0 else ("XFAIL" if experimental else "FAIL")
         print("%s  %-20s %5.1fs  %s" % (word, n, secs, tail.splitlines()[-1] if tail else ""), flush=True)
         if logdir:

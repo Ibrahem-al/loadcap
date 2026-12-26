@@ -52,7 +52,7 @@ packages = ["loadcap"]
 
 [tool.hatch.build.targets.sdist]
 include = ["loadcap", "tests", "web", "docs", "bench", "relay", "packaging", "README.md", "LICENSE", "NOTICE",
-           "CHANGELOG.md", "Makefile", "pyproject.toml"]
+           "CHANGELOG.md", "Makefile", "pyproject.toml", "server.json", "scripts/mcpb.py"]
 exclude = ["web/node_modules", "relay/node_modules", "relay/dist"]
 
 [tool.pytest.ini_options]

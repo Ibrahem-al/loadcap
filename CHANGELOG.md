@@ -18,6 +18,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   SIGTERM sent right after it started, leaving whoever sent it waiting. It now dies on the first one.
 - Installed with Homebrew on macOS, the background service pointed at the folder of one version and would have
   stopped working after `brew upgrade`. It now uses the path that stays.
+- With a proxy configured (`http_proxy`, or in the macOS network settings), loadcap asked the proxy for the
+  coordinator on this machine, did not reach it, and ran commands without a lease. Requests to this machine
+  now never go through a proxy.
 
 ## [0.1.0] - 2026-12-13
 
