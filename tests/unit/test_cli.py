@@ -148,3 +148,80 @@ def test_a_signal_that_arrives_while_the_command_is_started_ends_the_command(mon
             if p.poll() is None:
                 p.kill()
             p.wait()
+
+
+def run_cli(*argv):
+    with pytest.raises(SystemExit) as e:
+        cli.main(list(argv))
+    return e.value.code
+
+
+def test_run_still_runs_the_command_when_the_data_folder_is_unusable(tmp_path, monkeypatch, capfd):
+    (tmp_path / "file").write_text("")
+    monkeypatch.setenv("LOADCAP_HOME", str(tmp_path / "file" / "lc"))
+    assert run_cli("run", "--", "sh", "-c", "echo it ran; exit 3") == 3
+    out, err = capfd.readouterr()
+    assert out == "it ran\n" and "running the command directly" in err and str(tmp_path / "file" / "lc") in err
+
+
+def test_run_still_runs_the_command_when_the_coordinator_cannot_store_it(monkeypatch, capfd):
+    """A full disk: /health is fine, every write is a 500."""
+    import urllib.error
+
+    def api(method, path, *a, **k):
+        raise urllib.error.HTTPError("u", 500, "x", {}, None)
+    monkeypatch.setattr(cli, "ensure_up", lambda: True)
+    monkeypatch.setattr(cli, "api", api)
+    assert run_cli("run", "--", "echo", "it ran") == 0
+    assert capfd.readouterr().out == "it ran\n"
+
+
+def test_run_says_when_the_command_does_not_exist(monkeypatch, capfd):
+    monkeypatch.setattr(cli, "ensure_up", lambda: False)
+    assert run_cli("run", "--", "no-such-command-here") == 127
+    assert "command not found: no-such-command-here" in capfd.readouterr().err
+
+
+def test_another_program_on_the_port_is_named(monkeypatch, capsys):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Html(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"<html>hello</html>")
+
+        def log_message(self, *a):
+            pass
+    srv = HTTPServer(("127.0.0.1", 0), Html)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv("LOADCAP_PORT", str(srv.server_port))
+        assert run_cli("status") == 1
+        assert "port %d is in use by something that is not a loadcap" % srv.server_port in capsys.readouterr().err
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_an_agent_in_a_sandbox_is_told_about_the_sandbox(monkeypatch, capsys):
+    monkeypatch.setenv("LOADCAP_PORT", "1")
+    monkeypatch.setenv("CODEX_SANDBOX_NETWORK_DISABLED", "1")
+    assert run_cli("status") == 1 and "sandbox" in capsys.readouterr().err
+    assert run_cli("start") == 1 and "sandbox" in capsys.readouterr().err
+
+
+def test_a_bad_port_and_a_bare_loadcap_say_what_to_do(monkeypatch, capsys):
+    assert run_cli() == 2 and "status" in capsys.readouterr().err
+    monkeypatch.setenv("LOADCAP_PORT", "abc")
+    assert run_cli("status") == 1 and "LOADCAP_PORT must be a port number" in capsys.readouterr().err
+
+
+def test_init_does_not_offer_a_dashboard_that_is_not_there(home, monkeypatch, capsys):
+    from loadcap import install
+    monkeypatch.setattr(install, "install", lambda **k: False)
+    assert run_cli("init") == 1
+    out, err = capsys.readouterr()
+    assert "Dashboard:" not in out and "not finished" in err
+    assert run_cli("init", "--hooks") == 2 and "--agents" in capsys.readouterr().err

@@ -109,6 +109,24 @@ Those set how the kernel schedules processes you point them at. loadcap works on
 loadcap uses `taskpolicy` itself on macOS for background priority. cgroups v2 would be a better backend
 on Linux than signal slicing and is on the roadmap.
 
+### It does not start, or `loadcap run` says "coordinator unavailable"
+
+`loadcap run` runs the command anyway, without a lease. `loadcap start` says what is wrong:
+
+- **"port 7777 is in use by something that is not a loadcap coordinator"**: stop that program, or move loadcap with
+  `export LOADCAP_PORT=7778 LOADCAP_HOME=~/.loadcap-7778` in your shell profile
+  ([both, not only the port](configuration.md#another-port)).
+- **"LOADCAP_PORT=... needs its own data folder"**: the same line fixes it.
+- **"cannot write to loadcap's data folder"**: the disk is full or the folder is not yours.
+- **"this agent's sandbox blocks 127.0.0.1"**: it works in a terminal but not inside Codex or Claude Code. The setting is
+  in [agent-integration.md](agent-integration.md#codex-and-its-sandbox).
+- **"it stopped right after starting: ..."**: the line after it is the coordinator's own last message; the log is in
+  `~/.loadcap/logs/coordinator.log`.
+
+In a container, or in WSL without systemd, `loadcap init` installs no service and `loadcap run` starts the coordinator when
+it is needed. On a server you reach by SSH, systemd ends your user services when you log out; `loginctl enable-linger` keeps
+them.
+
 ### Why did my command wait?
 
 `loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,

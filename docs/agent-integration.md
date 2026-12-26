@@ -61,7 +61,11 @@ loadcap agents show
 | `--gemini` | `~/.gemini/GEMINI.md` (Gemini CLI global context) |
 | `--cursor DIR` | `DIR/.cursor/rules/loadcap.mdc` (a Cursor project rule) |
 | `--all` | `--codex`, `--claude` and `--gemini` |
-| `--hooks` | with `--codex`: `~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json`); with `--claude`: `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) |
+| `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json` |
+
+When `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set, everything goes to that folder instead of `~/.codex` or `~/.claude`, as
+the agents themselves do. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
+other folder.) The rules and the skill name the coordinator's address as it is in this shell (`LOADCAP_PORT`).
 
 How it edits files (`loadcap/agents.py`):
 
@@ -70,8 +74,9 @@ How it edits files (`loadcap/agents.py`):
   are not, the block is appended at the end. Running `install` again with the current rules changes
   nothing.
 - Before any file is changed, a timestamped copy is written next to it:
-  `<file>.loadcap-backup-YYYYMMDD-HHMMSS` (a `-2`, `-3` ... suffix if that name is taken). Replacing the
-  Claude Code skill folder backs up the old folder the same way.
+  `<file>.loadcap-backup-YYYYMMDD-HHMMSS` (a `-2`, `-3` ... suffix if that name is taken). When the Claude Code
+  skill changes, the old folder is kept as `~/.claude/loadcap-skill.loadcap-backup-...` (inside `skills/` it would
+  be a second skill).
 - `uninstall` removes the block (and, for `--claude`, the skill folder; for `--cursor`, the rule file)
   after writing a backup.
 - Every change is printed. With no flags, `install` and `uninstall` change nothing and list the agents
@@ -84,16 +89,18 @@ home path is shortened to `~`):
 $ loadcap agents install --codex
 codex: added the loadcap rules block in ~/.codex/AGENTS.md (23 lines between the markers)
   backup:  ~/.codex/AGENTS.md.loadcap-backup-20261213-004113
+Agents read these files when a session starts: open a new session.
 $ loadcap agents install --codex
 codex: ~/.codex/AGENTS.md already has the current loadcap rules (unchanged)
+Agents read these files when a session starts: open a new session.
 $ loadcap agents install
 pick at least one: --codex --claude --gemini --cursor DIR, or --all
 detected on this machine: codex, claude
 ```
 
 `loadcap init` installs the service and then either installs the rules for the agents you name
-(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the block and
-the command to add it.
+(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the command to add
+them.
 
 ## The hook: wrapping heavy commands automatically
 
@@ -129,11 +136,11 @@ codex plugin marketplace add Ibrahem-al/loadcap
 codex plugin add loadcap@loadcap
 ```
 
-Inside Claude Code:
+For Claude Code (or `/plugin marketplace add ...` and `/plugin install ...` inside it):
 
-```
-/plugin marketplace add Ibrahem-al/loadcap
-/plugin install loadcap@loadcap
+```bash
+claude plugin marketplace add Ibrahem-al/loadcap
+claude plugin install loadcap@loadcap
 ```
 
 Use one of the two ways, not both. **Codex skips a new hook until you trust it:** at its next start it
@@ -191,8 +198,8 @@ command, and it runs only for commands the agent starts as a shell command.
 ### Codex and its sandbox
 
 In Codex's default sandbox (`workspace-write` without network access) commands cannot open connections, not even to
-`127.0.0.1`. `loadcap run` then prints `coordinator unavailable, running the command directly` and runs the command
-**without a lease**: nothing breaks, but nothing is queued either. This is the same with and without the hook. Commands
+`127.0.0.1`. `loadcap run` then prints `coordinator unavailable (stopped, or this agent's sandbox blocks 127.0.0.1),
+running the command directly` and runs the command **without a lease**: nothing breaks, but nothing is queued either. This is the same with and without the hook. Commands
 get leases with full access, or when the sandbox allows the connection. The narrow way is a permission profile in
 `~/.codex/config.toml` that opens only this machine:
 
@@ -412,8 +419,8 @@ agent decides from those and its own settings when to ask you before a call. The
 `loadcap run`: heavy commands still go through that.
 
 The coordinator has to be running (`loadcap init` once, or `loadcap start`); the server never starts one,
-and says so when it cannot reach it. After upgrading loadcap, restart the coordinator (`loadcap shutdown`,
-`loadcap start`): `would_fit` needs a coordinator at least as new as the MCP server.
+and says so when it cannot reach it. After upgrading loadcap, run `loadcap init` again to restart the
+coordinator: `would_fit` needs a coordinator at least as new as the MCP server.
 
 ### Codex CLI
 

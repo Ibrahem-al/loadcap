@@ -46,11 +46,23 @@ pipx install git+https://github.com/Ibrahem-al/loadcap     # or: uv tool install
 loadcap init
 ```
 
-`loadcap init` creates `~/.loadcap`, compiles the two small macOS helpers if `swiftc` is available
-(Xcode Command Line Tools; skipped otherwise), installs a launchd user agent (macOS) or a systemd user
-unit (Linux) that keeps the coordinator running, and prints the agent rules with the command to install
-them. It took about 3 seconds on the machine it was developed on, including the Swift compile. After an
-upgrade, run `loadcap init` again to restart the coordinator on the new version. loadcap is not on PyPI yet.
+Neither pipx nor uv? [Installing uv](https://docs.astral.sh/uv/getting-started/installation/) is one command;
+`sudo apt install pipx` works on Debian and Ubuntu. If the shell then says `loadcap: command not found`, run `pipx ensurepath` (or `uv tool update-shell`) and open a new terminal. With a Python
+older than 3.9, use uv: it fetches a newer one itself. loadcap is not on PyPI yet.
+
+`loadcap init` creates `~/.loadcap`, compiles the two small macOS helpers if the Xcode Command Line Tools are there
+(skipped otherwise), installs a launchd user agent (macOS) or a systemd user unit (Linux) that keeps the coordinator
+running, and says how to set up your agents. It takes a few seconds. Without a systemd user session (a container, WSL
+without systemd) there is no service: `loadcap run` starts the coordinator when it is needed.
+
+If something is in the way (the port is taken, a sandbox, no service), the message says what to do; more in the
+[FAQ](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable).
+
+**Upgrade:** `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`, then `loadcap init` again: it
+restarts the coordinator on the new version.
+
+**Uninstall:** `loadcap agents uninstall --all` (rules and hooks), `loadcap uninstall --purge` (the service and
+`~/.loadcap`), then `brew uninstall loadcap`, `pipx uninstall loadcap` or `uv tool uninstall loadcap`.
 
 From a clone:
 
@@ -66,20 +78,29 @@ The built dashboard is committed in `loadcap/dashboard`; Node.js is only needed 
 
 ## Quickstart
 
+See it work: start a job, and look at the dashboard while it runs.
+
+```bash
+loadcap run --cpu 1 --ram 0.1 --label "my first job" -- sleep 30 &
+open http://127.0.0.1:7777                 # the dashboard (Linux: xdg-open)
+```
+
+Then put `loadcap run` in front of the real thing:
+
 ```bash
 loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
-loadcap run -- pytest -n 4                 # no flags: 2 cores, 2 GB
+loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else 2 cores, 2 GB
 loadcap status                             # the machine, the caps, every job
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
 loadcap fan quiet                          # macOS: slow jobs down when the fans pass ~2000 RPM
 loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
 loadcap cancel <job_id>                    # end a job and drop it from the list
-open http://127.0.0.1:7777                 # the dashboard (Linux: xdg-open)
 ```
 
-`loadcap run` keeps the command's exit code (128 + the signal if it was killed, as in a shell),
-forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it runs the command directly, so wrapping is safe in
-scripts and Makefiles.
+If it says `queued`, there is not enough free RAM or CPU for what it asks: it starts by itself when there is, or now if you
+ask for less (`--ram`). `loadcap run` keeps the command's exit code (128 + the signal if it was killed, as in a shell),
+forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it says why and runs
+the command directly, so wrapping is safe in scripts and Makefiles.
 
 ![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
 <sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
@@ -95,7 +116,8 @@ loadcap agents install --cursor .       # .cursor/rules/loadcap.mdc in this proj
 loadcap agents uninstall --all          # remove the blocks again
 ```
 
-Each install writes a timestamped backup first, puts the rules between `<!-- loadcap:begin -->` and
+With `CODEX_HOME` or `CLAUDE_CONFIG_DIR` set, the files go to that folder instead. Agents read them when a session
+starts, so open a new one. Each install writes a timestamped backup first, puts the rules between `<!-- loadcap:begin -->` and
 `<!-- loadcap:end -->` markers (so they can be updated or removed without touching anything else), and
 prints what it changed. The rules are short: wrap anything over 2 cores, 2 GB or a minute in
 `loadcap run`, use `loadcap cap` / `loadcap fan` when asked to slow down, pass the rule to subagents.
@@ -115,18 +137,20 @@ Rules are easy to forget in a long session. For Codex CLI and Claude Code, `--ho
 loadcap agents install --codex --claude --hooks
 ```
 
-If loadcap isn't running, commands run as they were. Three things to know: Codex asks you to trust the hook
-once; Codex's default sandbox blocks connections to this machine, so commands there run without a lease until
-you change [one setting](docs/agent-integration.md#codex-and-its-sandbox); and time spent in the queue counts
-toward the agent's own command timeout.
+If loadcap isn't running, commands run as they were. Three things to know:
+
+- **Codex needs [one setting](docs/agent-integration.md#codex-and-its-sandbox).** Its default sandbox blocks connections
+  to this machine, so until you change that, commands there run without a lease.
+- Codex asks you to trust the hook once, when you next start it.
+- Time spent in the queue counts toward the agent's own command timeout.
 
 The hook and the loadcap skill also come as a plugin (use one way or the other, and install loadcap first):
 
 ```bash
 codex plugin marketplace add Ibrahem-al/loadcap && codex plugin add loadcap@loadcap
+claude plugin marketplace add Ibrahem-al/loadcap && claude plugin install loadcap@loadcap
 ```
 
-In Claude Code: `/plugin marketplace add Ibrahem-al/loadcap`, then `/plugin install loadcap@loadcap`.
 What it wraps and what it leaves alone:
 [docs/agent-integration.md](docs/agent-integration.md#the-hook-wrapping-heavy-commands-automatically).
 
@@ -283,8 +307,8 @@ continued by its watchdog. launchd/systemd restart it, and it re-adopts the jobs
 **Does it need the Swift helpers?** No. Without them there is no sleep/wake handling and no fan limit;
 everything else works.
 
-**Which port and folder?** `127.0.0.1:7777` and `~/.loadcap`; change them with `LOADCAP_PORT` and
-`LOADCAP_HOME`. Every setting: [docs/configuration.md](docs/configuration.md). API: [docs/API.md](docs/API.md).
+**Which port and folder?** `127.0.0.1:7777` and `~/.loadcap`. If 7777 is taken, change both together, in your shell
+profile so that your agents see it too: `export LOADCAP_PORT=7778 LOADCAP_HOME=~/.loadcap-7778`. Every setting: [docs/configuration.md](docs/configuration.md). API: [docs/API.md](docs/API.md).
 
 More: [docs/faq.md](docs/faq.md).
 

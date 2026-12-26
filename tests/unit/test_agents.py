@@ -55,3 +55,45 @@ def test_detected_lists_agents_with_a_config_folder(home):
     assert agents.detected() == []
     (home / ".codex").mkdir()
     assert agents.detected() == ["codex"]
+
+
+def test_rules_and_skill_follow_the_agents_config_folder(home, monkeypatch):
+    monkeypatch.setenv("CODEX_HOME", str(home / "cx"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / "cc"))
+    agents.install(["codex", "claude"], say=lambda *_: None)
+    assert agents.BEGIN in (home / "cx" / "AGENTS.md").read_text() and agents.BEGIN in (home / "cc" / "CLAUDE.md").read_text()
+    assert (home / "cc" / "skills" / "loadcap" / "SKILL.md").exists()
+    assert not (home / ".codex").exists() and not (home / ".claude").exists()
+    assert agents.detected() == ["codex", "claude"]
+    agents.uninstall(["codex", "claude"], say=lambda *_: None)
+    assert agents.BEGIN not in (home / "cx" / "AGENTS.md").read_text() and not (home / "cc" / "skills" / "loadcap").exists()
+
+
+def test_rules_left_in_the_default_folder_are_pointed_out(home, monkeypatch):
+    agents.install(["codex"], say=lambda *_: None)          # what 0.2.1 did whatever CODEX_HOME said
+    monkeypatch.setenv("CODEX_HOME", str(home / "cx"))
+    out = []
+    agents.uninstall(["codex"], say=out.append)
+    assert any(str(home / ".codex" / "AGENTS.md") in line and "without CODEX_HOME" in line for line in out), out
+
+
+def test_rules_and_skill_name_the_port_in_use(home, monkeypatch):
+    skill = home / ".claude" / "skills" / "loadcap" / "SKILL.md"
+    for port in ("7811", "7777"):
+        monkeypatch.setenv("LOADCAP_PORT", port)
+        agents.install(["claude"], say=lambda *_: None)
+        for text in ((home / ".claude" / "CLAUDE.md").read_text(), skill.read_text(), agents.block()):
+            assert "http://127.0.0.1:%s" % port in text and text.count("http://127.0.0.1:") == 1
+
+
+def test_a_skill_backup_is_not_a_second_skill(home):
+    agents.install(["claude"], say=lambda *_: None)
+    skills = home / ".claude" / "skills"
+    out = []
+    agents.install(["claude"], say=out.append)
+    assert any("skill (unchanged)" in line for line in out) and not any("backup: " in line for line in out), out
+    (skills / "loadcap" / "SKILL.md").write_text("mine")
+    agents.install(["claude"], say=lambda *_: None)
+    assert os.listdir(skills) == ["loadcap"]
+    baks = [f for f in os.listdir(home / ".claude") if f.startswith("loadcap-skill.loadcap-backup-")]
+    assert len(baks) == 1 and (home / ".claude" / baks[0] / "SKILL.md").read_text() == "mine"

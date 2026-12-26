@@ -8,7 +8,6 @@ import platform
 import shutil
 import subprocess
 import sys
-import time
 from xml.sax.saxutils import escape
 
 from . import service
@@ -34,6 +33,9 @@ def compile_helpers(say=print, force=False):
     if platform.system() != "Darwin":
         return {h: "skipped: macOS only" for h in HELPERS}
     swiftc = shutil.which("swiftc")
+    # without the Command Line Tools /usr/bin/swiftc is a stub that opens a dialog to install them
+    if swiftc == "/usr/bin/swiftc" and subprocess.run(["/usr/bin/xcode-select", "-p"], capture_output=True).returncode != 0:
+        swiftc = None
     if not swiftc:
         say("swiftc not found (install the Xcode Command Line Tools: xcode-select --install); "
             "skipping the sleep/wake and fan helpers")
@@ -163,49 +165,32 @@ def _write_if_changed(path, text):
     return True
 
 
-def _port_busy(port):
-    import socket
-    sock = socket.socket()
-    try:
-        return sock.connect_ex(("127.0.0.1", port)) == 0
-    finally:
-        sock.close()
-
-
 def install_service(say=print, load=True):
     """-> a short description of what was done."""
-    if os.environ.get("LOADCAP_PORT") and int(os.environ["LOADCAP_PORT"]) != service.DEFAULT_PORT:
-        return "skipped: the background service is only installed for the default port 7777"
-    if os.environ.get("LOADCAP_HOME"):
-        return "skipped: the background service is only installed for the default home (~/.loadcap)"
-    if load and not service.healthy() and _port_busy(service.port()):
-        return ("skipped: port %d is already used by another program (not a loadcap coordinator); free it, or "
-                "run loadcap on another port with LOADCAP_PORT and `loadcap start`" % service.port())
+    if not service.is_default():
+        return ("skipped: only the default port (7777) and data folder (~/.loadcap) get one; "
+                "`loadcap run` starts the coordinator when it is needed")
+    if load and not service.healthy() and service.port_busy():
+        return "skipped: port %d is already used by another program" % service.port()
     if platform.system() == "Darwin":
         path = service.plist_path()
-        changed = _write_if_changed(path, plist_text())
+        _write_if_changed(path, plist_text())
         if not load:
             return "wrote %s (not loaded)" % path
-        target = "gui/%d/%s" % (os.getuid(), service.LABEL)
-        if service.launchd_loaded():
-            if changed:     # reload so launchd picks up the new file
-                service._launchctl("bootout", target)
-                time.sleep(0.5)
-                service._launchctl("bootstrap", "gui/%d" % os.getuid(), path)
-            else:
-                service._launchctl("kickstart", target)
-        else:
-            r = service._launchctl("bootstrap", "gui/%d" % os.getuid(), path)
-            if r.returncode != 0 and not service.launchd_loaded():
-                return "wrote %s but launchctl bootstrap failed: %s" % (path, (r.stderr or r.stdout).strip())
+        if service.launchd_loaded():        # always a restart: after an upgrade the file is often the same
+            service.launchd_unload()
+        r = service._launchctl("bootstrap", "gui/%d" % os.getuid(), path)
+        if r.returncode != 0 and not service.launchd_loaded():
+            return "wrote %s but launchctl bootstrap failed: %s" % (path, (r.stderr or r.stdout).strip())
         return "launchd agent %s (%s)" % (service.LABEL, path)
     if shutil.which("systemctl"):
         path = service.unit_path()
+        if load and not service.systemd_available():
+            return ("skipped: no systemd user session here (a container, WSL without systemd, su); "
+                    "`loadcap run` starts the coordinator when it is needed")
         _write_if_changed(path, unit_text())
         if not load:
             return "wrote %s (not enabled)" % path
-        if not service.systemd_available():
-            return "wrote %s, but no systemd user session is available; start with `loadcap start`" % path
         subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, timeout=20)
         r = subprocess.run(["systemctl", "--user", "enable", "--now", service.UNIT], capture_output=True, text=True,
                            timeout=30)
@@ -213,28 +198,35 @@ def install_service(say=print, load=True):
             return "wrote %s but `systemctl --user enable --now` failed: %s" % (path, r.stderr.strip())
         subprocess.run(["systemctl", "--user", "restart", service.UNIT], capture_output=True, timeout=30)
         return "systemd user unit %s (%s)" % (service.UNIT, path)
-    return "skipped: no launchd or systemd; start the coordinator with `loadcap start`"
+    return "skipped: no launchd or systemd here; `loadcap run` starts the coordinator when it is needed"
 
 
 def install(say=print, load=True, helpers=True):
-    make_home()
+    try:
+        make_home()
+    except OSError as e:
+        print("loadcap: %s" % service.home_unusable(e), file=sys.stderr)
+        return False
     say("home:     %s" % service.home())
     if helpers:
         for h, st in compile_helpers(say).items():
             say("helper:   %-10s %s" % (h, st))
+    if load:        # one started by `loadcap run` would keep the port from the service, or be an older version
+        service.stop_detached()
     say("service:  %s" % install_service(say, load=load))
     if load:
-        up = service.start(quiet=True, wait=15)
-        say("running:  %s" % ("yes, " + service.url() if up else "no (see %s)" %
-                               os.path.join(service.home(), "logs", "coordinator.log")))
+        up = service.start(quiet=True, wait=30)
+        say("running:  %s" % ("yes, " + service.url() if up else "no: " + service.problem))
         return up
     return True
 
 
 def uninstall(say=print, purge=False):
-    if platform.system() == "Darwin":
+    if not service.is_default():
+        pass                                # the service belongs to the default instance: leave it alone
+    elif platform.system() == "Darwin":
         if service.launchd_loaded():
-            service._launchctl("bootout", "gui/%d/%s" % (os.getuid(), service.LABEL))
+            service.launchd_unload()
             say("unloaded launchd agent %s" % service.LABEL)
         if os.path.exists(service.plist_path()):
             os.remove(service.plist_path())
@@ -252,4 +244,6 @@ def uninstall(say=print, purge=False):
         say("removed %s" % service.home())
     else:
         say("kept %s (job history and settings); `loadcap uninstall --purge` removes it" % service.home())
+    say("left:     agent rules and hooks, if you added them: `loadcap agents uninstall --all`, before you remove "
+        "the loadcap package itself")
     return True

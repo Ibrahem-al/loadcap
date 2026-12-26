@@ -31,10 +31,8 @@ class HookFileError(Exception):
 
 
 def hook_path(name):
-    if name == "codex":
-        return os.path.join(os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex"), "hooks.json")
-    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
-    return os.path.join(base, "settings.json")
+    from .agents import config_dir
+    return os.path.join(config_dir(name), "hooks.json" if name == "codex" else "settings.json")
 
 
 def hook_command(name, depth):
