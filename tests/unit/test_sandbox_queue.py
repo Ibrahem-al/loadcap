@@ -528,6 +528,76 @@ def test_nobody_speaks_for_another_client(world):
     assert [j["state"] for j in world.jobs()] == ["running"] and len(world.held()) == 1
 
 
+def test_a_repeated_hello_does_not_take_a_client_over(world):
+    """Anyone who can open the file can read a client's hello and say the same under its number. The coordinator may
+    then hear the other one; its answer names the process it means, and the client takes another number."""
+    from codex_sandbox import HARM
+    h = world.popen([sys.executable, "-c", HARM, "hijack"])
+    assert h.stdout.readline() == "ready\n"
+    for _ in range(3):
+        p = world.run("--cpu", "1", "--ram", "0", "--", "sh", "-c", "exit 5")
+        world.until(lambda: p.poll() is not None, "it has ended")
+        err = p.communicate()[1]
+        assert p.returncode == 5 and "refused" not in err
+    assert "hijacked" in [j["label"] for j in world.jobs()]        # (it did get through to the coordinator)
+
+
+def test_an_answer_for_another_process_is_not_ours(world):
+    _, said = world.actor("""
+        c.call("hello", 20, v=sq.VERSION, n=c.nonce)
+        says(c.reply()["who"] == c.who, c.who["pid"] == os.getpid())
+        for k, v in (("pid", 1), ("birth", c.who["birth"] + 0.01), ("ns", 5)):
+            c.who = dict(sq.identity(os.getpid()), **{k: v}); says(c.reply())
+        """)
+    assert said == ["True True", "{}", "{}", "{}"]
+
+
+def test_nothing_but_a_lease_is_done_twice(world, monkeypatch):
+    calls = []
+    for name in ("_outer", "_started"):
+        real = getattr(sq.Server, name)
+        monkeypatch.setattr(sq.Server, name, lambda *a, _r=real, _n=name: calls.append(_n) or _r(*a))
+    _, said = world.actor("""
+        join()
+        for _ in range(3):
+            for op, f in (("hello", {"v": sq.VERSION, "n": c.nonce}), ("started", {"pid": 1}), ("sizes", {"keys": ["ab" * 16]})):
+                try: c.call(op, 20, **f); says("taken")
+                except OSError as e: says(e.code)
+        """)
+    assert said == ["400", "400", "taken"] + ["400"] * 6 and calls == ["_outer", "_started"]
+
+
+def test_a_client_that_talks_too_much_is_heard_slowly(world, monkeypatch):
+    monkeypatch.setattr(sq, "MSG_BURST", 5)
+    monkeypatch.setattr(sq, "MSG_PER_S", 0)
+    world.popen([sys.executable, "-c", ACTOR % (ROOT, "join()\nwhile True:\n    try: c.call('sizes', 60, keys=[])\n"
+                                                "    except OSError: pass"), world.path])
+    world.until(lambda: any(c["ack"] == 5 for c in world.server.clients.values()), "it is heard")
+    for _ in range(20):
+        world.round()
+        time.sleep(0.02)
+    assert [c["ack"] for c in world.server.clients.values()] == [5]
+    p = world.run("--cpu", "1", "--ram", "0", "--", "true")
+    monkeypatch.setattr(sq, "MSG_BURST", 10)
+    world.until(lambda: p.poll() is not None, "others are heard")
+    assert p.returncode == 0 and "directly" not in p.communicate()[1]
+
+
+def test_one_round_takes_a_limited_time(world, monkeypatch):
+    """What does not fit waits for the next one; those that were heard last come last."""
+    world.actor("join()")
+    world.actor("join()")
+    ids = list(world.server.clients)
+    heard = []
+    monkeypatch.setattr(sq, "STEP_S", 0)
+    monkeypatch.setattr(sq.Server, "_do", lambda self, c, m: heard.append(c["id"]))
+    for _ in range(4):
+        messages = [(n, world.server.clients[n]["pid"], world.server.clients[n]["started"],
+                     {"op": "sizes", "q": world.server.clients[n]["ack"] + 1, "keys": []}) for n in ids]
+        world.server.step(messages, [])
+    assert len(heard) == 4 and heard[:2] == heard[2:] and set(heard) == set(ids)
+
+
 def test_a_process_gets_one_job(world):
     _, said = world.actor("""
         join()
@@ -711,16 +781,54 @@ def test_a_failed_start_keeps_no_descriptor(world, monkeypatch):
     world.actor("lock(0)")
     real = sq.open_plain
 
-    def no_new_file(name, flags, dir_fd):
-        if name == ".box":
+    def no_new_file(name, flags, dir_fd, *mode):
+        if name.startswith(".box"):
             raise OSError("disk full")
-        return real(name, flags, dir_fd)
+        return real(name, flags, dir_fd, *mode)
     monkeypatch.setattr(sq, "open_plain", no_new_file)
     world.server.checked = -1e9
     assert world.server.ready() is False and (world.server.fd, world.server.dir) == (None, None)
     monkeypatch.undo()
     world.server.checked = -1e9
     assert world.server.ready() is True
+
+
+@pytest.mark.parametrize("how", ["reads", "overrides"])
+def test_a_new_file_is_not_locked_by_others_first(world, monkeypatch, how):
+    """Somebody watches the folder and is faster than the coordinator with the lock on its new file. It cannot open the
+    file; and if it could (Linux: a process that is root in a namespace of its own), another file is made at once."""
+    world.server.close()
+    world.actor("lock(0)")          # so that a new file is needed
+    real, beaten = sq.open_plain, []
+
+    def watched(name, flags, dir_fd, *mode):
+        fd = real(name, flags, dir_fd, *mode)
+        if flags & os.O_CREAT and "json" not in name and not beaten:
+            beaten.append(name)
+            if how == "overrides":
+                os.fchmod(fd, 0o600)
+            p = world.popen([sys.executable, "-c", "import fcntl, os, sys; fcntl.lockf(os.open(sys.argv[1], 0), fcntl.LOCK_SH, 1, 0); "
+                             "print('ok', flush=True); sys.stdin.read()", os.path.join(world.path, name)])
+            assert (p.stdout.readline() == "ok\n") == (how == "overrides") or name == ".box"
+        return fd
+    monkeypatch.setattr(sq, "open_plain", watched)
+    world.server.checked = -1e9
+    assert world.server.ready() is True and beaten
+    assert os.listdir(world.path) == ["box"] and stat.S_IMODE(os.stat(os.path.join(world.path, "box")).st_mode) == 0o600
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="only there a lock can outlive the process it names")
+def test_a_lock_that_names_a_process_without_the_file(world, monkeypatch):
+    """clone(CLONE_FILES), lock, exit: the lock stays and names a pid that another program may get."""
+    other = world.popen(["sleep", "300"])
+    p = world.popen([sys.executable, "-c", ACTOR % (ROOT, "send(7, 1, {'op': 'hello', 'q': 1, 'v': 1, 'n': '0123456789abcdef'})"),
+                     world.path])
+    assert p.stdout.readline() == "end\n"
+    real = sq.getlk
+    monkeypatch.setattr(sq, "getlk", lambda *a: (lambda r: r and r[:2] + (other.pid,) + r[3:])(real(*a)))
+    assert world.server.scan()[0] == []
+    monkeypatch.undo()
+    assert [m[:2] for m in world.server.scan()[0]] == [(7, p.pid)]
 
 
 def test_the_folder_is_closed_to_others(world):
@@ -816,6 +924,44 @@ def test_a_number_that_is_in_use_is_not_taken(world):
 
 
 # ------------------------------------------------------------------------------------------- how a job ends
+@pytest.mark.parametrize("paused", [False, True])
+def test_a_command_that_runs_on_has_not_ended(world, monkeypatch, paused):
+    monkeypatch.setattr(sq, "ORPHAN_S", 0)
+    p, said = world.actor("""
+        join(); k = child(); c.call("started", 20, pid=k.pid); says(k.pid); says("end")
+        sys.stdin.readline(); c.call("finished", 20, how="failed"); says("end")
+        """)
+    j, kid = world.jobs()[0]["id"], psutil.Process(int(said[0]))
+    if paused:
+        world.core.request_pause(j)
+    line(p)
+    world.until(lambda: next(iter(world.server.clients.values()))["ack"] == 5, "it said so")
+    for _ in range(3):
+        world.round()
+    assert world.jobs()[0]["state"] == ("paused" if paused else "running") and len(world.held()) == 1
+    assert (kid.status() == psutil.STATUS_STOPPED) == paused
+    kid.kill()
+    world.until(lambda: world.jobs()[0]["state"] == "finished", "it has ended")
+    assert world.jobs()[0]["end_reason"] == "failed" and world.held() == [] and p.poll() is None
+
+
+def test_what_a_command_leaves_running_does_not_hold_loadcap_run_up(world, monkeypatch):
+    monkeypatch.setattr(sq, "ORPHAN_S", 0)
+    p = world.run("--cpu", "1", "--ram", "0", "--", "sh", "-c", "sleep 300 >/dev/null 2>&1 & echo $!; read x; exit 5")
+    world.until(lambda: world.core.groups, "its command is known")
+    line(p)
+    world.until(lambda: p.poll() is not None, "it exits")
+    left = int(p.communicate()[0])
+    try:
+        for _ in range(3):
+            world.round()
+        assert p.returncode == 5 and len(world.held()) == 1
+    finally:
+        os.kill(left, signal.SIGKILL)
+    world.until(lambda: not world.server.clients, "the rest has ended")
+    assert world.held() == [] and world.jobs()[0]["end_reason"] == "failed"
+
+
 def ends(world):
     """A client that ends its command on a first line from us, and says so on a second one."""
     return world.actor("""
@@ -900,13 +1046,16 @@ def test_with_a_running_coordinator():
     """The whole way: a coordinator process, and `loadcap run` whose network is cut off."""
     from instance import Instance
     with Instance() as inst:
+        import urllib.request
+        urllib.request.urlopen(urllib.request.Request(          # (a machine short of memory would queue it)
+            inst.url + "/settings", method="PUT", data=b'{"ram_headroom_gb": 0}', headers={"Content-Type": "application/json"}),
+            timeout=10).close()
         blocked = "import sys; from loadcap import cli, service; service.urlopen = None; cli.main(sys.argv[1:])"
         p = subprocess.Popen([sys.executable, "-c", blocked, "run", "--cpu", "1", "--ram", "0", "--label", "cut off", "--", "cat"],
                              env=inst.env(CODEX_SANDBOX_NETWORK_DISABLED="1"), stdin=subprocess.PIPE, text=True,
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         def api(method, path):
-            import urllib.request
             with urllib.request.urlopen(urllib.request.Request(inst.url + path, method=method, data=b"{}" if method == "POST" else None),
                                         timeout=10) as r:
                 return json.loads(r.read().decode())

@@ -33,10 +33,76 @@ print(json.dumps({"start": start, "end": time.time(), "job": os.environ.get("LOA
 
 
 # A sandboxed process that does harm: argv[1] says what. It prints "ready" once it does, and stays.
-HARM = """import fcntl, os, sys, time
+HARM = """import fcntl, json, os, signal, subprocess, sys, time
 from loadcap import sandbox_queue as sq
 path = sq.folder()
 fd = os.open(os.path.join(path, "box"), os.O_RDONLY)
+born = 0
+signal.alarm(200)                   # whatever happens to the test: none of these stays
+def fork():                         # -> in the child. A line of processes, never a tree, and never more than 60
+    global born
+    born += 1
+    if born > 60 or os.fork(): return False
+    signal.alarm(200)
+    return True
+def lock(at): fcntl.lockf(fd, fcntl.LOCK_SH | fcntl.LOCK_NB, 1, at)
+def ack(n):
+    try: return json.load(open(os.path.join(path, "%05x.json" % n)))["ack"]
+    except (OSError, ValueError): return 0
+def copy(n):                        # the locks that say the first message of client n
+    base = sq.slot_base(n, 1)
+    head = sq.getlk(fd, base, sq.INDEX)
+    size = 0 if head is None else (head[0] - base) >> 23
+    words = [sq.getlk(fd, base + i * sq.INDEX, sq.INDEX) for i in range(1, (size + 3) // 4 + 1)]
+    return [w[0] for w in words] + [head[0]] if words and None not in words else []
+if sys.argv[1] == "hijack":         # repeats a client's hello under its number, and speaks for it if it is believed
+    lock(sq.TOP - 1)                                    # (the system names locks of an early owner first)
+    print("ready", flush=True)
+    done = set()
+    while True:
+        seen = sq.getlk(fd, sq.BASE, sq.TOP - sq.BASE - sq.CLIENT)
+        n = 0 if seen is None else (seen[0] - sq.BASE) // sq.CLIENT
+        if n in done:
+            time.sleep(0.01)
+            continue
+        try:
+            for at in copy(n) if seen else []: lock(at)
+        except OSError: continue
+        if not ack(n):
+            time.sleep(0.001)
+            continue
+        for seq, m in ((2, dict(op="job", name="x", label="hijacked", priority=1)),
+                       (3, dict(op="sizes", keys=[])),
+                       (4, dict(op="lease", cpu=1e6, ram=0, gpu=False, vram=0, est=0, guessed=[]))):
+            for at in sq.encode(n, seq, dict(m, q=seq)): lock(at)
+            end = time.time() + 2
+            while ack(n) < seq and time.time() < end: time.sleep(0.001)
+        fcntl.lockf(fd, fcntl.LOCK_UN, 0, sq.BASE)
+        done.add(n)
+        if len(done) > 5 or not fork(): time.sleep(1e6)     # a process gets one job: another one for the next client
+        lock(sq.TOP - 1)
+if sys.argv[1] in ("flood", "early"):
+    if sys.argv[1] == "flood":      # many clients at the end of a long chain of processes, all repeating themselves
+        print("ready", flush=True)
+        os.close(fd)
+        for i in range(59):         # (the last 30 of them are the clients)
+            if i >= 30 and not fork(): break
+            if i < 30 and not fork(): time.sleep(1e6)
+    c = sq.Client(path); c.open()
+    c.call("hello", 30, v=sq.VERSION, n=c.nonce)
+    c.call("job", 30, name="n", label=sys.argv[1], priority=2)
+    if sys.argv[1] == "early":      # says that its command has ended, which runs on
+        c.call("lease", 30, cpu=1, ram=0, gpu=False, vram=0, est=0, guessed=[])
+        k = subprocess.Popen(["sleep", "60"], start_new_session=True)
+        c.call("started", 30, pid=k.pid)
+        c.call("finished", 30, how="done")
+        print("ready", flush=True)
+        sys.stdin.readline() or time.sleep(12)
+        k.kill(); k.wait(); time.sleep(1e6)
+    while True:
+        for m in (dict(op="hello", v=sq.VERSION, n=c.nonce), dict(op="started", pid=os.getppid())):
+            try: c.call(m.pop("op"), 60, **m)
+            except OSError: pass
 if sys.argv[1] == "all":            # every number looks taken
     fcntl.lockf(fd, fcntl.LOCK_SH | fcntl.LOCK_NB, 0, 1 << 62)
 print("ready", flush=True)
@@ -114,6 +180,37 @@ def attacks(inst, codex, base, check):
         end(p)
         check("messages hidden after the hello: the command runs directly", rc == 5 and "directly" in err and took < 60)
 
+        p = harm("hijack")
+        for _ in range(3):
+            rc, err, took = result(run("--cpu", "1", "--ram", "0.1", "--", "sh", "-c", "exit 5"))
+            check("somebody repeats its hello to speak for it (%.0f s): the command runs" % took,
+                  rc == 5 and "refused" not in err and took < 30)
+        end(p)
+        check("...and it did reach the coordinator", "hijacked" in [j["label"] for j in get(inst, "/jobs")])
+
+        p = harm("early")
+        time.sleep(3)
+        check("a command that is said to have ended, and runs: job and lease stay",
+              [j["state"] for j in get(inst, "/jobs") if j["label"] == "early"] == ["running"] and len(get(inst, "/leases")) == 1)
+        t0 = time.time()
+        while get(inst, "/leases") and time.time() - t0 < 40:
+            time.sleep(0.5)
+        check("...until it has ended", [j["state"] for j in get(inst, "/jobs") if j["label"] == "early"] == ["finished"])
+        end(p)
+
+        p = harm("flood")
+        slowest, t0 = 0, time.time()
+        while time.time() - t0 < 15:
+            t = time.time()
+            get(inst, "/leases")
+            slowest = max(slowest, time.time() - t)
+            time.sleep(0.05)
+        there = len([j for j in get(inst, "/jobs") if j["label"] == "flood"])
+        check("...there are 30 of them (%d)" % there, there == 30)
+        check("30 clients that repeat themselves: the slowest answer of the coordinator took %.2f s" % slowest, slowest < 0.5)
+        end(p)
+        time.sleep(8)
+
         hog = run("--cpu", full, "--ram", "0.1", "--label", "hog", "--", "sleep", "25")
         t0 = time.time()
         while not get(inst, "/leases") and time.time() - t0 < 30:
@@ -181,6 +278,9 @@ def main():
         for d in ("home", "codex", "work"):
             os.mkdir(os.path.join(base, d))
         with Instance(home=os.path.join(base, "home")) as inst:
+            urllib.request.urlopen(urllib.request.Request(      # (a machine short of memory would queue everything)
+                inst.url + "/settings", method="PUT", data=b'{"ram_headroom_gb": 0}', headers={"Content-Type": "application/json"}),
+                timeout=10).close()
             cores = get(inst, "/state")["mac"]["cores"]
             for mode in ("workspace-write", "read-only"):
                 env = inst.env(CODEX_HOME=os.path.join(base, "codex"))

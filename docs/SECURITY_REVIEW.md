@@ -49,7 +49,8 @@ itself is a caller.
 
 | Threat | What prevents it |
 |---|---|
-| A false pid, or speaking for another client | The sender is the lock's holder, as the kernel says, bound to its start time and read again after that. A message from any other process under a client's number is ignored. |
+| A false pid, or speaking for another client | The sender is the lock's holder, as the kernel says, bound to its start time and read again after that (on Linux it must also have `box` open: a lock can outlive the process it names there). A message from any other process under a client's number is ignored. |
+| Repeating a client's first message to be taken for it | Whoever can open `box` can read what is said there. An answer names the process that the coordinator heard (pid, birth, on Linux the pid namespace), and a client believes only one that names itself; otherwise it takes another number, and after 10 s runs without the queue. So nobody else can get a command refused. |
 | Making loadcap signal a foreign process | The process to signal must be a direct child of the caller (the kernel's parent pid) that leads a session of its own; only its own descendants can be in its group. It is checked again after it is recorded. From there the usual rules hold (`_authority`, `_signal_job`). On Linux the pid of the sandbox's own namespace is looked up among the caller's children only. |
 | Posing as the coordinator | Only a write lock with a process id counts (macOS: see above), and answers come from a folder the sandbox cannot write. |
 | Keeping a command from running | A failure before the command has started, whatever it is (all numbers look taken, messages are hidden, a refusal, no answer for 10 s to the first message or 30 s to a later one, a coordinator gone for a minute), ends in running it directly. What it had asked for is withdrawn. |
@@ -59,10 +60,10 @@ itself is a caller.
 | More than queueing | Six messages with fixed fields, types and limits (`FIELDS`); one job per process. No settings, no other jobs, no `resume_cmd`, folder, URL or path. The coordinator never opens or runs anything a message names. |
 | Writing outside the sandbox through a planted link | Answers go to a folder the sandbox cannot write. In case it can (a sandbox whose workspace is the home folder), files are made new (`O_EXCL`, `O_NOFOLLOW`, relative to the open folder) and renamed into place; the folder and `run` above it are opened without following a link, and refused if they are one or somebody else's; a replaced one is noticed. |
 | FIFOs, devices | Only `box` and answer files are opened, without waiting, and only if they are regular files of the user. |
-| Endless input, thousands of requests | A look at the locks ends after 4000 questions or 25 ms, runs outside the event loop, and is made every 3 s instead of every 0.5 s while there is more. 64 clients at once; 60 new ones, then one every two seconds. |
+| Endless input, thousands of requests | A look at the locks ends after 4000 questions or 25 ms, runs outside the event loop, and is made every 3 s instead of every 0.5 s while there is more. 64 clients at once; 60 new ones, then one every two seconds. Each message counts once per client (only a lease that was taken back can be asked for again), and a client is heard ten times, then once a second. One round handles messages for 50 ms; the rest waits, and who was heard last comes last. |
 | Control characters in a label | Removed: `loadcap status` prints labels in the user's terminal. |
-| Pid reuse, a client killed at any point | A client is its pid and start time. When it is gone, its job and lease end; if its command still runs, when that has ended. No such job stays listed as crashed, since nothing could start it again; only one that the user stopped stays until they cancel it. |
-| Two coordinators, a restart | The write lock on byte 0 admits one. Clients are kept in the database and checked again by pid and start time. |
+| Pid reuse, a client killed at any point | A client is its pid and start time. When it is gone, or says that its command has ended, its job and lease end; if the command, or something it started in its process group, still runs, when that has ended. No such job stays listed as crashed, since nothing could start it again; only one that the user stopped stays until they cancel it. |
+| Two coordinators, a restart | The write lock on byte 0 admits one. A new file has no permissions until it is locked, so nobody can lock it first. Clients are kept in the database and checked again by pid and start time. |
 | Another instance's data | The folder belongs to one home and one port. |
 
 **What remains.** A sandboxed process can ask for the whole machine and hold it, or fill the 64 places: other work then

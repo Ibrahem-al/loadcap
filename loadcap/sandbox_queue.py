@@ -55,7 +55,9 @@ TRIES = 20                  # client: numbers tried; one lock on everything make
 
 MAX_CLIENTS = 64            # server: sandboxed `loadcap run` processes at once
 NEW_BURST, NEW_PER_S = 60, 0.5      # server: ...and how fast new ones are taken (each one leaves rows in the database)
+MSG_BURST, MSG_PER_S = 10, 1.0      # server: ...what one of them can say (an honest one needs six messages in all)
 SCAN_PROBES, SCAN_S = 4000, 0.025   # server: most work in one look at the locks
+STEP_S = 0.05               # server: ...and for the messages found, on the event loop; the others wait for the next look
 TICK_S, BUSY_TICK_S, FLOOD_TICK_S = 0.5, 0.1, 3.0
 HEARTBEAT_S = 20
 POLL_S = 1.0                # server: a waiting lease is looked at this often (the client asks every 2 s)
@@ -84,6 +86,16 @@ def write_locked(fd):
     sandbox does not allow. macOS also lists flock() here, which works on any open file: those have no process id."""
     lock = getlk(fd, 0, 1)
     return lock is not None and lock[3] == fcntl.F_WRLCK and (lock[2] > 1 or sys.platform != "darwin")
+
+
+def identity(pid):
+    """Which process it is, as it sees itself: {pid, birth, ns}. On Linux with its pid namespace, since processes in two
+    sandboxes can have the same pid there."""
+    try:
+        ns = os.stat("/proc/%d/ns/pid" % pid).st_ino if sys.platform.startswith("linux") else None
+    except OSError:
+        ns = 0
+    return {"pid": inner_pid(pid), "birth": process_id.birth(pid), "ns": ns}
 
 
 def slot_base(client, seq):
@@ -134,9 +146,9 @@ def private_dir(path, make=False):
     return fd
 
 
-def open_plain(name, flags, dir_fd):
+def open_plain(name, flags, dir_fd, mode=0o600):
     """Open a regular file of ours. Never follows a link, never waits for the other end of a FIFO."""
-    fd = os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600, dir_fd=dir_fd)
+    fd = os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, mode, dir_fd=dir_fd)
     st = os.fstat(fd)
     if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
         os.close(fd)
@@ -194,6 +206,10 @@ def why(e):
     return "it cannot be reached from inside this agent's sandbox: %s" % (getattr(e, "strerror", None) or e)
 
 
+class Taken(OSError):
+    """Another process is registered under our number."""
+
+
 class Client(object):
     """Stands in for cli.api() in `loadcap run`: the same calls, the same answers, for the caller's own job only.
 
@@ -205,6 +221,7 @@ class Client(object):
         self.fd = self.dir = None
         self.id = secrets.randbits(CLIENT_BITS)
         self.nonce = secrets.token_hex(8)
+        self.who = identity(os.getpid())
         self.seq = 0
         self.pending = []           # the locks of messages that have no answer yet
         self.seen_alive = time.monotonic()
@@ -232,11 +249,18 @@ class Client(object):
         self.fd = self.dir = None
 
     def hello(self):
-        self.seq, self.pending, self.last, self.missing = 0, [], {}, None
-        self.open()
-        if not self.alive():
-            raise urllib.error.URLError(NOT_THERE)
-        self.outer = self.call("hello", HELLO_WAIT_S, v=VERSION, n=self.nonce).get("outer")
+        end = time.monotonic() + HELLO_WAIT_S
+        for _ in range(TRIES):
+            self.seq, self.pending, self.last, self.missing = 0, [], {}, None
+            self.open()
+            if not self.alive():
+                raise urllib.error.URLError(NOT_THERE)
+            try:
+                self.outer = self.call("hello", max(0.1, end - time.monotonic()), v=VERSION, n=self.nonce).get("outer")
+                return
+            except Taken:
+                self.id = secrets.randbits(CLIENT_BITS)
+        raise urllib.error.URLError("other processes keep taking its place")
 
     def alive(self):
         ok = self.fd is not None and write_locked(self.fd)
@@ -244,7 +268,7 @@ class Client(object):
             self.seen_alive = time.monotonic()
         return ok
 
-    def reply(self):
+    def _answer(self):
         if self.dir is None:
             return {}
         try:
@@ -252,7 +276,15 @@ class Client(object):
                 r = json.loads(f.read(65536).decode("utf-8"))
         except (OSError, ValueError, TypeError):
             return {}
-        return r if isinstance(r, dict) and r.get("n") == self.nonce else {}
+        return r if isinstance(r, dict) else {}
+
+    def _ours(self, r):
+        """Only an answer that names this very process. Our messages, the nonce too, can be read and repeated by anyone
+        who can open the file, and the coordinator then may have heard them from somebody else."""
+        return r if r.get("n") == self.nonce and r.get("who") == self.who and self.who["birth"] is not None else {}
+
+    def reply(self):
+        return self._ours(self._answer())
 
     def _reopen(self):
         """The coordinator has made a new file (its folder had been removed): move to it. -> moved"""
@@ -289,7 +321,10 @@ class Client(object):
                 sent = self._lock()
             if not wait:
                 return {}
-            r = self.reply()
+            answer = self._answer()
+            r = self._ours(answer)
+            if answer and not r and seq == 1:
+                raise Taken()
             if r.get("ack", 0) >= seq:
                 self.pending = []
                 self.last, self.missing = r, None
@@ -476,7 +511,8 @@ class Server(object):
         self.clients = {}               # number -> what is known about that client (kept in the database, see load)
         self.tokens, self.token_at = float(NEW_BURST), time.monotonic()
         self.checked = self.busy_until = self.polled = -1e9
-        self.orphans = {}               # number of a killed client whose command runs on -> when to look again
+        self.orphans = {}               # number of a client that has ended, or says so, whose command runs on -> next look
+        self.heard = {}                 # number -> [messages it may still say now, when it was heard last]
         self.flooded = False
         self.said = None
 
@@ -496,15 +532,30 @@ class Server(object):
             if self.fd is not None:
                 os.close(self.fd)
                 self.fd = None
-            self._remove(".box")
-            self.fd = open_plain(".box", os.O_RDWR | os.O_CREAT | os.O_EXCL, self.dir)
-            fcntl.lockf(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, 0)       # locked before anyone can see it
-            os.rename(".box", "box", src_dir_fd=self.dir, dst_dir_fd=self.dir)
+            self._new_box()
         for name in os.listdir(self.dir):
             if name != "box" and name not in {"%05x.json" % n for n in self.clients}:
                 self._remove(name)
         for n in self.clients:
             self._write(n)
+
+    def _new_box(self):
+        """Locked before anyone else can lock it: until then it has no permissions, so nobody else can open it. (Somebody
+        who can all the same, root in a Linux namespace of its own, has to win a race several times.)"""
+        for i in range(5):
+            name = ".box-" + secrets.token_hex(8)
+            fd = open_plain(name, os.O_RDWR | os.O_CREAT | os.O_EXCL, self.dir, 0)
+            try:
+                fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, 0)
+                os.fchmod(fd, 0o600)
+                os.rename(name, "box", src_dir_fd=self.dir, dst_dir_fd=self.dir)
+                self.fd = fd
+                return
+            except OSError:
+                os.close(fd)
+                self._remove(name)
+                if i == 4:
+                    raise
 
     def close(self):
         fds, self.fd, self.dir = (self.fd, self.dir), None, None
@@ -525,7 +576,7 @@ class Server(object):
         if self.dir is None:        # no folder right now: open() writes them all
             return
         c = self.clients[n]
-        r = {k: c.get(k) for k in ("n", "ack", "error", "session_id", "job_id", "job", "learned", "outer", "lease_id") + LEASE}
+        r = {k: c.get(k) for k in ("n", "who", "ack", "error", "session_id", "job_id", "job", "learned", "outer", "lease_id") + LEASE}
         name = "%05x.json" % n
         try:
             self._remove("." + name)
@@ -623,7 +674,7 @@ class Server(object):
         if zlib.crc32(raw) >> 10 != head & 0x3fffff:
             return None
         started = process_id.birth(pid)
-        if started is None or word(0, pid)[0] != head:      # still the holder: the birth is that process's
+        if started is None or not self._has_box(pid) or word(0, pid)[0] != head:   # still the holder: the birth is its own
             return None
         try:
             msg = json.loads(raw.decode("utf-8"))
@@ -631,9 +682,41 @@ class Server(object):
             return None
         return (pid, started, msg) if valid(msg) and msg["q"] == seq else None
 
+    def _has_box(self, pid):
+        """Linux: does it have the file open? A lock can outlive the process it names there (one that shared its open
+        files with another, clone(CLONE_FILES)), and the pid can be another program's by now."""
+        if not sys.platform.startswith("linux"):
+            return True
+        me = os.fstat(self.fd)
+        try:
+            with os.scandir("/proc/%d/fd" % pid) as fds:
+                for _, f in zip(range(1000), fds):
+                    try:
+                        st = os.stat(f.path)
+                    except OSError:
+                        continue
+                    if (st.st_dev, st.st_ino) == (me.st_dev, me.st_ino):
+                        return True
+        except OSError:
+            pass
+        return False
+
     # ------------------------------------------------------------------ acting
+    def _may_speak(self, n):
+        t = time.monotonic()
+        left, at = self.heard.get(n, (MSG_BURST, t))
+        left = min(float(MSG_BURST), left + (t - at) * MSG_PER_S)
+        if left < 1:
+            return False
+        self.heard[n] = (left - 1, t)
+        return True
+
     def step(self, messages, gone):
-        for n, pid, started, msg in messages:
+        end, answers = time.monotonic() + STEP_S, []
+        for n, pid, started, msg in sorted(messages, key=lambda m: self.heard.get(m[0], (0, 0))[1]):    # (in turn)
+            if answers and time.monotonic() >= end:
+                self.busy_until = time.monotonic() + 2
+                break
             c = self.clients.get(n)
             if c is None:
                 c = self._new(n, pid, started, msg)
@@ -641,19 +724,29 @@ class Server(object):
                     continue
             elif not same_process(c, pid, started) or msg["q"] != c["ack"] + 1:
                 continue
+            if not self._may_speak(n):
+                continue
             c["error"] = self._do(c, msg)
             c["ack"] = msg["q"]
             self.busy_until = time.monotonic() + 2
             self._status(c)
+            answers.append(n)
+        if answers:
             self.save()
-            self._write(n)
+            for n in answers:
+                self._write(n)
+        end = time.monotonic() + STEP_S
         for n in gone:
             self._ended(n)
+            if time.monotonic() >= end:
+                break
         t, poll = time.time(), time.monotonic() - self.polled >= POLL_S
         if poll:
             self.polled = time.monotonic()
         waits = self._waits() if poll and any(c.get("status") == "queued" for c in self.clients.values()) else None
         for n, c in list(self.clients.items()):
+            if c.get("how") and not c.get("over") and not self._runs(n, c):
+                self._finish(c)
             if waits is not None and c.get("status") == "queued" and self._status(c, waits):
                 self._write(n)
             if c.get("session_id") and not c.get("over") and t - c.get("beat", 0) > HEARTBEAT_S:
@@ -674,7 +767,8 @@ class Server(object):
         if msg["op"] != "hello" or len(self.clients) >= MAX_CLIENTS or pid == os.getpid() or \
                 any(same_process(c, pid, started) for c in self.clients.values()) or not self._token():  # (one job per process)
             return None
-        c = self.clients[n] = {"id": n, "pid": pid, "started": started, "ack": 0, "n": msg["n"]}
+        c = self.clients[n] = {"id": n, "pid": pid, "started": started, "ack": 0, "n": msg["n"],
+                                 "who": identity(pid), "said": []}
         return c
 
     def _try(self, fn, *args):
@@ -691,6 +785,9 @@ class Server(object):
     def _do(self, c, m):
         """One message of client c. -> None or why not"""
         core, op, jid = self.core, m["op"], c.get("job_id")
+        if op in c["said"] and op != "lease":       # (once each: some of them make the coordinator look at many processes)
+            return "not now"
+        c["said"] = sorted(set(c["said"] + [op]))
         if op == "hello":
             c["outer"] = self._outer(c["pid"])
             return None if m["v"] == VERSION else "another version of loadcap runs outside the sandbox: restart it"
@@ -724,7 +821,8 @@ class Server(object):
             return self._started(c, m["pid"])
         if op == "finished" and jid and not c.get("over"):
             c["how"] = m["how"]
-            self._finish(c)
+            if not self._runs(c["id"], c, now=True):    # (while its command runs, its lease is in use: see step)
+                self._finish(c)
             return None
         return "not now"
 
@@ -808,16 +906,20 @@ class Server(object):
                 self._try(core.release_lease, c["lease_id"])
             self._try(core.end_session, c["session_id"])
 
+    def _runs(self, n, c, now=False):
+        """Does the command of a client that has ended, or says that it has, still run? Looked at every ORPHAN_S."""
+        if not now and time.monotonic() < self.orphans.get(n, 0):
+            return True
+        self.orphans[n] = time.monotonic() + ORPHAN_S
+        return self.core._group_state(c["job_id"]) in ("alive", "unknown")
+
     def _ended(self, n):
         """The client's process is gone. Its job ends with it, unless the command itself runs on (the client was
         killed): then the job and its lease stay until that has ended too."""
         c, core = self.clients[n], self.core
         j = core.job(c["job_id"], must=False) if c.get("job_id") else None
         if j is not None and j["state"] != "finished":
-            if time.monotonic() < self.orphans.get(n, 0):
-                return
-            self.orphans[n] = time.monotonic() + ORPHAN_S
-            if core._group_state(j["id"]) in ("alive", "unknown"):
+            if self._runs(n, c):
                 return
             self._finish(c)
             j = core.job(j["id"])
@@ -830,6 +932,7 @@ class Server(object):
         core.sandbox_jobs.pop(c.get("job_id"), None)
         del self.clients[n]
         self.orphans.pop(n, None)
+        self.heard.pop(n, None)
         self._remove("%05x.json" % n)
         self.save()
 
