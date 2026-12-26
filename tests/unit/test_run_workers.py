@@ -134,9 +134,9 @@ def test_without_a_lease_the_environment_is_untouched(run, monkeypatch):
     monkeypatch.setattr(cli.sandbox_queue, "connect", lambda: None)
     monkeypatch.setenv("GOMAXPROCS", "3")
     monkeypatch.setenv(SET, "GOMAXPROCS=3")
-    # (macOS adds a variable of its own to every process)
-    assert {k: v for k, v in run("--cpu", "4").items() if not k.startswith("__CF")} == \
-        {k: v for k, v in os.environ.items() if not k.startswith("__CF")}
+    env = run("--cpu", "4")
+    assert {k: env.get(k) for k in os.environ} == dict(os.environ)
+    assert not set(run_workers.TOOLS) & (set(env) - set(os.environ))    # (the system and Python may add some of their own)
 
 
 def test_a_nested_run_keeps_the_limits_around_it(run, monkeypatch):
