@@ -44,7 +44,7 @@ SCENARIOS = {
     "synthetic-17gb": {"jobs": 6, "cpu": 2, "ram": 2.75, "argv": synthetic(2.75)},
     "synthetic-24gb": {"jobs": 6, "cpu": 2, "ram": 4, "argv": synthetic(4)},
     # `pnpm run build` of Grafana 13.4.1 (production frontend build)
-    "grafana": {"jobs": 6, "cpu": 3, "ram": 4, "argv": ["pnpm", "run", "build"]},
+    "grafana": {"jobs": 6, "cpu": 3, "ram": 4.5, "argv": ["pnpm", "run", "build"]},
     # the type-check of VS Code 1.151.1
     "vscode": {"jobs": 4, "cpu": 3, "ram": 7.5, "argv": ["pnpm", "run", "typecheck-client"]},
 }
@@ -101,6 +101,14 @@ def protect_self():
     ok = ctypes.CDLL(None).mlockall(3) == 0         # MCL_CURRENT | MCL_FUTURE
     ok &= sudo("choom", "-n", "-900", "-p", str(os.getpid())).returncode == 0
     return ok
+
+
+def own_cgroup():
+    """Leave the CI agent's systemd service for a control group of our own, without limits. systemd stops a
+    whole service when the kernel OOM-kills any process in it (OOMPolicy=stop), so the first killed job would
+    take the CI runner down with it: an effect of where the jobs run, not of the memory they need."""
+    return sudo("sh", "-c", "mkdir -p /sys/fs/cgroup/loadcap-bench && echo %d > /sys/fs/cgroup/loadcap-bench/cgroup.procs"
+                % os.getpid()).returncode == 0
 
 
 class Sampler(threading.Thread):
@@ -231,10 +239,11 @@ def run_mode(sc, mode, a):
     killed = re.findall(r"Out of memory: Killed process \d+ \(([^)]*)\)", sudo("dmesg").stdout)
     # What the user still has to do: start the jobs that failed again, together and in the same mode.
     retries, left = [], [j["job"] for j in jobs if j["exit"] != 0]
-    while left and len(retries) < a.retries and mode != "solo":
+    while left and len(retries) < a.retries and mode != "solo" and time.time() < t0 + a.total_timeout - 5:
         r0 = time.time()
-        again = batch(sc, left, mode, env, a.work, r0 + a.timeout)
-        retries.append({"jobs": left, "wall_s": round(time.time() - r0, 1), "exit_codes": [j["exit"] for j in again]})
+        again = batch(sc, left, mode, env, a.work, min(r0 + a.timeout, t0 + a.total_timeout))
+        retries.append({"jobs": left, "wall_s": round(time.time() - r0, 1), "exit_codes": [j["exit"] for j in again],
+                        "timed_out": sum(j["timed_out"] for j in again)})
         left = [j["job"] for j in again if j["exit"] != 0]
     all_done = round(wall + sum(r["wall_s"] for r in retries), 1) if not left else None
     for j in jobs:
@@ -288,7 +297,8 @@ def main():
     ap.add_argument("--work", required=True, help="folder with one checkout per job: job0, job1, ... (created empty if missing)")
     ap.add_argument("--out", default="", help="result file (default: bench/results/oversubscribed-<scenario>-<time>.json)")
     ap.add_argument("--port", type=int, default=7880)
-    ap.add_argument("--timeout", type=float, default=420, help="seconds before a batch is given up on")
+    ap.add_argument("--timeout", type=float, default=360, help="seconds before a batch is given up on")
+    ap.add_argument("--total-timeout", type=float, default=480, help="the same for one mode, with all its retries")
     ap.add_argument("--retries", type=int, default=3, help="how often jobs that failed are started again")
     ap.add_argument("--repetition", type=int, default=1, help="recorded in the result")
     ap.add_argument("--note", default="", help="recorded in the result")
@@ -304,6 +314,7 @@ def main():
     if sudo("true").returncode:
         sys.exit("needs passwordless sudo (to empty the page cache and swap between runs)")
     a.work = os.path.abspath(a.work)
+    os.makedirs(a.work, exist_ok=True)
     sc = SCENARIOS[a.scenario]
     out = {"when": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "scenario": a.scenario, "repetition": a.repetition,
            "order": a.order.split(","), "machine": machine(), "note": a.note,
@@ -312,7 +323,7 @@ def main():
                "GITHUB_SERVER_URL", "GITHUB_REPOSITORY", "GITHUB_RUN_ID")),
            "jobs": sc["jobs"], "declared_cpu": sc["cpu"], "declared_ram_gb": sc["ram"],
            "command": [os.path.basename(x) if os.path.isabs(x) else x for x in sc["argv"]],
-           "timeout_s": a.timeout, "sampler_protected": protect_self(), "results": []}
+           "timeout_s": a.timeout, "total_timeout_s": a.total_timeout, "own_cgroup": own_cgroup(), "sampler_protected": protect_self(), "results": []}
     path = a.out or os.path.join(HERE, "results", "oversubscribed-%s-%s.json" % (a.scenario, time.strftime("%Y%m%d-%H%M%S")))
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     for mode in out["order"]:
