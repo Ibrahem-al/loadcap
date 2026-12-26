@@ -50,8 +50,50 @@ folder. A client is there as long as its process is (pid and start time). With n
 kernel one question every 0.5 s, which costs about a microsecond; an idle coordinator with and without it uses the same
 CPU time within the precision of the measurement (0.15 % of a core).
 
-Other commands: `status`, `cap`, `fan`, `pause`, `resume`, `stop`, `stop-after-save`, `awake`, `init`,
+Other commands: `status`, `cap`, `fan`, `pause`, `resume`, `stop`, `stop-after-save`, `leftovers`, `awake`, `init`,
 `install`, `uninstall`, `agents`, `start`, `shutdown`, `serve`. Run `loadcap <command> --help`.
+
+### Leftovers
+
+`loadcap leftovers` (`loadcap/leftovers.py`; the programs it knows are in `loadcap/leftover_kinds.py`) runs in the CLI alone. It
+asks a running coordinator only which processes are its jobs.
+
+**Listed** is a process of this user whose parent has ended, so that launchd, process 1 or the user's systemd has it, and that is a
+known dev server, build watcher, headless browser, test run, type checker or MCP server, directly or below programs that only
+start others (`sh -c`, `npm run`, `npx`, `make`). An unknown program is not listed, whoever started it.
+
+**Never listed**: what launchd, systemd or `brew services` runs; what is in a terminal that is still open, or in tmux, screen or
+zellij; anything with an agent, a multiplexer or loadcap in its process tree; loadcap jobs (`LOADCAP_JOB_ID`); and
+children of a live agent session, also when their direct parent has ended: `CLAUDE_PID` in their environment still runs, or
+another process has the same session open.
+
+**Certain** (what `--stop` without an id takes) needs proof that the agent ended, and no sign against it:
+
+| Proof | |
+|---|---|
+| `CLAUDE_PID` in its environment | that process is gone, or the pid now belongs to a younger one |
+| another agent's variable (`CODEX_THREAD_ID`, `GEMINI_CLI`, ...) | no such agent that is older than the process still runs |
+| an MCP server | the pipe it reads from is closed at the other end (`lsof` on macOS, `/proc` and `ss` on Linux) |
+
+| Sign that makes it a "maybe" | |
+|---|---|
+| it ignores SIGHUP | started with `nohup` |
+| its output goes to a file or `/dev/null` | someone sent it to the background on purpose (Node undoes `nohup`, so this shows it). Not for browsers and MCP servers |
+| someone is connected to its port | an open browser tab, for example |
+| an agent is open in the same folder, above or below it | it may have taken over |
+| a script file runs it, or the browser has a window | |
+| it is younger than 10 minutes | |
+| any of this can't be read | |
+
+Limits: a process whose agent app still runs but has closed the session (Codex keeps MCP servers of closed threads as its own
+children) is not listed, because from outside it looks like one in use. `disown` leaves no trace, so a dev server the user
+disowned in a terminal that was itself opened by an agent can look certain. What a loadcap job left behind is not listed.
+
+**Stopping.** An id is the pid and a hash of the process's birth. After the question everything is looked up and judged again;
+what is not the same any more is left alone. SIGTERM goes to a process group only if every member belongs to the leftover,
+otherwise to its processes one by one, each compared by pid and birth right before. After 8 seconds SIGKILL follows the same
+way. The report says what ended, what had to be forced and what still runs. Credentials in command lines are replaced with the rules
+of `core/scrub.py`; paths are shown, since nothing leaves the machine.
 
 ### Service (`loadcap/service.py`, `loadcap/install.py`)
 
@@ -368,7 +410,7 @@ tripped until reboot, because swap rarely shrinks).
 
 ## Signal authority and the two signal gates
 
-The coordinator sends signals from exactly two functions.
+The coordinator sends signals from exactly two functions. (`loadcap leftovers --stop` is not part of it: see [Leftovers](#leftovers).)
 
 **Authority** (`_authority` in `core/jobs.py`) exists in two cases only:
 

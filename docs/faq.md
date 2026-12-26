@@ -10,7 +10,8 @@ freezes and stops only:
 - training processes that use the loadcap training client, which reports its own pid.
 
 It does not touch your browser, your editor, a build you started in another terminal, or any other
-process. Admission counts their memory use (it looks at free RAM), but it never signals them.
+process. Admission counts their memory use (it looks at free RAM), but it never signals them. Only you can ask for
+that: [`loadcap leftovers --stop`](architecture.md#leftovers) ends what agents left running, after a question.
 
 The one exception is **Tier 3, children of coding-agent CLIs** (`_tier3_sync` in
 `loadcap/core/throttle.py`). It only does anything while a CPU cap (`loadcap cap`) or the fan limit is
@@ -31,7 +32,7 @@ Turn Tier 3 off completely with `PUT /settings {"throttle_agent_children": false
 
 No. The service is a launchd user agent on macOS or a systemd user unit on Linux. The macOS helpers read
 the power state and the fan sensors without privileges. loadcap only signals processes running as your
-user, and only the ones listed above.
+user, and only the ones listed above or ended by you with `loadcap leftovers --stop`.
 
 ### Does it send telemetry?
 

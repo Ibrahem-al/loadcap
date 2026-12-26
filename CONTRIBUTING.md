@@ -101,7 +101,8 @@ swiftc -O -o /tmp/fanwatch loadcap/helpers/fanwatch.swift
 - Match the surrounding code: comments explain why, and safety rules (who may be signalled, what may be
   published) are stated where they are enforced.
 - Anything that sends a signal goes through `_signal_job` (`loadcap/core/guard.py`) or
-  `_throttle_signal` (`loadcap/core/throttle.py`). Do not add a third place.
+  `_throttle_signal` (`loadcap/core/throttle.py`). Do not add a third place. (`loadcap leftovers --stop` runs in the CLI and
+  has its own, `Stopping` in `loadcap/leftovers.py`.)
 - Anything that may leave the machine goes through the public snapshot allowlist and the scrubber
   (`loadcap/core/snapshot.py`, `loadcap/core/scrub.py`).
 

@@ -95,6 +95,7 @@ loadcap cap 50                             # live CPU cap for loadcap jobs: 50 %
 loadcap fan quiet                          # macOS: slow jobs down when the fans pass ~2000 RPM
 loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
 loadcap cancel <job_id>                    # end a job and drop it from the list
+loadcap leftovers                          # dev servers, browsers, tests that ended agents left running
 ```
 
 If it says `queued`, there is not enough free RAM or CPU for what it asks: it starts by itself when there is, or now if you
@@ -172,6 +173,13 @@ claude mcp add --scope user loadcap -- loadcap mcp
 Gemini CLI, desktop apps and the details: [docs/agent-integration.md](docs/agent-integration.md#mcp-server).
 The HTTP API for long-running jobs is described there too.
 
+### What agents left running
+
+`loadcap leftovers` lists dev servers, headless browsers, test runs, type checkers and MCP servers whose agent has ended,
+with age, CPU, memory, ports, folder and the evidence. It changes nothing. `loadcap leftovers --stop` asks, then ends those
+that are certainly left over; a "maybe" is ended only by its id. It needs no coordinator
+([how it decides](docs/architecture.md#leftovers)).
+
 ## Features
 
 - **Leases and a queue.** Jobs ask for cores, RAM and GPU. A lease is granted only if the job fits in
@@ -213,6 +221,7 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
   coordinator launched, or a pid or process group a job reported as its own (`self_pid` / `self_pgid`:
   the training client and `loadcap run` do this), and is bound to its exact start time, so a reused pid
   is never hit. If the coordinator dies while something is frozen, a tiny watchdog process continues it.
+  The one exception is yours to ask for: `loadcap leftovers --stop` ends processes loadcap did not start, after a question.
 - **What that does and does not protect against.** The API has no authentication: any program running as
   you can call it, and the pid binding is a safety invariant against mistakes (a stale pid, a reused pid,
   a job that ended), not proof of who is calling. A local process that lies in a report can get loadcap to
@@ -303,7 +312,8 @@ The script refuses to start if the jobs would need more than half of the RAM ava
 
 ## FAQ
 
-**Does it slow down apps I didn't start through it?** It never signals them. One exception is narrow and
+**Does it slow down apps I didn't start through it?** It never signals them by itself (`loadcap leftovers --stop` ends what
+you confirm). One exception is narrow and
 documented: while a CPU cap or fan limit is active on macOS, busy child processes of known agent CLIs
 (Codex, Claude Code, Gemini CLI, ...) are moved to background priority with `taskpolicy -b` and moved back
 afterwards (`throttle_agent_children`, on by default; turn it off with

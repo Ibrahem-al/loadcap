@@ -13,6 +13,8 @@ certified the code, and passing checks do not prove there are no bugs. Please re
   source to keep it that way). A target is a process group the coordinator launched, or a pid / group a
   job reported as its own, bound to its exact creation time. This guards against stale and reused pids and
   ended jobs; it is not authentication of the caller (the API has none, see SECURITY.md).
+- `loadcap leftovers --stop` signals from the CLI, never from the coordinator or the API, and only from `leftovers.Stopping`: a
+  process that was listed, judged again after the question, and compared by pid and birth right before each signal.
 - Nothing the coordinator stopped stays stopped: a watchdog continues it if the coordinator dies.
 - The coordinator runs a job's `resume_cmd` only when the user enabled relaunch outside the API
   (`LOADCAP_ALLOW_RELAUNCH=1` or `allow_relaunch` in `config.json`); `PUT /settings` cannot enable it.

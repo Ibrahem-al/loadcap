@@ -43,6 +43,9 @@ Useful context before you report:
   process can report any of your processes as its own. A way to make loadcap **signal, stop or slow a
   process it should not** without such a local report (pid reuse, a race, a report from a web page or
   through the relay) is in scope.
+- `loadcap leftovers --stop` is the one command that ends processes loadcap did not start: in the CLI, as you, after a
+  question (or `--yes`). A way to make it list as certain, or end, something a live agent session, a service or another
+  program still uses is in scope.
 - **Relaunch runs a shell command.** A job registered with a `resume_cmd` can be relaunched by the
   coordinator when you press Resume after its process has exited: the coordinator runs that command with
   `/bin/sh` in the job's working directory, as you, outside any agent sandbox. Because the command arrives
