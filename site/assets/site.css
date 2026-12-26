@@ -136,6 +136,26 @@ pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: norm
   .crowd .limit span { display: none; }
 }
 
+/* landing: the benchmark, a table whose cells carry bars. --s = seconds; 219 is the longest. */
+.bench table { border-top: 1.5px solid var(--line-strong); }
+.bench caption { text-align: left; font-weight: 600; padding-bottom: 0.75rem; }
+.bench thead { position: absolute; left: -999rem; }
+.bench tr { display: block; padding-block: 0.9rem; border-bottom: 1px solid var(--line); }
+.bench tbody th, .bench td { display: block; border: 0; padding: 0.15rem 0; }
+.bench tbody th { font: 700 1.25rem/1.25 var(--display); }
+.bench td { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 3.6rem 8rem; align-items: center; gap: 0 0.75rem; }
+.bench .who { color: var(--muted); }
+.bench .bar { height: 1rem; width: calc(var(--s) / 219 * 100%); background: var(--lease); border-radius: 0 4px 4px 0; }
+.bench .raw .bar { background: var(--muted); }
+.bench b { text-align: right; font-variant-numeric: tabular-nums; }
+.bench .dead { color: var(--over); font-weight: 600; }
+.bench .ok { color: var(--muted); }
+.bench figcaption { color: var(--muted); font-size: 1rem; margin-top: 1rem; max-width: 46rem; }
+@media (max-width: 39.99rem) {
+  .bench td { grid-template-columns: 6rem minmax(0, 1fr) auto; }
+  .bench .dead, .bench .ok { grid-column: 2 / -1; font-size: 0.9rem; }
+}
+
 /* sections */
 .sec { padding-top: clamp(4rem, 8vw, 6.5rem); }
 .sec > h2, .split h2 { font-size: clamp(1.9rem, 4vw, 2.75rem); }

@@ -73,7 +73,7 @@
 </ul>
 
 <h2>If it is the builds and tests</h2>
-<p>Most test runners and compilers size themselves to the whole machine. That is fine once. Three sessions running <code>pytest -n auto</code> on a 10-core Mac start 30 workers, and none of them knows about the others.</p>
+<p>Most test runners and compilers size themselves to the whole machine. That is fine once. Three sessions running <code>pytest -n auto</code> on a 10-core Mac start 30 workers, and none of them knows about the others. Separate <a href="/loadcap/git-worktrees-parallel-agents/">git worktrees</a> do not change that.</p>
 
 <h3>Start fewer workers</h3>
 <p>Set a lower number once, in your shell profile, and commands your agents run from that shell will normally inherit it:</p>
@@ -96,13 +96,14 @@ exec lockf -k "$HOME/.heavy.lock" "$@"</code></pre></div>
 
 <h3>Tell the agents</h3>
 <p>Agents only do this if their instructions say so. Add a line to <code>~/.claude/CLAUDE.md</code> for Claude Code and <code>~/.codex/AGENTS.md</code> for Codex:</p>
-<div class="code"><pre tabindex="0"><code>Several agents share this Mac. Start every build, test suite and browser run
-with `heavy`, for example `heavy npm run build`. Pass this rule to subagents.</code></pre></div>
+<div class="code"><pre tabindex="0"><code>Several agents share this Mac. Start every build, test suite and
+browser run with `heavy`, for example `heavy npm run build`.
+Pass this rule to subagents.</code></pre></div>
 
 <section class="with">
 <h2>Where loadcap fits</h2>
 <p>A lock allows one job at a time, even when three small ones would fit. <a href="/loadcap/">loadcap</a> does the same thing with numbers: each command says how many cores and how much memory it needs, and it runs as soon as that is free.</p>
-<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "build" -- npm run build</code></pre></div>
 <p>It also adds the rule to your agents’ instructions for you, and stops the least important job if memory still runs short. It does nothing about an agent process that has grown too large.</p>
 </section>
 <p class="meta">Commands checked on macOS 27.2 with Apple silicon, 25 December 2026.</p>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript heap out of memory in next build, tsc and Vite</title>
+<meta name="description" content="Node hit its own heap limit, often with plenty of memory free. How to raise it, how much is safe, and why the flag does nothing for TypeScript 7 and Turbopack.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="JavaScript heap out of memory in next build, tsc and Vite">
+<meta property="og:description" content="Node hit its own heap limit, often with plenty of memory free. How to raise it, how much is safe, and why the flag does nothing for TypeScript 7 and Turbopack.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A terminal: npm run build stops with JavaScript heap out of memory.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "JavaScript heap out of memory in next build, tsc or Vite",
+  "description": "Node hit its own heap limit, often with plenty of memory free. How to raise it, how much is safe, and why the flag does nothing for TypeScript 7 and Turbopack.",
+  "url": "https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/",
+  "image": "https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/og.png",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>JavaScript heap out of memory in next build, tsc or Vite</h1>
+<div class="answer">
+<p>Node reached <strong>its own</strong> heap limit. Your machine may have plenty of memory left. If it does, raise the limit:</p>
+<div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=8192 npm run build</code></pre></div>
+<p>If the output says only <code>Killed</code>, the machine ran out instead, and this makes it worse. And newer tools that compile in native code do not listen to the flag at all.</p>
+</div>
+
+<h2>First check which limit you hit</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">What you see</th><th scope="col">Who stopped it</th><th scope="col">What helps</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>JavaScript heap out of memory</code>, exit code 134</th><td data-l="Who stopped it">Node itself</td><td data-l="What helps">A higher heap limit, or less work in one process</td></tr>
+<tr><th scope="row"><code>Killed</code>, exit code 137</th><td data-l="Who stopped it">The operating system, or a container’s limit</td><td data-l="What helps">Fewer processes, or more memory: <a href="/loadcap/exit-code-137-killed/">exit code 137</a></td></tr>
+<tr><th scope="row">No error, but the machine crawls</th><td data-l="Who stopped it">Nobody, it is swapping</td><td data-l="What helps"><a href="/loadcap/see-what-is-using-memory-mac/">Find out what is using the memory</a></td></tr>
+</tbody></table></div>
+<p>The heap error comes with a line such as <code>Reached heap limit</code> or <code>Ineffective mark-compacts near heap limit</code>. Both mean the same here. In a container where Node is the main process, you may see exit code 139 instead of 134. With <code>docker run --init</code> it was 134 again.</p>
+
+<h2>See the limit you have now</h2>
+<div class="code"><pre tabindex="0"><code>node -p 'v8.getHeapStatistics().heap_size_limit / 1048576'</code></pre></div>
+<p>The answer is in MiB. More memory in the machine does not always mean a larger heap. Node 24 gave us these defaults:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Memory</th><th scope="col">Default heap limit</th></tr></thead>
+<tbody>
+<tr><th scope="row">Mac with 64 GB</th><td data-l="Heap limit">4288 MiB</td></tr>
+<tr><th scope="row">Linux machine with 16 GB</th><td data-l="Heap limit">4288 MiB</td></tr>
+<tr><th scope="row">Container limited to 8 GB</th><td data-l="Heap limit">2240 MiB</td></tr>
+<tr><th scope="row">Container limited to 4 GB</th><td data-l="Heap limit">2240 MiB</td></tr>
+<tr><th scope="row">Container limited to 2 GB</th><td data-l="Heap limit">1120 MiB</td></tr>
+<tr><th scope="row">Container limited to 512 MB</th><td data-l="Heap limit">259 MiB</td></tr>
+</tbody></table></div>
+<p>So a build can work on your laptop and fail in a container with 8 GB. Where we compared Node 20, 22 and 26, they were a few percent lower.</p>
+
+<h2>Raise it, but not too far</h2>
+<p><code>NODE_OPTIONS</code> reaches the Node processes your build starts, which a flag on the first command may not. To keep it for this project, put it in <code>package.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>"scripts": {
+  "build": "NODE_OPTIONS=--max-old-space-size=8192 next build"
+}</code></pre></div>
+<p>This form works on macOS and Linux. In Windows PowerShell, set it first: <code>$env:NODE_OPTIONS="--max-old-space-size=8192"</code>.</p>
+<ul>
+<li><strong>Leave room.</strong> The heap is not all that Node uses: buffers and native code come on top. For a machine with 2 GiB, the <a href="https://nodejs.org/api/cli.html#--max-old-space-sizesize-in-mib">Node documentation</a> suggests 1536.</li>
+<li><strong>It counts per process.</strong> Four workers may each grow to 8 GB. Lower <a href="/loadcap/limit-test-and-build-workers/">the number of workers</a> first.</li>
+<li><strong>In containers, use a share.</strong> Newer versions of Node accept <a href="https://nodejs.org/api/cli.html#--max-old-space-size-percentagepercentage"><code>--max-old-space-size-percentage=75</code></a>, which follows the container’s limit. We tried it with Node 22 and 24.</li>
+</ul>
+
+<h2 id="native">When the flag does nothing</h2>
+<p>Several JavaScript tools now do their main work in Go or Rust. That memory is not on the JavaScript heap, so the flag neither helps nor limits it. We gave each tool below a heap of 100 MB (60 MB for Vite), far too little, and the same input:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Tool</th><th scope="col">With a tiny heap</th><th scope="col">Does the flag matter?</th></tr></thead>
+<tbody>
+<tr><th scope="row">TypeScript 5.9 and 6.0</th><td data-l="Tiny heap">Heap out of memory</td><td data-l="Flag matters">Yes</td></tr>
+<tr><th scope="row">TypeScript 7.1</th><td data-l="Tiny heap">Finished normally</td><td data-l="Flag matters">No</td></tr>
+<tr><th scope="row">Next.js 16.5, <code>--webpack</code></th><td data-l="Tiny heap">Heap out of memory</td><td data-l="Flag matters">Yes</td></tr>
+<tr><th scope="row">Next.js 16.5, Turbopack (default)</th><td data-l="Tiny heap">Finished, using 1.1 GB</td><td data-l="Flag matters">Not for compiling</td></tr>
+<tr><th scope="row">Vite 6</th><td data-l="Tiny heap">Heap out of memory</td><td data-l="Flag matters">Yes</td></tr>
+<tr><th scope="row">Vite 8</th><td data-l="Tiny heap">Finished normally</td><td data-l="Flag matters">Not for bundling</td></tr>
+</tbody></table></div>
+<p>These were small generated projects. Your own code, plugins and page rendering still run in JavaScript, so a real Next.js or Vite build can hit the heap limit in those parts.</p>
+
+<h2>tsc</h2>
+<p>Check the version first with <code>npx tsc --version</code>. Up to version 6, call it with a larger heap:</p>
+<div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit
+npx tsc --noEmit --extendedDiagnostics   # prints "Memory used"</code></pre></div>
+<p>Version 7 is a native program. For our test file it used 324 MB where version 6.0 used 789 MB, so upgrading can be the fix. If version 7 itself uses too much, lower its number of type-checkers, which is 4 by default. Microsoft says that <a href="https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/">more of them cost more memory</a>:</p>
+<div class="code"><pre tabindex="0"><code>npx tsc --noEmit --checkers 1</code></pre></div>
+
+<h2>next build</h2>
+<p>The first lines of the output say whether it runs Turbopack or webpack. For webpack, raise the heap. In both cases the official guide to <a href="https://nextjs.org/docs/app/guides/memory-usage">memory usage in Next.js</a> has the settings that reduce the work, such as turning off source maps. This prints memory figures during the build:</p>
+<div class="code"><pre tabindex="0"><code>npx next build --experimental-debug-memory-usage</code></pre></div>
+
+<h2>Vite</h2>
+<p>Vite 8 bundles with <a href="https://vite.dev/blog/announcing-vite8">Rolldown</a>, which is written in Rust. On older versions, raise the heap, or try <code>build.sourcemap: false</code> if you had turned source maps on. If Vite 8 still reports a full JavaScript heap, look at your plugins first, because they still run in Node.</p>
+
+<h2>If a higher limit only delays it</h2>
+<p>Then something keeps growing. Node can write a snapshot of the heap just before it fails:</p>
+<div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--heapsnapshot-near-heap-limit=1 npm run build</code></pre></div>
+<p>Open the <code>.heapsnapshot</code> file in the Memory tab of Chrome’s developer tools. Expect a large file: with a heap of only 100 MB, ours had 281 MB. It holds whatever was in memory, including passwords and keys, so do not attach it to a public issue.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>Not here, if one build hits its own heap limit: use the settings above. <a href="/loadcap/">loadcap</a> helps with what can come next. Once every build may use 8 GB, two or three at the same time no longer fit, and the error changes to <code>Killed</code>. loadcap lets each one wait until its memory is free:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 -- npm run build</code></pre></div>
+<p>It does not make a build smaller. If you only run one build at a time, you do not need it.</p>
+</section>
+<p class="meta">Commands and versions checked on 25 December 2026, on GitHub’s Ubuntu runners with Node 24 and on macOS 27.2.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

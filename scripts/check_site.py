@@ -6,7 +6,8 @@
     python scripts/check_site.py --serve      # preview at http://127.0.0.1:8090/loadcap/
 
 The pages are plain HTML and are edited by hand. The header and footer are repeated in every page; this
-script fails if one copy differs, or if a page is missing from sitemap.xml.
+script fails if one copy differs, if a page is missing from sitemap.xml, or if the structured data says something
+else than the page.
 """
 import argparse
 import concurrent.futures
@@ -14,12 +15,15 @@ import functools
 import http.server
 import json
 import re
+import struct
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 from html.parser import HTMLParser
 from pathlib import Path
+
+import indexnow
 
 REPO = Path(__file__).resolve().parent.parent
 SITE = REPO / "site"
@@ -34,7 +38,7 @@ class Page(HTMLParser):
         self.path, self.text = path, path.read_text(encoding="utf-8")
         self.links, self.loads, self.ids, self.meta = [], [], [], {}
         self.title, self.canonical, self.h1, self._in = "", None, 0, None
-        self.ld = ""
+        self.ld, self.heading, self.levels = "", "", []
         self.feed(self.text)
 
     def handle_starttag(self, tag, attrs):
@@ -53,11 +57,15 @@ class Page(HTMLParser):
         if tag == "meta" and (a.get("name") or a.get("property")):
             self.meta[a.get("name") or a.get("property")] = a.get("content", "")
         self.h1 += tag == "h1"
+        if re.fullmatch("h[1-6]", tag):
+            self.levels.append(int(tag[1]))
+        if tag == "h1":
+            self._in = "h1"
         if tag == "title" or a.get("type") == "application/ld+json":
             self._in = "title" if tag == "title" else "ld"
 
     def handle_endtag(self, tag):
-        if tag in ("title", "script"):
+        if tag in ("title", "script", "h1"):
             self._in = None
 
     def handle_data(self, data):
@@ -65,6 +73,8 @@ class Page(HTMLParser):
             self.title += data
         elif self._in == "ld":
             self.ld += data
+        elif self._in == "h1":
+            self.heading += data
 
 
 def target(url_path):
@@ -77,10 +87,16 @@ def target(url_path):
     return f if f.is_file() else None
 
 
+def png_size(path):
+    return struct.unpack(">II", path.read_bytes()[16:24])
+
+
 def check():
     errors, external = [], set()
     pages = {p: Page(p) for p in sorted(SITE.rglob("*.html"))}
     shared, seen, urls = {}, {}, set()
+    dates = dict(re.findall(r"<loc>(.*?)</loc><lastmod>(\d{4}-\d\d-\d\d)</lastmod>",
+                            (SITE / "sitemap.xml").read_text(encoding="utf-8")))
     for path, page in pages.items():
         name = path.relative_to(SITE).as_posix()
 
@@ -111,6 +127,8 @@ def check():
                 bad("its <%s> differs from the other pages" % part)
         if page.h1 != 1:
             bad("needs exactly one <h1>")
+        if any(b > a + 1 for a, b in zip([0] + page.levels, page.levels)):
+            bad("skips a heading level: %s" % page.levels)
         if len(page.ids) != len(set(page.ids)):
             bad("has a duplicate id")
         desc = page.meta.get("description", "")
@@ -124,15 +142,31 @@ def check():
         image = page.meta.get("og:image", "")
         if not image.startswith(ORIGIN) or not target(image[len(ORIGIN):]):
             bad("og:image is missing")
+        elif png_size(target(image[len(ORIGIN):])) != tuple(int(page.meta.get("og:image:" + k, 0)) for k in ("width", "height")):
+            bad("og:image is not as large as its tags say")
+        if (page.meta.get("og:title"), page.meta.get("og:description")) != (page.title, desc):
+            bad("og:title or og:description differs from the page")
         if name != "404.html":
             urls.add(ORIGIN + url)
             if page.canonical != ORIGIN + url:
                 bad("canonical should be " + ORIGIN + url)
             try:
-                json.loads(page.ld)
+                ld = json.loads(page.ld)
             except ValueError as e:
                 bad("structured data is not valid JSON: %s" % e)
-    listed = set(re.findall(r"<loc>(.*?)</loc>", (SITE / "sitemap.xml").read_text(encoding="utf-8")))
+                continue
+            if ld.get("url") != page.canonical or page.meta.get("og:url") != page.canonical:
+                bad("url in the structured data or og:url is not the canonical one")
+            if ld.get("@type") == "TechArticle":
+                for field, want in (("headline", page.heading), ("description", desc), ("image", image),
+                                    ("dateModified", dates.get(page.canonical))):
+                    if ld.get(field) != want:
+                        bad("%s in the structured data is %r, not %r" % (field, ld.get(field), want))
+    try:
+        indexnow.key()
+    except ValueError as e:
+        errors.append(str(e))
+    listed = set(dates)
     for u in sorted(urls ^ listed):
         errors.append("sitemap.xml: %s %s" % ("is missing" if u in urls else "lists a page that does not exist:", u))
     print("%d pages, %d links to other sites" % (len(pages), len(external)))
