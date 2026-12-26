@@ -22,7 +22,8 @@ measures that case. The same jobs are started all at once, and then through `loa
 
 Four runs of everything, each on its own fresh machine, measured on 2026-12-26 at commit `7269cdf`
 ([workflow run](https://github.com/Ibrahem-al/loadcap/actions/runs/51871855708), [raw results](../bench/results/oversubscribed-20261226)). Times are the median,
-with the fastest and slowest run in brackets.
+with the fastest and slowest run in brackets. That commit is 0.1.0 plus later changes and the guard fix
+[below](#before-the-fix); 0.2.0 itself was not measured.
 
 | Workload | How | Runs | Jobs that failed the first time | Killed by the OOM killer | First batch over after | Every job had succeeded after | Peak swap (GB) | Major page faults | Memory stall, full (s) |
 |---|---|---|---|---|---|---|---|---|---|
