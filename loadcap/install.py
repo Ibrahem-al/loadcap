@@ -63,7 +63,7 @@ def compile_helpers(say=print, force=False):
 
 def _path_env():
     dirs = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin",
-            os.path.dirname(sys.executable)]
+            os.path.dirname(service.stable_path(sys.executable))]
     seen, keep = set(), []
     for d in dirs:
         if d not in seen:

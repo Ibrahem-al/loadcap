@@ -7,6 +7,7 @@ Neither needs root. Without a service, `start()` launches the coordinator as a d
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -103,8 +104,15 @@ def pid_file():
     return os.path.join(home(), "run", "coordinator.pid")
 
 
+def stable_path(path):
+    """Homebrew: the path that outlives an upgrade (.../opt/loadcap/... for .../Cellar/loadcap/0.1.0/...).
+    macOS Python reports the Cellar path even when it was started through opt."""
+    p = re.sub(r"/Cellar/([^/]+)/[^/]+/", r"/opt/\1/", path, count=1)
+    return p if os.path.exists(p) else path
+
+
 def server_argv():
-    return [sys.executable, "-m", "loadcap.server"]
+    return [stable_path(sys.executable), "-m", "loadcap.server"]
 
 
 def package_parent():

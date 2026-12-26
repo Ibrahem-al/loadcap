@@ -45,21 +45,16 @@ jobs:
         with:
           name: dist
           path: dist
+      - name: Formula with the sha256 filled in   # the tap (Ibrahem-al/homebrew-tap) polls for this asset
+        run: |
+          sed -e "s/__VERSION__/${GITHUB_REF_NAME#v}/g" -e "s/__SHA256__/${{ needs.build.outputs.sdist_sha256 }}/" \
+            packaging/homebrew/loadcap.rb > loadcap.rb
       - name: Create the release with the wheel and sdist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "loadcap ${GITHUB_REF_NAME}" \
+          gh release create "${GITHUB_REF_NAME}" dist/* loadcap.rb --title "loadcap ${GITHUB_REF_NAME}" \
             --notes "See CHANGELOG.md. sdist sha256: ${{ needs.build.outputs.sdist_sha256 }}" --verify-tag
-      - name: Formula with the sha256 filled in
-        run: |
-          sed -e "s/__VERSION__/${GITHUB_REF_NAME#v}/g" -e "s/__SHA256__/${{ needs.build.outputs.sdist_sha256 }}/" \
-            packaging/homebrew/loadcap.rb > loadcap.rb
-          cat loadcap.rb
-      - uses: actions/upload-artifact@v4
-        with:
-          name: homebrew-formula
-          path: loadcap.rb
 
   mcp-bundle:
     # The MCP server as a .mcpb bundle (standard library only, nothing compiled), and server.json with the
