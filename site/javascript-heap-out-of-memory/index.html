@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/",
   "image": "https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-25",
+  "dateModified": "2026-12-26",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -57,7 +57,7 @@
 <div class="answer">
 <p>Node reached <strong>its own</strong> heap limit. Your machine may have plenty of memory left. If it does, raise the limit:</p>
 <div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=8192 npm run build</code></pre></div>
-<p>If the output says only <code>Killed</code>, the machine ran out instead, and this makes it worse. And newer tools that compile in native code do not listen to the flag at all.</p>
+<p>If the output says only <a href="/loadcap/exit-code-137-killed/">“Killed”</a>, check what stopped the process first. A larger heap can make a system memory shortage worse. The flag also leaves native compiler memory unchanged.</p>
 </div>
 
 <h2>First check which limit you hit</h2>
@@ -93,7 +93,7 @@
 <p>This form works on macOS and Linux. In Windows PowerShell, set it first: <code>$env:NODE_OPTIONS="--max-old-space-size=8192"</code>.</p>
 <ul>
 <li><strong>Leave room.</strong> The heap is not all that Node uses: buffers and native code come on top. For a machine with 2 GiB, the <a href="https://nodejs.org/api/cli.html#--max-old-space-sizesize-in-mib">Node documentation</a> suggests 1536.</li>
-<li><strong>It counts per process.</strong> Four workers may each grow to 8 GB. Lower <a href="/loadcap/limit-test-and-build-workers/">the number of workers</a> first.</li>
+<li><strong>It counts per process.</strong> Four workers may each grow to 8 GB. Lower <a href="/loadcap/limit-test-and-build-workers/">the number of workers</a> first. For <a href="/loadcap/jest-vitest-worker-memory/">Jest and Vitest</a>, you can also log heap use while running one file at a time.</li>
 <li><strong>In containers, use a share.</strong> Newer versions of Node accept <a href="https://nodejs.org/api/cli.html#--max-old-space-size-percentagepercentage"><code>--max-old-space-size-percentage=75</code></a>, which follows the container’s limit. We tried it with Node 22 and 24.</li>
 </ul>
 

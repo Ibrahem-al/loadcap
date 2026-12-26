@@ -231,6 +231,12 @@ thead th { border-bottom: 1.5px solid var(--line-strong); }
 td code, th code { overflow-wrap: normal; }
 th code { white-space: nowrap; }
 
+/* Narrow guide columns need room for the copy button and long options. */
+@media (max-width: 47rem) {
+  .guide pre { white-space: pre-wrap; }
+  .guide pre code { overflow-wrap: anywhere; }
+}
+
 /* On phones a table turns into labelled blocks, so nothing scrolls sideways. */
 @media (max-width: 39.99rem) {
   /* nobody pastes these on a phone, and the button would cover the command */

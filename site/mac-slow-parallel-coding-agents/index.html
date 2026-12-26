@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Codex or Claude Code out of memory on a Mac: what to do</title>
-<meta name="description" content="Several Codex or Claude Code sessions make your Mac swap. Find out whether the agent or the builds it starts are using the memory, then fix the right one.">
+<title>Mac slows down with parallel Codex or Claude Code sessions</title>
+<meta name="description" content="Find out whether the agent or its builds are filling memory. Limit workers and subagents, or run one heavy command at a time across sessions.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
-<meta property="og:title" content="Codex or Claude Code out of memory on a Mac: what to do">
-<meta property="og:description" content="Several Codex or Claude Code sessions make your Mac swap. Find out whether the agent or the builds it starts are using the memory, then fix the right one.">
+<meta property="og:title" content="Mac slows down with parallel Codex or Claude Code sessions">
+<meta property="og:description" content="Find out whether the agent or its builds are filling memory. Limit workers and subagents, or run one heavy command at a time across sessions.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -27,7 +27,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Codex or Claude Code slows your Mac to a crawl",
-  "description": "Several Codex or Claude Code sessions make your Mac swap. Find out whether the agent or the builds it starts are using the memory, then fix the right one.",
+  "description": "Find out whether the agent or its builds are filling memory. Limit workers and subagents, or run one heavy command at a time across sessions.",
   "url": "https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
@@ -79,7 +79,7 @@
 <p>Set a lower number once, in your shell profile, and commands your agents run from that shell will normally inherit it:</p>
 <div class="code"><pre tabindex="0"><code>export PYTEST_XDIST_AUTO_NUM_WORKERS=3
 export CARGO_BUILD_JOBS=3</code></pre></div>
-<p>Playwright, Next.js, Vitest and Jest have their own settings: <a href="/loadcap/limit-test-and-build-workers/">limit workers in each tool</a>.</p>
+<p>For Playwright, Next.js, Vitest and Jest, <a href="/loadcap/limit-test-and-build-workers/">set a worker count in the tool</a>. If <code>cargo test</code> still starts too much work, <a href="/loadcap/cargo-build-directory-lock/#linker">check which stage is running</a>.</p>
 
 <h3>Start fewer subagents</h3>
 <p>For Claude Code, set an environment variable before you start it. For Codex, edit <code>~/.codex/config.toml</code>.</p>
