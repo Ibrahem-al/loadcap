@@ -7,6 +7,16 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A benchmark of jobs that together need more memory than the machine has, with every raw result:
+  [docs/benchmark.md](docs/benchmark.md).
+
+### Fixed
+
+- The memory guard could ask a job that was still waiting for its lease to stop. After some swap growth this kept
+  the guard active on an idle machine, and the queue never moved again. It now leaves waiting jobs alone.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

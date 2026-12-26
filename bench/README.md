@@ -13,3 +13,9 @@ python bench/bench.py --jobs 6 --ram-gb 1.5 --cpus 2 --seconds 20 --cap-cores 6
 It refuses to start when the jobs would need more than half of the RAM that is free at that moment
 (`--max-share` changes that, at your own risk: the "all at once" run can then push the machine into swap).
 Only results that were actually measured are committed; each file says when and on what machine.
+
+## More jobs than the memory can hold
+
+`oversubscribed.py` measures the case loadcap is made for, on a throwaway Linux machine only: it runs the machine out
+of memory on purpose. `oversubscribed_report.py` turns its result files into the tables and the chart. Results, method
+and limits: [docs/benchmark.md](../docs/benchmark.md).

@@ -1,0 +1,68 @@
+# Jobs that together need more memory than the machine has, all at once and through loadcap: docs/benchmark.md.
+# It overloads its own runner on purpose. Start it by hand from the Actions tab.
+name: Benchmark (oversubscribed)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-oversubscribed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: ${{ matrix.scenario }} (${{ matrix.repetition }})
+    runs-on: ubuntu-26.04       # 4 vCPU, 16 GB RAM, 3 GB swap (pinned: ubuntu-latest moves)
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [synthetic-17gb, synthetic-24gb, grafana, vscode]
+        repetition: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: One checkout of the project per job, each with its own install
+        if: ${{ !startsWith(matrix.scenario, 'synthetic') }}
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          CYPRESS_INSTALL_BINARY: "0"
+        run: |
+          case ${{ matrix.scenario }} in
+            grafana) repo=grafana/grafana tag=v13.4.1 n=6 flags= ;;
+            vscode)  repo=microsoft/vscode tag=1.151.1 n=4 flags=--ignore-scripts ;;
+          esac
+          npm install -g pnpm@12.26.0 --force
+          mkdir -p "$RUNNER_TEMP/work" && cd "$RUNNER_TEMP/work"
+          git clone -q --depth 1 -b $tag https://github.com/$repo job0
+          for i in $(seq 0 $((n - 1))); do
+            [ $i = 0 ] || git -C job0 worktree add -q --detach ../job$i
+            (cd job$i && pnpm install --frozen-lockfile $flags > install.log 2>&1) || { tail -30 job$i/install.log; exit 1; }
+          done
+          node --version; df -h / | tail -1
+      - name: Run
+        env:                    # Grafana's build tool must build every time, not replay an earlier build
+          NX_SKIP_NX_CACHE: "true"
+          NX_DAEMON: "false"
+        run: |
+          case ${{ matrix.repetition }} in      # no mode always has the same place
+            1) order=solo,at-once,loadcap,loadcap-default ;;
+            2) order=solo,loadcap-default,loadcap,at-once ;;
+            3) order=solo,loadcap,at-once,loadcap-default ;;
+            4) order=solo,loadcap-default,at-once,loadcap ;;
+          esac
+          python bench/oversubscribed.py --scenario ${{ matrix.scenario }} --repetition ${{ matrix.repetition }} \
+            --order $order --work "$RUNNER_TEMP/work" --yes-overload-this-machine \
+            --out "out/oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}
+          path: out
