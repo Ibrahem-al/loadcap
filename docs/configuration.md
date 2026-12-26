@@ -11,7 +11,7 @@ dashboard. Nothing needs to be configured for normal use.
 | Variable | Default | Read in | Meaning |
 |---|---|---|---|
 | `LOADCAP_HOME` | `~/.loadcap` | `core/config.py`, `service.py`, `external_cap.py` | The folder this instance writes to: `state.db`, `logs/`, `run/`, `bin/`, `relay.token`. |
-| `LOADCAP_PORT` | `7777` | `core/config.py`, `service.py`, `install.py` | Port the coordinator listens on (always on `127.0.0.1`), and the port the CLI talks to. |
+| `LOADCAP_PORT` | `7777` | `core/config.py`, `service.py` | Port the coordinator listens on (always on `127.0.0.1`), and the port the CLI talks to. Another port needs another `LOADCAP_HOME` too: see [Another port](#another-port). |
 | `LOADCAP_DB` | `$LOADCAP_HOME/state.db` | `core/config.py` | Path of the SQLite database. |
 | `LOADCAP_URL` | `http://127.0.0.1:$LOADCAP_PORT` | `service.py`, `cli.py`, `client.py` | Coordinator URL for the CLI and the training client. If it points somewhere other than `http://127.0.0.1:<LOADCAP_PORT>`, `loadcap run` never starts a coordinator for it. `loadcap run` sets it for the command it runs. |
 | `LOADCAP_ISOLATED` | unset | `core/config.py` | `1` forces test-instance behaviour; `0` turns it off (a real second instance). Unset: an instance is isolated when the port is not 7777, `LOADCAP_DB` is set, or the home is not `~/.loadcap`. |
@@ -32,7 +32,22 @@ sleep watcher or the fan monitor, never asks the peer throttler and does not wri
 unless the matching `LOADCAP_ALLOW_*` variable says otherwise. A non-default instance also refuses to
 start if its database would be the default `~/.loadcap/state.db`.
 
-`loadcap install` writes a service only for the default instance (port 7777 and no `LOADCAP_HOME`).
+`loadcap install` writes a service only for the default instance (port 7777 and no `LOADCAP_HOME`), and
+`loadcap uninstall` removes it only from there.
+
+### Another port
+
+Change the port and the data folder together, for example when another program has port 7777:
+
+```bash
+export LOADCAP_PORT=7778 LOADCAP_HOME=~/.loadcap-7778
+```
+
+With `LOADCAP_PORT` alone nothing starts, and the message says so: `~/.loadcap` belongs to the coordinator on port 7777,
+and two coordinators must not share a database. Put the line in your shell profile (`~/.zshrc`, `~/.bashrc`), so that your
+agents and their hooks get it too, then run `loadcap agents install` again: the rules name the port. There is no background
+service for such an instance; `loadcap run` starts it when it is needed. It also counts as a test instance (see above: no
+sleep handling, no fan limit) unless you add `LOADCAP_ISOLATED=0`.
 
 ### Relaunch (`allow_relaunch`)
 
@@ -164,7 +179,7 @@ Outside the home folder:
 |---|---|
 | `~/Library/LaunchAgents/dev.loadcap.coordinator.plist` | macOS launchd user agent (`loadcap install`). |
 | `~/.config/systemd/user/loadcap.service` | Linux systemd user unit (`loadcap install`). |
-| `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.claude/skills/loadcap/`, `~/.gemini/GEMINI.md`, `<project>/.cursor/rules/loadcap.mdc` | Agent rules, only if you run `loadcap agents install`. Backups are written next to each changed file. |
+| `~/.codex/AGENTS.md`, `~/.claude/CLAUDE.md`, `~/.claude/skills/loadcap/`, `~/.gemini/GEMINI.md`, `<project>/.cursor/rules/loadcap.mdc` | Agent rules, only if you run `loadcap agents install` (`$CODEX_HOME` and `$CLAUDE_CONFIG_DIR` instead of `~/.codex` and `~/.claude` when they are set). Backups are written next to each changed file. |
 
 `loadcap uninstall` removes the service and keeps the home folder; `loadcap uninstall --purge` also
 deletes the home folder. Agent rules are removed with `loadcap agents uninstall`.

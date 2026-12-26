@@ -52,8 +52,9 @@ with `swiftc` if it is available, and installs a background service without root
 - Linux: a systemd user unit, `~/.config/systemd/user/loadcap.service` (or under `$XDG_CONFIG_HOME`),
   with `Restart=always` and `KillMode=process` for the same reason.
 
-The service is only installed for the default instance (port 7777, home `~/.loadcap`). Without a
-service, `loadcap start` (and `loadcap run`) start the coordinator as a detached process and record its
+The service is only installed for the default instance (port 7777, home `~/.loadcap`), and on Linux only when there
+is a systemd user session. Running `loadcap install` (or `init`) again restarts the coordinator, also when nothing in
+the service file changed: that is how an upgrade takes effect. Without a service, `loadcap start` (and `loadcap run`) start the coordinator as a detached process and record its
 pid in `run/coordinator.pid`. `loadcap shutdown` only signals a process it can identify as a loadcap
 coordinator owned by the same user.
 
