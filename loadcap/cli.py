@@ -355,7 +355,7 @@ def cmd_run(args):
             return 1
         if sizes.line(lr) and not args.quiet:
             print(sizes.line(lr), file=sys.stderr, flush=True)
-        waiting = run_wait.Waiting(args.quiet)
+        waiting, cur = run_wait.Waiting(args.quiet), lr
         while status == "queued":
             leases = ask("GET", "/leases", expect=list)
             cur = next((x for x in leases if x.get("id") == lid), None)
@@ -376,6 +376,8 @@ def cmd_run(args):
                 print("loadcap run: lease refused: %s" % cur.get("reason", "unknown"), file=sys.stderr)
                 return 1
 
+        if not args.quiet and run_wait.alone(cur):
+            print(run_wait.alone(cur), file=sys.stderr, flush=True)
         env = dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url())
         usage = run_sizes.Usage()
         early = []              # from here on a signal is for the command

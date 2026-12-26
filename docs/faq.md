@@ -134,7 +134,8 @@ them.
 `loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,
 what it needs, what is free and which job holds the rest. `loadcap status` shows active jobs and the
 number of queued leases; the dashboard shows the queue with reasons. Give a lower `--ram` if the
-estimate (yours, or the learned one) is too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
+estimate (yours, or the learned one) is too high, lower `ram_headroom_gb`, or wait for other jobs to finish. When no loadcap job is running and the reason says that waiting is unlikely
+to help, other programs use the memory: close some of them.
 
 ### Why was my command refused?
 

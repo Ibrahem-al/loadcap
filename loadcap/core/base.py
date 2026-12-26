@@ -46,6 +46,8 @@ class CoreBase(object):
         self._guard_bad = 0            # consecutive samples that call for a trip
         self._guard_good = 0           # consecutive samples with enough RAM margin to end a RAM trip
         self._guard_ram = False        # the current trip was (also) about free RAM
+        self._short_since = None       # since when RAM has been short with no job of ours there (monotonic)
+        self._alone_since = (None, 0)  # (the queued lease that could start alone, since when (monotonic)): alone.py
         self.guard_trip_samples = 2    # trip only after this many bad samples in a row
         self.guard_clear_samples = 3   # a RAM trip ends after this many samples with...
         self.guard_clear_margin_gb = 1.0   # ...free RAM >= headroom + this margin

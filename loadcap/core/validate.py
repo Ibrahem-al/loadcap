@@ -180,6 +180,10 @@ class _Local(str):
     """An admission reason that quotes the fan limit or one of the user's caps: never published."""
 
 
+class _Short(str):
+    """An admission reason: everything else is fine, but it would go below the RAM headroom."""
+
+
 class ApiError(Exception):
     def __init__(self, status, msg):
         Exception.__init__(self, msg)

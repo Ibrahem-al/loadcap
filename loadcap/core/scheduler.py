@@ -6,7 +6,7 @@ import psutil
 from .config import (FLAG_COOLDOWN_MAX_S, FLAG_KEEP_DAYS, HEARTBEAT_TIMEOUT_S, HOUSEKEEPING_EVERY_S, JOB_ALIVE_S,
     KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, SIZE_KEEP_DAYS, LOCAL, THE_MACHINE)
 from .procs import (group_members, now, proc_footprint)
-from .validate import (ApiError, _Local, fnum, new_id)
+from .validate import (ApiError, _Local, _Short, fnum, new_id)
 
 
 class SchedulerMixin(object):
@@ -55,7 +55,8 @@ class SchedulerMixin(object):
         else:
             self.schedule()
         l = self.db.one("SELECT * FROM leases WHERE id=?", (lid,))
-        out = {"lease_id": lid, "status": l["status"], "reason": l["reason"], "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"]}
+        out = {"lease_id": lid, "status": l["status"], "reason": l["reason"], "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"],
+               "alone": l["alone"]}
         if l["status"] == "queued":
             out["position"] = next((q["position"] for q in self.queue() if q["id"] == lid), None)
         return out
@@ -104,8 +105,9 @@ class SchedulerMixin(object):
         ahead = sum(1 for q in self.queue() if q["backend"] == "mac" and q["priority"] <= 2)
         if ahead:      # no overtaking (see schedule): it would wait behind these even if it fits by itself
             return {"status": "queued", "reason": "%d lease(s) are already waiting ahead of it" % ahead}
-        ok, why, _ = self._admit(row, self.db.q("SELECT * FROM leases WHERE status='granted'"))
-        return {"status": "granted" if ok else "queued", "reason": str(why)}
+        granted = self.db.q("SELECT * FROM leases WHERE status='granted'")
+        ok, why, _ = self._admit(row, granted)
+        return {"status": "granted" if ok else "queued", "reason": str(why if ok else self._alone_case(row, granted, why)[1])}
 
     def release_lease(self, lid, why="released"):
         l = self.db.one("SELECT * FROM leases WHERE id=?", (lid,))
@@ -262,7 +264,7 @@ class SchedulerMixin(object):
                 self._look_again(mine)
                 free_after = self._free_after(l, mine)
             if free_after < st["ram_headroom_gb"]:
-                return False, "would leave %.1f GB free, under the %g GB headroom" % (free_after, st["ram_headroom_gb"])
+                return False, _Short("would leave %.1f GB free, under the %g GB headroom" % (free_after, st["ram_headroom_gb"]))
             if l["gpu"] and sum(1 for g in mine if g["gpu"]) >= int(st["mac_gpu_slots"]):
                 return False, "%sGPU is in use by another session" % (LOCAL or "the ")
             return True, "fits with %.1f GB to spare" % free_after
@@ -300,6 +302,7 @@ class SchedulerMixin(object):
         for l in self.queue():
             if l["backend"] in blocked:   # strict priority-then-age per backend: no overtaking
                 continue
+            asked = l["ram_gb"]
             self.fit_guess(l, granted)          # (first: a guess is cut to what the machine allows, never refused for it)
             never, local = self._refusal(l) if on.get(l["backend"], True) else (None, False)
             if never:
@@ -313,13 +316,16 @@ class SchedulerMixin(object):
                            private=local or bool(l.get("private")), job_id=l["job_id"])
                 continue
             ok, why, local = self._admit(l, granted)
+            if l["backend"] == "mac":
+                ok, why = self._alone(l, granted, ok, why, asked or 0)
             if ok:
                 self._lease_local.pop(l["id"], None)
                 # (how much room is left says something about every lease that counted: not quoted in a
                 # line that may be published when one of them, or the capacity report, is private)
                 shown = "" if self._private_inputs(l["backend"], skip=l["id"]) else " (%s)" % why
                 self.db.update("leases", "id", l["id"], {"status": "granted", "granted_at": now(), "reason": why,
-                                                           "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"]})
+                                                           "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"],
+                                                           "alone": l["alone"]})
                 l.update(status="granted", granted_at=now())
                 granted.append(l)
                 self.outbox(l["session_id"], "lease_change", {"lease_id": l["id"], "status": "granted",

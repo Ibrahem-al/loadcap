@@ -2,10 +2,11 @@
 SIGKILL, and the only place that sends those signals (_signal_job)."""
 import os
 import signal
+import time
 
 import psutil
 
-from .config import (COOP_ONLY, COOP_QUIET_S, GUARD_GRACE_S, GUARD_KILL_WAIT_S, GUARD_TERM_GRACE_S,
+from .config import (COOP_ONLY, COOP_QUIET_S, GUARD_GRACE_S, GUARD_IDLE_S, GUARD_KILL_WAIT_S, GUARD_TERM_GRACE_S,
     PID_START_TOLERANCE_S, STOP_TERM_GRACE_S)
 from .procs import (group_members, now, proc_started, proc_state)
 from .validate import ApiError
@@ -16,6 +17,25 @@ class GuardMixin(object):
     SIGKILL, and the only place that sends those signals (_signal_job)."""
 
     # ------------------------------------------------------------------ guard
+    def _ram_line(self, headroom):
+        """-> (free RAM in GB below which the guard trips, what ends such a trip). The headroom, except while one job
+        runs alone below it (alone.py): then half of what was expected to stay free next to it."""
+        held = self.db.q("SELECT alone FROM leases WHERE status='granted' AND backend='mac' LIMIT 2")
+        if len(held) == 1 and held[0]["alone"] is not None and held[0]["alone"] / 2.0 < headroom:
+            return held[0]["alone"] / 2.0, min(held[0]["alone"] * 0.75, headroom + self.guard_clear_margin_gb)
+        return headroom, headroom + self.guard_clear_margin_gb
+
+    def _short_for_nothing(self, short):
+        """short: free RAM is the only trouble. Has that been so for a while with no job of ours there? Then other
+        programs hold the memory and nothing can be stopped: a trip would only keep the queue closed for as long as
+        they do, also for a job that fits. Admission looks at the free RAM itself."""
+        if not short or self._our_jobs_there():
+            self._short_since = None
+            return False
+        if self._short_since is None:
+            self._short_since = time.monotonic()
+        return time.monotonic() - self._short_since >= GUARD_IDLE_S and self._guard_rested()
+
     def guard_tick(self, sample):
         self.mac = sample
         st = self.settings()
@@ -31,7 +51,9 @@ class GuardMixin(object):
             g["swap_baseline_mb"] = sw          # swap shrank: tighten the baseline
             self.db.kv_set("swap_baseline_mb", sw)
         reasons, watch = [], []
-        if sample["ram_available_gb"] < st["ram_headroom_gb"]:
+        line, enough = self._ram_line(st["ram_headroom_gb"])
+        ram_short = sample["ram_available_gb"] < line
+        if ram_short:
             reasons.append("only %.1f GB free, under the %g GB headroom" % (sample["ram_available_gb"], st["ram_headroom_gb"]))
         elif sample["ram_available_gb"] < st["ram_headroom_gb"] * 1.25:
             watch.append("free RAM close to the headroom")
@@ -44,8 +66,10 @@ class GuardMixin(object):
         elif sample["pressure"] == "warn":
             watch.append("memory pressure elevated")
         prev = g["status"]
+        since = ram_short or self._short_since is not None or (prev == "tripped" and self._guard_ram)
+        if self._short_for_nothing(since and sample["ram_available_gb"] < enough and len(reasons) == int(ram_short)):
+            watch, reasons, ram_short, self._guard_ram = reasons + watch, [], False, False
         bad = bool(reasons)
-        ram_short = sample["ram_available_gb"] < st["ram_headroom_gb"]
         # Hysteresis: one odd sample neither trips the guard nor ends a trip. It trips after
         # guard_trip_samples bad samples in a row. A trip that was about free RAM ends only after
         # guard_clear_samples samples in a row with free RAM >= headroom + margin (otherwise it flaps
@@ -53,14 +77,14 @@ class GuardMixin(object):
         self._guard_bad = self._guard_bad + 1 if bad else 0
         if prev == "tripped":
             self._guard_ram = self._guard_ram or ram_short
-            roomy = sample["ram_available_gb"] >= st["ram_headroom_gb"] + self.guard_clear_margin_gb
+            roomy = sample["ram_available_gb"] >= enough
             self._guard_good = self._guard_good + 1 if (not bad and roomy) else 0
             tripped = bad or (self._guard_ram and self._guard_good < self.guard_clear_samples)
         else:
             tripped = self._guard_bad >= self.guard_trip_samples
             self._guard_ram, self._guard_good = tripped and ram_short, 0
         if tripped and not bad:
-            watch = ["waiting for free RAM to stay above %g GB" % (st["ram_headroom_gb"] + self.guard_clear_margin_gb)]
+            watch = ["waiting for free RAM to stay above %g GB" % round(enough, 2)]
         g["status"] = "tripped" if tripped else ("watch" if (watch or reasons) else "ok")
         g["reason"] = "; ".join(reasons or watch)
         if g["status"] != prev:

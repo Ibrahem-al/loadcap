@@ -291,6 +291,99 @@ def test_a_guessed_size_is_cut_to_the_memory_of_this_moment(sim):
     sim.check_grants()
 
 
+# ---- a job that fits, but not next to the headroom (2.4 GB here), with nothing of ours running
+ALONE_TICKS = 18                                        # 30 s, in ticks of 2 s, and some more
+
+
+def test_a_job_that_fits_only_without_the_headroom_starts_alone(sim):
+    sim.w.sys_ram = 11.5                                # 4.5 GB are free
+    a, b = _client(sim, ram=4.0, grow=4, life=60), _client(sim, ram=0.5, life=5)
+    assert status(sim, a) == "queued" and "it starts alone if that stays so for 30 s" in _lease(sim, a)["reason"]
+    ticks(sim, 5)
+    assert status(sim, a) == "queued"                   # (not at once: something may be about to give memory back)
+    ticks(sim, ALONE_TICKS)
+    assert status(sim, a) == "granted" and _lease(sim, a)["alone"] == 0.5
+    ticks(sim, 30)
+    assert a.running() and sim.core.guard["status"] != "tripped" and sim.core.job(a.jid)["state"] == "running"
+    assert status(sim, b) == "queued"                   # nothing is let in next to it
+    ticks(sim, 60)
+    assert a.stage == b.stage == "over"
+
+
+def test_a_job_that_runs_alone_is_still_stopped_when_memory_runs_out(sim):
+    sim.w.sys_ram = 11.0
+    a = _client(sim, ram=4.0, grow=4, life=10 ** 6)
+    ticks(sim, ALONE_TICKS + 5)
+    assert a.running() and sim.core.guard["status"] != "tripped"
+    b = _client(sim, ram=4.0)
+    sim.w.sys_ram = 12.2                                # another program takes 1.2 GB more: 0.2 GB are left of 1.0
+    ticks(sim, 4)
+    assert sim.core.guard["status"] == "tripped" and sim.core.job(a.jid)["reason"] == "guard"
+    ticks(sim, 90)
+    assert not a.running()
+    sim.w.sys_ram = 11.0                                # and the next one is not sent after it at once
+    ticks(sim, 60)
+    assert status(sim, b) == "queued" and "10 min after the guard last stopped a job" in _lease(sim, b)["reason"]
+    ticks(sim, 300)
+    assert status(sim, b) == "granted"
+
+
+def test_a_job_that_does_not_fit_the_free_memory_waits_and_says_what_to_do(sim):
+    sim.w.sys_ram = 13.0
+    ticks(sim, 2)
+    a = _client(sim, ram=4.0)
+    ticks(sim, 60)
+    assert status(sim, a) == "queued"
+    assert _lease(sim, a)["reason"] == "needs 4.0 GB, and other programs leave 2.5 GB for a job: waiting is unlikely to " \
+                                       "help, close some of them, ask for less RAM"
+    sim.w.sys_ram = 11.5
+    ticks(sim, ALONE_TICKS)
+    assert status(sim, a) == "granted"
+
+
+def test_a_job_starts_alone_on_a_machine_where_other_programs_use_the_headroom(sim):
+    sim.w.sys_ram = 14.0                                # 2 GB are free: the guard has tripped, and has nothing to stop
+    ticks(sim, 5)
+    assert sim.core.guard["status"] == "tripped"
+    a = _client(sim, ram=1.0, life=20)
+    ticks(sim, 30 + ALONE_TICKS)
+    assert status(sim, a) == "granted" and sim.core.guard["status"] == "watch"
+    ticks(sim, 5)
+    assert a.running() and sim.core.guard["status"] == "watch"
+
+
+@pytest.mark.parametrize("settings, starts", [({}, True), ({"max_ram_gb": 3}, False), ({"ram_headroom_gb": 4}, False)])
+def test_starting_alone_is_no_way_around_what_the_user_has_set(sim, settings, starts):
+    sim.w.sys_ram = 11.0
+    ticks(sim, 1)
+    sim.core.update_settings(settings)                  # (1 GB would be left; of a headroom of 4 GB, 1.6 are the user's)
+    a = _client(sim, ram=4.0)
+    ticks(sim, 60)
+    assert (status(sim, a) == "granted") is starts
+    if "ram_headroom_gb" in settings:
+        assert "or lower the headroom" in _lease(sim, a)["reason"]
+
+
+def test_a_job_does_not_start_alone_next_to_one_that_runs_without_a_lease(sim):
+    a = _client(sim, "hand", ram=2.0)
+    sim.core.release_lease(a.lid)
+    sim.w.sys_ram = 9.0
+    ticks(sim, 2)
+    b = _client(sim, ram=4.0)
+    ticks(sim, 60)
+    assert a.running() and status(sim, b) == "queued" and "alone" not in _lease(sim, b)["reason"]
+
+
+def test_a_guess_that_was_cut_to_the_headroom_is_not_stopped_for_using_what_it_used_before(sim):
+    sim.w.sys_ram = 9.0                                 # 7 GB free: 4.6 next to the headroom
+    ticks(sim, 1)
+    a = _client(sim, ram=6.0, guessed=["cpu_cores", "ram_gb"])
+    assert _lease(sim, a)["ram_gb"] == 4.6 and _lease(sim, a)["alone"] == 1.0
+    a.proc.ram = 6.0
+    ticks(sim, 10)
+    assert sim.core.guard["status"] != "tripped" and sim.core.job(a.jid)["state"] == "running"
+
+
 # ---- macOS: "available" contains memory of the jobs that run
 def test_what_running_jobs_hold_is_not_given_away_again_on_macos(sim):
     sim.w.macos, sim.w.sys_ram = True, 5.0

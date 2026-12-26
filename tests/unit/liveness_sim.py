@@ -662,7 +662,26 @@ class Sim(object):
         # (what a job without its lease still holds looks like another program's memory: half of it could be given back)
         loose = sum(p.ram for p in self.w.procs.values() if p.owner and p.owner not in [r["job_id"] for r in rows])
         if left < st["ram_headroom_gb"] - 0.02 - (loose / 2 if self.w.macos else 0):
+            if any(r["alone"] is not None for r in new):
+                return self.check_alone(rows, left, st)
             raise Violation("granted into the headroom: %.2f GB would be left of %g" % (left, st["ram_headroom_gb"]))
+
+    def reserve(self, st):
+        return max(st["ram_headroom_gb"] / 5, st["ram_headroom_gb"] - 2.4)          # (2.4: the default for 16 GB)
+
+    def check_alone(self, rows, left, st):
+        """A job was started below the headroom: only when nothing of ours is there, a part of it stays free, nothing
+        is wrong with the memory, and the guard has not stopped a job a moment ago."""
+        queued = {r["job_id"] for r in self.core.db.q("SELECT job_id FROM leases WHERE status='queued'")}
+        # (what a job that is over left behind is a program like any other: nobody waits for its end. Nor for that of a
+        # job without a pid whose session went quiet: the guard has given up on it)
+        queued |= {j["id"] for j in self.core.db.q("SELECT * FROM jobs") if j["state"] in ("finished", "needs_relaunch") or
+                   not (j["pid"] or self.core._coop_running(j))} | {rows[0]["job_id"]}
+        others = [p.owner for p in self.w.procs.values() if p.owner and p.owner not in queued]
+        if len(rows) > 1 or others or left < self.reserve(st) - 0.02 or self.w.pressure != "normal" or \
+                self.w.t - (self.core.guard["last_action_at"] or 0) < 600:
+            raise Violation("started alone with %d leases, jobs %s, %.2f GB left, pressure %s, guard %s" % (
+                len(rows), others, left, self.w.pressure, self.core.guard))
 
     def still_stopped(self, when, allowed=()):
         for p in self.w.procs.values():
@@ -717,6 +736,20 @@ class Sim(object):
         self.since.pop("queue" if told else "queue-told", None)
         self.bad_since("queue" + "-told" * told, bool(idle), 450 if told else 12, "nothing runs, there is room, and %s waits: %s; guard %s" % (
             q and q[0]["id"], q and q[0]["reason"], c.guard))
+        # ...and with room for the first one, but not next to the headroom, it is started alone (after 30 s, and a minute
+        # for a guard that has tripped for the memory of other programs)
+        alone = q and w.available() - q[0]["ram_gb"] >= self.reserve(st) + 0.05 and w.pressure == "normal" and \
+            (st["guard_mode"] != "strict" or not w.swap) and not any(p.owner for p in w.procs.values()) and c.mac_awake and \
+            c.heat["status"] != "over" and not c.db.one("SELECT 1 AS x FROM leases WHERE status='granted'") and \
+            w.t - (c.guard["last_action_at"] or 0) > 600 and not told
+        self.bad_since("alone", bool(alone), 60, "nothing runs, it fits alone, and %s waits: %s; guard %s" % (
+            q and q[0]["id"], q and q[0]["reason"], c.guard))
+        # a job that was started below the headroom is not stopped for being there
+        held = c.db.q("SELECT * FROM leases WHERE status='granted' AND backend='mac'")
+        if len(held) == 1 and held[0]["alone"] is not None and c.guard["reason"].startswith("only") and \
+                c.guard["status"] == "tripped" and c.guard["free_gb"] >= held[0]["alone"] / 2 + 0.02:
+            raise Violation("%s runs alone, %.2f GB of %.2f are free, and the guard trips: %s" % (
+                held[0]["job_id"], c.guard["free_gb"], held[0]["alone"], c.guard["reason"]))
         never = q and not q[0]["guessed"] and w.sys_ram < 4 and not any(p.owner for p in w.procs.values()) and \
             q[0]["ram_gb"] + st["ram_headroom_gb"] > RAM_GB
         self.bad_since("never", bool(never), 12, "%s can never fit and holds up the queue: %s" % (q and q[0]["id"], q and q[0]["reason"]))
