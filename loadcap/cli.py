@@ -9,6 +9,7 @@
   loadcap fan <quiet|balanced|full|RPM>   fan limit (macOS)
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
   loadcap sizes [forget|off|on]      the sizes learned from earlier runs; forget them, or stop learning
+  loadcap leftovers [--stop [ID ...]]  what coding agents left running (dev servers, browsers, tests), and end it
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--hooks]
   loadcap mcp                        stdio MCP server, for agents that speak the Model Context Protocol
@@ -566,6 +567,25 @@ def cmd_awake(args):
     return 0
 
 
+# ------------------------------------------------------------------------------------------ leftovers
+def _job_pids():
+    """The processes of loadcap's running jobs, if a coordinator runs. (It is not needed, and not started for this.)"""
+    try:
+        if not service.healthy(timeout=1):
+            return set()
+        jobs = [j for j in (api("GET", "/state", timeout=3).get("jobs") or []) if j.get("state") != "finished"]
+    except (OSError, http.client.HTTPException, ValueError):
+        return set()
+    return {j[k] for j in jobs for k in ("pid", "launch_pgid") if j.get(k)}
+
+
+def cmd_leftovers(args):
+    if args.yes and args.stop is None:
+        raise UsageError("leftovers: --yes goes with --stop")
+    from . import leftovers
+    return leftovers.main(args, _job_pids)
+
+
 # -------------------------------------------------------------------------------- service and install
 def cmd_mcp(_args):
     from . import mcp_server
@@ -745,6 +765,15 @@ def build_parser():
         sp.add_argument("job_id")
         sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer")
         sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
+
+    lo = sub.add_parser("leftovers", help="what coding agents left running (dev servers, browsers, test runs), and end it",
+                        description="Lists dev servers, headless browsers, test runs, type checkers and MCP servers whose parent has "
+                                    "ended, with the evidence. Listing changes nothing. It works without the coordinator.")
+    lo.add_argument("--stop", nargs="*", metavar="ID", default=None,
+                    help="end these; without an id, all that are certainly left over (never a \"maybe\"). Asks first")
+    lo.add_argument("--yes", "-y", action="store_true", help="with --stop: don't ask")
+    lo.add_argument("--json", action="store_true", help="print JSON, for scripts")
+    lo.set_defaults(fn=cmd_leftovers)
 
     aw = sub.add_parser("awake", help="keep the machine from idle-sleeping")
     aw.add_argument("--minutes", "-m", type=float, default=60.0, help="how long (default 60)")
