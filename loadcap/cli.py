@@ -9,7 +9,7 @@
   loadcap fan <quiet|balanced|full|RPM>   fan limit (macOS)
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
-  loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all]
+  loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--hooks]
   loadcap mcp                        stdio MCP server, for agents that speak the Model Context Protocol
   loadcap install | uninstall [--purge]
   loadcap start | shutdown | serve   start in the background / stop / run in the foreground
@@ -57,6 +57,8 @@ def ensure_up():
     given = os.environ.get("LOADCAP_URL", "").rstrip("/")
     if given and given not in ("http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port()):
         return False        # someone else's coordinator: never start one for it
+    if os.environ.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1" or os.environ.get("SANDBOX_RUNTIME") == "1":
+        return False        # in the sandbox of Codex / Claude Code, which blocks 127.0.0.1: starting one can't help
     return service.start(quiet=True, wait=10)
 
 
@@ -486,9 +488,36 @@ def cmd_agents(args):
         return 2
     if args.action == "install":
         agents.install(names, skill=not args.no_skill, cursor_dir=args.cursor)
-    else:
+        return _agent_hooks(names, "install") if args.hooks else 0
+    if not args.hooks:          # with --hooks: only the hooks go, the rules stay
         agents.uninstall(names, cursor_dir=args.cursor)
-    return 0
+    return _agent_hooks(names, "uninstall", quiet=not args.hooks)
+
+
+def _agent_hooks(names, action, quiet=False):
+    from . import agent_hooks
+    rc, done = 0, []
+    for n in names:
+        if n not in agent_hooks.AGENTS:
+            if not quiet:
+                print("%s: loadcap has no hook for it yet (rules only)" % n)
+            continue
+        try:
+            if action == "install":
+                agent_hooks.install(n)
+                done.append(n)
+            else:
+                agent_hooks.uninstall(n, quiet=quiet)
+        except agent_hooks.HookFileError as e:
+            print("%s: hook not changed: %s" % (n, e), file=sys.stderr)
+            rc = 1
+    if "codex" in done:
+        print("codex: the next time you start Codex it asks to review the hook: trust it (also under /hooks). Until then Codex skips it.\n"
+              "  Codex's default sandbox blocks 127.0.0.1, so commands run there without a lease until you allow it:\n"
+              "  https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox")
+    if "claude" in done:
+        print("claude: the hook works in new sessions; /hooks lists it")
+    return rc
 
 
 def cmd_init(args):
@@ -508,12 +537,16 @@ def cmd_init(args):
                   file=sys.stderr)
             return 2
         agents.install(names)
+        if args.hooks and _agent_hooks(names, "install"):
+            ok = False
     else:
         print("Agents use loadcap when their instructions say so. The rules block is:\n")
         print(agents.block())
         if found:
             print("Detected: %s. Add the block (a backup is written first) with:" % ", ".join(found))
             print("  loadcap agents install " + " ".join("--" + n for n in found))
+            if {"codex", "claude"} & set(found):
+                print("Add --hooks to also wrap their heavy commands automatically (Codex CLI, Claude Code).")
         else:
             print("Add it to your agent's instructions file, or run e.g.: loadcap agents install --codex")
         print("Cursor (per project): loadcap agents install --cursor .")
@@ -575,6 +608,7 @@ def build_parser():
 
     i = sub.add_parser("init", help="install the service and set up agent rules (one step)")
     i.add_argument("--agents", default="", help="comma list (codex,claude,gemini or all) to install rules for")
+    i.add_argument("--hooks", action="store_true", help="with --agents: also install the Codex / Claude Code hook")
     i.add_argument("--no-load", action="store_true", help="write the service file but don't start it")
     i.add_argument("--no-helpers", action="store_true", help="don't compile the macOS helpers")
     i.set_defaults(fn=cmd_init)
@@ -595,6 +629,8 @@ def build_parser():
         ag.add_argument("--" + n, action="store_true", help=what)
     ag.add_argument("--cursor", metavar="DIR", default=None, help="write DIR/.cursor/rules/loadcap.mdc")
     ag.add_argument("--all", action="store_true", help="codex, claude and gemini")
+    ag.add_argument("--hooks", action="store_true",
+                    help="install: also add the hook that wraps heavy commands (codex, claude); uninstall: remove only the hook")
     ag.add_argument("--no-skill", action="store_true", help="with --claude: don't install the skill folder")
     ag.set_defaults(fn=cmd_agents)
 

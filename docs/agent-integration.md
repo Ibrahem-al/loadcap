@@ -4,6 +4,16 @@ loadcap only governs work that goes through it. Coding agents use it when their 
 to run heavy commands with `loadcap run`. `loadcap agents` adds a short rules block to the instruction
 files of the agents you choose. It is opt-in: nothing is written unless you run it.
 
+For Codex CLI and Claude Code there is also a [hook](#the-hook-wrapping-heavy-commands-automatically) that
+wraps heavy commands by itself, whether or not the agent remembered the rules.
+
+| Agent | Rules block | Hook that wraps commands | Plugin |
+|---|---|---|---|
+| Codex CLI | yes | yes, after you trust it once; by default its sandbox cannot reach loadcap ([details](#codex-and-its-sandbox)) | yes |
+| Claude Code | yes, and a skill | yes | yes |
+| Gemini CLI | yes | not yet (it has a `BeforeTool` hook that could do the same) | no |
+| Cursor | yes, per project | no | no |
+
 ## The rules block
 
 The text lives in `loadcap/agents/rules.md`. `loadcap agents show` prints it between its markers, exactly
@@ -38,8 +48,8 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 ## What `loadcap agents` changes
 
 ```
-loadcap agents install   [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--no-skill]
-loadcap agents uninstall [--codex] [--claude] [--gemini] [--cursor DIR] [--all]
+loadcap agents install   [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--no-skill] [--hooks]
+loadcap agents uninstall [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--hooks]
 loadcap agents show
 ```
 
@@ -50,6 +60,7 @@ loadcap agents show
 | `--gemini` | `~/.gemini/GEMINI.md` (Gemini CLI global context) |
 | `--cursor DIR` | `DIR/.cursor/rules/loadcap.mdc` (a Cursor project rule) |
 | `--all` | `--codex`, `--claude` and `--gemini` |
+| `--hooks` | with `--codex`: `~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json`); with `--claude`: `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) |
 
 How it edits files (`loadcap/agents.py`):
 
@@ -80,7 +91,129 @@ detected on this machine: codex, claude
 ```
 
 `loadcap init` installs the service and then either installs the rules for the agents you name
-(`loadcap init --agents codex,claude`, or `--agents all`) or prints the block and the command to add it.
+(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the block and
+the command to add it.
+
+## The hook: wrapping heavy commands automatically
+
+Codex CLI and Claude Code can run a program before each shell command (a `PreToolUse` hook) and let it change
+the command. The loadcap hook puts `loadcap run` in front of heavy commands:
+
+```
+cd web && next build 2>&1 | tail -20
+cd web && /Users/you/.local/bin/loadcap run -q --cpu 4 --ram 4 --label 'next build' -- next build 2>&1 | tail -20
+```
+
+Only that prefix is inserted; the rest of the text is not re-quoted or moved. (`-q` hides the "queued" line
+where the output is redirected or piped.)
+
+### Install it
+
+One step with loadcap installed, rules and hook together:
+
+```bash
+loadcap agents install --codex --claude --hooks
+loadcap agents uninstall --codex --claude --hooks    # only the hook; without --hooks: rules and hook
+```
+
+Or as a plugin, which contains the hook and the loadcap skill (loadcap itself must still be installed). In a
+shell for Codex:
+
+```bash
+codex plugin marketplace add Ibrahem-al/loadcap
+codex plugin add loadcap@loadcap
+```
+
+Inside Claude Code:
+
+```
+/plugin marketplace add Ibrahem-al/loadcap
+/plugin install loadcap@loadcap
+```
+
+Use one of the two ways, not both. **Codex skips a new hook until you trust it:** at its next start it
+says "Hooks need review"; choose to trust it there, or later in `/hooks`. It asks again when an update changes
+the hook. Claude Code uses the hook in new sessions.
+
+`--hooks` edits the JSON file as text: everything that was in it keeps its exact bytes, `uninstall` gives back the
+file as it was (plus any changes made since), and a backup is written first. The hook's command ends in the marker
+`# loadcap:hook:N`. A file that is not valid JSON is left alone, with a message.
+
+### What counts as heavy
+
+| Tools | Commands |
+|---|---|
+| JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
+| Rust, Go, Swift, Apple | `cargo build`, `test`, `bench`, `check`, `clippy`, `doc`, `install`, `nextest run`; `go build` / `test` with `...`; `swift build` / `test`; `xcodebuild` builds and tests |
+| JVM, .NET, Flutter | `gradle` / `gradlew` tasks named assemble, build, bundle, check, compile, connected, install, lint, package, test; `mvn` compile to deploy; `dotnet build` / `test` / `publish`; `flutter build` / `test` |
+| C, C++ | `make -j` (more than 2 jobs), `ninja`, `cmake --build`, `bazel build` / `test` |
+| Python | `pytest -n` with more than 1 worker, also as `python -m pytest` |
+| Other | `docker` / `podman` `build`, `buildx build` / `bake`, `compose build`; `ffmpeg -i`; `HandBrakeCLI -i`; `blender -b` |
+
+It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `nice`, `nohup` and `timeout`,
+and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
+`--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. The cores and RAM it asks for are rough
+estimates, kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
+--ram G` itself: the hook leaves such commands alone.
+
+### What it leaves alone
+
+- Commands already behind `loadcap run`, and everything while the agent itself runs inside a loadcap job.
+- Commands it cannot parse with certainty: heredocs, subshells, `$(...)` with more than plain words, loops, `if`,
+  functions, background jobs (`&`), extra file descriptors. Also two heavy commands in one pipeline, which could
+  wait for each other for ever. `&&`, `||`, `;`, `|`, `>` and `2>&1` are handled.
+- Programs that are not on the `PATH` (an alias or a shell function).
+- Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex. In
+  the new form a deny rule would no longer match, and an allow rule would no longer apply. To have such a command
+  wrapped in Claude Code, write the rule for the wrapped form: `Bash(*loadcap run * -- cargo build *)`.
+- Everything when loadcap is not installed, when its coordinator does not answer within a second, or when
+  `LOADCAP_HOOK=off` is set (also for one command: `LOADCAP_HOOK=off cargo build`).
+
+It fails open: an error in the hook, or an uninstalled loadcap, leaves the command as it was. The hook never blocks a
+command, and it runs only for commands the agent starts as a shell command.
+
+### Permission prompts, timeouts
+
+- **Claude Code** shows the wrapped command in its permission prompt; the hook approves nothing. In runs where nobody can
+  answer a prompt (`claude -p`, `dontAsk` mode) it wraps only with `bypassPermissions`. Rules given with
+  `--allowedTools` or `--disallowedTools` are not visible to the hook: in an interactive session an allowed command
+  prompts again in its wrapped form, and a disallowed one no longer matches its rule.
+- **Codex** applies its approvals and sandbox to the wrapped command. (Its hook format requires the answer `allow` for a
+  changed command; that does not skip an approval.)
+- Time spent waiting for a lease counts towards the agent's own command timeout (2 minutes by default in Claude
+  Code), so on a busy machine a command can time out before it starts.
+
+### Codex and its sandbox
+
+In Codex's default sandbox (`workspace-write` without network access) commands cannot open connections, not even to
+`127.0.0.1`. `loadcap run` then prints `coordinator unavailable, running the command directly` and runs the command
+**without a lease**: nothing breaks, but nothing is queued either. This is the same with and without the hook. Commands
+get leases with full access, or when the sandbox allows the connection. The narrow way is a permission profile in
+`~/.codex/config.toml` that opens only this machine:
+
+```toml
+default_permissions = "loadcap"
+
+[features]
+network_proxy = true
+
+[permissions.loadcap]
+extends = ":workspace"
+
+[permissions.loadcap.network]
+enabled = true
+
+[permissions.loadcap.network.domains]
+"127.0.0.1" = "allow"
+```
+
+With it, sandboxed commands reach every service on `127.0.0.1`, not only loadcap, and still nothing outside (checked
+with Codex CLI 0.180.0 on macOS). Codex ignores the profile while `sandbox_mode` is set anywhere; see its
+[permissions documentation](https://learn.chatgpt.com/docs/permissions) before you combine it with settings of your own.
+`network_access = true` under `[sandbox_workspace_write]` works too, but opens the whole network. loadcap does not
+change these settings for you.
+
+Claude Code's optional sandbox can block the coordinator in the same way, with the same fallback.
 
 ## Codex CLI
 
@@ -123,7 +256,8 @@ records. Use `--no-skill` if you only want the rules block.
 loadcap agents install --gemini
 ```
 
-This adds the block to `~/.gemini/GEMINI.md`.
+This adds the block to `~/.gemini/GEMINI.md`. Gemini CLI has a `BeforeTool` hook that can change a command, but loadcap
+has no hook for it yet.
 
 ## Cursor
 
