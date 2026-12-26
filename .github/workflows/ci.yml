@@ -94,7 +94,7 @@ jobs:
       - name: Regression suites (isolated instances, never port 7777)
         env:
           LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
-        run: python tests/run_all.py -j 5      # mostly waiting; one at a time takes about 15 minutes
+        run: python tests/run_all.py -j ${{ runner.os == 'macOS' && 5 || 3 }}      # mostly waiting; one at a time takes about 15 minutes
       - name: Compile sleepwatch and fanwatch      # here, not in a job of its own: only five Macs work at a time
         if: ${{ !cancelled() && matrix.os == 'macos-latest' && matrix.python == '3.12' }}
         run: |
