@@ -414,7 +414,7 @@ to the current project only. The same in `~/.gemini/settings.json`
 A client started from the desktop may not have `loadcap` on its `PATH`: use the full path that
 `command -v loadcap` prints as the command.
 
-Releases after 0.1.0 also attach `loadcap-mcp-<version>.mcpb`, an
+Releases since 0.2.0 also attach `loadcap-mcp-<version>.mcpb`, an
 [MCP bundle](https://github.com/modelcontextprotocol/mcpb) for apps that install those, such as Claude
 Desktop, and are listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as
 `io.github.Ibrahem-al/loadcap`. The bundle holds only this server: install loadcap itself as well, and have

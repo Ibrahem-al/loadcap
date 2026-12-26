@@ -32,7 +32,7 @@
   "codeRepository": "https://github.com/Ibrahem-al/loadcap",
   "programmingLanguage": "Python",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
 </script>
 </head>
@@ -60,7 +60,7 @@
     </div>
     <div class="plate">
       <dl>
-        <div><dt>Version</dt><dd>0.1.0, early</dd></div>
+        <div><dt>Version</dt><dd>0.2.0, early</dd></div>
         <div><dt>Runs on</dt><dd>macOS; the core also on Linux</dd></div>
         <div><dt>Needs</dt><dd>Python 3.9 or newer, no root</dd></div>
         <div><dt>Privacy</dt><dd>No account, no telemetry</dd></div>
@@ -146,8 +146,10 @@ loadcap agents install --claude     # ~/.claude/CLAUDE.md and a skill
 loadcap agents install --gemini     # ~/.gemini/GEMINI.md
 loadcap agents install --cursor .   # this project's Cursor rules</code></pre></div>
         <p>This adds a short, marked block of rules to the agent’s instructions and backs up the file first. <code>loadcap agents uninstall --all</code> removes the Codex, Claude Code and Gemini blocks. Details: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md">agent integration</a>.</p>
-        <!-- PLUGIN: when the Codex and Claude Code plugins are published, add their install commands here. -->
-        <!-- MCP: when the MCP server is published, add how to connect it here. -->
+        <p>Agents forget rules. For Codex and Claude Code, a hook can put <code>loadcap run</code> in front of heavy commands for them:</p>
+<div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
+        <p>Codex asks you to trust the hook once, and its default sandbox needs <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox">one setting</a> before commands can queue. The hook also comes as a <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it">Codex and Claude Code plugin</a>.</p>
+        <p>To let an agent ask how busy the machine is, connect the <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server">MCP server</a>: <code>codex mcp add loadcap -- loadcap mcp</code>.</p>
       </div>
     </div>
   </section>
@@ -173,7 +175,7 @@ loadcap agents install --cursor .   # this project's Cursor rules</code></pre></
     </div>
     <dl class="rows">
       <div><dt>Manage other apps</dt><dd>It does not manage your browser, your editor or a build you started without it. One exception: while a CPU cap or fan limit is slowing jobs on a Mac, busy child processes of known agents move to background priority. You can turn that off.</dd></div>
-      <div><dt>Force agents</dt><dd>The rules are instructions. An agent that ignores them runs its command outside the queue.</dd></div>
+      <div><dt>Force agents</dt><dd>The rules are instructions, and the hook skips commands it cannot read with certainty. A command that gets past both runs outside the queue.</dd></div>
       <div><dt>Speed up builds</dt><dd>Jobs that would have fit side by side finish later when a cap makes them wait. The gain is a machine you can still use.</dd></div>
       <div><dt>Shrink agents</dt><dd>If the agent’s own process is what grows, loadcap will not help. <a href="/loadcap/mac-slow-parallel-coding-agents/">Check which it is</a>.</dd></div>
       <div><dt>Run on Windows</dt><dd>Not supported. On Linux, sleep handling, fan readings and background priority are missing.</dd></div>

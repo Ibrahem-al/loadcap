@@ -9,11 +9,11 @@
     "id": "1494722882"
   },
   "websiteUrl": "https://github.com/Ibrahem-al/loadcap#install",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/Ibrahem-al/loadcap/releases/download/v0.1.0/loadcap-mcp-0.1.0.mcpb",
+      "identifier": "https://github.com/Ibrahem-al/loadcap/releases/download/v0.2.0/loadcap-mcp-0.2.0.mcpb",
       "fileSha256": "0000000000000000000000000000000000000000000000000000000000000000",
       "transport": {
         "type": "stdio"
