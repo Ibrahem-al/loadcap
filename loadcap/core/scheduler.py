@@ -4,7 +4,7 @@ import math
 import psutil
 
 from .config import (FLAG_COOLDOWN_MAX_S, FLAG_KEEP_DAYS, HEARTBEAT_TIMEOUT_S, HOUSEKEEPING_EVERY_S, JOB_ALIVE_S,
-    KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, LOCAL, THE_MACHINE)
+    KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, SIZE_KEEP_DAYS, LOCAL, THE_MACHINE)
 from .procs import (group_members, now, proc_footprint)
 from .validate import (ApiError, _Local, fnum, new_id)
 
@@ -36,7 +36,9 @@ class SchedulerMixin(object):
                "cpu_cores": size["cpu_cores"], "ram_gb": size["ram_gb"],
                "gpu": bool(b.get("gpu")), "vram_gb": size["vram_gb"],
                "est_minutes": size["est_minutes"], "status": "queued", "reason": "waiting",
-               "private": bool(b.get("private")), "created_at": now()}
+               "private": bool(b.get("private")), "created_at": now(),
+               "guessed": self.guessed_names(b.get("guessed"))}
+        self.fit_guess(row)
         why, local = self._refusal(row)
         if why:
             row.update(status="refused", reason=why)
@@ -46,14 +48,14 @@ class SchedulerMixin(object):
         if row["job_id"] and row["status"] != "refused":
             # kept on the job: a relaunch asks for the same again, also after housekeeping has deleted this row
             self.db.update("jobs", "id", row["job_id"], {"resources": dict(
-                {k: row[k] for k in ("cpu_cores", "ram_gb", "gpu", "vram_gb", "est_minutes", "private")}, session_id=sid)})
+                {k: row[k] for k in ("cpu_cores", "ram_gb", "gpu", "vram_gb", "est_minutes", "private", "guessed")}, session_id=sid)})
         if row["status"] == "refused":
             self.event("Lease refused: %s" % row["reason"], level="warn", session_id=sid,
                        private=row["private"] or bool(self._lease_local.get(lid)), job_id=row["job_id"])
         else:
             self.schedule()
         l = self.db.one("SELECT * FROM leases WHERE id=?", (lid,))
-        out = {"lease_id": lid, "status": l["status"], "reason": l["reason"]}
+        out = {"lease_id": lid, "status": l["status"], "reason": l["reason"], "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"]}
         if l["status"] == "queued":
             out["position"] = next((q["position"] for q in self.queue() if q["id"] == lid), None)
         return out
@@ -260,6 +262,7 @@ class SchedulerMixin(object):
         for l in self.queue():
             if l["backend"] in blocked:   # strict priority-then-age per backend: no overtaking
                 continue
+            self.fit_guess(l, granted)
             never = self._never_fits(l)
             if never:
                 # a cap was lowered while it waited: it can never be granted now, and would hold up
@@ -275,7 +278,8 @@ class SchedulerMixin(object):
                 # (how much room is left says something about every lease that counted: not quoted in a
                 # line that may be published when one of them, or the capacity report, is private)
                 shown = "" if self._private_inputs(l["backend"], skip=l["id"]) else " (%s)" % why
-                self.db.update("leases", "id", l["id"], {"status": "granted", "granted_at": now(), "reason": why})
+                self.db.update("leases", "id", l["id"], {"status": "granted", "granted_at": now(), "reason": why,
+                                                           "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"]})
                 l.update(status="granted", granted_at=now())
                 granted.append(l)
                 self.outbox(l["session_id"], "lease_change", {"lease_id": l["id"], "status": "granted",
@@ -381,6 +385,7 @@ class SchedulerMixin(object):
                 ("outbox", "delivered_at IS NOT NULL AND delivered_at < ?", OUTBOX_KEEP_DAYS),
                 ("leases", "status IN ('released','refused') AND COALESCE(released_at, created_at) < ?", LEASE_KEEP_DAYS),
                 ("flags", "resolved_at IS NOT NULL AND resolved_at < ?", FLAG_KEEP_DAYS),
+                ("command_sizes", "updated_at < ?", SIZE_KEEP_DAYS),
                 ("quarantine", "created_at < ?", QUARANTINE_KEEP_DAYS)):
             with self.db.lock:
                 self.db.x("DELETE FROM %s WHERE %s" % (table, where), (t - keep_days * day,))

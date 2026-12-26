@@ -55,6 +55,8 @@ class CoreBase(object):
         # silent only if both came after its last report and the newer one is recent.
         self._drain_seen = {}
         self._drains_ok = 0
+        self._learning = {}            # job id -> what its run has shown so far (learned.py)
+        self._guess_head = (None, 0)   # (the queued lease with a guessed size that is looked at first, since when)
         self.rdb = db.reader()         # read-only connection for build_state / public_snapshot (worker thread)
         self._metric_cache = {}        # (run, name) -> series; kept up to date incrementally (local state only)
         self._metric_seen = 0          # highest metrics.id already folded into the cache
@@ -235,7 +237,7 @@ class CoreBase(object):
                                               if b in ("mac", "colab", "kaggle")})
             elif k == "guard_mode" and v not in ("growth", "strict"):
                 raise ApiError(400, "guard_mode must be growth or strict")
-            elif k in ("pause_cloud_on_sleep", "throttle_agent_children", "throttle_agent_duty"):
+            elif k in ("pause_cloud_on_sleep", "throttle_agent_children", "throttle_agent_duty", "learn_sizes"):
                 v = bool(v)
             elif k == "publish_pre_2026_11_30":
                 if not isinstance(v, bool):     # (never guessed from "false" or 0: it decides what is published)

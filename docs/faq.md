@@ -108,10 +108,10 @@ on Linux than signal slicing and is on the roadmap.
 
 ### Why did my command wait?
 
-`loadcap run` waits while its lease is queued and says why on stderr, for example
-`queued (would leave 2.9 GB free, under the 8 GB headroom)`. `loadcap status` shows active jobs and the
-number of queued leases; the dashboard shows the queue with reasons. Lower your `--ram` estimate if it was
-too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
+`loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,
+what it needs, what is free and which job holds the rest. `loadcap status` shows active jobs and the
+number of queued leases; the dashboard shows the queue with reasons. Give a lower `--ram` if the
+estimate (yours, or the learned one) is too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
 
 ### Why was my command refused?
 

@@ -8,6 +8,7 @@
   loadcap cap <pct|off>              live CPU cap for jobs started through loadcap (10-95 %)
   loadcap fan <quiet|balanced|full|RPM>   fan limit (macOS)
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
+  loadcap sizes [forget|off|on]      the sizes learned from earlier runs; forget them, or stop learning
   loadcap awake [-m MIN | --off | -- cmd]   keep the machine from idle-sleeping
   loadcap agents install|uninstall|show [--codex] [--claude] [--gemini] [--cursor DIR] [--all] [--hooks]
   loadcap mcp                        stdio MCP server, for agents that speak the Model Context Protocol
@@ -28,10 +29,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, service
-
-DEFAULT_CPU = 2.0
-DEFAULT_RAM = 2.0
+from . import __version__, run_sizes, run_wait, service
 
 
 def base_url():
@@ -231,6 +229,7 @@ def cmd_run(args):
 
     try:
         jr = api("POST", "/jobs", {
+            **run_sizes.job_fields(cmd, cwd),
             "session_id": sid,
             "tab_id": args.tab,
             "backend": "mac",
@@ -239,13 +238,15 @@ def cmd_run(args):
             "cwd": cwd,
         })
         jid = jr["job_id"]
+        sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"))
 
         lr = api("POST", "/leases", {
             "session_id": sid,
             "job_id": jid,
             "backend": "mac",
-            "cpu_cores": args.cpu,
-            "ram_gb": args.ram,
+            "cpu_cores": sizes.cpu,
+            "ram_gb": sizes.ram,
+            "guessed": sizes.guessed,
             "gpu": bool(args.gpu),
             "vram_gb": args.vram,
             "est_minutes": args.est,
@@ -260,15 +261,16 @@ def cmd_run(args):
         if status == "refused":
             print("loadcap run: lease refused: %s" % lr.get("reason", "unknown"), file=sys.stderr)
             return 1
-        told = False
+        if sizes.line(lr) and not args.quiet:
+            print(sizes.line(lr), file=sys.stderr, flush=True)
+        waiting = run_wait.Waiting(args.quiet)
         while status == "queued":
-            if not told and not args.quiet:
-                print("loadcap run: queued (%s); waiting for resources..." % (lr.get("reason") or "machine busy"),
-                      file=sys.stderr)
-                told = True
-            time.sleep(2.0)
             leases = api("GET", "/leases")
             cur = next((x for x in leases if x.get("id") == lid), None)
+            if cur is not None and cur.get("status") == "queued":
+                waiting.update(cur)
+                time.sleep(2.0)
+                continue
             if cur is None:
                 print("loadcap run: queued lease disappeared", file=sys.stderr)
                 return 1
@@ -278,6 +280,7 @@ def cmd_run(args):
                 return 1
 
         env = dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url())
+        usage = run_sizes.Usage()
         proc = subprocess.Popen(cmd, env=env, start_new_session=True)
         launched = True
         _keep_awake_while(os.getpid())
@@ -311,6 +314,7 @@ def cmd_run(args):
                 "exited": True,
                 "wrapper": True,
                 "end_reason": "done" if rc == 0 else "failed",
+                **usage.fields(),
             })
         except Exception:
             pass
@@ -332,6 +336,25 @@ def cmd_run(args):
                 api("DELETE", "/sessions/%s" % sid)
             except Exception:
                 pass
+
+
+def cmd_sizes(args):
+    if args.action == "forget":
+        print("forgot the learned sizes of %d command(s)" % api("DELETE", "/sizes")["forgotten"])
+        return 0
+    if args.action in ("on", "off"):
+        api("PUT", "/settings", {"learn_sizes": args.action == "on"})
+    st = api("GET", "/sizes")
+    if not st["on"]:
+        print("learning is off: `loadcap run` without --cpu/--ram asks for 2 cores and 2 GB (`loadcap sizes on` turns it on)")
+    elif not st["sizes"]:
+        print("nothing learned yet")
+    else:
+        for s in st["sizes"]:
+            print("%-20s %3g cores  %5g GB  from %d run%s, last %s ago" % (
+                s["name"] or "?", s["cpu_cores"], s["ram_gb"], s["runs"], "" if s["runs"] == 1 else "s",
+                run_wait.ago(time.time() - s["updated_at"])))
+    return 0
 
 
 # ------------------------------------------------------------------------------------------ keep awake
@@ -564,8 +587,10 @@ def build_parser():
     sub.required = True
 
     r = sub.add_parser("run", help="lease resources and run a command in its own process group")
-    r.add_argument("--cpu", type=float, default=DEFAULT_CPU, help="CPU cores the command needs (default 2)")
-    r.add_argument("--ram", type=float, default=DEFAULT_RAM, help="peak RAM in GB (default 2)")
+    r.add_argument("--cpu", type=float, default=None,
+                   help="CPU cores the command needs (default: learned from its earlier runs, else 2)")
+    r.add_argument("--ram", type=float, default=None,
+                   help="peak RAM in GB (default: learned from its earlier runs, else 2)")
     r.add_argument("--gpu", action="store_true", help="the command uses the GPU")
     r.add_argument("--vram", type=float, default=0.0, help="GPU memory in GB")
     r.add_argument("--est", type=float, default=10.0, help="expected minutes (default 10)")
@@ -575,12 +600,16 @@ def build_parser():
     r.add_argument("--name", default="", help="session name, when no session is given")
     r.add_argument("--session", default="", help="existing session id (default: $LOADCAP_SESSION_ID)")
     r.add_argument("--tab", default=None, help=argparse.SUPPRESS)
-    r.add_argument("-q", "--quiet", action="store_true", help="don't say when the job is queued")
+    r.add_argument("-q", "--quiet", action="store_true", help="don't say which sizes were chosen, or why the job waits")
     r.add_argument("cmd", nargs=argparse.REMAINDER, help="the command, after --")
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("status", help="machine, caps and active jobs")
     s.set_defaults(fn=cmd_status)
+
+    sz = sub.add_parser("sizes", help="sizes learned from earlier runs: show or forget them, switch learning off or on")
+    sz.add_argument("action", nargs="?", default="show", choices=("show", "forget", "off", "on"))
+    sz.set_defaults(fn=cmd_sizes)
 
     c = sub.add_parser("cap", help="live CPU cap for loadcap jobs (10-95, or off)")
     c.add_argument("value")

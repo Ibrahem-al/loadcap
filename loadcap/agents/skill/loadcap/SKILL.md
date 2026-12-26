@@ -16,7 +16,7 @@ Anything likely to use more than 2 cores, more than 2 GB of RAM, a GPU, or more 
 
 ```bash
 loadcap run --cpu 4 --ram 6 --label "next build (web)" -- npm run build
-loadcap run -- pytest -n 4          # no flags: 2 cores, 2 GB
+loadcap run -- pytest -n 4          # no flags: learned from earlier runs, else 2 cores, 2 GB
 ```
 
 `loadcap run` starts the coordinator if needed, waits while the lease is queued, runs the command in a

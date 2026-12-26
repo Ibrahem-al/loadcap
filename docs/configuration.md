@@ -115,6 +115,7 @@ Tier 3, the publish toggle) are logged in private events. Defaults are `DEFAULT_
 | `cpu_cap_pct` | `0` | `0` or a whole number 10-95 | Live CPU cap in percent of the whole machine (0 = off). Same as `loadcap cap`. |
 | `throttle_agent_children` | `true` | boolean | Tier 3: while a CPU cap or the fan limit is throttling, move busy children of coding-agent CLIs to background priority (macOS `taskpolicy -b`; no effect on Linux). No signals. |
 | `throttle_agent_duty` | `false` | boolean | Tier 3, opt-in: also slice such children with SIGSTOP/SIGCONT when they use more than 200 % CPU for 30 s, never below 50 % duty. |
+| `learn_sizes` | `true` | boolean | Remember what each command used and size its next `loadcap run` without `--cpu`/`--ram` by it. Same as `loadcap sizes on` / `off`. |
 | `publish_pre_2026_11_30` | `false` | `true` or `false` only | Include in the public snapshot records written by older versions before the visibility boundary (they were stored without per-item privacy). Leave off unless you have reviewed them. |
 
 `publish_auto_minutes` was removed: `PUT /settings` refuses it with 400, and a stored value is deleted at

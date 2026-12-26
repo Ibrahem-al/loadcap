@@ -32,7 +32,8 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
   ```bash
   loadcap run --cpu <cores> --ram <gb> --label "<what this is>" -- <command...>
   ```
-  `loadcap run -- <command>` with no flags leases 2 cores and 2 GB. Estimate high rather than low.
+  Without `--cpu`/`--ram`, `loadcap run -- <command>` leases what the command used in its earlier runs in
+  this project, or 2 cores and 2 GB when it has none. Estimate high rather than low.
   It waits while the machine is full, runs the command in its own process group, keeps its exit code,
   and releases the lease when the command ends.
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
@@ -316,19 +317,57 @@ npm scripts:
 ```
 
 Choosing sizes: `--cpu` is the number of cores the command will keep busy and `--ram` its peak memory
-in GB. The defaults (2 cores, 2 GB) are small; estimate high rather than low, because admission compares
+in GB. Estimate high rather than low, because admission compares
 the request with free RAM minus the headroom (15 % of total RAM, 1.5 to 8 GB, by default). A lease that can never fit (more RAM than
 the machine has after the headroom, more cores than it has, or more than one of your caps) is refused
 and `loadcap run` exits with status 1.
 
+### Sizes learned from earlier runs
+
+Leave out `--cpu` or `--ram` and loadcap fills it in: from the command's earlier runs in this project if there
+are any, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
+chosen (not with `-q`):
+
+```
+loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)
+```
+
+- **What is measured.** Memory: the highest footprint of the command's process group, read about every 5 seconds.
+  **A peak shorter than that can be missed**, so 20 % is added, rounded up to half a GB. Cores: the command's CPU
+  time divided by its running time, so an average, and at most half of the machine's cores (at least 4). Work done elsewhere is not
+  seen: the Docker daemon, a Gradle daemon, processes that move to a process group of their own. Give `--ram` for
+  those. A learned size is never below 2 cores and 2 GB.
+- **Which runs count.** The largest of the last 8 counts. A run that failed, was cancelled, paused, slowed or
+  stopped by the guard, or took under 10 seconds can only raise the size, and only for the next 8 full runs.
+- **What is the same command.** The program and its arguments in the same project folder; all worktrees of a Git
+  repository count as one project. Commit ids, dates and temporary paths are ignored, and so are wrappers such as
+  `npx` or `python -m`. `npm run build` and `npm run dev` are different commands. A test command with a filter
+  that is new (`pytest -k login`) starts from what the same test runner needed with other filters.
+- **It never blocks a command.** A learned size is cut to the machine, your caps and the memory that programs
+  outside loadcap leave, so it is not refused for its size and does not wait for memory that no job will give back. After 30
+  minutes at the front of the queue it takes what is free (at least 2 GB).
+- **What is stored.** In the local database: a hash of project and command, the program's name (`npm`) and the
+  numbers. It is never in the public snapshot or sent to the relay. Entries go after 60 days without a run; at most 1000 are kept.
+
+```bash
+loadcap sizes            # what was learned
+loadcap sizes forget     # forget all of it
+loadcap sizes off        # stop learning and using it (on: start again)
+```
+
+The [hook](#the-hook-wrapping-heavy-commands-automatically) puts its own `--cpu` and `--ram` in the command, so
+those runs are measured but do not use the learned size.
+
 ## What agents see while they wait
 
-When the machine is full, `loadcap run` prints one line to stderr and waits (real output from an
-isolated instance on a 64 GB Mac, where the default headroom is 8 GB):
+While the machine is full, `loadcap run` prints one line to stderr at once, about every 30 seconds, and when the
+reason, its place in the queue or the job that holds the machine changes:
 
 ```
-loadcap run: queued (would leave 2.9 GB free, under the 8 GB headroom); waiting for resources...
+loadcap run: queued for 1 min, number 1 in the queue (would leave 3.6 GB free, under the 8 GB headroom); needs 2 cores and 25 GB, free for jobs: 16 cores and 20.6 GB; held by 'next build' (running 3 min)
 ```
+
+"Free for jobs" is what is left after the headroom and after the memory promised to running jobs.
 
 A request that can never be granted:
 
@@ -336,7 +375,7 @@ A request that can never be granted:
 loadcap run: lease refused: needs 60.0 GB + 8 GB headroom but the Mac has 64 GB
 ```
 
-`-q` / `--quiet` suppresses the queued message.
+`-q` / `--quiet` suppresses these lines and the one about the size.
 
 ## MCP server
 
