@@ -1,0 +1,46 @@
+"""Bugs found by the simulation in liveness_sim.py (and by reading beside it), each as the smallest case that
+shows it: a queue that stands still, a job left frozen, too much running at once, a stop nobody follows up."""
+import pytest
+
+from liveness_sim import Client, machine
+
+
+@pytest.fixture
+def sim(tmp_path):
+    with machine(tmp_path) as s:
+        yield s
+
+
+def _client(sim, kind="run", **kw):
+    """A client whose job runs already, if there is room for it."""
+    c = Client(sim, kind, **kw)
+    sim.clients.append(c)
+    ticks(sim, 2)
+    return c
+
+
+def ticks(sim, n):
+    for _ in range(n):
+        sim.tick()
+
+
+def test_a_frozen_job_that_is_killed_leaves_nothing_behind(sim):
+    a, b = _client(sim, kids=1), _client(sim)
+    sim.core.request_pause(a.jid)
+    assert a.proc.stopped == "us"
+    for p in sim.w.group(a.pid):                        # kill -9 from outside, and `loadcap run` reports the end at once
+        sim.w.kill(p.pid)
+    ticks(sim, 5)
+    assert sim.core.job(a.jid)["state"] == "finished"
+    assert not sim.core._frozen and not sim.core._stopped_now
+    sim.core.request_pause(b.jid)                       # (the watchdog could not be armed any more: nothing could be
+    assert b.proc.stopped == "us"                       # frozen or slowed again until the coordinator restarted)
+
+
+def test_the_rest_of_a_frozen_group_is_continued_when_its_job_has_ended(sim):
+    a = _client(sim, kids=2)
+    sim.core.request_pause(a.jid)
+    sim.w.kill(a.pid)                                   # only the leader: its workers stay stopped
+    ticks(sim, 5)
+    assert sim.core.job(a.jid)["state"] == "finished"
+    assert [p.stopped for p in sim.w.group(a.pid)] == [None, None]

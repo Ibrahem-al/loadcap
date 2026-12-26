@@ -117,6 +117,10 @@ class JobsMixin(object):
                        job_id=nj["id"])
         if nj["id"] in self._throttled and not self._throttle_ok(nj):
             self._throttle_release(nj["id"])    # paused, cancelled, stopped, finished: never left slowed or stopped
+        if nj["id"] in self._frozen and (nj["state"] == "finished" or nj["exited"]):
+            # it ended while it was frozen (killed from outside): what is left of its group is continued, and the
+            # watchdog no longer waits for a process that is gone (it could not be armed for any other job then)
+            self._unfreeze_job(nj["id"])
         self.changed()
         return nj
 
