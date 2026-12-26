@@ -8,8 +8,8 @@ on:
     branches: [main]
     paths: ["site/**", ".github/workflows/pages.yml"]
   pull_request:
-    # docs/ is here because the site links to files in it, README.md because the package is made with it (pip install, below)
-    paths: ["site/**", "docs/**", "README.md", "scripts/check_site.py", "scripts/indexnow.py", "tests/unit/test_indexnow.py", ".github/workflows/pages.yml"]
+    # docs/ is here because the site links to files in it
+    paths: ["site/**", "docs/**", "scripts/check_site.py", "scripts/indexnow.py", "tests/unit/test_indexnow.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

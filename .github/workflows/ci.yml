@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     # The only test that reads one of these is tests/unit/test_indexnow.py (site/), and pages.yml runs it for them.
-    # The package needs README.md to be there, whatever it says.
-    paths-ignore: ["site/**", "docs/**", "*.md"]
+    # README.md isn't here because it is part of the package.
+    paths-ignore: ["site/**", "docs/**", CHANGELOG.md, CODE_OF_CONDUCT.md, CONTRIBUTING.md, SECURITY.md]
   pull_request:
-    paths-ignore: ["site/**", "docs/**", "*.md"]
+    paths-ignore: ["site/**", "docs/**", CHANGELOG.md, CODE_OF_CONDUCT.md, CONTRIBUTING.md, SECURITY.md]
   workflow_dispatch:
 
 permissions:
@@ -35,10 +35,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROOF: passed-ci-${{ github.event.head_commit.tree_id }}
+          WORKFLOW: .github/workflows/ci.yml
         run: |
-          # only from this repository: anybody can make a run of a fork say anything
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$PROOF&per_page=100" \
-            --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID) | .workflow_run.id][0] // empty")" || run=""
+          # Only a run of this workflow, in this repository (anybody can make one of a fork say anything), that is finished and passed.
+          ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$PROOF&per_page=100" \
+            --jq ".artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID) | .workflow_run.id")" || ids=""
+          run=""
+          for id in $ids; do
+            good="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
+              --jq ".path == \"$WORKFLOW\" and .conclusion == \"success\" and .head_repository.id == $GITHUB_REPOSITORY_ID")" || good=""
+            if [ "$good" = true ]; then run="$id"; break; fi
+          done
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "${run:+Passed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/}${run:-No $PROOF: testing.}" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -168,10 +175,10 @@ jobs:
           /tmp/v/bin/loadcap shutdown
 
   passed:
-    # Every test job must be in "needs". After a skipped, failed or cancelled one there is no proof.
+    # Every test job must be in "needs" and in "if". After a skipped, failed or cancelled one there is no proof.
     name: passed
     needs: [lint, test, dashboard, wheel]
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.dashboard.result == 'success' && needs.wheel.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
