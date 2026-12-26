@@ -37,4 +37,4 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 ## Packaging
 
 - Wheels on PyPI through trusted publishing.
-- Homebrew tap automation, then a submission to Homebrew core.
+- A submission to Homebrew core (the tap `ibrahem-al/tap` updates itself after each release).
