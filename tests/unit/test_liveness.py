@@ -226,3 +226,9 @@ def test_memory_a_job_gave_back_a_moment_ago_is_still_promised_to_it(sim):
     sim.tick()
     assert status(sim, b) == "queued"
     sim.check_grants()
+
+
+def test_the_first_lease_does_not_rely_on_a_sample_from_before(sim):
+    sim.w.sys_ram = 12.0                                # another program took 8 GB since the last sample
+    assert status(sim, Client(sim, "run", ram=5.0)) == "queued"
+    sim.check_grants()

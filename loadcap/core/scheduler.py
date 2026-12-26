@@ -227,7 +227,7 @@ class SchedulerMixin(object):
                 return False, "waiting for CPU cores (%g of %d in use)" % (cores, self.mac["cores"])
             # RAM that granted leases stand for and their jobs have not allocated yet
             free_after = self._free_after(l, mine, caps is None)
-            if free_after >= st["ram_headroom_gb"] and caps is None and mine:
+            if free_after >= st["ram_headroom_gb"] and caps is None:
                 # It would be granted: looked at once more with numbers of this moment. The sample is up to 2 s
                 # old and what the jobs use up to 5 s: memory a job took (or gave back) in between showed in one
                 # and not in the other, and was given to a second lease.

@@ -46,6 +46,7 @@ class Proc(object):
         self.pid, self.pgid, self.ppid, self.started, self.owner = pid, pgid, ppid, started, owner
         self.ram, self.stubborn = ram, stubborn
         self.alive, self.stopped, self.term, self.bg = True, None, False, False     # stopped: None, "us" or "other"
+        self.alone = 0
 
 
 class World(object):
@@ -354,7 +355,7 @@ class Client(object):
         self.pid = w.spawn(self.jid, ram=0.1, stubborn=self.stubborn)
         self.proc = w.procs[self.pid]
         for _ in range(self.kids):
-            w.spawn(self.jid, ram=0.1, pgid=self.pid, ppid=self.pid, stubborn=self.stubborn)
+            w.spawn(self.jid, ram=0.1, pgid=self.pid, ppid=self.pid, stubborn=self.stubborn or self.kids == 2)
         if self.kind == "run":
             c.progress(self.jid, {"pid": self.pid, "self_pid": True, "self_pgid": True, "step": 0})
         elif self.kind == "train":
@@ -455,6 +456,7 @@ class Sim(object):
         c = self.core
         c.check_awake()
         c.guard_tick(self.w.sample())
+        self.check_grants()             # (the end of a trip grants, before the fans are looked at)
         c.heat_tick()
         c.schedule()
         self.loops += 1
@@ -474,7 +476,7 @@ class Sim(object):
             if len([k for k in self.clients if k.stage != "over"]) >= 10:
                 return
             cl = Client(self, name, cores=1 + int(x * 6), ram=0.5 + round(y * 7, 1), gpu=z < 0.15, prio=1 + int(z * 100) % 3,
-                        life=5 + int(z * 1000) % 60, grow=0.2 + y, stubborn=int(x * 1000) % 5 == 0, kids=int(y * 1000) % 3)
+                        life=5 + int(z * 1000) % 60, grow=0.2 + 8 * y ** 4, stubborn=int(x * 1000) % 5 == 0, kids=int(y * 1000) % 3)
             self.clients.append(cl)
             return self.say(name, cl.jid, cl.status, "cores", cl.cores, "ram", cl.ram, "stubborn" if cl.stubborn else "")
         live = [k for k in self.clients if k.stage != "over" and not k.gone]
@@ -555,9 +557,11 @@ class Sim(object):
         for k in list(self.clients):
             k.tick()
             self.check_grants()
-        for p in list(w.procs.values()):    # (a relaunched resume_cmd runs a while)
-            if p.owner and w.t - p.started > 200 and not p.stopped and not any(k.pid == p.pgid for k in self.clients):
-                w.kill(p.pid)
+        for p in list(w.procs.values()):    # (a relaunched resume_cmd, or a worker that lost its leader, runs a while)
+            if p.owner and not p.stopped and (p.pgid not in w.procs or not any(k.pid == p.pgid for k in self.clients)):
+                p.alone += 1
+                if p.alone > 150:
+                    w.kill(p.pid)
         if w.rpm is not None:
             self.core.fan_sample({"fans": [{"rpm": w.rpm, "min": 1000, "max": 6000}], "thermal": "nominal", "ok": True})
         self.loop_fast()
@@ -634,6 +638,10 @@ class Sim(object):
             self.bad_since(("stop", j["id"]), ours and j["state"] == "pausing" and j["exit_after_save"] and
                            j["desired"] == "paused" and c.guard["status"] != "tripped",
                            120, "%s was asked to stop (%s) and nothing follows it up" % (j["id"], j["reason"]))
+            self.bad_since(("straggler", j["id"]), j["state"] == "pausing" and j["exit_after_save"] and j["reason"] == "user" and
+                           any(p.term for p in alive), 60, "%s got a SIGTERM and runs on" % j["id"])
+            self.bad_since(("resuming", j["id"]), j["state"] == "resuming" and not j["relaunch_wait"] and is_group and
+                           not j["pid_self"] and not j["relaunches"], 30, "%s stays 'resuming'" % j["id"])
             self.bad_since(("cancel", j["id"]), j["cancel_requested"] and any(p.stopped == "us" for p in alive),
                            120, "%s is cancelled but stays frozen" % j["id"])
             self.bad_since(("dead", j["id"]), bool(j["pid"]) and not alive and not j["exited"], 60,
