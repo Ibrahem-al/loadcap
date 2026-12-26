@@ -249,7 +249,7 @@ The macOS `sleepwatch` helper calls these; they can also be called to simulate s
 {
   server: {version, started_at, pid, rss_mb, uptime_s, relay_quarantined, mac_awake, last_wake_at,
            public: false, publish: {last_at, last_ok, last_error, site_url, configured}},
-  mac: {cpu_pct, cores, ram_total_gb, ram_available_gb, ram_used_pct, pressure: normal|warn|critical,
+  mac: {cpu_pct, cores, ram_total_gb, ram_available_gb, ram_free_gb?, ram_file_gb?, ram_app_gb? (macOS), ram_used_pct, pressure: normal|warn|critical,
         swap_used_mb, swap_total_mb, gpu_pct, ts, fans: [{rpm, max}] | null,
         thermal: nominal|fair|serious|critical | null},
   guard: {mode, status: ok|watch|tripped, reason, swap_baseline_mb, headroom_gb, free_gb,

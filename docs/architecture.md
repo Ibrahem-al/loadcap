@@ -120,6 +120,7 @@ can never leave a job stopped mid-slice.
 CPU and RAM come from psutil everywhere. Swap: `sysctlbyname("vm.swapusage")` on macOS, psutil on Linux.
 Memory pressure: `kern.memorystatus_vm_pressure_level` on macOS, PSI (`/proc/pressure/memory`) on Linux
 when the kernel provides it. GPU utilisation: Apple GPUs via `ioreg` on macOS; `None` on other systems.
+On macOS the sample also says how memory is divided up (`host_statistics64`: free, file cache, programs), for admission.
 
 ### Dashboard (`web/`)
 
@@ -233,8 +234,35 @@ Otherwise it is **queued** and granted when all of these hold:
 - fewer than `max_mac_jobs` Mac leases are granted (0 = no limit);
 - granted cores plus this lease stay within `max_cpu_cores` (0 = no limit) and within the machine's core count;
 - leased RAM plus this lease stays within `max_ram_gb` (0 = no limit);
-- `available RAM - RAM still promised to granted leases - ram_gb >= ram_headroom_gb` (default 8 GB);
+- `free RAM - RAM still promised to granted leases - ram_gb >= ram_headroom_gb` (15 % of the machine's RAM, 1.5 to 8 GB, by
+  default);
 - for a GPU lease, fewer than `mac_gpu_slots` granted Mac leases use the GPU.
+
+**Free RAM** (`_ram_free`). On Linux it is `MemAvailable`. macOS has no such number. What is called "available" there is
+free plus inactive memory, and macOS keeps about half of all memory inactive, also memory that a running job uses. On a
+7 GB Mac, two jobs that held 3 GB lowered it by only 1.8 GB, and a third job was let in. So while jobs of ours run, free
+RAM is worked out from what the memory is used for:
+
+```
+free pages + file cache + half of (memory of programs - footprint of our jobs)
+```
+
+The file cache can always be given back, however big it is. What our jobs hold cannot. Of what other programs hold,
+about half is idle and gets compressed when memory is needed, which is also what "available" assumes. The result is never
+above "available" and never below "available" minus the footprint of our jobs. With no job of ours running it is
+"available" itself, so an idle Mac is judged as before. Measured on GitHub's `macos-26` runners (3 cores, 7 GB; GB):
+
+| Our jobs hold | "available" | free RAM as used here | "available" before the jobs, minus what they hold |
+|---|---|---|---|
+| 1.5 | 3.0 | 3.0 | 3.2 |
+| 3.1 | 3.0 | 1.8 | 1.7 |
+| 4.6 | 2.6 | 0.8 | 0.2 |
+| 1.5, with 3 GB of file cache | 2.8 | 2.8 | 2.7 |
+| 3.1, with 3 GB of file cache | 2.8 | 1.9 | 1.2 |
+| 3.0 (one job) | 2.8 | 1.7 | 1.8 |
+| 3.7 (one job) | 2.6 | 1.2 | 1.1 |
+
+The guard and the dashboard still use "available": with the lower number the guard would stop jobs it leaves alone now.
 
 **RAM still promised:** free memory does not show RAM that a granted job has not allocated yet. So a
 granted lease keeps counting `ram_gb` minus what its processes already use, never below 0. What is

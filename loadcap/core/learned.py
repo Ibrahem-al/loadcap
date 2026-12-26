@@ -187,14 +187,13 @@ class LearnedMixin(object):
             ram, head = l["ram_gb"], st["ram_headroom_gb"]
             if granted is not None:
                 mine = [g for g in granted if g["backend"] == "mac"]
-                room = self.mac["ram_available_gb"] - head
+                room = self._ram_free(mine) - head
                 if late:
                     room -= sum(self._promised_gb(g) for g in mine)
                     if st["max_ram_gb"]:
                         room = min(room, st["max_ram_gb"] - sum(g["ram_gb"] or 0 for g in mine))
                 else:
-                    jobs = [self.job(g["job_id"], must=False) for g in mine if g.get("job_id")]
-                    room += sum(self._job_rss_gb(j) or 0 for j in jobs if j)
+                    room += self._held_gb(mine)
                 ram = min(ram, max(PLAIN["ram_gb"], _down(room)))
             ram = min(ram, max(0.0, _down(self.mac["ram_total_gb"] - head)))
             l["ram_gb"] = min(ram, st["max_ram_gb"] or ram)

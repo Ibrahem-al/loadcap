@@ -1262,7 +1262,7 @@ async def startup():
     except Exception:
         LOG.exception("housekeeping")
     core.event("Coordinator started (pid %d)" % os.getpid())
-    core.ram_now = sysmon.ram_available_gb
+    core.ram_now = sysmon.ram
     core.heat_live = True       # the real thing: keep a watchdog for whatever the fan limit slows
     _loop["v"] = asyncio.get_running_loop()
     for coro in (loop_fast(), loop_broadcast(), loop_slow(), loop_relay(), loop_sleepwatch(), loop_fanwatch()):

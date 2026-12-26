@@ -291,6 +291,35 @@ def test_a_guessed_size_is_cut_to_the_memory_of_this_moment(sim):
     sim.check_grants()
 
 
+# ---- macOS: "available" contains memory of the jobs that run
+def test_what_running_jobs_hold_is_not_given_away_again_on_macos(sim):
+    sim.w.macos, sim.w.sys_ram = True, 5.0
+    a, b = _client(sim, ram=4.0, grow=4), _client(sim, ram=4.0, grow=4)
+    ticks(sim, 5)
+    assert a.running() and b.running() and sim.w.ram()["ram_available_gb"] > 6.0 > sim.w.available()
+    c = _client(sim, ram=2.0)                           # 3.8 GB are free: 2 GB do not fit next to the headroom
+    ticks(sim, 5)
+    assert status(sim, c) == "queued"
+    assert sim.core.explain_waits(sim.core.db.q("SELECT * FROM leases WHERE status IN ('granted','queued')"))[-1]["free"]["ram_gb"] == 0.6
+    guess = dict(_lease(sim, c), ram_gb=12.0, guessed="ram_gb")         # what there will be when both have ended
+    sim.core.fit_guess(guess, sim.core.db.q("SELECT * FROM leases WHERE status='granted'"))
+    assert 8.4 <= guess["ram_gb"] <= 8.6
+
+
+# What macOS reported on a runner with 3 cores and 7 GB (GB: jobs hold, available, free, file cache, programs)
+@pytest.mark.parametrize("jobs, available, free, files, programs, low, high", [
+    (0.0, 4.77, 2.60, 0.97, 2.55, 4.77, 4.77),          # nothing of ours: the number as it is
+    (1.53, 3.03, 0.05, 1.55, 4.38, 3.0, 3.03),          # one job of 1.5 GB: the second one fits
+    (3.05, 2.97, 0.08, 0.68, 5.13, 1.6, 2.0),           # two: 1.7 are free, and a third one does not
+    (1.52, 2.82, 0.07, 2.86, 2.62, 2.8, 2.82),          # one, and 3 GB of file cache: that can be given back
+    (3.03, 2.78, 0.06, 0.89, 4.53, 1.6, 1.9),           # one of 3 GB
+])
+def test_the_free_memory_next_to_jobs_as_measured_on_macos(sim, monkeypatch, jobs, available, free, files, programs, low, high):
+    monkeypatch.setattr(sim.core, "_held_gb", lambda mine: jobs)
+    sim.core.mac = dict(sim.core.mac, ram_available_gb=available, ram_free_gb=free, ram_file_gb=files, ram_app_gb=programs)
+    assert low <= sim.core._ram_free([]) <= high
+
+
 # ---- background priority: on macOS a process inherits it from the one that starts it, and keeps it
 def _in_background(sim):
     return sorted(p.pid for p in sim.w.procs.values() if p.bg)

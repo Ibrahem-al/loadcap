@@ -56,6 +56,7 @@ class World(object):
         self.t, self.mono = 1.8e9, 5000.0
         self.procs, self.free_pids, self.next_pid = {}, [], 1000
         self.sys_ram, self.swap, self.pressure, self.rpm = 4.0, 0.0, "normal", 1200
+        self.macos = False              # free RAM is reported the way macOS does it: see ram()
         self.wrappers, self.n_wrappers = set(), 0           # the `loadcap run` processes (not in procs: nobody signals them), by number
         self.signals = []
         self.wild = []                  # signals that went to a process that is not a job's
@@ -106,10 +107,22 @@ class World(object):
     def available(self):
         return RAM_GB - self.sys_ram - sum(p.ram for p in self.procs.values())
 
+    def ram(self):
+        """The free RAM as sysmon.ram reports it. macOS: "available" contains up to half of what the jobs hold; how the
+        memory is divided up is there as well. (Of other programs' memory half can be given back, so that sys_ram is
+        what cannot.)"""
+        real = self.available()
+        if not self.macos:
+            return {"ram_available_gb": round(real, 2)}
+        jobs = sum(p.ram for p in self.procs.values())
+        rest = max(0.0, RAM_GB - 1.5 * self.sys_ram - jobs)         # free and file cache
+        return {"ram_available_gb": round(real + max(0.0, jobs / 2 - rest / 4), 2), "ram_free_gb": round(rest / 2, 2),
+                "ram_file_gb": round(rest / 2, 2), "ram_app_gb": round(max(0.0, 2 * (real - rest)) + jobs, 2)}
+
     def sample(self):
         busy = sum(1.0 for p in self.procs.values() if p.owner and not p.stopped and p.ram)
-        return {"cpu_pct": min(100.0, 100.0 * busy * 2 / CORES), "cores": CORES, "ram_total_gb": RAM_GB,
-                "ram_available_gb": round(self.available(), 2), "ram_used_pct": 50.0, "pressure": self.pressure,
+        return {"cpu_pct": min(100.0, 100.0 * busy * 2 / CORES), "cores": CORES, "ram_total_gb": RAM_GB, **self.ram(),
+                "ram_used_pct": 50.0, "pressure": self.pressure,
                 "swap_used_mb": self.swap, "swap_total_mb": 9000.0, "gpu_pct": None, "ts": self.t}
 
 
@@ -442,6 +455,7 @@ class Sim(object):
     def __init__(self, seed, ticks, folder, log=None):
         self.seed, self.ticks, self.log = seed, ticks, log
         self.w = World()
+        self.w.macos = seed // 2 % 2 == 1
         self.path = os.path.join(folder, "sim.db")
         self.clients, self.n, self.core = [], 0, None
         self.since = {}                 # what looks wrong -> the tick it was first seen
@@ -458,7 +472,7 @@ class Sim(object):
         c.db.x("UPDATE sessions SET last_heartbeat=? WHERE status='active'", (self.w.t,))
         c.on_startup()
         c.heat_live = True
-        c.peer_on, c.external_cap_path, c.ram_now = False, None, self.w.available
+        c.peer_on, c.external_cap_path, c.ram_now = False, None, self.w.ram
         self.loops = 0
 
     def down(self, crash):
@@ -645,7 +659,9 @@ class Sim(object):
             used = sum(p.ram for p in self.w.procs.values() if p.owner == r["job_id"])
             promised += max(0.0, r["ram_gb"] - used)
         left = self.w.available() - promised
-        if left < st["ram_headroom_gb"] - 0.02:
+        # (what a job without its lease still holds looks like another program's memory: half of it could be given back)
+        loose = sum(p.ram for p in self.w.procs.values() if p.owner and p.owner not in [r["job_id"] for r in rows])
+        if left < st["ram_headroom_gb"] - 0.02 - (loose / 2 if self.w.macos else 0):
             raise Violation("granted into the headroom: %.2f GB would be left of %g" % (left, st["ram_headroom_gb"]))
 
     def still_stopped(self, when, allowed=()):
@@ -701,7 +717,7 @@ class Sim(object):
         self.since.pop("queue" if told else "queue-told", None)
         self.bad_since("queue" + "-told" * told, bool(idle), 450 if told else 12, "nothing runs, there is room, and %s waits: %s; guard %s" % (
             q and q[0]["id"], q and q[0]["reason"], c.guard))
-        never = q and w.sys_ram < 4 and not any(p.owner for p in w.procs.values()) and \
+        never = q and not q[0]["guessed"] and w.sys_ram < 4 and not any(p.owner for p in w.procs.values()) and \
             q[0]["ram_gb"] + st["ram_headroom_gb"] > RAM_GB
         self.bad_since("never", bool(never), 12, "%s can never fit and holds up the queue: %s" % (q and q[0]["id"], q and q[0]["reason"]))
 

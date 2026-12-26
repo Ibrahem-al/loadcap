@@ -6,6 +6,7 @@ RAM and CPU via psutil everywhere.
 """
 import ctypes
 import ctypes.util
+import os
 import platform
 import re
 import subprocess
@@ -108,8 +109,44 @@ def gpu_pct(max_age=6.0):
 psutil.cpu_percent(None)  # prime
 
 
-def ram_available_gb():
-    return round(psutil.virtual_memory().available / 1073741824.0, 2)
+class _VMStatistics64(ctypes.Structure):         # <mach/vm_statistics.h>
+    _fields_ = ([(n, ctypes.c_uint32) for n in ("free", "active", "inactive", "wired")] +
+                [(n, ctypes.c_uint64) for n in ("zero_fill", "reactivations", "pageins", "pageouts", "faults", "cow_faults",
+                                                "lookups", "hits", "purges")] +
+                [(n, ctypes.c_uint32) for n in ("purgeable", "speculative")] +
+                [(n, ctypes.c_uint64) for n in ("decompressions", "compressions", "swapins", "swapouts")] +
+                [(n, ctypes.c_uint32) for n in ("compressor", "throttled", "external", "internal")] +
+                [("in_compressor", ctypes.c_uint64)])
+
+
+_host = None
+
+
+def _ram_kinds():
+    """macOS: {ram_free_gb: nobody uses it, ram_file_gb: file cache, ram_app_gb: memory of programs, without what is
+    compressed or wired}, for admission (Core._ram_free). {} elsewhere, and when it cannot be read."""
+    global _host
+    if not MAC or _libc is None:
+        return {}
+    try:
+        if _host is None:
+            _libc.mach_host_self.restype = ctypes.c_uint32
+            _host = ctypes.c_uint32(_libc.mach_host_self())     # (once: every call would add a reference to the port)
+        s = _VMStatistics64()
+        n = ctypes.c_uint32(ctypes.sizeof(s) // 4)
+        if _libc.host_statistics64(_host, 4, ctypes.byref(s), ctypes.byref(n)):         # 4: HOST_VM_INFO64
+            return {}
+        gb = os.sysconf("SC_PAGE_SIZE") / 1073741824.0
+        # (speculative pages, read ahead from files, are counted as free and as file cache)
+        return {"ram_free_gb": round(max(0, s.free - s.speculative) * gb, 2), "ram_file_gb": round(s.external * gb, 2),
+                "ram_app_gb": round(s.internal * gb, 2)}
+    except (OSError, AttributeError, ValueError):
+        return {}
+
+
+def ram():
+    """The free memory in sample(), as it is now."""
+    return dict(_ram_kinds(), ram_available_gb=round(psutil.virtual_memory().available / 1073741824.0, 2))
 
 
 def sample():
@@ -126,8 +163,9 @@ def sample():
     return {
         "cpu_pct": round(psutil.cpu_percent(None), 1),
         "cores": psutil.cpu_count(logical=True),
+        **_ram_kinds(),
         "ram_total_gb": round(vm.total / 1073741824.0, 2),
-        # psutil 'available': macOS free + inactive (+ purgeable); Linux MemAvailable
+        # psutil 'available': macOS free + inactive, which includes memory of running jobs; Linux MemAvailable
         "ram_available_gb": round(vm.available / 1073741824.0, 2),
         "ram_used_pct": round(vm.percent, 1),
         "pressure": pressure,

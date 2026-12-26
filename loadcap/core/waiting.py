@@ -18,7 +18,7 @@ class WaitingMixin(object):
             return rows
         st = self.settings()
         held = [l for l in rows if l["status"] == "granted" and l["backend"] == "mac"]
-        ram = self.mac["ram_available_gb"] - st["ram_headroom_gb"] - sum(self._promised_gb(g) for g in held)
+        ram = self._ram_free(held) - st["ram_headroom_gb"] - sum(self._promised_gb(g) for g in held)
         if st["max_ram_gb"]:
             ram = min(ram, st["max_ram_gb"] - sum(g["ram_gb"] or 0 for g in held))
         cpu = min(self.mac["cores"], st["max_cpu_cores"] or self.mac["cores"]) - sum(g["cpu_cores"] or 0 for g in held)

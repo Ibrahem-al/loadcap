@@ -24,3 +24,10 @@ def home(tmp_path, monkeypatch):
     for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
         monkeypatch.delenv(k, raising=False)
     return h
+
+
+@pytest.fixture(autouse=True)
+def plain_ram(monkeypatch):
+    """A test that says how much RAM is free means exactly that: how this Mac's memory is divided up plays no part."""
+    from loadcap import sysmon
+    monkeypatch.setattr(sysmon, "_ram_kinds", lambda: {})

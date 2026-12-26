@@ -187,9 +187,37 @@ class SchedulerMixin(object):
         self._rss[j["id"]] = (now(), gb)
         return gb
 
+    def _held_gb(self, mine):
+        """What the jobs of these leases hold now, in GB, as far as it can be measured."""
+        jobs = [self.job(g["job_id"], must=False) for g in mine if g.get("job_id")]
+        return sum(self._job_rss_gb(j) or 0 for j in jobs if j)
+
+    def _ram_free(self, mine):
+        """RAM in GB that a new job could get now, next to the jobs of the granted Mac leases `mine`.
+
+        Linux says it itself (MemAvailable). On macOS "available" is free + inactive memory, and macOS keeps about half
+        of all memory inactive, that of running jobs included: with two jobs that held 3 GB it was 1.7 GB lower than
+        without them, and a third one was let in. The file cache can always be given back, the jobs' own memory cannot,
+        and of what other programs hold about half can (it is idle, and is compressed). Never more than "available",
+        never less than that without all the jobs hold, and with no job there it is "available" as it is."""
+        m = self.mac
+        held = self._held_gb(mine) if m.get("ram_app_gb") is not None else 0
+        if not held:
+            return m["ram_available_gb"]
+        others = max(0.0, m["ram_app_gb"] - held)
+        return max(m["ram_available_gb"] - held, min(m["ram_available_gb"], m["ram_free_gb"] + m["ram_file_gb"] + others / 2))
+
     def _free_after(self, l, mine, inspect=True):
         """Free RAM in GB with lease l granted too, once every granted lease `mine` uses all it asked for."""
-        return self.mac["ram_available_gb"] - sum(self._promised_gb(g, inspect) for g in mine) - (l["ram_gb"] or 0)
+        free = self._ram_free(mine) if inspect else self.mac["ram_available_gb"]
+        return free - sum(self._promised_gb(g, inspect) for g in mine) - (l["ram_gb"] or 0)
+
+    def _look_again(self, mine):
+        """Read the free RAM and what the jobs use now. (Both or neither: they belong together.)"""
+        for g in mine:
+            self._rss.pop(g["job_id"], None)
+        if self.ram_now is not None:
+            self.mac = dict(self.mac, **self.ram_now())
 
     def _can_grant(self, l, granted, caps=None):
         """caps: capacity reports to judge by, {backend: data or None}, instead of the stored ones (the
@@ -230,10 +258,8 @@ class SchedulerMixin(object):
             if free_after >= st["ram_headroom_gb"] and caps is None and self.ram_now is not None:
                 # It would be granted: looked at once more with numbers of this moment. The sample is up to 2 s
                 # old and what the jobs use up to 5 s: memory a job took (or gave back) in between showed in one
-                # and not in the other, and was given to a second lease. (Both or neither: they belong together.)
-                for g in mine:
-                    self._rss.pop(g["job_id"], None)
-                self.mac = dict(self.mac, ram_available_gb=self.ram_now())
+                # and not in the other, and was given to a second lease.
+                self._look_again(mine)
                 free_after = self._free_after(l, mine)
             if free_after < st["ram_headroom_gb"]:
                 return False, "would leave %.1f GB free, under the %g GB headroom" % (free_after, st["ram_headroom_gb"])
