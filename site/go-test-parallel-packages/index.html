@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why go test -parallel 1 still runs packages in parallel</title>
+<meta name="description" content="Use go test -p 1 -parallel 1 ./... to run one package at a time. Diagnose signal: killed, rule out cached results and understand what GOMEMLIMIT covers.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Why go test -parallel 1 still runs packages in parallel">
+<meta property="og:description" content="Use go test -p 1 -parallel 1 ./... to run one package at a time. Diagnose signal: killed, rule out cached results and understand what GOMEMLIMIT covers.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Go test commands vary package parallelism and test parallelism separately, with the test cache disabled.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Why go test -parallel 1 still runs packages in parallel",
+  "description": "Use go test -p 1 -parallel 1 ./... to run one package at a time. Diagnose signal: killed, rule out cached results and understand what GOMEMLIMIT covers.",
+  "url": "https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/",
+  "image": "https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/og.png",
+  "datePublished": "2026-12-26",
+  "dateModified": "2026-12-26",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Why go test -parallel 1 still runs packages in parallel</h1>
+<div class="answer">
+<p>Use <code>-p 1</code> to run one package’s tests at a time. Add <code>-parallel 1</code> to run one parallel test at a time inside each test program. To try both without reusing a previous pass, run this from your module:</p>
+<div class="code"><pre tabindex="0"><code>go test -count=1 -p 1 -parallel 1 ./...</code></pre></div>
+</div>
+<p>Go builds a separate test program for each package with tests. Two packages can start two database servers, open the same port or load two copies of a large file, even if no test ever calls <code>t.Parallel()</code>.</p>
+
+<h2>Which flag do you need?</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Option</th><th scope="col">What it changes</th><th scope="col">What can still overlap</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies"><code>-p 1</code></a></th><td data-l="What it changes">Go starts one build command or test program at a time.</td><td data-l="What can still overlap">Parallel tests in one program and work the program starts itself.</td></tr>
+<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Testing_flags"><code>-parallel 1</code></a></th><td data-l="What it changes">Limits tests that call <code>t.Parallel()</code> in one test program.</td><td data-l="What can still overlap">Other packages, compiles and links.</td></tr>
+<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go#hdr-Test_packages"><code>-count=1</code></a></th><td data-l="What it changes">Runs the tests again even if the last result was cached.</td><td data-l="What can still overlap">Everything. It leaves the build cache in place.</td></tr>
+</tbody></table></div>
+
+<h2>Change one number at a time</h2>
+<p>If the run with both limits at one passed, leave other runs stopped. Let two packages run but keep each test program at one parallel test:</p>
+<div class="code"><pre tabindex="0"><code>go test -count=1 -p 2 -parallel 1 ./...</code></pre></div>
+<p>Then go back to one package and let two <a href="https://pkg.go.dev/testing#T.Parallel">parallel tests</a> run inside it:</p>
+<div class="code"><pre tabindex="0"><code>go test -count=1 -p 1 -parallel 2 ./...</code></pre></div>
+<p>We logged start and finish times for two tests that call <code>t.Parallel()</code> in each of two packages. With both limits at one, no tests overlapped. Raising only <code>-p</code> let the packages overlap. Raising only <code>-parallel</code> let two tests in the same package overlap.</p>
+<ul>
+<li><strong>Only <code>-p 2</code> fails.</strong> Look for package setup repeated in each process, including <code>TestMain</code>. If you see “address already in use”, give each server a free port. A smaller worker count can hide a shared resource problem.</li>
+<li><strong>Only <code>-parallel 2</code> fails.</strong> Check parallel tests and subtests for shared state or expensive per-test setup. Tests that start their own goroutines can still do work in parallel with either flag.</li>
+<li><strong>Both pass.</strong> Try your original command again by itself, adding <code>-count=1</code>. If it only fails alongside a second run, each invocation has its own limits.</li>
+</ul>
+
+<h2 id="killed">When the error says “signal: killed”</h2>
+<p>Check the line just before the failure. If it names <code>compile</code> or <code>link</code>, lowering <code>-parallel</code> cannot help that step. Try a build on its own:</p>
+<div class="code"><pre tabindex="0"><code>go build -p 1 ./...</code></pre></div>
+<p>That skips test files. To compile and link tests for one package without running them, change to its directory. Choose an unused output name in place of <code>probe.test</code>:</p>
+<div class="code"><pre tabindex="0"><code>go test -c -o ./probe.test .</code></pre></div>
+<p>If that writes the executable but <code>go test -count=1 .</code> fails, look at initialization, setup and tests in that package. <a href="/loadcap/exit-code-137-killed/">Check the cause of the kill</a> before assuming it was memory.</p>
+
+<h2>Does GOMEMLIMIT cover the whole suite?</h2>
+<p>No. <a href="https://pkg.go.dev/runtime#hdr-Environment_Variables">GOMEMLIMIT</a> gives each Go runtime that inherits it a soft target for memory it manages. Several test programs can each try to use that much. Native libraries and external servers can add more. Set it too low and Go can spend more time on <a href="https://go.dev/doc/gc-guide#Memory_limit">garbage collection</a> and still go over the target.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>Two terminals can each run <code>go test -p 1</code> at the same time. If that is too much, run the commands one after another or use <a href="/loadcap/">loadcap</a> to wait for enough free cores and memory across <a href="/loadcap/git-worktrees-parallel-agents/">worktrees</a>. Replace 4 GB with an estimate for the whole command.</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- \
+  go test -p 2 -parallel 1 ./...</code></pre></div>
+<p>The reservation cannot make a single link smaller or keep two tests from writing to the same database. Use separate databases or <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a shared lock</a> if they must take turns.</p>
+</section>
+<p class="meta">Commands checked with Go 1.27.5 on macOS 27.2.1, 26 December 2026.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
