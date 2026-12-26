@@ -44,3 +44,17 @@ def test_the_rest_of_a_frozen_group_is_continued_when_its_job_has_ended(sim):
     ticks(sim, 5)
     assert sim.core.job(a.jid)["state"] == "finished"
     assert [p.stopped for p in sim.w.group(a.pid)] == [None, None]
+
+
+def status(sim, client):
+    return sim.core.db.one("SELECT status FROM leases WHERE id=?", (client.lid,))["status"]
+
+
+def test_a_queued_lease_that_a_raised_headroom_rules_out_does_not_hold_up_the_queue(sim):
+    sim.w.pressure = "critical"
+    ticks(sim, 3)                                       # the guard is tripped: both have to wait
+    big, small = _client(sim, ram=10.0), _client(sim, ram=1.0)
+    sim.core.update_settings({"ram_headroom_gb": 7})    # 10 + 7 GB is more than the machine has
+    sim.w.pressure = "normal"
+    ticks(sim, 5)
+    assert status(sim, big) == "refused" and status(sim, small) == "granted"

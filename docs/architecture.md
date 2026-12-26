@@ -210,7 +210,7 @@ A user pause always wins: a user pause on a job paused for sleep or the guard ch
 A Mac lease is **refused** at once when the Mac backend is switched off, when `ram_gb` plus the RAM
 headroom is more than the machine's total RAM, when it asks for more cores than the machine has, or
 when it can never fit one of your caps (`max_cpu_cores`, `max_ram_gb`, `mac_gpu_slots` 0). A lease
-that is already queued is refused when a cap is lowered so that it can never fit.
+that is already queued is refused when a cap is lowered, or the headroom raised, so that it can never fit.
 
 Otherwise it is **queued** and granted when all of these hold:
 

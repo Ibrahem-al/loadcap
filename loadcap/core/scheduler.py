@@ -258,19 +258,22 @@ class SchedulerMixin(object):
 
     def schedule(self):
         granted = self.db.q("SELECT * FROM leases WHERE status='granted'")
+        on = self.settings()["backends"]
         blocked = set()
         for l in self.queue():
             if l["backend"] in blocked:   # strict priority-then-age per backend: no overtaking
                 continue
-            self.fit_guess(l, granted)
-            never = self._never_fits(l)
+            self.fit_guess(l, granted)          # (first: a guess is cut to what the machine allows, never refused for it)
+            never, local = self._refusal(l) if on.get(l["backend"], True) else (None, False)
             if never:
-                # a cap was lowered while it waited: it can never be granted now, and would hold up
-                # everything behind it (no overtaking)
-                self._lease_local[l["id"]] = True
+                # a cap was lowered or the headroom raised while it waited: it can never be granted now, and
+                # would hold up everything behind it (no overtaking)
+                if local:
+                    self._lease_local[l["id"]] = True
                 self.db.update("leases", "id", l["id"], {"status": "refused", "reason": never, "released_at": now()})
                 self.outbox(l["session_id"], "lease_change", {"lease_id": l["id"], "status": "refused", "reason": never, "at": now()})
-                self.event("Lease refused: %s" % never, level="warn", session_id=l["session_id"], private=True, job_id=l["job_id"])
+                self.event("Lease refused: %s" % never, level="warn", session_id=l["session_id"],
+                           private=local or bool(l.get("private")), job_id=l["job_id"])
                 continue
             ok, why, local = self._admit(l, granted)
             if ok:
