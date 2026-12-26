@@ -32,7 +32,14 @@ optional hook does it even when the agent forgets.
 
 ## Install
 
-Python 3.9 or newer. No root needed.
+No root needed. With Homebrew:
+
+```bash
+brew install ibrahem-al/tap/loadcap
+loadcap init
+```
+
+Or with pipx or uv (Python 3.9 or newer):
 
 ```bash
 pipx install git+https://github.com/Ibrahem-al/loadcap     # or: uv tool install git+https://github.com/Ibrahem-al/loadcap
@@ -42,9 +49,8 @@ loadcap init
 `loadcap init` creates `~/.loadcap`, compiles the two small macOS helpers if `swiftc` is available
 (Xcode Command Line Tools; skipped otherwise), installs a launchd user agent (macOS) or a systemd user
 unit (Linux) that keeps the coordinator running, and prints the agent rules with the command to install
-them. It took about 3 seconds on the machine it was developed on, including the Swift compile. A
-Homebrew formula template is in [`packaging/homebrew`](packaging/homebrew/loadcap.rb), but loadcap is not
-in a Homebrew tap or on PyPI yet.
+them. It took about 3 seconds on the machine it was developed on, including the Swift compile. After an
+upgrade, run `loadcap init` again to restart the coordinator on the new version. loadcap is not on PyPI yet.
 
 From a clone:
 
