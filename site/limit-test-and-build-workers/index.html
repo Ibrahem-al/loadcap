@@ -55,7 +55,7 @@
 <main id="main" class="guide"><article>
 <h1>Limit workers in pytest, cargo, Next.js and Playwright</h1>
 <div class="answer">
-<p>Most of these tools start about one worker for each CPU core and do not look at free memory. When a run fills your RAM, lower the number: it costs some speed and saves memory at once.</p>
+<p>Most of these tools start about one worker for each CPU core and do not look at free memory. When a run fills your RAM or ends with <a href="/loadcap/exit-code-137-killed/">“Killed”</a>, lower the number: it costs some speed and saves memory at once.</p>
 </div>
 
 <div class="tablewrap"><table>
@@ -75,8 +75,8 @@
 <h2 id="pytest">pytest</h2>
 <p>Plain <code>pytest</code> runs in one process. The <a href="https://pytest-xdist.readthedocs.io/en/stable/distribution.html">pytest-xdist</a> plugin adds workers when you pass <code>-n</code>. If <code>-n auto</code> is already in the project’s configuration, change what “auto” means on your machine without touching the project:</p>
 <div class="code"><pre tabindex="0"><code>pytest -n 4
-export PYTEST_XDIST_AUTO_NUM_WORKERS=4   # new meaning of "-n auto"
-pytest -n 0                              # no workers, easiest to debug</code></pre></div>
+export PYTEST_XDIST_AUTO_NUM_WORKERS=4   # for "-n auto"
+pytest -n 0       # no workers, easiest to debug</code></pre></div>
 
 <h2 id="cargo">cargo</h2>
 <p>There are two separate numbers. <code>-j</code> limits how many compiler processes run at once. The number after <code>--</code> limits the threads inside each test program.</p>

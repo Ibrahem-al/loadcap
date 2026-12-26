@@ -32,7 +32,8 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
   ```bash
   loadcap run --cpu <cores> --ram <gb> --label "<what this is>" -- <command...>
   ```
-  `loadcap run -- <command>` with no flags leases 2 cores and 2 GB. Estimate high rather than low.
+  Without `--cpu`/`--ram`, `loadcap run -- <command>` leases what the command used in its earlier runs in
+  this project, or 2 cores and 2 GB when it has none. Estimate high rather than low.
   It waits while the machine is full, runs the command in its own process group, keeps its exit code,
   and releases the lease when the command ends.
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
@@ -60,7 +61,11 @@ loadcap agents show
 | `--gemini` | `~/.gemini/GEMINI.md` (Gemini CLI global context) |
 | `--cursor DIR` | `DIR/.cursor/rules/loadcap.mdc` (a Cursor project rule) |
 | `--all` | `--codex`, `--claude` and `--gemini` |
-| `--hooks` | with `--codex`: `~/.codex/hooks.json` (or `$CODEX_HOME/hooks.json`); with `--claude`: `~/.claude/settings.json` (or `$CLAUDE_CONFIG_DIR/settings.json`) |
+| `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json` |
+
+When `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set, everything goes to that folder instead of `~/.codex` or `~/.claude`, as
+the agents themselves do. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
+other folder.) The rules and the skill name the coordinator's address as it is in this shell (`LOADCAP_PORT`).
 
 How it edits files (`loadcap/agents.py`):
 
@@ -69,8 +74,9 @@ How it edits files (`loadcap/agents.py`):
   are not, the block is appended at the end. Running `install` again with the current rules changes
   nothing.
 - Before any file is changed, a timestamped copy is written next to it:
-  `<file>.loadcap-backup-YYYYMMDD-HHMMSS` (a `-2`, `-3` ... suffix if that name is taken). Replacing the
-  Claude Code skill folder backs up the old folder the same way.
+  `<file>.loadcap-backup-YYYYMMDD-HHMMSS` (a `-2`, `-3` ... suffix if that name is taken). When the Claude Code
+  skill changes, the old folder is kept as `~/.claude/loadcap-skill.loadcap-backup-...` (inside `skills/` it would
+  be a second skill).
 - `uninstall` removes the block (and, for `--claude`, the skill folder; for `--cursor`, the rule file)
   after writing a backup.
 - Every change is printed. With no flags, `install` and `uninstall` change nothing and list the agents
@@ -83,16 +89,18 @@ home path is shortened to `~`):
 $ loadcap agents install --codex
 codex: added the loadcap rules block in ~/.codex/AGENTS.md (23 lines between the markers)
   backup:  ~/.codex/AGENTS.md.loadcap-backup-20261213-004113
+Agents read these files when a session starts: open a new session.
 $ loadcap agents install --codex
 codex: ~/.codex/AGENTS.md already has the current loadcap rules (unchanged)
+Agents read these files when a session starts: open a new session.
 $ loadcap agents install
 pick at least one: --codex --claude --gemini --cursor DIR, or --all
 detected on this machine: codex, claude
 ```
 
 `loadcap init` installs the service and then either installs the rules for the agents you name
-(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the block and
-the command to add it.
+(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the command to add
+them.
 
 ## The hook: wrapping heavy commands automatically
 
@@ -101,11 +109,15 @@ the command. The loadcap hook puts `loadcap run` in front of heavy commands:
 
 ```
 cd web && next build 2>&1 | tail -20
-cd web && /Users/you/.local/bin/loadcap run -q --cpu 4 --ram 4 --label 'next build' -- next build 2>&1 | tail -20
+cd web && /Users/you/.local/bin/loadcap run -q --approx-cpu 4 --approx-ram 4 --label 'next build' -- next build 2>&1 | tail -20
 ```
 
 Only that prefix is inserted; the rest of the text is not re-quoted or moved. (`-q` hides the "queued" line
-where the output is redirected or piped.)
+where the output is redirected or piped.) The numbers are estimates: once the command has run, the size
+[learned from its earlier runs](#sizes-learned-from-earlier-runs) is used instead. An older `loadcap` does not know the
+`--approx` options, so the hook writes them only for the `loadcap` command that belongs to the running coordinator's own
+installation, and plain `--cpu 4 --ram 4` for any other (also when `PYTHONPATH` is set, or the coordinator was started from
+a clone with `python -m`). Those are taken as given, like your own. After an upgrade, restart the coordinator to get them.
 
 ### Install it
 
@@ -124,11 +136,11 @@ codex plugin marketplace add Ibrahem-al/loadcap
 codex plugin add loadcap@loadcap
 ```
 
-Inside Claude Code:
+For Claude Code (or `/plugin marketplace add ...` and `/plugin install ...` inside it):
 
-```
-/plugin marketplace add Ibrahem-al/loadcap
-/plugin install loadcap@loadcap
+```bash
+claude plugin marketplace add Ibrahem-al/loadcap
+claude plugin install loadcap@loadcap
 ```
 
 Use one of the two ways, not both. **Codex skips a new hook until you trust it:** at its next start it
@@ -153,12 +165,13 @@ file as it was (plus any changes made since), and a backup is written first. The
 It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `nice`, `nohup` and `timeout`,
 and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
 `--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. The cores and RAM it asks for are rough
-estimates, kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
+estimates, used until loadcap has measured the command itself, and kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
 --ram G` itself: the hook leaves such commands alone.
 
 ### What it leaves alone
 
-- Commands already behind `loadcap run`, and everything while the agent itself runs inside a loadcap job.
+- Commands already behind `loadcap run`. (When the agent itself runs inside a loadcap job its commands are wrapped as
+  usual, and `loadcap run` starts them in that job's lease without queueing.)
 - Commands it cannot parse with certainty: heredocs, subshells, `$(...)` with more than plain words, loops, `if`,
   functions, background jobs (`&`), extra file descriptors. Also two heavy commands in one pipeline, which could
   wait for each other for ever. `&&`, `||`, `;`, `|`, `>` and `2>&1` are handled.
@@ -186,8 +199,8 @@ command, and it runs only for commands the agent starts as a shell command.
 ### Codex and its sandbox
 
 In Codex's default sandbox (`workspace-write` without network access) commands cannot open connections, not even to
-`127.0.0.1`. `loadcap run` then prints `coordinator unavailable, running the command directly` and runs the command
-**without a lease**: nothing breaks, but nothing is queued either. This is the same with and without the hook. Commands
+`127.0.0.1`. `loadcap run` then prints `coordinator unavailable (stopped, or this agent's sandbox blocks 127.0.0.1),
+running the command directly` and runs the command **without a lease**: nothing breaks, but nothing is queued either. This is the same with and without the hook. Commands
 get leases with full access, or when the sandbox allows the connection. The narrow way is a permission profile in
 `~/.codex/config.toml` that opens only this machine:
 
@@ -288,7 +301,16 @@ loadcap run --cpu 6 --ram 8 --label "cargo build --release" -- cargo build --rel
 ```
 
 `loadcap run` keeps the command's exit code, so `set -e` scripts and CI-style chains behave as before.
-Nested calls join the session of the outer one through `LOADCAP_SESSION_ID`.
+
+A `loadcap run` inside a command that `loadcap run` started does not queue: the outer one holds its cores and memory until
+it ends, so an inner one that waited for more would wait for ever. It runs in the outer one's lease and says so:
+
+```
+loadcap run: already inside a loadcap job, running in its 4 cores and 8 GB (less than the 16 GB asked for)
+```
+
+That counts only for processes that really descend from the running job. A `tmux` server that was started inside a job and
+outlived it queues as usual, although it still has the job's `LOADCAP_JOB_ID`.
 
 Makefile, with a fallback for machines without loadcap:
 
@@ -316,19 +338,59 @@ npm scripts:
 ```
 
 Choosing sizes: `--cpu` is the number of cores the command will keep busy and `--ram` its peak memory
-in GB. The defaults (2 cores, 2 GB) are small; estimate high rather than low, because admission compares
+in GB. Estimate high rather than low, because admission compares
 the request with free RAM minus the headroom (15 % of total RAM, 1.5 to 8 GB, by default). A lease that can never fit (more RAM than
 the machine has after the headroom, more cores than it has, or more than one of your caps) is refused
 and `loadcap run` exits with status 1.
 
+### Sizes learned from earlier runs
+
+Leave out `--cpu` or `--ram` and loadcap fills it in: from the command's earlier runs in this project if there
+are any, else from the hook's estimate, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
+chosen (not with `-q`):
+
+```
+loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)
+```
+
+- **What is measured.** Memory: the highest footprint of the command's process group, read about every 5 seconds.
+  **A peak shorter than that can be missed**, so 20 % is added, rounded up to half a GB. Cores: the command's CPU
+  time divided by its running time, so an average, and at most half of the machine's cores (at least 4). Work done elsewhere is not
+  seen: the Docker daemon, a Gradle daemon, processes that move to a process group of their own. Give `--ram` for
+  those. A learned size is never below 2 cores and 2 GB.
+- **Which runs count.** The largest of the last 8 counts. A run that failed, was cancelled, paused, slowed or
+  stopped by the guard, or took under 10 seconds can only raise the size, and only for the next 8 full runs.
+- **What is the same command.** The program and its arguments in the same project folder; all worktrees of a Git
+  repository count as one project. Commit ids, dates and temporary paths are ignored, and so are wrappers such as
+  `npx` or `python -m`. `npm run build` and `npm run dev` are different commands. A test command with a filter
+  that is new (`pytest -k login`) starts from what the same test runner needed with other filters.
+- **It never blocks a command.** A learned size is cut to the machine, your caps and the memory that programs
+  outside loadcap leave, so it is not refused for its size and does not wait for memory that no job will give back. After 30
+  minutes at the front of the queue it takes what is free (at least 2 GB).
+- **What is stored.** In the local database: a hash of project and command, the program's name (`npm`) and the
+  numbers. It is never in the public snapshot or sent to the relay. Entries go after 60 days without a run; at most 1000 are kept.
+
+```bash
+loadcap sizes            # what was learned
+loadcap sizes forget     # forget all of it
+loadcap sizes off        # stop learning and using it (on: start again)
+```
+
+The [hook](#the-hook-wrapping-heavy-commands-automatically) estimates sizes from the command. An estimate counts less than a
+learned size and more than the plain default (`estimated from the command` in the line above), and it is cut to fit in the
+same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the
+larger of the two is used.
+
 ## What agents see while they wait
 
-When the machine is full, `loadcap run` prints one line to stderr and waits (real output from an
-isolated instance on a 64 GB Mac, where the default headroom is 8 GB):
+While the machine is full, `loadcap run` prints one line to stderr at once, about every 30 seconds, and when the
+reason, its place in the queue or the job that holds the machine changes:
 
 ```
-loadcap run: queued (would leave 2.9 GB free, under the 8 GB headroom); waiting for resources...
+loadcap run: queued for 1 min, number 1 in the queue (would leave 3.6 GB free, under the 8 GB headroom); needs 2 cores and 25 GB, free for jobs: 16 cores and 20.6 GB; held by 'next build' (running 3 min)
 ```
+
+"Free for jobs" is what is left after the headroom and after the memory promised to running jobs.
 
 A request that can never be granted:
 
@@ -336,7 +398,15 @@ A request that can never be granted:
 loadcap run: lease refused: needs 60.0 GB + 8 GB headroom but the Mac has 64 GB
 ```
 
-`-q` / `--quiet` suppresses the queued message.
+If the coordinator stops answering during the wait (a restart after an upgrade, for example), the wait goes on when it is
+back. After about a minute without an answer the command runs without it:
+
+```
+loadcap run: the coordinator does not answer; trying again for up to a minute, then the command runs directly
+loadcap run: coordinator unavailable (no answer for a minute), running the command directly
+```
+
+`-q` / `--quiet` suppresses these lines and the one about the size, except the last one.
 
 ## MCP server
 
@@ -359,8 +429,8 @@ agent decides from those and its own settings when to ask you before a call. The
 `loadcap run`: heavy commands still go through that.
 
 The coordinator has to be running (`loadcap init` once, or `loadcap start`); the server never starts one,
-and says so when it cannot reach it. After upgrading loadcap, restart the coordinator (`loadcap shutdown`,
-`loadcap start`): `would_fit` needs a coordinator at least as new as the MCP server.
+and says so when it cannot reach it. After upgrading loadcap, run `loadcap init` again to restart the
+coordinator: `would_fit` needs a coordinator at least as new as the MCP server.
 
 ### Codex CLI
 

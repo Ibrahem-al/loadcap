@@ -4,7 +4,7 @@ import math
 import psutil
 
 from .config import (FLAG_COOLDOWN_MAX_S, FLAG_KEEP_DAYS, HEARTBEAT_TIMEOUT_S, HOUSEKEEPING_EVERY_S, JOB_ALIVE_S,
-    KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, LOCAL, THE_MACHINE)
+    KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, SIZE_KEEP_DAYS, LOCAL, THE_MACHINE)
 from .procs import (group_members, now, proc_footprint)
 from .validate import (ApiError, _Local, fnum, new_id)
 
@@ -36,7 +36,9 @@ class SchedulerMixin(object):
                "cpu_cores": size["cpu_cores"], "ram_gb": size["ram_gb"],
                "gpu": bool(b.get("gpu")), "vram_gb": size["vram_gb"],
                "est_minutes": size["est_minutes"], "status": "queued", "reason": "waiting",
-               "private": bool(b.get("private")), "created_at": now()}
+               "private": bool(b.get("private")), "created_at": now(),
+               "guessed": self.guessed_names(b.get("guessed"))}
+        self.fit_guess(row)
         why, local = self._refusal(row)
         if why:
             row.update(status="refused", reason=why)
@@ -46,14 +48,14 @@ class SchedulerMixin(object):
         if row["job_id"] and row["status"] != "refused":
             # kept on the job: a relaunch asks for the same again, also after housekeeping has deleted this row
             self.db.update("jobs", "id", row["job_id"], {"resources": dict(
-                {k: row[k] for k in ("cpu_cores", "ram_gb", "gpu", "vram_gb", "est_minutes", "private")}, session_id=sid)})
+                {k: row[k] for k in ("cpu_cores", "ram_gb", "gpu", "vram_gb", "est_minutes", "private", "guessed")}, session_id=sid)})
         if row["status"] == "refused":
             self.event("Lease refused: %s" % row["reason"], level="warn", session_id=sid,
                        private=row["private"] or bool(self._lease_local.get(lid)), job_id=row["job_id"])
         else:
             self.schedule()
         l = self.db.one("SELECT * FROM leases WHERE id=?", (lid,))
-        out = {"lease_id": lid, "status": l["status"], "reason": l["reason"]}
+        out = {"lease_id": lid, "status": l["status"], "reason": l["reason"], "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"]}
         if l["status"] == "queued":
             out["position"] = next((q["position"] for q in self.queue() if q["id"] == lid), None)
         return out
@@ -185,6 +187,10 @@ class SchedulerMixin(object):
         self._rss[j["id"]] = (now(), gb)
         return gb
 
+    def _free_after(self, l, mine, inspect=True):
+        """Free RAM in GB with lease l granted too, once every granted lease `mine` uses all it asked for."""
+        return self.mac["ram_available_gb"] - sum(self._promised_gb(g, inspect) for g in mine) - (l["ram_gb"] or 0)
+
     def _can_grant(self, l, granted, caps=None):
         """caps: capacity reports to judge by, {backend: data or None}, instead of the stored ones (the
         public snapshot words a queued lease's reason from publishable inputs only; then no process is
@@ -220,8 +226,15 @@ class SchedulerMixin(object):
             if cores + (l["cpu_cores"] or 0) > self.mac["cores"]:
                 return False, "waiting for CPU cores (%g of %d in use)" % (cores, self.mac["cores"])
             # RAM that granted leases stand for and their jobs have not allocated yet
-            promised = sum(self._promised_gb(g, inspect=caps is None) for g in mine)
-            free_after = self.mac["ram_available_gb"] - promised - (l["ram_gb"] or 0)
+            free_after = self._free_after(l, mine, caps is None)
+            if free_after >= st["ram_headroom_gb"] and caps is None and self.ram_now is not None:
+                # It would be granted: looked at once more with numbers of this moment. The sample is up to 2 s
+                # old and what the jobs use up to 5 s: memory a job took (or gave back) in between showed in one
+                # and not in the other, and was given to a second lease. (Both or neither: they belong together.)
+                for g in mine:
+                    self._rss.pop(g["job_id"], None)
+                self.mac = dict(self.mac, ram_available_gb=self.ram_now())
+                free_after = self._free_after(l, mine)
             if free_after < st["ram_headroom_gb"]:
                 return False, "would leave %.1f GB free, under the %g GB headroom" % (free_after, st["ram_headroom_gb"])
             if l["gpu"] and sum(1 for g in mine if g["gpu"]) >= int(st["mac_gpu_slots"]):
@@ -256,18 +269,22 @@ class SchedulerMixin(object):
 
     def schedule(self):
         granted = self.db.q("SELECT * FROM leases WHERE status='granted'")
+        on = self.settings()["backends"]
         blocked = set()
         for l in self.queue():
             if l["backend"] in blocked:   # strict priority-then-age per backend: no overtaking
                 continue
-            never = self._never_fits(l)
+            self.fit_guess(l, granted)          # (first: a guess is cut to what the machine allows, never refused for it)
+            never, local = self._refusal(l) if on.get(l["backend"], True) else (None, False)
             if never:
-                # a cap was lowered while it waited: it can never be granted now, and would hold up
-                # everything behind it (no overtaking)
-                self._lease_local[l["id"]] = True
+                # a cap was lowered or the headroom raised while it waited: it can never be granted now, and
+                # would hold up everything behind it (no overtaking)
+                if local:
+                    self._lease_local[l["id"]] = True
                 self.db.update("leases", "id", l["id"], {"status": "refused", "reason": never, "released_at": now()})
                 self.outbox(l["session_id"], "lease_change", {"lease_id": l["id"], "status": "refused", "reason": never, "at": now()})
-                self.event("Lease refused: %s" % never, level="warn", session_id=l["session_id"], private=True, job_id=l["job_id"])
+                self.event("Lease refused: %s" % never, level="warn", session_id=l["session_id"],
+                           private=local or bool(l.get("private")), job_id=l["job_id"])
                 continue
             ok, why, local = self._admit(l, granted)
             if ok:
@@ -275,7 +292,8 @@ class SchedulerMixin(object):
                 # (how much room is left says something about every lease that counted: not quoted in a
                 # line that may be published when one of them, or the capacity report, is private)
                 shown = "" if self._private_inputs(l["backend"], skip=l["id"]) else " (%s)" % why
-                self.db.update("leases", "id", l["id"], {"status": "granted", "granted_at": now(), "reason": why})
+                self.db.update("leases", "id", l["id"], {"status": "granted", "granted_at": now(), "reason": why,
+                                                           "cpu_cores": l["cpu_cores"], "ram_gb": l["ram_gb"]})
                 l.update(status="granted", granted_at=now())
                 granted.append(l)
                 self.outbox(l["session_id"], "lease_change", {"lease_id": l["id"], "status": "granted",
@@ -381,6 +399,7 @@ class SchedulerMixin(object):
                 ("outbox", "delivered_at IS NOT NULL AND delivered_at < ?", OUTBOX_KEEP_DAYS),
                 ("leases", "status IN ('released','refused') AND COALESCE(released_at, created_at) < ?", LEASE_KEEP_DAYS),
                 ("flags", "resolved_at IS NOT NULL AND resolved_at < ?", FLAG_KEEP_DAYS),
+                ("command_sizes", "updated_at < ?", SIZE_KEEP_DAYS),
                 ("quarantine", "created_at < ?", QUARANTINE_KEEP_DAYS)):
             with self.db.lock:
                 self.db.x("DELETE FROM %s WHERE %s" % (table, where), (t - keep_days * day,))

@@ -72,6 +72,9 @@ class GuardMixin(object):
                 self._owed_resumes()            # Resumes pressed during the trip are carried out now
                 self._stops_revoke()            # requests not yet enforced are withdrawn, not forgotten
                 self.schedule()
+        if self._stops_restored and not bad and not tripped:
+            self._stops_restored = False
+            self._stops_revoke()                # what the guard asked for before a restart is not needed any more
         if self._owed and not tripped and not bad:
             self._owed_resumes()                # (also the ones a restart found in the database)
         self._stops_tick(tripped and bad)       # every stop request is followed up on every sample
@@ -166,7 +169,7 @@ class GuardMixin(object):
         t = cands[0]
         self.request_pause(t["id"], "guard", exit_after_save=True)
         j = self.job(t["id"])
-        r = self._stop_open(j, prev=t)
+        r = self._stop_open(j, prev=self._stops.get(t["id"]) or t)
         self._target = t["id"]
         self._guard_asked.add(t["id"])
         tell = r["kind"] is None and self._alive(j) is not True     # nothing to wait for and nothing to signal
@@ -189,9 +192,13 @@ class GuardMixin(object):
                 and not self._lease_queued(j))
 
     def _lease_queued(self, j):
-        """The job has asked for a local lease and holds none yet."""
-        got = {r["status"] for r in self.db.q("SELECT status FROM leases WHERE job_id=? AND backend='mac'", (j["id"],))}
-        return "queued" in got and "granted" not in got
+        """The job has asked for a local lease and holds none yet. Also when it never got one: its client went
+        away while it waited, and the reaper took the request back (nobody was left to start the command)."""
+        rows = self.db.q("SELECT status, granted_at FROM leases WHERE job_id=? AND backend='mac'", (j["id"],))
+        got = {r["status"] for r in rows}
+        if "granted" in got:
+            return False
+        return "queued" in got or (got == {"released"} and not j.get("reported") and not any(r["granted_at"] for r in rows))
 
     def _coop_running(self, j):
         """Does a Mac job without a verified process still count as running? Yes until something says
@@ -234,14 +241,28 @@ class GuardMixin(object):
     # on SIGTERM), SIGKILL GUARD_TERM_GRACE_S after the SIGTERM. A record ends when the process is
     # gone, on Resume or when the job is no longer asked to stop; when another process attaches, a new
     # request with a full grace period replaces it. Every other process is cooperative only.
-    def _stop_open(self, j, prev=None):
+    # force: the user's Stop (request_stop): no grace period before the SIGTERM, and only the user takes it back.
+    # A request that replaces another one (prev) inherits that.
+    def _stop_open(self, j, prev=None, force=False):
         gen = int(j.get("stop_gen") or 0) + 1
-        self.db.update("jobs", "id", j["id"], {"stop_gen": gen})
+        force = bool(force or (prev and prev.get("force_now")))
+        self.db.update("jobs", "id", j["id"], {"stop_gen": gen, "stop_forced": int(force)})
         kind, pid, started = self._authority(j)
         was = prev["prev"] if prev and "prev" in prev else {"desired": (prev or j)["desired"] or "running"}
         self._stops[j["id"]] = {"gen": gen, "asked_at": now(), "stage": "asked", "at": None, "kind": kind,
-                                "pid": pid, "started": started, "prev": was}
+                                "pid": pid, "started": started, "prev": was, "force_now": force}
         return self._stops[j["id"]]
+
+    def _stops_restore(self):
+        """After a restart: a job that was asked to stop by the coordinator before is still asked to (its row says
+        so), but nobody followed that up: a Stop got no SIGKILL any more, and what the guard had asked for was
+        never withdrawn. The requests are opened again, each for the process that was re-adopted."""
+        for j in self.db.q("SELECT * FROM jobs WHERE backend='mac' AND exit_after_save=1 AND desired='paused' AND "
+                           "state IN ('pausing','paused') AND COALESCE(exited,0)=0"):
+            forced = bool(j.get("stop_forced")) and j["state"] == "pausing"
+            if forced or self._authority(j)[0] is not None:
+                self._stop_open(j, prev={"prev": {"desired": "running" if j["reason"] == "guard" else "paused"}}, force=forced)
+                self._stops_restored = True
 
     def _stop_gone(self, j, r):
         """The process this request was made for is verifiably gone."""
@@ -408,7 +429,7 @@ class GuardMixin(object):
         exit_after_save is cleared and, if the guard was all that held the job, it is set back to
         running. (A job that has had its SIGTERM is followed to the end by _stops_tick.)"""
         for jid, r in list(self._stops.items()):
-            if r["stage"] in ("term", "kill"):
+            if r["stage"] in ("term", "kill") or r.get("force_now"):    # (the user's Stop is not the guard's to withdraw)
                 continue
             self._stops.pop(jid, None)
             j = self.job(jid, must=False)
@@ -466,9 +487,13 @@ class GuardMixin(object):
                 g = self.groups.get(jid)
                 if g is None or g["pgid"] != pid or (g["child"] is not None and g["child"].returncode is not None):
                     return False, "its process group is no longer tracked"
-                if proc_state(pid, started) == "alive" or (g["child"] is not None and psutil.Process(pid).status() == psutil.STATUS_ZOMBIE):
-                    left = group_members(pid)       # the leader is still alive (or our own unreaped child)
+                # the leader is still alive (or our own unreaped child), or it has gone on our SIGTERM and others stay
+                if proc_state(pid, started) == "alive" or self._known_members(g) or (
+                        g["child"] is not None and psutil.Process(pid).status() == psutil.STATUS_ZOMBIE):
+                    left = group_members(pid)
                     if left and os.getpid() not in left:
+                        if sig == signal.SIGTERM:
+                            g["termed"] = [(m, proc_started(m)) for m in left]
                         os.killpg(pid, sig)
                         if was_frozen and sig == signal.SIGTERM:
                             self._unfreeze_job(jid)     # SIGTERM then SIGCONT so the process runs its TERM handler

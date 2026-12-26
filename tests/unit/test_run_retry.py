@@ -1,0 +1,305 @@
+"""`loadcap run` when the coordinator goes away before the command has started: wait for it, then run without it, and
+in every case start the command once or say why not."""
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+import types
+import urllib.error
+import urllib.request
+
+import pytest
+
+from loadcap import cli, run_retry, service
+from loadcap.core import Core
+from loadcap.core.validate import ApiError
+from loadcap.db import DB
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from instance import Instance  # noqa: E402
+
+DIRECT = "loadcap run: coordinator unavailable (no answer for a minute), running the command directly\n"
+TRYING = "trying again for up to a minute"
+
+
+class World(object):
+    """A real Core behind api(), a clock that only sleep() moves, and things that happen at given times."""
+
+    def __init__(self, path):
+        self.path, self.t, self.log, self.at, self.fail = path, 0.0, [], [], None
+        self.new_core("a")
+
+    def new_core(self, name):
+        self.core = Core(DB(str(self.path / (name + ".db"))))
+        self.core.mac = dict(self.core.mac, cores=8, ram_total_gb=64.0, ram_available_gb=40.0)
+        self.block()
+
+    def block(self):
+        """Another job has the whole machine."""
+        sid = self.core.register_session({"name": "other"})["session_id"]
+        self.other = self.core.request_lease({"session_id": sid, "backend": "mac", "cpu_cores": 8, "ram_gb": 1})["lease_id"]
+
+    def free(self):
+        self.core.release_lease(self.other)
+
+    def sleep(self, s):
+        self.t += s
+        assert self.t < 500, "it waits for ever"
+        for ev in [e for e in self.at if e[0] <= self.t]:
+            self.at.remove(ev)
+            ev[1]()
+
+    def down(self, how=None):
+        self.fail = lambda method, path: how or urllib.error.URLError(ConnectionRefusedError(61, "refused"))
+
+    def up(self):
+        self.fail = None
+
+    def mine(self, table="jobs"):
+        return [r for r in self.core.db.q("SELECT * FROM %s" % table) if r["session_id"] and r["id"] != self.other]
+
+    def api(self, method, path, body=None, timeout=10):
+        if threading.current_thread() is not threading.main_thread():
+            raise OSError("(the threads are tested on their own)")
+        self.log.append((method, path))
+        e = self.fail and self.fail(method, path)
+        if e:
+            raise e
+        c, p = self.core, path.strip("/").split("/")
+        try:
+            if (method, path) == ("GET", "/leases"):
+                return c.db.q("SELECT * FROM leases WHERE status IN ('granted','queued')")
+            if method == "GET" and p[0] == "jobs":
+                return c.job_view(c.job(p[1]))
+            if method == "POST" and path in ("/sessions", "/jobs", "/leases"):
+                return {"/sessions": c.register_session, "/jobs": c.create_job, "/leases": c.request_lease}[path](body)
+            if method == "POST" and p[-1] == "state":
+                return c.report_state(p[1], body)
+            if method == "DELETE":
+                return (c.release_lease if p[0] == "leases" else c.end_session)(p[1])
+            return {}
+        except ApiError as err:
+            raise http_error(err.status)
+
+
+def http_error(code):
+    return urllib.error.HTTPError("http://x", code, "error", {}, io.BytesIO(b"{}"))
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch, runs):
+    w = World(tmp_path)
+    clock = types.SimpleNamespace(sleep=w.sleep, monotonic=lambda: w.t, time=time.time)
+    monkeypatch.setattr(cli, "time", clock)
+    monkeypatch.setattr(run_retry, "time", clock)
+    monkeypatch.setattr(cli, "api", w.api)
+    monkeypatch.setattr(cli, "_keep_awake_while", lambda pid: None)
+    ups = []
+    monkeypatch.setattr(cli, "ensure_up", lambda: ups.append(1) or True)
+    monkeypatch.setattr(service, "start", lambda *a, **k: pytest.fail("started a coordinator"))
+    monkeypatch.delenv("LOADCAP_SESSION_ID", raising=False)
+    before = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    yield w
+    for s, h in before.items():
+        signal.signal(s, h)
+    assert len(ups) == runs[0]
+
+
+@pytest.fixture
+def runs():
+    return [0]
+
+
+@pytest.fixture
+def run(world, tmp_path, capfd, runs):
+    out = tmp_path / "ran"
+
+    def go(*options):
+        """(exit code, how many times the command ran, stderr); the command exits with 5"""
+        runs[0] += 1
+        args = ["run"] + list(options) + ["--cpu", "2", "--ram", "1", "--", "sh", "-c", "echo x >> '%s'; exit 5" % out]
+        try:
+            rc = cli.cmd_run(cli.build_parser().parse_args(args))
+        except (SystemExit, KeyboardInterrupt) as e:
+            rc = e
+        return rc, len(out.read_text().split()) if out.exists() else 0, capfd.readouterr().err
+    return go
+
+
+def test_the_wait_goes_on_in_the_same_lease_after_a_restart(world, run):
+    world.at = [(3, world.down), (40, world.up), (50, world.free)]
+    rc, ran, err = run()
+    assert (rc, ran) == (5, 1)
+    assert err.count(TRYING) == 1 and "directly" not in err.replace("runs directly", "")
+    assert world.log.count(("POST", "/leases")) == 1
+
+
+def test_one_poll_without_an_answer_is_not_worth_a_line(world, run):
+    world.at = [(3, lambda: world.down(TimeoutError("timed out"))), (5, world.up), (9, world.free)]
+    rc, ran, err = run()
+    assert (rc, ran) == (5, 1) and TRYING not in err
+
+
+def test_gone_for_a_minute_the_command_runs_directly_and_once(world, run):
+    world.at = [(3, world.down)]
+    rc, ran, err = run()
+    assert (rc, ran) == (5, 1)
+    assert err.count(TRYING) == 1 and err.endswith(DIRECT)
+    assert 60 <= world.t <= 70
+    world.t = 0.0
+    world.up()
+    world.at = [(3, world.down)]
+    assert run("-q")[2] == DIRECT
+
+
+@pytest.mark.parametrize("path", ["/sessions", "/jobs", "/leases"])
+def test_every_request_before_the_wait_puts_up_with_an_outage(world, run, path):
+    world.free()
+    refused = urllib.error.URLError(ConnectionRefusedError(61, "refused"))
+    world.fail = lambda method, p: refused if (method, p) == ("POST", path) and world.t < 20 else None
+    assert run()[:2] == (5, 1)
+    assert len([j for j in world.mine() if j["end_reason"] == "failed"]) == 1        # it ran as a job of loadcap
+    world.t, world.fail = 0.0, lambda method, p: refused if (method, p) == ("POST", path) else None
+    rc, ran, err = run()
+    assert (rc, ran) == (5, 2) and err.endswith(DIRECT)
+    world.fail = lambda method, p: http_error(500) if (method, p) == ("POST", path) else None     # a full disk
+    t = world.t
+    rc, ran, err = run()
+    assert (rc, ran) == (5, 3) and "(it answers with an error), running the command directly" in err and world.t == t
+    assert not [l for l in world.mine("leases") if l["status"] in ("granted", "queued")]
+
+
+def test_a_wrong_request_is_still_an_error_and_not_run(world, run):
+    with pytest.raises(urllib.error.HTTPError):
+        run("--session", "s_unknown")
+    assert not world.t
+
+
+def test_a_lease_whose_answer_was_lost_is_not_asked_for_twice(world, run):
+    real, lost = world.core.request_lease, []
+
+    def request(body):
+        r = real(body)
+        if not lost:
+            lost.append(r)
+            raise TimeoutError("timed out")
+        return r
+    world.core.request_lease = request
+    world.at = [(9, world.free)]
+    assert run()[:2] == (5, 1)
+    assert [l["id"] for l in world.mine("leases")] == [lost[0]["lease_id"]]
+
+
+def test_a_lease_that_is_gone_after_a_restart_is_asked_for_again(world, run):
+    def lose():
+        for l in world.mine("leases"):
+            world.core.release_lease(l["id"], "no heartbeat for 2 min")
+    world.at = [(3, world.down), (20, lambda: (lose(), world.up())), (30, world.free)]
+    assert run()[:2] == (5, 1)
+    assert world.log.count(("POST", "/leases")) == 2 and world.log.count(("POST", "/jobs")) == 1
+
+
+def test_a_coordinator_that_comes_back_with_an_empty_database(world, run):
+    world.at = [(3, world.down), (20, lambda: (world.new_core("b"), world.up())), (30, world.free)]
+    assert run()[:2] == (5, 1)
+    assert [j["end_reason"] for j in world.mine()] == ["failed"]
+
+
+def test_a_refusal_is_still_a_refusal(world, run):
+    def lower_the_cap():
+        world.core.update_settings({"max_cpu_cores": 1})
+        world.core.schedule()
+    world.at = [(3, lower_the_cap)]
+    rc, ran, err = run()
+    assert (rc, ran) == (1, 0) and "lease refused: " in err, err
+
+
+@pytest.mark.parametrize("how", ["cancel", "end_session"])
+def test_a_job_that_was_ended_while_it_waited_does_not_run(world, run, how):
+    world.at = [(3, lambda: getattr(world.core, how)(world.mine()[0]["id" if how == "cancel" else "session_id"]))]
+    rc, ran, err = run()
+    assert (rc, ran) == (1, 0) and "was ended while it waited; the command was not run" in err
+
+
+def test_another_program_on_the_port_does_not_stop_the_command(world, run):
+    world.at = [(3, lambda: world.down(http_error(404)))]
+    assert run()[:2] == (5, 1)
+
+
+@pytest.mark.parametrize("sig, code", [(signal.SIGINT, None), (signal.SIGTERM, 143), (signal.SIGHUP, 129)])
+def test_interrupted_while_it_tries_again_the_command_does_not_run(world, run, sig, code):
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    world.at = [(3, world.down), (20, lambda: os.kill(os.getpid(), sig))]
+    rc, ran, err = run()
+    assert ran == 0 and "directly\n" not in err.replace("runs directly\n", "")
+    assert isinstance(rc, KeyboardInterrupt) if code is None else rc.code == code
+
+
+def test_a_command_that_does_not_exist(world, capfd, runs):
+    runs[0] = 1
+    world.down(http_error(503))
+    assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "/no/such/program"])) == 127
+    assert "command not found: /no/such/program" in capfd.readouterr().err
+
+
+def test_a_command_run_directly_gets_our_signals_and_keeps_its_exit_code():
+    before = signal.getsignal(signal.SIGTERM)
+    assert run_retry.call(["sh", "-c", 'trap "exit 7" TERM; kill -TERM $PPID; while :; do sleep 0.05; done']) == 7
+    assert signal.getsignal(signal.SIGTERM) is before
+
+
+def test_what_is_left_behind_is_cleaned_up_when_it_is_back():
+    log, answers = [], [OSError("down"), None, http_error(500), http_error(404), None]
+
+    def api(method, path, body=None, timeout=10):
+        log.append((method, path))
+        e = answers.pop(0)
+        if e:
+            raise e
+    t = run_retry.Tidy(api, "j1", "l1", "s1")
+    assert [t.once(), t.once(), t.once(), t.once()] == [False, False, True, True]
+    assert log == [("POST", "/jobs/j1/state")] * 2 + [("DELETE", "/leases/l1")] * 2 + [("DELETE", "/sessions/s1")]
+    assert run_retry.Tidy(api, None, None, None).once()
+
+
+def test_a_real_coordinator_killed_and_started_again(tmp_path):
+    def ask(method, path, body=None):
+        req = urllib.request.Request(inst.url + path, None if body is None else json.dumps(body).encode(),
+                                     {"Content-Type": "application/json"}, method=method)
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r)
+
+    def until(what):
+        end = time.time() + 45
+        while time.time() < end:
+            got = what()
+            if got:
+                return got
+            time.sleep(0.1)
+        pytest.fail("did not happen: " + err.read_text())
+    out, err = tmp_path / "ran", tmp_path / "err"
+    with Instance() as inst:
+        cores = until(lambda: ask("GET", "/state")["mac"].get("cores"))
+        sid = ask("POST", "/sessions", {"name": "other"})["session_id"]
+        other = ask("POST", "/leases", {"session_id": sid, "cpu_cores": cores, "ram_gb": 0})["lease_id"]
+        with open(str(err), "wb") as f:
+            p = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "--cpu", "1", "--ram", "0", "--", "sh", "-c",
+                                  "echo x >> '%s'; exit 5" % out], env=inst.env(), stderr=f)
+        try:
+            mine = until(lambda: [l["id"] for l in ask("GET", "/leases") if l["status"] == "queued"])
+            inst.proc.kill()
+            inst.proc.wait()
+            until(lambda: TRYING in err.read_text())
+            assert p.poll() is None and not out.exists()
+            inst.start()
+            assert [l["id"] for l in ask("GET", "/leases") if l["status"] == "queued"] == mine
+            ask("DELETE", "/leases/" + other)
+            assert p.wait(45) == 5 and out.read_text() == "x\n"
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()

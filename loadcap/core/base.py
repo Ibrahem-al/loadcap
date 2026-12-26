@@ -31,6 +31,7 @@ class CoreBase(object):
         # The guard's stop requests, one record per job (see _stop_open): job id -> {gen, asked_at,
         # stage: asked|term|kill|coop, at, kind: group|pid|None, pid, started, prev}
         self._stops = {}
+        self._stops_restored = False   # the guard's requests from before a restart are open again (_stops_restore)
         # Signal authority lives in this process's memory; a database row alone gives none. On start,
         # _adopt_running_jobs (jobs.py) re-adopts only the process groups and client pids on record that are
         # still alive with the same pid and creation time (also when the database is a copy). Kept here: the
@@ -49,12 +50,16 @@ class CoreBase(object):
         self.guard_clear_samples = 3   # a RAM trip ends after this many samples with...
         self.guard_clear_margin_gb = 1.0   # ...free RAM >= headroom + this margin
         self.pending_kaggle = set()    # Kaggle jobs waiting for `kaggle kernels push` (see app.kaggle_dispatch)
+        self.ram_now = None            # reads the free RAM in GB (app.py sets it): the last sample is up to 2 s old
         self._rss = {}                 # job id -> (when, GB): memory of its processes, measured at most every 5 s
         # Relay drains (check_silent). _drains_ok: complete passes in a row that worked, since the last wake.
         # _drain_seen: per cloud job, when the last two of those passes that covered the job ended: a job is
         # silent only if both came after its last report and the newer one is recent.
         self._drain_seen = {}
         self._drains_ok = 0
+        self._waiters_gone = set()     # jobs whose `loadcap run` was found gone at the last look (_reap_waiters)
+        self._learning = {}            # job id -> what its run has shown so far (learned.py)
+        self._guess_head = (None, 0)   # (the queued lease with a guessed size that is looked at first, since when)
         self.rdb = db.reader()         # read-only connection for build_state / public_snapshot (worker thread)
         self._metric_cache = {}        # (run, name) -> series; kept up to date incrementally (local state only)
         self._metric_seen = 0          # highest metrics.id already folded into the cache
@@ -165,6 +170,11 @@ class CoreBase(object):
         self._tier3 = {}
         self._tier3_procs = {}         # pid -> psutil.Process (cached for cpu_percent deltas)
         self._tier3_seen = {}          # pid -> last ts it exceeded TIER3_BG_CPU_PCT
+        # Everything that is at background priority because of this coordinator: (pid, started) -> (since when, for whom:
+        # ("job", id) or ("tier3", its key)). Also what inherited it: a process started by one of them (_bg_adopt).
+        self._bg_mine = {}
+        self._bg_old = set()           # pids that were there before any of that (not looked at again with every tick)
+        self._bg_groups = {}           # the process groups those were in -> the same, for children whose parent has exited
         self._proc_cpu = {}            # pid -> psutil.Process (cached for Tier 1 cpu_percent deltas)
         self._desc_scan_at = 0.0
         self.external_cap_path = EXTERNAL_CAP_PATH if not ISOLATED else None
@@ -235,7 +245,7 @@ class CoreBase(object):
                                               if b in ("mac", "colab", "kaggle")})
             elif k == "guard_mode" and v not in ("growth", "strict"):
                 raise ApiError(400, "guard_mode must be growth or strict")
-            elif k in ("pause_cloud_on_sleep", "throttle_agent_children", "throttle_agent_duty"):
+            elif k in ("pause_cloud_on_sleep", "throttle_agent_children", "throttle_agent_duty", "learn_sizes"):
                 v = bool(v)
             elif k == "publish_pre_2026_11_30":
                 if not isinstance(v, bool):     # (never guessed from "false" or 0: it decides what is published)

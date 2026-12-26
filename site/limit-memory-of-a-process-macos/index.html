@@ -75,7 +75,7 @@ unlimited</code></pre>
 <h3>A limit inside the runtime</h3>
 <p>For Node, including Next.js, Vite and most JavaScript tools:</p>
 <div class="code"><pre tabindex="0"><code>NODE_OPTIONS=--max-old-space-size=4096 npm run build</code></pre></div>
-<p>The number is in MiB. Near the limit Node spends more time collecting garbage, and if that is not enough it stops with “JavaScript heap out of memory”. Two things to know: it covers the <a href="https://nodejs.org/api/cli.html">JavaScript heap</a>, not buffers or native code, and it applies to <em>each</em> Node process. Four workers may use four times as much.</p>
+<p>The number is in MiB. Near the limit Node spends more time collecting garbage, and if that is not enough it stops with “<a href="/loadcap/javascript-heap-out-of-memory/">JavaScript heap out of memory</a>”. Two things to know: it covers the <a href="https://nodejs.org/api/cli.html">JavaScript heap</a>, not buffers or native code, and it applies to <em>each</em> Node process. Four workers may use four times as much.</p>
 <p>For Java and Gradle, the matching option is <code>-Xmx</code>, for example <code>org.gradle.jvmargs=-Xmx2g</code> in <code>gradle.properties</code>.</p>
 
 <h3>Fewer workers</h3>
@@ -84,7 +84,7 @@ unlimited</code></pre>
 <h3>A Linux container</h3>
 <p>Linux can enforce a hard limit. With Docker on a Mac:</p>
 <div class="code"><pre tabindex="0"><code>docker run --rm -m 4g -v "$PWD":/app -w /app node:24 npm run build</code></pre></div>
-<p>If the container goes over 4 GB, the kernel ends a process inside it and your Mac is left alone. The virtual machine behind Docker has its own memory setting, which must be larger than this. Dependencies with native code have to be installed for Linux. See <a href="https://docs.docker.com/engine/containers/resource_constraints/">Docker’s documentation</a>.</p>
+<p>If the container goes over 4 GB, the kernel ends a process inside it (<a href="/loadcap/exit-code-137-killed/">exit code 137</a>) and your Mac is left alone. The virtual machine behind Docker has its own memory setting, which must be larger than this. Dependencies with native code have to be installed for Linux. See <a href="https://docs.docker.com/engine/containers/resource_constraints/">Docker’s documentation</a>.</p>
 <p>On a Linux machine with systemd you do not need a container:</p>
 <div class="code"><pre tabindex="0"><code>systemd-run --user --scope -p MemoryMax=4G npm run build</code></pre></div>
 

@@ -34,7 +34,8 @@ The `loadcap` command. `loadcap run` registers a session, a job and a lease, wai
 queued, starts the command with `start_new_session=True` (so the command is the leader of its own
 process group), reports that pid to the coordinator with `self_pid` and `self_pgid`, forwards SIGTERM,
 SIGINT and SIGHUP to the group, and releases the lease and ends its session when the command exits. It
-returns the command's exit code. If the coordinator cannot be started, it runs the command directly.
+returns the command's exit code. If the coordinator cannot be started, it runs the command directly. Inside a command of
+another `loadcap run` it registers nothing and runs the command in the lease of that one (`loadcap/run_nested.py`).
 On macOS it also starts `caffeinate -i -w <pid>` so the machine does not idle-sleep while the command
 runs.
 
@@ -52,8 +53,9 @@ with `swiftc` if it is available, and installs a background service without root
 - Linux: a systemd user unit, `~/.config/systemd/user/loadcap.service` (or under `$XDG_CONFIG_HOME`),
   with `Restart=always` and `KillMode=process` for the same reason.
 
-The service is only installed for the default instance (port 7777, home `~/.loadcap`). Without a
-service, `loadcap start` (and `loadcap run`) start the coordinator as a detached process and record its
+The service is only installed for the default instance (port 7777, home `~/.loadcap`), and on Linux only when there
+is a systemd user session. Running `loadcap install` (or `init`) again restarts the coordinator, also when nothing in
+the service file changed: that is how an upgrade takes effect. Without a service, `loadcap start` (and `loadcap run`) start the coordinator as a detached process and record its
 pid in `run/coordinator.pid`. `loadcap shutdown` only signals a process it can identify as a loadcap
 coordinator owned by the same user.
 
@@ -93,6 +95,8 @@ can never leave a job stopped mid-slice.
 | `progress.py` | state and progress reports, resume checks, relay drains, silent jobs |
 | `sleep.py` | sleep and wake |
 | `scheduler.py` | leases, admission, queue, reaping, housekeeping |
+| `learned.py` | sizes learned from a command's earlier runs, and fitting a guessed lease to the machine |
+| `waiting.py` | what a queued lease waits for (`GET /leases`) |
 | `guard.py` | swap/RAM guard and stop escalation (the SIGTERM/SIGKILL gate) |
 | `fans.py` | fan limit and live CPU cap |
 | `throttle.py` | freezing, background priority, SIGSTOP/SIGCONT slices (the SIGSTOP/SIGCONT gate), watchdog |
@@ -179,6 +183,7 @@ Main transitions (`core/jobs.py`, `core/progress.py`, `core/guard.py`):
 | `running` | Pause, and the job has a process that can confirm | `pausing`, then `paused` when it reports |
 | `running` | Pause of a process group the coordinator launched (reason `user` or `heat`) | `paused` at once: the group is frozen with SIGSTOP (no work lost; RAM stays held) |
 | `running` | Pause of a job with no process on record that never reported | `paused` at once; its session is told through the outbox |
+| `running` | Stop while its lease is still queued (its command has not started) | `paused` (reason `user`, `exited`): it gives up its place in the queue |
 | `pausing` | no confirmation after 90 s, and the coordinator may signal the process | `paused`, frozen in place |
 | `running` | Stop (`POST /jobs/{id}/stop`) | `pausing` with `exit_after_save`; if the coordinator may signal the job: SIGTERM at once, SIGKILL 30 s later if needed, then `paused` (reason `user`, `exited`, RAM and leases freed). Otherwise its session gets a `stop_job` command |
 | `running` | the process dies without saying so | `needs_relaunch` |
@@ -208,7 +213,7 @@ A user pause always wins: a user pause on a job paused for sleep or the guard ch
 A Mac lease is **refused** at once when the Mac backend is switched off, when `ram_gb` plus the RAM
 headroom is more than the machine's total RAM, when it asks for more cores than the machine has, or
 when it can never fit one of your caps (`max_cpu_cores`, `max_ram_gb`, `mac_gpu_slots` 0). A lease
-that is already queued is refused when a cap is lowered so that it can never fit.
+that is already queued is refused when a cap is lowered, or the headroom raised, so that it can never fit.
 
 Otherwise it is **queued** and granted when all of these hold:
 
@@ -227,6 +232,16 @@ shows) or, where that cannot be read, its unique set size (USS); RSS is not used
 would be counted once per worker. A lease whose job has nothing to measure (no pid, or no `job_id`)
 counts its full `ram_gb` until it is released.
 
+**Guessed sizes** (`guessed` in the request; `fit_guess` in `core/learned.py`). `loadcap run` marks sizes it chose
+itself from earlier runs. They are cut to the machine and the caps instead of being refused. While such a lease waits,
+its `ram_gb` counts as no more than the memory there would be if all loadcap jobs ended (at least 2 GB), worked out
+again in every round and stored when the lease is granted. After 30 minutes at the front of the queue it asks for
+what is free then. Declared sizes are never changed.
+
+**Learned sizes.** The fast loop reads the footprint of each `loadcap run` job at most every 5 s, and less often when
+reading is slow (at most 0.5 % of the time per job). Samples stay in memory; the table `command_sizes` is written once,
+when the job finishes. A coordinator restart during a run loses that run's measurement.
+
 The queue is ordered by session priority, then age, per backend, with no overtaking: a queued lease that
 does not fit holds up the leases behind it on the same backend.
 
@@ -237,7 +252,10 @@ expect to use.
 **Release.** A lease is released by `DELETE /leases/{id}`, when its job finishes, exits, is stopped or
 cancelled, or by the reaper: a session that sent no heartbeat for 120 s loses its leases, except a
 granted lease whose job is still alive (it reported within 120 s, or its process verifiably exists). The
-reaper does nothing for `wake_grace_s` (default 180 s) after a wake.
+reaper does nothing for `wake_grace_s` (default 180 s) after a wake. A `loadcap run` that was killed before it had
+started its command loses its lease within about 15 s, also in a session that lives on: `POST /jobs` says which process
+waits (`loadcap/process_id.py`), and `_reap_waiters` in `core/jobs.py` looks whether it has verifiably ended. One that
+is stopped (Ctrl-Z) or slept through the night has not, and a clock change makes no difference.
 
 ## The swap/RAM guard
 
@@ -284,7 +302,9 @@ The coordinator sends signals from exactly two functions.
 
 - `("group", pgid, start time)`: a process group this coordinator created for the job (a relaunch via
   `launch_mac_job`, or a `loadcap run` child that reported itself with `self_pid` and `self_pgid` and is
-  verifiably the leader of its own group), and has tracked since;
+  verifiably the leader of its own group), and has tracked since. Once the group has had its SIGTERM this
+  also holds without the leader, for as long as a process that was in the group at that moment (same pid
+  and creation time) is still in it: the SIGKILL then reaches a worker that ignored the SIGTERM;
 - `("pid", pid, start time)`: a pid the training client reported as its own (`self_pid: true`), still
   matching the pid and creation time on record.
 
@@ -292,7 +312,8 @@ Any other pid (registered by hand, reported by a session) is cooperative only.
 
 After a coordinator restart, `_adopt_running_jobs` re-adopts such groups and client pids from the
 database, but only when the pid still exists with exactly the recorded creation time, so a reused pid is
-never adopted.
+never adopted. Stop requests go on after a restart too (`_stops_restore`): a Stop you pressed is carried
+out from its SIGTERM, one the guard had made is withdrawn if memory is fine, and is asked for again if not.
 
 **`_signal_job` (core/guard.py): SIGTERM and SIGKILL.** It re-reads the job and sends nothing unless the
 job is still asked to save and stop by this very request (same generation), the coordinator still has
@@ -315,7 +336,7 @@ nothing stays stopped. The same pid, parent and process-group exclusions apply. 
 - processes in groups listed by a peer throttler (`LOADCAP_PEER_PIDS_CMD`) are left alone, and slicing
   is suspended while that list is older than 60 s or could not be read;
 - the coordinator only continues processes it stopped itself, and only undoes background priority it
-  applied itself.
+  applied itself, or that a process inherited from one it applied it to (next section).
 
 ## Throttling tiers
 
@@ -327,8 +348,15 @@ client processes plus their descendants) can be:
 - **frozen** on Pause (SIGSTOP; coordinator-launched groups only, and the 90 s fallback for a job stuck
   in `pausing`);
 - **moved to background priority** (level 1): `taskpolicy -b` on macOS, undone with `-B`. On Linux
-  `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone;
+  `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone
+  ([why there is no replacement](#background-priority-on-linux));
 - **sliced** (levels 2 to 5): stopped and continued in 2 s slices so they run a share of the time.
+
+On macOS a process started by one at background priority is there too, and stays there when its parent is
+put back. So the coordinator keeps a list of what is in the background because of it (`_bg_mine` in
+`core/throttle.py`, by pid and start time), adds what those processes start, and on release looks again until
+nothing new turns up. A process that was in the background before, and what it starts, is left alone. Missed:
+a process whose parent has exited *and* that has moved to a process group of its own.
 
 Two controllers set the level, and the stricter one wins (`_effective_throttle` in `core/fans.py`):
 
@@ -347,6 +375,26 @@ Two controllers set the level, and the stricter one wins (`_effective_throttle` 
   once CPU has been under the cap for 3 s. Background priority starts already at 85 % of the cap. When
   the CPU over the cap comes from processes loadcap does not control, the state says the cap is not
   reachable.
+
+### Background priority on Linux
+
+Level 1 has no Linux backend, because a job must never be left in the background after the cap is lifted, and
+loadcap does not run as root. What was measured as an ordinary user on GitHub's Ubuntu 22.04 and 24.04 runners
+(kernels 6.8 and 7.0, `RLIMIT_NICE` 0):
+
+| Mechanism | Can it be undone? | Why not |
+|---|---|---|
+| nice 19 | no (EACCES) | the job would stay slow |
+| `SCHED_IDLE` | no (EPERM), unless `RLIMIT_NICE` allows it | the job would stay slow |
+| I/O class idle (`ionice -c 3`) | yes | it does not slow CPU work, and children that leave the job keep it |
+| CPU affinity | yes | children that leave the job keep it |
+| nice value of the session's [autogroup](https://man7.org/linux/man-pages/man7/sched.7.html) | yes | no effect in a systemd login session: the kernel looks at autogroups only in the root CPU cgroup |
+| cgroup `cpu.weight` | not available | the user scopes on these runners had no `cpu` controller |
+
+The autogroup was the closest: with the processes moved to the root CPU cgroup, a job's share of a contended core
+fell from 50 % to 2 % and came back. A backend built on it worked and was tested, but would do nothing on the systems
+most people use, so it was left out (commit 36fe0de in [#37](https://github.com/Ibrahem-al/loadcap/pull/37) has the
+code). A cgroup backend is the more promising way, see [#3](https://github.com/Ibrahem-al/loadcap/issues/3).
 
 ### Tier 2: the external cap file
 
@@ -384,11 +432,13 @@ priority, the coordinator keeps a small `/bin/sh` watchdog (`_watchdog_spawn` in
 reading a pipe. Before every SIGSTOP the coordinator writes `s <kind> <pid>`, and `c <kind> <pid>` once it
 has continued the process. When the pipe closes without the word `x` (the coordinator is gone), the
 watchdog sends SIGCONT to what is stopped at that moment and undoes the background priority it applied,
-checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched.
+checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched. Children those
+processes started since the watchdog's list was made are found by their parent and brought back as well.
 
 Slicing is only enabled once a watchdog that knows exactly those processes is running; if one cannot be
 started, nothing is sliced. On a normal shutdown (SIGTERM, SIGINT, `loadcap shutdown`) the coordinator
-continues everything it stopped, frozen jobs included, and restores priorities before it exits.
+continues everything it stopped, frozen jobs included, and restores priorities before it exits. A job that is still
+paused (by you or for the fan limit) is frozen again within seconds of the next start, if it can be re-adopted.
 
 ## Sleep and wake
 
@@ -409,9 +459,9 @@ Everything lives in the loadcap home folder (`~/.loadcap`, or `LOADCAP_HOME`):
 - `state.db`: SQLite in WAL mode with `synchronous=NORMAL` (`loadcap/db.py`). One writer connection
   behind a lock, plus a read-only connection for building the dashboard state in a worker thread.
   Tables: sessions, tabs, recaps, decisions, jobs, leases, events, metrics, versions, baselines, panels,
-  flags, outbox, settings, capacity, kv and quarantine. Schema changes are additive migrations.
+  flags, outbox, settings, capacity, kv, command_sizes and quarantine. Schema changes are additive migrations.
   `synchronous=NORMAL` means an operating system crash can lose the last moments of commits.
-- Housekeeping runs at startup and then hourly: delivered outbox rows older than 14 days, released or
+- Housekeeping runs at startup and then hourly: learned sizes not used for 60 days, delivered outbox rows older than 14 days, released or
   refused leases older than 30 days, resolved flags older than 90 days and quarantined relay items
   older than 30 days are deleted. Events and metrics are kept.
 - `logs/`, `run/` and `bin/` are described in [configuration.md](configuration.md#files-and-folders).

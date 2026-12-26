@@ -150,7 +150,7 @@ class RelaunchMixin(object):
                     "cpu_cores": fnum(r_.get("cpu_cores"), 0), "ram_gb": fnum(r_.get("ram_gb"), 0), "gpu": bool(r_.get("gpu")),
                     "vram_gb": fnum(r_.get("vram_gb"), 0), "est_minutes": fnum(r_.get("est_minutes")), "status": "queued",
                     "reason": "waiting", "private": bool(r_.get("private")) if res is not None else bool(j["private"]),
-                    "created_at": now()})
+                    "guessed": r_.get("guessed"), "created_at": now()})
             self.db.update("jobs", "id", jid, {"relaunch_lease": lid})
             self.schedule()
         l = self.db.one("SELECT status, reason, backend FROM leases WHERE id=?", (lid,))

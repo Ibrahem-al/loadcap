@@ -31,6 +31,8 @@ class ThrottleMixin(object):
             return False
         if self._guarded(kind, pid) is True:
             return False
+        if self._stopped_by_other(kind, pid):
+            return False        # (ours would be the SIGCONT that undoes their stop)
         self._throttle_release(jid, sync=False)
         extras = [(int(cp), cs) for cp, cs in extra_pids if cp and cs is not None and not has_terminal(cp)]
         # Register in _frozen and arm watchdog BEFORE SIGSTOP so a crash mid-freeze still continues it
@@ -163,14 +165,7 @@ class ThrottleMixin(object):
         use_duty = use_bg and bool(st.get("throttle_agent_duty", False)) and eff_duty < 0.99
         if not use_bg:
             if self._tier3:
-                for (pid, started), info in list(self._tier3.items()):
-                    if info.get("duty"):
-                        self._continue([("pid", pid)])
-                    if info.get("bg") and not info.get("was_bg"):
-                        self._taskpolicy(pid, started, False)
-                self._tier3.clear()
-                self._tier3_procs.clear()
-                self._tier3_seen.clear()
+                self._tier3_release()
             self.cpu_cap["tier3_bg"] = 0
             self.cpu_cap["tier3_sliced"] = 0
             return
@@ -191,14 +186,11 @@ class ThrottleMixin(object):
                 ex_pids.add(fr["pid"])
         found = discover_agent_children(exclude_pids=ex_pids, exclude_pgids=ex_pgids)
         # Drop dead or no-longer-matching Tier 3 entries
+        drop = []
         for key in list(self._tier3):
             pid, started = key
             if pid not in found or abs(found[pid][1] - started) > PID_START_TOLERANCE_S:
-                info = self._tier3.pop(key)
-                if info.get("duty"):
-                    self._continue([("pid", pid)])
-                if info.get("bg") and not info.get("was_bg"):
-                    self._taskpolicy(pid, started, False)
+                drop.append(key)
                 self._tier3_procs.pop(pid, None)
                 self._tier3_seen.pop(pid, None)
         for pid, (proc, started) in found.items():
@@ -218,17 +210,13 @@ class ThrottleMixin(object):
             key = (pid, started)
             if t - self._tier3_seen.get(pid, 0.0) > 30.0:
                 if key in self._tier3:
-                    info = self._tier3.pop(key)
-                    if info.get("duty"):
-                        self._continue([("pid", pid)])
-                    if info.get("bg") and not info.get("was_bg"):
-                        self._taskpolicy(pid, started, False)
+                    drop.append(key)
                 continue
             info = self._tier3.get(key)
             if info is None:
-                was_bg = proc_backgrounded(pid) is not False
-                applied = False if was_bg else self._taskpolicy(pid, started, True)
-                info = self._tier3[key] = {"was_bg": was_bg, "bg": applied, "duty": False, "hot_since": None,
+                applied = self._bg_put(pid, started, ("tier3", key))    # (None: somebody else had it there before)
+                was_bg = applied is None
+                info = self._tier3[key] = {"was_bg": was_bg, "bg": bool(applied), "duty": False, "hot_since": None,
                                            "tty": _is_interactive_tty_child(cached)}
             if cpu >= TIER3_HOT_CPU_PCT:
                 info["hot_since"] = info["hot_since"] or t
@@ -240,8 +228,21 @@ class ThrottleMixin(object):
                 info["duty"] = want_duty
                 if not want_duty:
                     self._continue([("pid", pid)])
+        self._tier3_release(drop)
         self.cpu_cap["tier3_bg"] = sum(1 for x in self._tier3.values() if x.get("bg") or x.get("was_bg"))
         self.cpu_cap["tier3_sliced"] = sum(1 for x in self._tier3.values() if x.get("duty"))
+
+    def _tier3_release(self, keys=None):
+        """These agent children (None: all of them) run at full speed and normal priority again, with whatever
+        inherited the background priority from them."""
+        all_of_them = keys is None
+        keys = list(self._tier3 if all_of_them else keys)
+        gone = {key: self._tier3.pop(key) for key in keys if key in self._tier3}
+        self._continue([("pid", key[0]) for key, info in gone.items() if info.get("duty")])
+        self._bg_undo([("tier3", key) for key, info in gone.items() if info.get("bg")])
+        if all_of_them:                 # (else those not hot yet lose their CPU measurement, and never count as hot)
+            self._tier3_procs.clear()
+            self._tier3_seen.clear()
 
     def _throttle_sync(self, t=None):
         """Bring what is being slowed in line with the combined fan limit + CPU cap and active jobs."""
@@ -250,6 +251,7 @@ class ThrottleMixin(object):
         if not bg_on and not self._throttled and not self._tier3:
             write_external_cap(self.external_cap_path, 1.0, False)
             return
+        self._bg_adopt()
         want, handed = {}, set()
         if bg_on:
             for j in self.active_jobs(cloud=False):
@@ -275,7 +277,7 @@ class ThrottleMixin(object):
         for jid, (kind, pid, started, unsure) in want.items():
             rec = self._throttled.get(jid)
             if rec is None:
-                rec = self._throttled[jid] = {"kind": kind, "pid": pid, "started": started, "bg": [], "nobg": set(),
+                rec = self._throttled[jid] = {"job": jid, "kind": kind, "pid": pid, "started": started, "bg": [], "nobg": set(),
                                               "was_bg": set(), "duty": False, "stopped": False, "kids": [],
                                               "tty": kind == "pid" and has_terminal(pid),
                                               # sliced only once the peer throttler's list has been read after this
@@ -350,12 +352,21 @@ class ThrottleMixin(object):
             else:
                 self.throttle_plan = None
 
-    def _continue(self, who):
+    def _frozen_now(self):
+        """[(kind, pid)] of everything that is stopped because its job is paused."""
+        return {key for fr in list(self._frozen.values())
+                for key in [(fr["kind"], fr["pid"])] + [("pid", cp) for cp, _cs in fr.get("extra", ())]}
+
+    def _continue(self, who, slice_end=False):
         """SIGCONT to those of `who` [(kind, pid)] that this coordinator has stopped and not continued
         yet, and to nothing else: a process somebody else stopped (a peer throttler, the user) stays
         as they left it. One stays outstanding until its SIGCONT has gone out or it has verifiably exited
-        (it is tried again with every tick, _continue_leftovers); the watchdog is told when it is done."""
+        (it is tried again with every tick, _continue_leftovers); the watchdog is told when it is done.
+        slice_end: not a job that was paused during the slice (it would run on, and count as frozen)."""
         with self._throttle_lock:
+            if slice_end:
+                paused = self._frozen_now()
+                who = [key for key in who if key not in paused]
             for key in who:
                 if key in self._stopped_now:
                     started = self._stopped_now[key]
@@ -379,18 +390,16 @@ class ThrottleMixin(object):
             inplan = {(k, p) for k, p, _s in plan[1]} if plan else set()
             if plan and len(plan) >= 4:
                 inplan |= {(k, p) for k, p, _s in plan[3]}
-            for fr in self._frozen.values():
-                inplan.add((fr["kind"], fr["pid"]))
-                for cp, _cs in fr.get("extra", ()):
-                    inplan.add(("pid", cp))
+            inplan |= self._frozen_now()
             left = [key for key in self._stopped_now if key not in inplan]
         if left:
             self._continue(left)
 
     def _bg_apply(self, rec):
         """Background priority for the job's process (and descendants), or for every member of its group.
-        Each process once. A process that is at background priority already was put there by somebody else
-        (a peer throttler, the user): it is left as it is, now and when the job is let go."""
+        Each process once. A process that is at background priority already inherited that from one we put there
+        (_bg_adopt: ours to undo), or somebody else did it (a peer throttler, the user): then it is left as it is,
+        now and when the job is let go."""
         if rec["kind"] == "pid":
             procs = [(rec["pid"], rec["started"])] + list(rec.get("kids", ()))
         else:
@@ -402,12 +411,118 @@ class ThrottleMixin(object):
         for p in procs:
             if p[1] is None or p in rec["bg"] or p in rec["nobg"] or p in rec["was_bg"]:
                 continue
-            if proc_backgrounded(p[0]) is not False:    # backgrounded by somebody else, or it cannot be told
+            ours = self._bg_put(p[0], p[1], ("job", rec["job"]))
+            if ours is None:            # backgrounded by somebody else, or it cannot be told
                 rec["was_bg"].add(p)
-            elif self._taskpolicy(p[0], p[1], True):
+            elif ours:
                 rec["bg"].append(p)
             else:
                 rec["nobg"].add(p)              # (not tried again every 2 s)
+
+    # On macOS a process that is started while its parent is at background priority starts there too, and stays when
+    # the parent is put back: `taskpolicy -B` undoes one process, never its children. So whatever such a process
+    # started since is this coordinator's to undo as well, and is looked for: with every tick, and on release until
+    # nothing new turns up. (One started before our -b, or by a parent somebody else had put there, is theirs.)
+    def _bg_put(self, pid, started, owner):
+        """Put a process at background priority for `owner`. -> True: it is there because of us (also: it had
+        inherited it from us). None: somebody else had put it there, or it cannot be told. False: it failed."""
+        key, t = (pid, started), now()
+        if proc_backgrounded(pid) is not False:
+            if key not in self._bg_mine:
+                self._bg_adopt()                # (it may have been started a moment ago)
+            if key not in self._bg_mine:
+                return None
+            self._bg_note(pid, started, owner, self._bg_mine[key][0])
+            return True
+        if not self._taskpolicy(pid, started, True):
+            return False
+        self._bg_note(pid, started, owner, t)
+        return True
+
+    def _bg_note(self, pid, started, owner, since):
+        self._bg_mine[(pid, started)] = (since, owner)
+        try:
+            self._bg_groups.setdefault(os.getpgid(pid), (since, owner))
+        except OSError:
+            pass
+
+    def _bg_theirs(self):
+        """The processes on record that were at background priority before us."""
+        out = {key for key, info in self._tier3.items() if info.get("was_bg")}
+        for rec in self._throttled.values():
+            out |= rec["was_bg"]
+        return out - set(self._bg_mine)
+
+    def _bg_adopt(self, full=False):
+        """Find the processes that inherited the background priority from one we put there: at background priority,
+        and started since then by such a process, or, when its parent has exited, in the same process group (unless
+        somebody else has a process in the background there too). full: also look again at the pids that belonged
+        to older processes with the last tick."""
+        if not self._bg_mine:
+            self._bg_old.clear()
+            return
+        first = min(since for since, _o in self._bg_mine.values())
+        try:
+            pids = psutil.pids()
+        except Exception:
+            return
+        old = set() if full else self._bg_old.intersection(pids)
+        born = []
+        for pid in pids:
+            if pid not in old:
+                started = proc_started(pid)
+                if started is not None and started >= first:
+                    born.append((started, pid))
+                else:
+                    old.add(pid)
+        self._bg_old = old
+        born.sort()
+        theirs, groups = self._bg_theirs(), None
+        for started, pid in born:               # (oldest first: a parent before its children)
+            if (pid, started) in self._bg_mine or (pid, started) in theirs or proc_backgrounded(pid) is not True:
+                continue
+            try:
+                up, pgid = psutil.Process(pid).ppid(), os.getpgid(pid)
+            except (psutil.Error, OSError):
+                continue
+            hit = self._bg_mine.get((up, proc_started(up)))
+            if hit is None and up <= 1:
+                if groups is None:
+                    groups = set()
+                    for p, _st in theirs:
+                        try:
+                            groups.add(os.getpgid(p))
+                        except OSError:
+                            pass
+                hit = None if pgid in groups else self._bg_groups.get(pgid)
+            if hit is not None and started >= hit[0]:
+                self._bg_note(pid, started, hit[1], started)
+        there = set(pids)
+        for key in [k for k in self._bg_mine if k[0] not in there]:     # (after its children have been recognised)
+            del self._bg_mine[key]
+
+    def _bg_undo(self, owners, keep=False):
+        """What is at background priority for these goes back to normal, with all that inherited it from them; one
+        may be started while this runs, so it looks again until there is none. keep: they stay where they are
+        (another throttler manages them now), we only forget about them."""
+        owners, done = set(owners), set()
+        for _ in range(10):
+            if not owners:
+                return
+            if not keep:
+                self._bg_adopt(full=True)
+            due = [key for key, (_s, owner) in self._bg_mine.items() if owner in owners and key not in done]
+            if not due:
+                break
+            for pid, started in due:
+                if not keep:
+                    self._taskpolicy(pid, started, False)
+                done.add((pid, started))
+        for key in done:                        # (only now: a child is recognised by its parent)
+            self._bg_mine.pop(key, None)
+        self._bg_groups = {pgid: hit for pgid, hit in self._bg_groups.items() if hit[1] not in owners}
+        for (pid, started), (since, owner) in list(self._bg_mine.items()):
+            self._bg_note(pid, started, owner, since)       # (those that stay may be in one of these groups)
 
     def _taskpolicy(self, pid, started, on):
         """taskpolicy -b (background priority) or -B (undo it) for one process of a job being slowed,
@@ -434,9 +549,7 @@ class ThrottleMixin(object):
         self._throttle_plan()
         who = [(rec["kind"], rec["pid"])] + [("pid", cp) for cp, _cs in rec.get("kids", ())]
         self._continue(who)
-        if not keep_bg:
-            for pid, started in rec["bg"]:
-                self._taskpolicy(pid, started, False)
+        self._bg_undo([("job", jid)], keep=keep_bg)
         if sync:
             self._watchdog_sync()
         self.changed()
@@ -450,14 +563,8 @@ class ThrottleMixin(object):
         self.cpu_cap.update(active=False, duty=1.0, unreachable=False, action="", tier3_bg=0, tier3_sliced=0)
         for jid in list(self._throttled):
             self._throttle_release(jid, sync=False)
-        for (pid, started), info in list(self._tier3.items()):
-            if info.get("duty"):
-                self._continue([("pid", pid)])
-            if info.get("bg") and not info.get("was_bg"):
-                self._taskpolicy(pid, started, False)
-        self._tier3.clear()
-        self._tier3_procs.clear()
-        self._tier3_seen.clear()
+        self._tier3_release()
+        self._bg_undo([owner for _s, owner in self._bg_mine.values()])
         write_external_cap(self.external_cap_path, 1.0, False)
         with self._throttle_lock:
             self.throttle_plan = None
@@ -502,12 +609,12 @@ class ThrottleMixin(object):
                 t3_stop = HEAT_SLICE_S * (1.0 - t3_duty)
                 rem_stop = HEAT_SLICE_S * (t3_duty - duty)
                 sleep(t3_stop)
-                self._continue([(kind, pid) for kind, pid, _ in t3_targets])
+                self._continue([(kind, pid) for kind, pid, _ in t3_targets], slice_end=True)
                 sleep(rem_stop)
             else:
                 sleep(HEAT_SLICE_S * (1.0 - duty))
         finally:
-            self._continue([(kind, pid) for kind, pid, _ in all_targets])
+            self._continue([(kind, pid) for kind, pid, _ in all_targets], slice_end=True)
         sleep(HEAT_SLICE_S * duty)
         return True
 
@@ -562,11 +669,12 @@ class ThrottleMixin(object):
     # meanwhile is left as it is), and undoes the background priority. Retired the ordinary way ("x"), it
     # does nothing. It knows every process by pid AND start time (as `ps -o lstart=` prints it): a pid that
     # has gone to another process since is not touched.
-    def _watchdog_spawn(self, targets, bg=(), stopped=(), extra=()):
+    def _watchdog_spawn(self, targets, bg=(), stopped=(), extra=(), theirs=()):
         """targets: [(kind, pid, start time)] being stopped in slices (a group: its leader); bg: [(pid,
         start time)] moved to background priority by this coordinator; stopped: [(kind, pid)] stopped by
         this coordinator right now (the new watchdog starts out knowing them); extra: [(kind, pid, start
-        time)] still stopped by this coordinator although they are in no slice now (a SIGCONT that failed).
+        time)] still stopped by this coordinator although they are in no slice now (a SIGCONT that failed);
+        theirs: pids that were at background priority before (their children are left alone, and so are they).
         -> the watchdog's Popen. Raises if a target's identity cannot be established (then nothing may be
         sliced, see _throttle_sync); an extra one that has exited meanwhile needs nothing and is left out."""
         members = {}
@@ -608,7 +716,21 @@ class ThrottleMixin(object):
         for pid, _started in bg:
             pid = int(pid)
             if pid > 1 and pid in seen:         # (one that has exited needs nothing undone)
-                lines.append("same %d '%s' && %s -B -p %d 2>/dev/null" % (pid, seen[pid], TASKPOLICY, pid))
+                lines.append("same %d '%s' && ours=\"${ours}%d \" && %s -B -p %d 2>/dev/null" % (
+                    pid, seen[pid], pid, TASKPOLICY, pid))
+        if bg:
+            # what they have started since this list was made is at background priority too (see _bg_put); macOS
+            # shows that as a priority of 4 or less
+            lines.insert(0, 'ours=" "; theirs=" %s "' % " ".join(str(int(p)) for p in theirs))
+            lines += ['for round in 1 2 3 4 5; do',
+                      '  new=$(%s -axo pid=,ppid=,pri= | while read p up pri; do' % PS,
+                      '    [ "$pri" -le 4 ] 2>/dev/null || continue',
+                      '    case "$ours" in (*" $up "*) ;; (*) continue ;; esac',     # ("(": bash 3.2, in $())
+                      '    case "$ours$theirs" in (*" $p "*) ;; (*) echo "$p" ;; esac',
+                      '  done)',
+                      '  [ -n "$new" ] || break',
+                      '  for p in $new; do ours="$ours$p "; %s -B -p "$p" 2>/dev/null; done' % TASKPOLICY,
+                      'done']
         lines.append("exit 0")
         return subprocess.Popen(["/bin/sh", "-c", "\n".join(lines)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, start_new_session=True)
@@ -669,24 +791,27 @@ class ThrottleMixin(object):
                 tlist.append((fr["kind"], fr["pid"], fr["started"]))
                 for cp, cs in fr.get("extra", ()):
                     tlist.append(("pid", cp, cs))
-        targets = tuple(sorted(set(tlist)))
+        # (one that has exited since it was listed needs nobody to continue it. It must not count as a target that
+        # cannot be identified either: that switches all slicing off, for every job)
+        targets = tuple(sorted(x for x in set(tlist) if not self._stop_target_gone(x[:2], x[2])))
         groups = tuple(sorted((pid, tuple(sorted(group_members(pid) or []))) for kind, pid, _s in targets if kind == "group"))
         bg_list = [p for r in recs for p in r["bg"]]
         if self.heat_live:
-            bg_list.extend(key for key, info in self._tier3.items() if info.get("bg") and not info.get("was_bg"))
+            bg_list.extend(key for key in self._bg_mine if proc_started(key[0]) == key[1])
         bg = tuple(sorted(set(bg_list)))
+        theirs = tuple(sorted(pid for pid, _st in self._bg_theirs())) if bg else ()
         with self._throttle_lock:
             planned = {(k, p) for k, p, _s in targets}
             extra = tuple(sorted((k, p, st) for (k, p), st in self._stopped_now.items() if (k, p) not in planned)) \
                 if self.heat_live else ()
-            sig = (targets, groups, bg, extra)
+            sig = (targets, groups, bg, extra) + ((theirs,) if theirs else ())
             alive = self._wd is not None and self._wd.poll() is None
             if sig == self._wd_sig and (alive or self._wd is None):
                 return True
             new = None
             if targets or bg or extra:
                 try:
-                    new = self._watchdog_spawn(targets, bg, stopped=list(self._stopped_now), extra=extra)
+                    new = self._watchdog_spawn(targets, bg, stopped=list(self._stopped_now), extra=extra, theirs=theirs)
                 except Exception:
                     LOG.exception("fan limit watchdog")
                     return False

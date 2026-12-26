@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS outbox (
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS capacity (backend TEXT PRIMARY KEY, data TEXT, session_id TEXT, updated_at REAL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS command_sizes (key TEXT PRIMARY KEY, name TEXT, data TEXT, updated_at REAL);
 CREATE TABLE IF NOT EXISTS quarantine (
   id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT, kind TEXT, item TEXT, error TEXT, created_at REAL);
 """
@@ -137,6 +138,13 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     # a Mac job said it exited while its process is still there (a notebook kernel): since when (NULL: not so).
     # Its lease stays and its stop is not complete until that process has gone (Core._lingering)
     "ALTER TABLE jobs ADD COLUMN linger_since REAL",
+    # the sizes of the lease that loadcap chose itself ("cpu_cores,ram_gb"): cut to fit (Core.fit_guess)
+    "ALTER TABLE leases ADD COLUMN guessed TEXT",
+    # the latest stop request (stop_gen) is the user's Stop, not the guard's: a restarted coordinator goes on with it
+    "ALTER TABLE jobs ADD COLUMN stop_forced INTEGER DEFAULT 0",
+    # the `loadcap run` that waits to start the command (process_id.py): once it is gone, nobody will (Core._reap_waiters)
+    "ALTER TABLE jobs ADD COLUMN waiter_pid INTEGER",
+    "ALTER TABLE jobs ADD COLUMN waiter_birth REAL",
 )
 
 

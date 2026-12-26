@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exit code 137 or “Killed” in a build: causes and fixes</title>
+<meta name="description" content="Exit code 137 means something sent SIGKILL. How to tell whether memory was the reason on Linux, in Docker, in GitHub Actions and on macOS, and what to change.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/exit-code-137-killed/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/exit-code-137-killed/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Exit code 137 or “Killed” in a build: causes and fixes">
+<meta property="og:description" content="Exit code 137 means something sent SIGKILL. How to tell whether memory was the reason on Linux, in Docker, in GitHub Actions and on macOS, and what to change.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/exit-code-137-killed/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A terminal: npm run build is killed and the exit code is 137.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "“Killed” and exit code 137: find out why your build died",
+  "description": "Exit code 137 means something sent SIGKILL. How to tell whether memory was the reason on Linux, in Docker, in GitHub Actions and on macOS, and what to change.",
+  "url": "https://ibrahem-al.github.io/loadcap/exit-code-137-killed/",
+  "image": "https://ibrahem-al.github.io/loadcap/exit-code-137-killed/og.png",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>“Killed” and exit code 137: find out why your build died</h1>
+<div class="answer">
+<p>Exit code 137 is 128 + 9: something ended the program with signal 9,&nbsp;<code>SIGKILL</code>. On Linux, in a build or a test run, that is usually the kernel, because memory ran out. The kernel writes it down, so check first. Then run less at once, or give the job more memory.</p>
+</div>
+
+<h2>What the number tells you</h2>
+<p>When a signal ends a program, the shell reports 128 plus the number of the signal. A program cannot catch signal 9, so it has no chance to print an error. The word “Killed” comes from the shell, not from your build.</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Exit code</th><th scope="col">Signal</th><th scope="col">Usual reason in a build</th></tr></thead>
+<tbody>
+<tr><th scope="row">137</th><td data-l="Signal">9,&nbsp;<code>SIGKILL</code></td><td data-l="Usual reason">Out of memory, or a forced stop</td></tr>
+<tr><th scope="row">143</th><td data-l="Signal">15,&nbsp;<code>SIGTERM</code></td><td data-l="Usual reason">Asked to stop: a cancelled job, a timeout, systemd</td></tr>
+<tr><th scope="row">134</th><td data-l="Signal">6,&nbsp;<code>SIGABRT</code></td><td data-l="Usual reason">The program gave up itself, such as Node with a <a href="/loadcap/javascript-heap-out-of-memory/">full JavaScript heap</a></td></tr>
+<tr><th scope="row">139</th><td data-l="Signal">11,&nbsp;<code>SIGSEGV</code></td><td data-l="Usual reason">A crash in native code</td></tr>
+</tbody></table></div>
+<p>Python’s <code>subprocess</code> shows the same event as return code <code>-9</code>.</p>
+
+<h2>On Linux: ask the kernel</h2>
+<div class="code"><pre tabindex="0"><code>sudo dmesg -T | grep -i 'killed process'
+sudo journalctl -k | grep -i 'killed process'   # same</code></pre></div>
+<p>If memory was the reason, there is a line like this one, shortened here:</p>
+<pre tabindex="0"><code>Memory cgroup out of memory: Killed process
+2175 (MainThread) total-vm:1760928kB, anon-rss:305680kB</code></pre>
+<ul>
+<li><strong>“Memory cgroup out of memory”</strong>: a limit was reached, from a container or a systemd unit. The machine itself may have had memory left.</li>
+<li><strong>“Out of memory”</strong> alone: the whole machine ran out.</li>
+<li><strong><code>anon-rss</code></strong> is roughly what the process held at that moment. The name can surprise you: here <code>MainThread</code> is Node 24.</li>
+</ul>
+<p>The process that was killed is not always the one to blame. The kernel picks a large one, even if five smaller ones filled the rest.</p>
+<p><strong>No such line?</strong> Then somebody else sent the signal: <code>kill -9</code>, <code>timeout -s KILL</code>, a container being stopped, or <code>systemd-oomd</code>, which acts before the kernel does and has its own log: <code>journalctl -u systemd-oomd</code>.</p>
+
+<h2>In Docker</h2>
+<div class="code"><pre tabindex="0"><code>docker inspect -f '{{.State.OOMKilled}} {{.State.ExitCode}}' web</code></pre></div>
+<ul>
+<li><strong><code>true 137</code></strong>: a process in the container was killed for memory. Raise the limit (<code>docker run -m 4g</code>) or make the job smaller.</li>
+<li><strong><code>false 137</code></strong>: something else sent the signal. <code>docker stop</code> does this when the program ignores the polite request for <a href="https://docs.docker.com/reference/cli/docker/container/stop/">longer than the grace period</a>.</li>
+<li><strong><code>true 0</code></strong> is possible too: a child process was killed, and the script around it carried on. Look for a missing result.</li>
+</ul>
+<p>In <code>docker build</code>, the failing step ends with <code>did not complete successfully: exit code: 137</code>. On a Mac or on Windows, all containers and builds share the memory of one virtual machine. Docker Desktop gives it <a href="https://docs.docker.com/desktop/settings-and-maintenance/settings/">half of your memory by default</a>. You can raise that under Settings, Resources.</p>
+
+<h2>In GitHub Actions</h2>
+<p>The step ends with <code>Process completed with exit code 137</code>. A standard Linux runner has <a href="https://docs.github.com/en/actions/reference/runners/github-hosted-runners">16 GB for public repositories and 8 GB for private ones</a>. To see the reason in the log, add this as the last step:</p>
+<div class="code"><pre tabindex="0"><code>- if: failure()
+  run: |
+    sudo dmesg -T | grep -i 'killed process' ||
+    echo 'no out-of-memory kill'</code></pre></div>
+<p>If memory runs out badly enough, the runner can disappear and take that step with it. In a first attempt at <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">our own benchmark</a>, six of eight overloaded runners shut down in the middle of the job.</p>
+
+<h2>On a Mac</h2>
+<p>The number means the same, and zsh prints <code>zsh: killed</code>. But macOS compresses memory and uses swap first, so a shortage normally shows up as <a href="/loadcap/see-what-is-using-memory-mac/">a slow Mac</a> or a window saying that your system has run out of application memory.</p>
+<p>If a command is killed <strong>the moment it starts</strong>, suspect its code signature instead. On Apple silicon, macOS ends a program whose file no longer matches its signature. We changed one byte of a small program, and it died with 137. Check yours:</p>
+<div class="code"><pre tabindex="0"><code>codesign -v ./my-tool</code></pre></div>
+<p>If this prints <code>invalid signature</code>, build or download the file again. If it prints nothing and you had copied a new version over the old one, delete the file and copy it once more: Apple describes how <a href="https://developer.apple.com/documentation/security/updating-mac-software">overwriting a signed file in place</a> causes this.</p>
+
+<h2>Fix it when memory was the reason</h2>
+<h3>Start fewer workers</h3>
+<p>This is usually the cheapest fix. Build tools and test runners start about one worker per core and do not look at free memory. Here is <a href="/loadcap/limit-test-and-build-workers/">the flag for each tool</a>.</p>
+<h3>Do not raise the Node heap</h3>
+<p>Many answers to “Killed” suggest a larger <code>--max-old-space-size</code>. That helps with a different error. It allows Node to use <em>more</em> memory, so the kernel steps in sooner. In a container limited to 512 MB, the same script died with 137 when we allowed a 4096 MB heap, and with Node’s own, readable error when we did not. <a href="/loadcap/javascript-heap-out-of-memory/">How to tell the two apart</a>.</p>
+<h3>Run heavy steps one after another</h3>
+<p>A type-check, a bundler and a test suite may each fit alone and not together. Look for <code>&amp;</code>, <code>concurrently</code> or a parallel task runner in your scripts.</p>
+<h3>Add memory, or swap</h3>
+<p>On a small Linux server, a swap file lets a build finish that is only a little too large. It will be slower. The file needs that much free disk space, and it is gone from use after a restart unless you add it to <code>/etc/fstab</code>.</p>
+<div class="code"><pre tabindex="0"><code>sudo fallocate -l 4G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile</code></pre></div>
+<h3>Protect everything else</h3>
+<p>On Linux with systemd, a limit makes sure that the build dies and not your editor or database:</p>
+<div class="code"><pre tabindex="0"><code>systemd-run --user --scope -p MemoryMax=4G \
+  -p MemorySwapMax=0 npm run build</code></pre></div>
+<p>Do not be puzzled by the exit code. When one process goes over the limit, the kernel kills it, and then systemd stops the rest of the group with <code>SIGTERM</code>. In our test, <code>npm run build</code> ended with 143, not 137. Adding <code>-p OOMPolicy=continue</code> <a href="https://man7.org/linux/man-pages/man5/systemd.scope.5.html">turns that off</a>.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>If each job fits alone and they die only when several run at once, for example because coding agents start them, <a href="/loadcap/">loadcap</a> can queue them. A job starts when the memory you say it needs is free:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm run build</code></pre></div>
+<p>In the <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">benchmark</a> on 16 GB Linux machines, 21 of 88 jobs were killed when all started together, and none through loadcap. It cannot help a single job that is too big for the machine, and it looks at the memory of the machine, not at the limit of a container.</p>
+</section>
+<p class="meta">Commands checked on 25 December 2026: Ubuntu 26.04 with systemd 259 and Docker 29.4 on a GitHub runner, and macOS 27.2 with Apple silicon.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

@@ -1,6 +1,7 @@
 """Finding the busy children of agent CLIs, with processes that end while they are read."""
 import os
 import subprocess
+import sys
 import time
 
 import psutil
@@ -47,3 +48,18 @@ def test_a_child_that_cannot_be_read_is_left_alone(agent_child, monkeypatch):
 
     monkeypatch.setattr(psutil.Process, "cmdline", fails)
     assert agent_child not in procs.discover_agent_children()
+
+
+def test_a_process_keeps_its_identity_when_the_system_clock_is_set(monkeypatch):
+    """psutil (7.1 and later) moves create_time() along when the system clock is set; a job's process, recorded
+    before that, must not look like another process afterwards (its lease went, and a second job was let in)."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        started = procs.proc_started(child.pid)
+        booted = psutil.boot_time()
+        monkeypatch.setattr(psutil._psplatform, "boot_time", lambda: booted + 90.0)
+        assert procs.proc_state(child.pid, started) == "alive"
+        assert procs.proc_started(child.pid) == started
+    finally:
+        child.kill()
+        child.wait()

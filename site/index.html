@@ -96,8 +96,36 @@
         <div class="limit"><span>12 GB free</span></div>
       </div>
     </div>
-    <figcaption>An example, not a measurement: five jobs, drawn by the memory they need and the time they take. In the project’s own <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">benchmark</a> on Linux machines with 4 cores and 16 GB, 21 of 88 jobs started all at once were killed for memory, and none through loadcap. Waiting has a price: jobs that would have fit side by side finish later.</figcaption>
+    <figcaption>An example, not a measurement: five jobs, drawn by the memory they need and the time they take. Waiting has a price: jobs that would have fit side by side finish later.</figcaption>
   </figure>
+
+  <section class="sec split" aria-labelledby="bench-h">
+    <div>
+      <h2 id="bench-h">Measured on Linux</h2>
+      <p>Jobs that together need more memory than the machine has: 4 cores, 16 GB. Started all at once, 21 of 88 were killed. Through loadcap, none were. That is not always faster.</p>
+    </div>
+    <figure class="bench">
+      <table>
+        <caption>Seconds until every job had succeeded, with killed jobs started again</caption>
+        <thead><tr><th scope="col">Jobs</th><th scope="col">All at once</th><th scope="col">Through loadcap</th></tr></thead>
+        <tbody>
+        <tr><th scope="row">Grafana, 6 production builds</th>
+          <td class="raw" style="--s:191"><span class="who">All at once</span><span class="bar"></span><b>191 s</b> <span class="dead">5 of 24 killed</span></td>
+          <td style="--s:175"><span class="who">loadcap</span><span class="bar"></span><b>175 s</b> <span class="ok">none killed</span></td></tr>
+        <tr><th scope="row">VS Code, 4 type-checks</th>
+          <td class="raw" style="--s:219"><span class="who">All at once</span><span class="bar"></span><b>219 s</b> <span class="dead">8 of 16 killed</span></td>
+          <td style="--s:120"><span class="who">loadcap</span><span class="bar"></span><b>120 s</b> <span class="ok">none killed</span></td></tr>
+        <tr><th scope="row">Test jobs, just over the memory</th>
+          <td class="raw" style="--s:47"><span class="who">All at once</span><span class="bar"></span><b>47 s</b> <span class="ok">none killed</span></td>
+          <td style="--s:66"><span class="who">loadcap</span><span class="bar"></span><b>66 s</b> <span class="ok">none killed</span></td></tr>
+        <tr><th scope="row">Test jobs, far over the memory</th>
+          <td class="raw" style="--s:62"><span class="who">All at once</span><span class="bar"></span><b>62 s</b> <span class="dead">8 of 24 killed</span></td>
+          <td style="--s:71"><span class="who">loadcap</span><span class="bar"></span><b>71 s</b> <span class="ok">none killed</span></td></tr>
+        </tbody>
+      </table>
+      <figcaption>Times are medians of four runs, kills are the sum of all four. Each job’s size was declared to loadcap, a build from just before 0.2. The real builds then ran one at a time, so a plain loop should take about as long. The test jobs hold memory for a fixed time; there, waiting cost more than the kills. Not measured: macOS, or how the machine feels meanwhile. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">Method, spread and every run</a>.</figcaption>
+    </figure>
+  </section>
 
   <section class="sec split" aria-labelledby="rec-h">
     <div>
@@ -183,10 +211,13 @@ loadcap agents install --cursor .   # this project's Cursor rules</code></pre></
   <section class="sec split" id="guides" aria-labelledby="g-h">
     <div>
       <h2 id="g-h">Fix it with or without loadcap</h2>
-      <p>Short answers to the questions behind a slow Mac. Most of them need nothing installed.</p>
+      <p>Short answers to the questions behind a slow machine and a killed build. Most of them need nothing installed.</p>
     </div>
     <ul class="rows guides">
     <li><a href="/loadcap/mac-slow-parallel-coding-agents/">Codex or Claude Code slows your Mac to a crawl</a><p>Is it the agent itself, or the builds it starts? They need different fixes.</p></li>
+    <li><a href="/loadcap/git-worktrees-parallel-agents/">Run several coding agents in git worktrees</a><p>Ports, <code>.env</code> files, <code>node_modules</code>, disk space and builds: what a worktree does not separate.</p></li>
+    <li><a href="/loadcap/exit-code-137-killed/">“Killed” and exit code 137: find out why your build died</a><p>How to check on Linux, in Docker, in GitHub Actions and on a Mac, and what to change.</p></li>
+    <li><a href="/loadcap/javascript-heap-out-of-memory/">JavaScript heap out of memory in next build, tsc or Vite</a><p>Raise the limit safely, and know when the flag does nothing.</p></li>
     <li><a href="/loadcap/see-what-is-using-memory-mac/">See what is using memory on a Mac, from the terminal</a><p>Why <code>ps</code> and Activity Monitor disagree, and which number to believe.</p></li>
     <li><a href="/loadcap/limit-cpu-of-a-build-macos/">Limit the CPU a build uses on macOS</a><p><code>nice</code>, <code>taskpolicy</code> and <code>cpulimit</code>: what each one really does.</p></li>
     <li><a href="/loadcap/limit-memory-of-a-process-macos/">Limit the memory of a process on macOS</a><p>Why <code>ulimit -v</code> fails, and what to use instead.</p></li>

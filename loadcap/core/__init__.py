@@ -12,6 +12,8 @@
     progress   state/progress reports, resume checks, relay drains, silent jobs
     sleep      sleep and wake
     scheduler  leases, admission, queue, reaping, housekeeping
+    learned    sizes learned from a command's earlier runs
+    waiting    what a queued lease waits for
     guard      swap/RAM guard and stop escalation (SIGTERM/SIGKILL gate)
     fans       fan limit and live CPU cap
     throttle   freezing, priority, SIGSTOP/SIGCONT slices (gate), watchdog
@@ -26,8 +28,8 @@ module of the package that uses it, exactly as it did when this was one file.
 import sys as _sys
 import types as _types
 
-from . import (anomalies, base, config, fans, guard, jobs, procs, progress, records, relaunch, relay,  # noqa: F401
-               scheduler, scrub, sessions, sleep, snapshot, throttle, validate)
+from . import (anomalies, base, config, fans, guard, jobs, learned, procs, progress, records, relaunch, relay,  # noqa: F401
+               scheduler, scrub, sessions, sleep, snapshot, throttle, validate, waiting)
 from .config import *  # noqa: F401,F403
 from .scrub import *  # noqa: F401,F403
 from .procs import *  # noqa: F401,F403
@@ -42,6 +44,8 @@ from .relaunch import *  # noqa: F401,F403
 from .progress import *  # noqa: F401,F403
 from .sleep import *  # noqa: F401,F403
 from .scheduler import *  # noqa: F401,F403
+from .learned import *  # noqa: F401,F403
+from .waiting import *  # noqa: F401,F403
 from .guard import *  # noqa: F401,F403
 from .fans import *  # noqa: F401,F403
 from .throttle import *  # noqa: F401,F403
@@ -59,6 +63,8 @@ from .relaunch import RelaunchMixin
 from .progress import ProgressMixin
 from .sleep import SleepMixin
 from .scheduler import SchedulerMixin
+from .learned import LearnedMixin
+from .waiting import WaitingMixin
 from .guard import GuardMixin
 from .fans import FansMixin
 from .throttle import ThrottleMixin
@@ -74,6 +80,8 @@ class Core(SessionsMixin,
            ProgressMixin,
            SleepMixin,
            SchedulerMixin,
+           LearnedMixin,
+           WaitingMixin,
            GuardMixin,
            FansMixin,
            ThrottleMixin,
@@ -84,7 +92,7 @@ class Core(SessionsMixin,
     """The coordinator: one instance per process, over one database (see loadcap/app.py)."""
 
 
-_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, guard, fans, throttle, relay)
+_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, waiting, guard, fans, throttle, relay)
 
 
 class _Package(_types.ModuleType):

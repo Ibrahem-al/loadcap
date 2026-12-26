@@ -56,7 +56,8 @@ macOS-only parts are disabled on Linux:
 - **Fan limit.** There are no fan readings. Setting a fan limit has no effect (the CLI says so), and the
   dashboard shows the limit as having no readings.
 - **Background priority.** `taskpolicy` does not exist, so throttle level 1 does nothing and Tier 3
-  background priority does nothing. Slowing is done by the slices alone.
+  background priority does nothing. Slowing is done by the slices alone
+  ([why](architecture.md#background-priority-on-linux)).
 - **GPU utilisation** is not reported (`gpu_pct` is null). GPU leases still count against
   `mac_gpu_slots`.
 - **Memory footprint** of a job is measured with USS instead of the macOS footprint.
@@ -82,7 +83,9 @@ the roadmap but not started.
   re-adopts process groups and training-client pids whose pid and start time still match the database,
   gives sessions a fresh heartbeat window, and continues from `state.db`.
 - **A `loadcap run` that cannot reach the coordinator** runs the command directly, so a build is never
-  blocked by loadcap being down.
+  blocked by loadcap being down. If the coordinator goes away while the command waits for its turn, `loadcap run`
+  keeps trying for about a minute: after a restart it goes on waiting in the same place, otherwise it runs the
+  command directly. The exit code is the command's own in every case.
 
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.
@@ -106,12 +109,30 @@ Those set how the kernel schedules processes you point them at. loadcap works on
 loadcap uses `taskpolicy` itself on macOS for background priority. cgroups v2 would be a better backend
 on Linux than signal slicing and is on the roadmap.
 
+### It does not start, or `loadcap run` says "coordinator unavailable"
+
+`loadcap run` runs the command anyway, without a lease. `loadcap start` says what is wrong:
+
+- **"port 7777 is in use by something that is not a loadcap coordinator"**: stop that program, or move loadcap with
+  `export LOADCAP_PORT=7778 LOADCAP_HOME=~/.loadcap-7778` in your shell profile
+  ([both, not only the port](configuration.md#another-port)).
+- **"LOADCAP_PORT=... needs its own data folder"**: the same line fixes it.
+- **"cannot write to loadcap's data folder"**: the disk is full or the folder is not yours.
+- **"this agent's sandbox blocks 127.0.0.1"**: it works in a terminal but not inside Codex or Claude Code. The setting is
+  in [agent-integration.md](agent-integration.md#codex-and-its-sandbox).
+- **"it stopped right after starting: ..."**: the line after it is the coordinator's own last message; the log is in
+  `~/.loadcap/logs/coordinator.log`.
+
+In a container, or in WSL without systemd, `loadcap init` installs no service and `loadcap run` starts the coordinator when
+it is needed. On a server you reach by SSH, systemd ends your user services when you log out; `loginctl enable-linger` keeps
+them.
+
 ### Why did my command wait?
 
-`loadcap run` waits while its lease is queued and says why on stderr, for example
-`queued (would leave 2.9 GB free, under the 8 GB headroom)`. `loadcap status` shows active jobs and the
-number of queued leases; the dashboard shows the queue with reasons. Lower your `--ram` estimate if it was
-too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
+`loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,
+what it needs, what is free and which job holds the rest. `loadcap status` shows active jobs and the
+number of queued leases; the dashboard shows the queue with reasons. Give a lower `--ram` if the
+estimate (yours, or the learned one) is too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
 
 ### Why was my command refused?
 
