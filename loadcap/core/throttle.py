@@ -60,6 +60,9 @@ class ThrottleMixin(object):
             self._frozen.pop(jid, None)
             self._watchdog_sync()
             return False
+        g = self.groups.get(jid)
+        if kind == "group" and g is not None:       # (what is frozen starts nothing: these are all there will be)
+            g["known"] = [(m, proc_started(m)) for m in group_members(pid) or []]
         LOG.info("froze job %s (%s %d)", jid, kind, int(pid))
         self.changed()
         return True
@@ -370,9 +373,16 @@ class ThrottleMixin(object):
             for key in who:
                 if key in self._stopped_now:
                     started = self._stopped_now[key]
-                    if self._throttle_signal(key[0], key[1], None, signal.SIGCONT) or self._stop_target_gone(key, started):
+                    if self._pid_reused(key[1], started) or self._throttle_signal(key[0], key[1], None, signal.SIGCONT) or self._stop_target_gone(key, started):
                         self._stopped_now.pop(key, None)
                         self._wd_note("c", key[0], key[1])
+
+    @staticmethod
+    def _pid_reused(pid, started):
+        """The pid belongs to another process by now. For a group too: no process gets the id of a group that still has a
+        member, so the group we stopped has gone."""
+        current = proc_started(pid) if started is not None else None
+        return current is not None and abs(current - started) > PID_START_TOLERANCE_S
 
     @staticmethod
     def _stop_target_gone(key, started):
@@ -384,7 +394,14 @@ class ThrottleMixin(object):
 
     def _continue_leftovers(self):
         """Every tick: a process that is still stopped by this coordinator although it is in no slice
-        and not intentionally frozen (its SIGCONT failed) is continued again."""
+        and not intentionally frozen (its SIGCONT failed) is continued again. Frozen is only what a paused job
+        holds: otherwise (it was asked to stop, another process reports for it) no Resume would continue it."""
+        for jid in list(self._frozen):
+            j = self.job(jid, must=False)
+            if j is None or j["state"] != "paused" or j["desired"] != "paused":
+                self._unfreeze_job(jid)
+        if self._frozen:
+            self._watchdog_sync()       # (one that has died is replaced)
         with self._throttle_lock:
             plan = self.throttle_plan
             inplan = {(k, p) for k, p, _s in plan[1]} if plan else set()
@@ -625,8 +642,8 @@ class ThrottleMixin(object):
         coordinator started ("group": signalled as a group) or the pid client.py reported as its own
         ("pid": that process alone). SIGSTOP goes out only if the pid still is that process (same
         creation time; for a group: its leader, still our own child, with members left). SIGCONT is not
-        checked that way: it goes to exactly the pid or group that was stopped, whatever has happened
-        to the job since, so that nothing stays stopped. Never signalled: pid <= 1, the coordinator, its
+        checked that way: it goes to exactly the pid or group that was stopped (_continue: unless another process
+        has that pid by now), whatever has happened to the job since, so that nothing stays stopped. Never signalled: pid <= 1, the coordinator, its
         parent, its own process group. -> sent."""
         if sig not in (signal.SIGSTOP, signal.SIGCONT) or kind not in ("group", "pid"):
             return False

@@ -393,7 +393,6 @@ class GuardMixin(object):
         """A user-initiated Stop (request_stop, also from "Stop after next save") has ended the job's process:
         it is paused (reason user, exited) with its RAM and leases free, and Resume relaunches it from its last
         save. If Cancel was requested meanwhile, Cancel wins and finishes the job."""
-        self._frozen.pop(j["id"], None)
         if j["cancel_requested"]:
             self._job_update(j, {"state": "finished", "end_reason": "cancelled", "exited": 1,
                                  "exit_after_save": 0, "stop_after_epoch": 0, "relaunch_wait": 0, "relaunch_lease": None},
@@ -410,6 +409,8 @@ class GuardMixin(object):
         the record stays (stage coop) so it is not said again. why=None: the job's process is neither of
         the two kinds that may be signalled, so its session is asked to stop it."""
         r["stage"] = "coop"
+        if r.get("force_now"):
+            self._unfreeze_job(j["id"])         # (frozen, it could never do what its session asks of it)
         if self._target == j["id"]:
             self._target = None
         if r.get("force_now"):
@@ -517,7 +518,7 @@ class GuardMixin(object):
                     left = group_members(pid)
                     if left and os.getpid() not in left:
                         if sig == signal.SIGTERM:
-                            g["termed"] = [(m, proc_started(m)) for m in left]
+                            g["known"] = [(m, proc_started(m)) for m in left]
                         os.killpg(pid, sig)
                         if was_frozen and sig == signal.SIGTERM:
                             self._unfreeze_job(jid)     # SIGTERM then SIGCONT so the process runs its TERM handler

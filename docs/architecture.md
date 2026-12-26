@@ -376,7 +376,7 @@ The coordinator sends signals from exactly two functions.
   `launch_mac_job`, or a `loadcap run` child that reported itself with `self_pid` and `self_pgid` and is
   verifiably the leader of its own group), and has tracked since. From inside a sandbox only a child of the
   reporting process counts, by the kernel's word (see [SECURITY_REVIEW.md](SECURITY_REVIEW.md#the-sandbox-queue)).
-  Once the group has had its SIGTERM this also holds without the leader, for as long as a process that was in the
+  Once the group was frozen or had its SIGTERM this also holds without the leader, for as long as a process that was in the
   group at that moment (same pid and creation time) is still in it: the SIGKILL then reaches a worker that ignored
   the SIGTERM;
 - `("pid", pid, start time)`: a pid the training client reported as its own (`self_pid: true`), still
@@ -400,7 +400,8 @@ its TERM handler.
 **`_throttle_signal` (core/throttle.py): SIGSTOP and SIGCONT only.** SIGSTOP goes out only if the pid
 is still the same process (creation time within 1 ms) or, for a group, if its leader is still the same
 process and members are left. SIGCONT is not checked that way: it goes to exactly what was stopped, so
-nothing stays stopped. The same pid, parent and process-group exclusions apply. In addition:
+nothing stays stopped, unless another process has that pid by now. Only a paused job keeps processes frozen: whatever
+else happens to it, they are ended or continued. The same pid, parent and process-group exclusions apply. In addition:
 
 - a client-reported process, or a descendant of one, that has a controlling terminal (started by hand
   in a shell) is never stopped: stopping it would hand the terminal back to the shell. It stays at

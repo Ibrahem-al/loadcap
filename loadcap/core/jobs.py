@@ -326,10 +326,10 @@ class JobsMixin(object):
 
     @staticmethod
     def _known_members(g):
-        """Is a process that was in the group when it got its SIGTERM (_signal_job notes them) still in it, by pid and
-        creation time? Then the group has had members ever since, and its id cannot have gone to another one: it is
-        still the job's group, also when its leader has exited on the SIGTERM."""
-        for pid, started in g.get("termed", ()):
+        """Is a process that was in the group when it was frozen or got its SIGTERM (_freeze_job and _signal_job note
+        them) still in it, by pid and creation time? Then the group has had members ever since, and its id cannot have
+        gone to another one: it is still the job's group, also when its leader has gone."""
+        for pid, started in g.get("known", ()):
             try:
                 if started is not None and os.getpgid(pid) == g["pgid"] and proc_state(pid, started) == "alive":
                     return True
@@ -340,8 +340,8 @@ class JobsMixin(object):
     def _authority(self, j):
         """What the coordinator may signal for this job, as (kind, pid, start time). There are exactly
         two cases. ("group", pgid, leader's start time): a process group a coordinator created for the
-        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs); once it has had
-        a SIGTERM also without its leader, while a member from that moment is left (_known_members). ("pid",
+        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs); once it was frozen
+        or had a SIGTERM also without its leader, while a member from that moment is left (_known_members). ("pid",
         pid, start time): a process that client.py reported as its own ("self_pid": true), and that is
         still the pid and creation time on record for the job. Anything else (a pid registered by hand
         or reported by a session, a process on record whose creation time no longer matches) is
@@ -698,7 +698,6 @@ class JobsMixin(object):
                     self.sandbox_jobs[j["id"]] = self.sandbox_jobs[j["id"]] or now()
                     if now() - self.sandbox_jobs[j["id"]] < SANDBOX_END_S:
                         continue
-                self._frozen.pop(j["id"], None)
                 ck = j["last_checkpoint_at"]
                 age = "%d min ago" % ((now() - ck) / 60) if ck else "never"
                 owed = j.get("resume_owed") and j["desired"] == "running"
