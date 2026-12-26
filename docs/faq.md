@@ -56,7 +56,8 @@ macOS-only parts are disabled on Linux:
 - **Fan limit.** There are no fan readings. Setting a fan limit has no effect (the CLI says so), and the
   dashboard shows the limit as having no readings.
 - **Background priority.** `taskpolicy` does not exist, so throttle level 1 does nothing and Tier 3
-  background priority does nothing. Slowing is done by the slices alone.
+  background priority does nothing. Slowing is done by the slices alone
+  ([why](architecture.md#background-priority-on-linux)).
 - **GPU utilisation** is not reported (`gpu_pct` is null). GPU leases still count against
   `mac_gpu_slots`.
 - **Memory footprint** of a job is measured with USS instead of the macOS footprint.

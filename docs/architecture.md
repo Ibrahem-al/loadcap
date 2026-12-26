@@ -327,7 +327,8 @@ client processes plus their descendants) can be:
 - **frozen** on Pause (SIGSTOP; coordinator-launched groups only, and the 90 s fallback for a job stuck
   in `pausing`);
 - **moved to background priority** (level 1): `taskpolicy -b` on macOS, undone with `-B`. On Linux
-  `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone;
+  `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone
+  ([why there is no replacement](#background-priority-on-linux));
 - **sliced** (levels 2 to 5): stopped and continued in 2 s slices so they run a share of the time.
 
 Two controllers set the level, and the stricter one wins (`_effective_throttle` in `core/fans.py`):
@@ -347,6 +348,26 @@ Two controllers set the level, and the stricter one wins (`_effective_throttle` 
   once CPU has been under the cap for 3 s. Background priority starts already at 85 % of the cap. When
   the CPU over the cap comes from processes loadcap does not control, the state says the cap is not
   reachable.
+
+### Background priority on Linux
+
+Level 1 has no Linux backend, because a job must never be left in the background after the cap is lifted, and
+loadcap does not run as root. What was measured as an ordinary user on GitHub's Ubuntu 22.04 and 24.04 runners
+(kernels 6.8 and 7.0, `RLIMIT_NICE` 0):
+
+| Mechanism | Can it be undone? | Why not |
+|---|---|---|
+| nice 19 | no (EACCES) | the job would stay slow |
+| `SCHED_IDLE` | no (EPERM), unless `RLIMIT_NICE` allows it | the job would stay slow |
+| I/O class idle (`ionice -c 3`) | yes | it does not slow CPU work, and children that leave the job keep it |
+| CPU affinity | yes | children that leave the job keep it |
+| nice value of the session's [autogroup](https://man7.org/linux/man-pages/man7/sched.7.html) | yes | no effect in a systemd login session: the kernel looks at autogroups only in the root CPU cgroup |
+| cgroup `cpu.weight` | not available | the user scopes on these runners had no `cpu` controller |
+
+The autogroup was the closest: with the processes moved to the root CPU cgroup, a job's share of a contended core
+fell from 50 % to 2 % and came back. A backend built on it worked and was tested, but would do nothing on the systems
+most people use, so it was left out (commit 36fe0de in [#37](https://github.com/Ibrahem-al/loadcap/pull/37) has the
+code). A cgroup backend is the more promising way, see [#3](https://github.com/Ibrahem-al/loadcap/issues/3).
 
 ### Tier 2: the external cap file
 

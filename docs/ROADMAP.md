@@ -7,12 +7,11 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 ## Linux parity
 
 - Fan and thermal readings from `hwmon`, so the fan limit works on Linux.
-- A Linux background-priority backend for throttle level 1 (today a no-op without macOS `taskpolicy`):
-  `SCHED_IDLE`, `ionice`, or cgroup weights.
-- A cgroup v2 / systemd slice backend for limits on CPU and memory, as an alternative to signal slicing.
+- A cgroup v2 / systemd slice backend for limits on CPU and memory, as an alternative to signal slicing. Background
+  priority (throttle level 1) on Linux depends on it too:
+  [what else was tried](architecture.md#background-priority-on-linux).
 - GPU utilisation for NVIDIA and AMD GPUs.
 - Pausing jobs before suspend through systemd-logind.
-- Running the throttle regression suites on Linux and fixing what they find.
 
 ## More platforms and deployment targets
 
