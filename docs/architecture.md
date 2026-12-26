@@ -251,7 +251,10 @@ expect to use.
 **Release.** A lease is released by `DELETE /leases/{id}`, when its job finishes, exits, is stopped or
 cancelled, or by the reaper: a session that sent no heartbeat for 120 s loses its leases, except a
 granted lease whose job is still alive (it reported within 120 s, or its process verifiably exists). The
-reaper does nothing for `wake_grace_s` (default 180 s) after a wake.
+reaper does nothing for `wake_grace_s` (default 180 s) after a wake. A `loadcap run` that was killed before it had
+started its command loses its lease within about 15 s, also in a session that lives on: `POST /jobs` says which process
+waits (`loadcap/process_id.py`), and `_reap_waiters` in `core/jobs.py` looks whether it has verifiably ended. One that
+is stopped (Ctrl-Z) or slept through the night has not, and a clock change makes no difference.
 
 ## The swap/RAM guard
 

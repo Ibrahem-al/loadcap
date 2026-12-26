@@ -31,7 +31,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, run_retry, run_sizes, run_wait, service
+from . import __version__, process_id, run_retry, run_sizes, run_wait, service
 
 
 def base_url():
@@ -270,6 +270,7 @@ def cmd_run(args):
             "label": label,
             "resume_cmd": shlex.join(cmd),
             "cwd": cwd,
+            "waiter": process_id.myself(),
         })
         jid = r["job_id"]
         return r

@@ -142,6 +142,9 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     "ALTER TABLE leases ADD COLUMN guessed TEXT",
     # the latest stop request (stop_gen) is the user's Stop, not the guard's: a restarted coordinator goes on with it
     "ALTER TABLE jobs ADD COLUMN stop_forced INTEGER DEFAULT 0",
+    # the `loadcap run` that waits to start the command (process_id.py): once it is gone, nobody will (Core._reap_waiters)
+    "ALTER TABLE jobs ADD COLUMN waiter_pid INTEGER",
+    "ALTER TABLE jobs ADD COLUMN waiter_birth REAL",
 )
 
 
