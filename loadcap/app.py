@@ -17,6 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import own_command
 from . import sysmon
 from . import core as core_mod
 from .core import Core, ApiError, BASE, LOG_DIR, PORT, DB_PATH, ISOLATED, now
@@ -594,7 +595,8 @@ async def r_panel_del(pid: str):
 
 @app.get("/settings")
 async def r_settings():
-    return jresp(core.settings())
+    # (for the agents' hook; about this installation, not a setting: never stored, published or taken from a PUT)
+    return jresp(dict(core.settings(), approx_command=own_command.approx_command()))
 
 
 @app.put("/settings")

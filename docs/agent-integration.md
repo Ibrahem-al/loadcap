@@ -102,11 +102,15 @@ the command. The loadcap hook puts `loadcap run` in front of heavy commands:
 
 ```
 cd web && next build 2>&1 | tail -20
-cd web && /Users/you/.local/bin/loadcap run -q --cpu 4 --ram 4 --label 'next build' -- next build 2>&1 | tail -20
+cd web && /Users/you/.local/bin/loadcap run -q --approx-cpu 4 --approx-ram 4 --label 'next build' -- next build 2>&1 | tail -20
 ```
 
 Only that prefix is inserted; the rest of the text is not re-quoted or moved. (`-q` hides the "queued" line
-where the output is redirected or piped.)
+where the output is redirected or piped.) The numbers are estimates: once the command has run, the size
+[learned from its earlier runs](#sizes-learned-from-earlier-runs) is used instead. An older `loadcap` does not know the
+`--approx` options, so the hook writes them only for the `loadcap` command that belongs to the running coordinator's own
+installation, and plain `--cpu 4 --ram 4` for any other (also when `PYTHONPATH` is set, or the coordinator was started from
+a clone with `python -m`). Those are taken as given, like your own. After an upgrade, restart the coordinator to get them.
 
 ### Install it
 
@@ -154,7 +158,7 @@ file as it was (plus any changes made since), and a backup is written first. The
 It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `nice`, `nohup` and `timeout`,
 and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
 `--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. The cores and RAM it asks for are rough
-estimates, kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
+estimates, used until loadcap has measured the command itself, and kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
 --ram G` itself: the hook leaves such commands alone.
 
 ### What it leaves alone
@@ -325,7 +329,7 @@ and `loadcap run` exits with status 1.
 ### Sizes learned from earlier runs
 
 Leave out `--cpu` or `--ram` and loadcap fills it in: from the command's earlier runs in this project if there
-are any, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
+are any, else from the hook's estimate, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
 chosen (not with `-q`):
 
 ```
@@ -355,8 +359,10 @@ loadcap sizes forget     # forget all of it
 loadcap sizes off        # stop learning and using it (on: start again)
 ```
 
-The [hook](#the-hook-wrapping-heavy-commands-automatically) puts its own `--cpu` and `--ram` in the command, so
-those runs are measured but do not use the learned size.
+The [hook](#the-hook-wrapping-heavy-commands-automatically) estimates sizes from the command. An estimate counts less than a
+learned size and more than the plain default (`estimated from the command` in the line above), and it is cut to fit in the
+same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the
+larger of the two is used.
 
 ## What agents see while they wait
 

@@ -206,7 +206,9 @@ first) and cut to a length limit.
 
 ## Settings
 
-- `GET /settings` -> all settings.
+- `GET /settings` -> all settings, and `approx_command`: the real path of the `loadcap` command of the coordinator's
+  own installation when it takes `--approx-cpu`/`--approx-ram`, else null. The [hook](agent-integration.md#the-hook-wrapping-heavy-commands-automatically)
+  uses it. It is not a setting: `PUT` ignores it and it is never stored or published.
 - `PUT /settings {partial}` -> all settings after the change. All or nothing: the whole patch is
   validated first (400 with a message on any invalid value), then written in one transaction. Unknown
   keys are ignored. `publish_auto_minutes` was removed and gives 400 (publishing is manual).

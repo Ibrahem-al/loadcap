@@ -135,6 +135,19 @@ def test_explicit_sizes_win_each_on_its_own():
     assert "4 cores and 5 GB (learned from 1 earlier run; cut to" in cut
 
 
+def test_an_estimate_ranks_below_a_learned_size_and_above_the_default():
+    known, guess = {"ram_gb": 7.5, "cpu_cores": 4.0, "runs": 6}, {"cpu_cores": 9.0, "ram_gb": 3.0}
+    pick = lambda *a, **k: (lambda s: (s.cpu, s.ram, s.guessed, s.line({})))(run_sizes.choose(*a, **k))  # noqa: E731
+    both = ["cpu_cores", "ram_gb"]
+    assert pick(None, None, known, guess, "cargo")[:3] == (4.0, 7.5, both)
+    assert pick(None, None, None, guess) == (9.0, 3.0, both, "loadcap run: leasing 9 cores and 3 GB (estimated from the command)")
+    assert pick(1.0, None, None, guess)[:3] == (1.0, 3.0, ["ram_gb"])
+    assert pick(None, None, None, {"cpu_cores": None, "ram_gb": 3.0})[:3] == (2.0, 3.0, ["ram_gb"])
+    # the work of docker is done by a daemon, where it is not measured: the larger one, each on its own
+    assert pick(None, None, known, guess, "docker")[:3] == (9.0, 7.5, both)
+    assert pick(None, None, None, guess, "docker")[:3] == (9.0, 3.0, both)
+
+
 # ------------------------------------------------------------------------------------------------ learning
 def test_a_run_teaches_the_next_one_its_peak_plus_a_margin(core):
     assert run(core, 6.0, cores=3.2) is None
@@ -373,3 +386,12 @@ def test_loadcap_run_uses_and_says_what_it_learned(core, loadcap_run):
     rc, lease, err = loadcap_run("--cpu", "1", "--ram", "3", "--", "true")
     assert lease == (1.0, 3.0) and err == ""
     assert loadcap_run("-q", "--", "true")[1:] == ((4.0, 7.5), "")
+
+
+def test_loadcap_run_takes_the_hooks_numbers_as_estimates(core, loadcap_run):
+    core.mac.update(cores=4)
+    rc, lease, err = loadcap_run("--approx-cpu", "9", "--approx-ram", "3", "--", "true")
+    assert rc == 0 and lease == (9.0, 3.0) and "leasing 4 cores and 3 GB (estimated from the command; cut to" in err
+    keys = next(b for m, p, b in loadcap_run.api.log if p == "/jobs")["size_keys"]
+    run(core, 6.0, cores=3.2, keys=keys)
+    assert loadcap_run("--approx-cpu", "9", "--approx-ram", "3", "--", "true")[1] == (4.0, 7.5)

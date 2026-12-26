@@ -228,8 +228,9 @@ def cmd_run(args):
     hb_thread.start()
 
     try:
+        about = run_sizes.job_fields(cmd, cwd)
         jr = api("POST", "/jobs", {
-            **run_sizes.job_fields(cmd, cwd),
+            **about,
             "session_id": sid,
             "tab_id": args.tab,
             "backend": "mac",
@@ -238,7 +239,8 @@ def cmd_run(args):
             "cwd": cwd,
         })
         jid = jr["job_id"]
-        sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"))
+        sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
+                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
 
         lr = api("POST", "/leases", {
             "session_id": sid,
@@ -591,6 +593,9 @@ def build_parser():
                    help="CPU cores the command needs (default: learned from its earlier runs, else 2)")
     r.add_argument("--ram", type=float, default=None,
                    help="peak RAM in GB (default: learned from its earlier runs, else 2)")
+    # estimates (the agents' hook): a size learned from earlier runs is better, and they are cut to fit
+    r.add_argument("--approx-cpu", type=float, default=None, help=argparse.SUPPRESS)
+    r.add_argument("--approx-ram", type=float, default=None, help=argparse.SUPPRESS)
     r.add_argument("--gpu", action="store_true", help="the command uses the GPU")
     r.add_argument("--vram", type=float, default=0.0, help="GPU memory in GB")
     r.add_argument("--est", type=float, default=10.0, help="expected minutes (default 10)")
