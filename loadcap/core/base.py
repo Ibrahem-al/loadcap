@@ -163,6 +163,8 @@ class CoreBase(object):
         self._frozen = {}
         # Tier 3 agent children: (pid, started) -> {"was_bg": bool, "bg": bool, "duty": bool, "hot_since": ts|None}
         self._tier3 = {}
+        # Linux: (pid, started) -> autogroup name, for the sessions moved to nice 19 and not restored yet
+        self._lowered = {}
         self._tier3_procs = {}         # pid -> psutil.Process (cached for cpu_percent deltas)
         self._tier3_seen = {}          # pid -> last ts it exceeded TIER3_BG_CPU_PCT
         self._proc_cpu = {}            # pid -> psutil.Process (cached for Tier 1 cpu_percent deltas)

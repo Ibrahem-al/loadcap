@@ -29,4 +29,5 @@ fan monitor and never asks a peer throttler. The runner also clears the job vari
 
 Every suite runs on macOS and Linux. Checks of macOS-only mechanisms (background priority through
 `taskpolicy`, the private memory footprint) record the same decisions on Linux with the platform probe
-faked, and nothing is run for real.
+faked, and nothing is run for real. `unit/test_autogroup.py` covers Linux background priority: with faked
+autogroups everywhere, and on Linux on real ones, on processes of its own.

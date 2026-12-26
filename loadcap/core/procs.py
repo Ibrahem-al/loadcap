@@ -12,7 +12,8 @@ import time
 
 import psutil
 
-from .config import (PEER_PIDS_CMD, PID_START_TOLERANCE_S, PS)
+from . import autogroup
+from .config import (AUTOGROUP, PEER_PIDS_CMD, PID_START_TOLERANCE_S, PS)
 
 
 def now():
@@ -85,8 +86,11 @@ def proc_backgrounded(pid):
     """Is the process at background priority already (taskpolicy -b, or put there by whoever else
     manages it)? True / False, or None when that cannot be told. (macOS: the task's base priority,
     4 for a backgrounded task, from proc_pidinfo. getpriority(PRIO_DARWIN_PROCESS) answers for the
-    caller, not for the pid.)"""
+    caller, not for the pid. Linux: its autogroup's nice value is not 0, the one thing loadcap changes.)"""
     global _libproc
+    if AUTOGROUP:
+        got = autogroup.read(pid)
+        return None if got is None else got[1] != 0
     try:
         if _libproc is None:
             _libproc = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib", use_errno=True)
