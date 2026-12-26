@@ -189,9 +189,13 @@ class GuardMixin(object):
                 and not self._lease_queued(j))
 
     def _lease_queued(self, j):
-        """The job has asked for a local lease and holds none yet."""
-        got = {r["status"] for r in self.db.q("SELECT status FROM leases WHERE job_id=? AND backend='mac'", (j["id"],))}
-        return "queued" in got and "granted" not in got
+        """The job has asked for a local lease and holds none yet. Also when it never got one: its client went
+        away while it waited, and the reaper took the request back (nobody was left to start the command)."""
+        rows = self.db.q("SELECT status, granted_at FROM leases WHERE job_id=? AND backend='mac'", (j["id"],))
+        got = {r["status"] for r in rows}
+        if "granted" in got:
+            return False
+        return "queued" in got or (got == {"released"} and not j.get("reported") and not any(r["granted_at"] for r in rows))
 
     def _coop_running(self, j):
         """Does a Mac job without a verified process still count as running? Yes until something says

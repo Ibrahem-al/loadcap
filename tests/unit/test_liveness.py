@@ -58,3 +58,18 @@ def test_a_queued_lease_that_a_raised_headroom_rules_out_does_not_hold_up_the_qu
     sim.w.pressure = "normal"
     ticks(sim, 5)
     assert status(sim, big) == "refused" and status(sim, small) == "granted"
+
+
+def test_a_client_that_vanished_while_queued_does_not_keep_the_guard_tripped(sim):
+    a = _client(sim, cores=8, life=100)
+    b = _client(sim, cores=8)
+    assert status(sim, b) == "queued"
+    b.gone = True                                       # its `loadcap run` was killed: the command never started
+    ticks(sim, 90)                                      # (a has ended, and b's lease went with its session's heartbeats)
+    assert status(sim, b) == "released"
+    c = _client(sim, cores=8, life=5)
+    ticks(sim, 10)
+    sim.w.swap += 500                                   # something else on the machine; nothing of ours runs
+    ticks(sim, 6)
+    assert sim.core.guard["status"] != "tripped", sim.core.guard
+    assert a.stage == c.stage == "over"
