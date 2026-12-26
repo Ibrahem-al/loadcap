@@ -179,7 +179,7 @@ estimates, used until loadcap has measured the command itself, and kept within t
 - Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex. In
   the new form a deny rule would no longer match, and an allow rule would no longer apply. To have such a command
   wrapped in Claude Code, write the rule for the wrapped form: `Bash(*loadcap run * -- cargo build *)`.
-- Everything when loadcap is not installed, when its coordinator does not answer within a second, or when
+- Everything when loadcap is not installed, when its coordinator does not answer within 3 seconds, or when
   `LOADCAP_HOOK=off` is set (also for one command: `LOADCAP_HOOK=off cargo build`).
 
 It fails open: an error in the hook, or an uninstalled loadcap, leaves the command as it was. The hook never blocks a

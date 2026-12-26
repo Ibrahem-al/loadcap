@@ -506,13 +506,14 @@ def _which(name, dirs=None):
 
 
 def coordinator_settings():
-    """GET /settings from the coordinator, or None when it does not answer like one within a second."""
+    """GET /settings from the coordinator, or None when it does not answer like one within 3 seconds. (Not running is
+    noticed at once. An overloaded machine, where the queue matters most, can take over a second to answer.)"""
     import socket
     url = os.environ.get("LOADCAP_URL", "").rstrip("/") or "http://127.0.0.1:%s" % (os.environ.get("LOADCAP_PORT") or 7777)
     m = re.match(r"http://([A-Za-z0-9.-]+):(\d+)$", url)
     if not m:
         return None
-    with socket.create_connection((m.group(1), int(m.group(2))), timeout=1.0) as s:
+    with socket.create_connection((m.group(1), int(m.group(2))), timeout=3.0) as s:
         s.sendall(("GET /settings HTTP/1.0\r\nHost: %s:%s\r\n\r\n" % m.groups()).encode("ascii"))
         raw = b""
         while len(raw) < 1000000:
