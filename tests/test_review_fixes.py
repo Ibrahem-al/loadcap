@@ -1531,13 +1531,17 @@ PLAIN = "import time; print('ready', flush=True); time.sleep(300)"
 def _crash(p):
     """A relaunched job's command dies (SIGKILL) and the coordinator has not looked yet. The whole process group
     goes, as when the command itself crashes: /bin/sh (dash on Linux) may run the command as its child instead
-    of exec'ing it, and killing only that shell would leave the command running in the group."""
+    of exec'ing it, and killing only that shell would leave the command running in the group. Waits until all of
+    it is gone: a command that outlives its shell for a moment still holds up a relaunch."""
     import signal
     try:
         os.killpg(p.pid, signal.SIGKILL)
     except OSError:
         pass
     p.wait(timeout=5)
+    _until(lambda: core_mod.group_members(p.pid) == [], "the crashed group to be gone", 5)
+
+
 STUBBORN = ("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('ready', flush=True); "
             "time.sleep(300)")
 FAMILY = ("import subprocess, sys, time; k = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)']); "
