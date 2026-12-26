@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
+**After upgrading, run `loadcap init` again.** This restarts the coordinator so the fixes take effect.
+
 ### Added
 
 - An explicit `loadcap run --cpu N` now asks Cargo, Go, `cmake --build` with Ninja or Xcode, and `pytest -n auto` or `-n logical` to use N workers. Your own worker settings take precedence. Disable this for one run with `--no-worker-limits` or for all runs with `LOADCAP_WORKER_LIMITS=0` ([details](docs/agent-integration.md#workers-inside-a-command)) (#49).

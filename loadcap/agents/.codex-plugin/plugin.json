@@ -1,6 +1,6 @@
 {
   "name": "loadcap",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Runs heavy shell commands (builds, parallel tests, encodes) through loadcap, so parallel agents queue for CPU and RAM instead of overloading the machine. Needs loadcap installed.",
   "author": { "name": "the loadcap authors", "url": "https://github.com/Ibrahem-al/loadcap" },
   "homepage": "https://github.com/Ibrahem-al/loadcap",

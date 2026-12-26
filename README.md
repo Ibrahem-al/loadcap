@@ -22,7 +22,7 @@ machine starts swapping. A one-time setup adds a short rules block to your agent
 Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Codex and Claude Code, an
 optional hook does it even when the agent forgets.
 
-> **Status: early (v0.3.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
+> **Status: early (v0.4.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
 > the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling and fan readings are
 > macOS-only for now, and background-priority throttling has no effect on Linux. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
@@ -271,7 +271,7 @@ came within 0.2 GB of running out, so give `--ram` for anything big.
 
 **On a small Mac** (a cloud M1 with 3 cores and 7 GB) it is slowness, not kills: four Excalidraw builds started at once
 were not done after 5 minutes in any of four runs. Through loadcap 0.2.1 they took 2.4 to 3.2 minutes; a plain loop would do
-about as well. [Numbers and limits](docs/benchmark.md#on-a-mac), with two things loadcap still does badly there (#45, #46).
+about as well. See the [benchmark results and limits](docs/benchmark.md#on-a-mac), including two memory problems fixed in 0.4.0 (#45, #46).
 
 **When the jobs would have fit anyway**, waiting only costs time. `bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
 the same jobs through `loadcap run` against an isolated instance, and records wall time, peak RAM in use,
