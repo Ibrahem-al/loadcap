@@ -9,8 +9,13 @@ from . import process_id
 def _inside(job):
     """Does this process really descend from the job's? LOADCAP_JOB_ID alone does not say so: whatever the command left
     behind (a tmux server) keeps the variable."""
-    chain, group = process_id.ancestors(), job.get("launch_pgid")
-    if (job.get("pid") or -1) in chain or (group and (group in chain or group == os.getpgrp())):
+    return inside(job, process_id.ancestors(), os.getpgrp())
+
+
+def inside(job, chain, own_group):
+    """The same for a process with these ancestors and this process group."""
+    group = job.get("launch_pgid")
+    if (job.get("pid") or -1) in chain or (group and (group in chain or group == own_group)):
         return True
     # the `loadcap run` around it: its command may ask before it has told the coordinator that it started it
     waiter = job.get("waiter_pid")

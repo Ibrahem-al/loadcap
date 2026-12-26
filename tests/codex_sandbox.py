@@ -1,4 +1,6 @@
-"""`loadcap run` in the real sandbox of Codex CLI: two commands that cannot fit together run one after the other.
+"""`loadcap run` in the real sandbox of Codex CLI: two commands that cannot fit together run one after the other, one
+inside another does not wait for it, and other sandboxed processes that try to get in the way do not keep a command from
+running or make it look crashed.
 
     python tests/codex_sandbox.py           # needs the `codex` program on the PATH
 
@@ -28,6 +30,133 @@ print(json.dumps({"start": start, "end": time.time(), "job": os.environ.get("LOA
     "network": tries(lambda: socket.create_connection(("127.0.0.1", int(sys.argv[1])), 2)),
     "home": tries(lambda: open(os.path.join(os.environ["LOADCAP_HOME"], "x"), "w"))}))
 """
+
+
+# A sandboxed process that does harm: argv[1] says what. It prints "ready" once it does, and stays.
+HARM = """import fcntl, os, sys, time
+from loadcap import sandbox_queue as sq
+path = sq.folder()
+fd = os.open(os.path.join(path, "box"), os.O_RDONLY)
+if sys.argv[1] == "all":            # every number looks taken
+    fcntl.lockf(fd, fcntl.LOCK_SH | fcntl.LOCK_NB, 0, 1 << 62)
+print("ready", flush=True)
+hidden = set()
+while True:
+    if sys.argv[1] == "hide":       # lies over whatever a client says after its first message
+        for n in set(x for x in os.listdir(path) if len(x) == 10) - hidden:
+            for seq in (2, 3, 4):
+                try: fcntl.lockf(fd, fcntl.LOCK_SH | fcntl.LOCK_NB, sq.SLOT, sq.slot_base(int(n[:5], 16), seq))
+                except OSError: break
+            else:
+                hidden.add(n)
+    if sys.argv[1] == "flock":      # poses as the coordinator as soon as that is gone
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            print("locked", flush=True)
+            time.sleep(1e6)
+        except OSError: pass
+    time.sleep(0.01)
+"""
+
+
+def attacks(inst, codex, base, check):
+    """The ways to get in the way that a review found (docs/SECURITY_REVIEW.md, "The sandbox queue")."""
+    cores = get(inst, "/state")["mac"]["cores"]
+    work = os.path.join(base, "work")
+    env = inst.env(CODEX_HOME=os.path.join(base, "codex"))
+    boxed = [codex, "sandbox", "-c", 'sandbox_mode="read-only"', "--", sys.executable]
+    procs = []
+
+    def start(*args):
+        procs.append(subprocess.Popen(boxed + list(args), cwd=work, env=env, text=True, stdin=subprocess.DEVNULL,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True))
+        return procs[-1]
+
+    def harm(what):
+        p = start("-c", HARM, what)
+        assert p.stdout.readline() == "ready\n", p.stderr.read()
+        return p
+
+    def end(p):
+        if p.poll() is None:
+            try:
+                os.killpg(p.pid, 9)
+            except OSError:
+                p.kill()
+        p.communicate()
+
+    def run(*args):
+        return start("-m", "loadcap", "run", *args)
+
+    def result(p, seconds=90):
+        t0 = time.time()
+        try:
+            out, err = p.communicate(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            end(p)
+            return None, "(still there after %d s)" % seconds, seconds
+        print("\n".join("    " + x for x in (out + err).splitlines()))
+        return p.returncode, err, time.time() - t0
+
+    try:
+        full = str(cores)
+        rc, err, _ = result(run("--cpu", full, "--ram", "0.1", "--", sys.executable, "-m", "loadcap", "run", "--cpu", full,
+                                "--ram", "0.1", "--", "sh", "-c", "exit 5"))
+        check("one inside another runs in its lease", rc == 5 and "already inside a loadcap job" in err)
+
+        p = harm("all")
+        rc, err, took = result(run("--cpu", "1", "--ram", "0.1", "--", "sh", "-c", "exit 5"))
+        end(p)
+        check("a lock on everything: the command runs directly, at once", rc == 5 and "directly" in err and took < 20)
+
+        p = harm("hide")
+        rc, err, took = result(run("--cpu", "1", "--ram", "0.1", "--", "sh", "-c", "exit 5"))
+        end(p)
+        check("messages hidden after the hello: the command runs directly", rc == 5 and "directly" in err and took < 60)
+
+        hog = run("--cpu", full, "--ram", "0.1", "--label", "hog", "--", "sleep", "25")
+        t0 = time.time()
+        while not get(inst, "/leases") and time.time() - t0 < 30:
+            time.sleep(0.2)
+        waiting = run("--cpu", full, "--ram", "0.1", "--label", "waiting", "--", "sh", "-c", "exit 5")
+        while len(get(inst, "/leases")) < 2 and time.time() - t0 < 30:
+            time.sleep(0.2)
+        p = harm("flock")
+        inst.stop()
+        locked = p.stdout.readline() == "locked\n"
+        inst.start()
+        rc, err, _ = result(waiting)
+        end(p)
+        result(hog)
+        check("somebody poses as the coordinator during a restart (it got the lock: %s): the command that waited has its turn"
+              % locked, rc == 5 and "directly" not in err)
+        check("...and the queue is on again", "directly" not in result(run("--cpu", "1", "--ram", "0.1", "--", "true"))[1])
+
+        ran = [result(p)[0] for _ in range(6) for p in
+               [run("--cpu", "0", "--ram", "0", "--label", "short", "--", "sleep", "0.3") for _ in range(6)]]
+        time.sleep(2)
+        jobs = [j for j in get(inst, "/jobs") if j["label"] == "short"]
+        ends = sorted("%s/%s" % (j["state"], j["end_reason"]) for j in jobs)
+        crashed = [e["msg"] for e in get(inst, "/state").get("events", []) if "unexpectedly" in e["msg"]]
+        check("36 short commands: none is taken for crashed", ran == [0] * 36 and ends == ["finished/done"] * 36 and not crashed)
+        check("nothing is left of any of them", get(inst, "/leases") == [] and
+              [j["label"] for j in get(inst, "/jobs") if j["state"] != "finished"] == [])
+        check("none of it would be published", "short" not in json.dumps(get(inst, "/publish/preview")))
+    finally:
+        for p in procs:
+            end(p)
+
+
+def linked_run_folder(base, check):
+    """A loadcap home that a sandbox can write to, with a link in place of its `run`."""
+    home, victim = os.path.join(base, "home2"), os.path.join(base, "victim")
+    os.mkdir(home)
+    os.mkdir(victim)
+    os.symlink(victim, os.path.join(home, "run"))
+    with Instance(home=home):
+        time.sleep(3)
+    left = [x for x in os.listdir(victim) if x.startswith("sandbox")]
+    check("a link in place of the run folder is not followed", left == [])
 
 
 def get(inst, path):
@@ -81,6 +210,8 @@ def main():
                       [(j["state"], j["end_reason"], j["label"], bool(j["pid"])) for j in jobs]
                       == [("finished", "done", mode, True)] * 2)
                 check(mode + ": no lease is left", get(inst, "/leases") == [])
+            attacks(inst, codex, base, check)
+        linked_run_folder(base, check)
     finally:
         shutil.rmtree(base, ignore_errors=True)
     print("%s" % ("FAILED: %d" % len(bad) if bad else "all passed"))

@@ -26,9 +26,10 @@ Useful context before you report:
   equivalent to running code as you: do not give an agent you want to keep in a sandbox network access to
   `127.0.0.1:7777` unless you accept what the API can do (below).
 - **`loadcap run` inside an agent's sandbox** that blocks `127.0.0.1` (Codex CLI's default one) queues through locks on
-  a file in the loadcap home, not through the API. Through that a sandboxed process can queue one job for itself, say
-  which of its own child processes runs it, and end it, and nothing else. A way to do more is in scope: signal or slow
-  a process that is not the caller's own child or a descendant of it, act on another job, change a setting, make the
+  a file in the loadcap home, not through the API. Through that a sandboxed process can queue one job for itself, ask
+  what size was learned for a command, say which of its own child processes runs it, and end it, and nothing else. A way to do more is in scope: signal or slow
+  a process that is not the caller's own child or a descendant of it, act on another job, change a setting or a learned
+  size, make the
   coordinator run, open or write something of the caller's choice, or stall it. (Asking for a lot and holding it for
   long is not: that is what a queue is for.) `"sandbox_queue": false` in `LOADCAP_HOME/config.json` turns it off. The
   threat model is in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md#the-sandbox-queue).

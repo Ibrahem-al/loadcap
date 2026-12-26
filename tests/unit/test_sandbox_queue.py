@@ -27,7 +27,9 @@ import os, subprocess, sys, time
 sys.path.insert(0, %r)
 from loadcap import sandbox_queue as sq
 import fcntl
-c = sq.Client(sys.argv[1]); c.open()
+c = sq.Client(sys.argv[1])
+try: c.open()
+except OSError: pass            # (another actor has locked everything)
 def lock(at, n=1): fcntl.lockf(c.fd, fcntl.LOCK_SH | fcntl.LOCK_NB, n, at)
 def send(client, seq, msg):
     for at in sq.encode(client, seq, msg): lock(at)
@@ -35,7 +37,7 @@ def child(argv=("sleep", "300"), **kw): return subprocess.Popen(argv, **dict(dic
 def join(cpu=1.0):
     c.call("hello", 20, v=sq.VERSION, n=c.nonce)
     c.call("job", 20, name="n", label="actor", priority=2)
-    return c.call("lease", 20, cpu=cpu, ram=0, gpu=False, vram=0, est=1)
+    return c.call("lease", 20, cpu=cpu, ram=0, gpu=False, vram=0, est=1, guessed=[])
 def says(*a): print(*a, flush=True)
 %s
 says("end")
@@ -147,7 +149,7 @@ def test_two_that_do_not_fit_run_one_after_the_other(world):
     outs = [p.communicate() for p in ps]
     (_, a_end), (b_start, _) = sorted([float(x) for x in o.split()] for o, _ in outs)
     assert a_end <= b_start
-    assert sum("queued (waiting for CPU cores" in e for _, e in outs) == 1
+    assert sum("number 1 in the queue (waiting for CPU cores" in e for _, e in outs) == 1
 
 
 def test_a_lease_that_can_never_fit_is_refused(world):
@@ -236,6 +238,202 @@ def test_the_folder_is_removed_while_it_is_used(world, monkeypatch):
     assert q.returncode == 0 and len(world.jobs()) == 2
 
 
+# ------------------------------------------------------------------------------------------- sizes, and what it waits for
+BUSY = "import time; time.sleep(0.2)"
+
+
+def teach(world, ram=5.0, cpu=3.0):
+    """An earlier run of `python -c BUSY` in the folder where the runs of these tests start."""
+    from loadcap import run_sizes
+    keys = run_sizes.job_fields([sys.executable, "-c", BUSY], world.home)["size_keys"]
+    world.core.db.insert("command_sizes", {"key": keys[0], "name": "python", "updated_at": time.time(),
+                                           "data": json.dumps({"full": [[ram, cpu]] * 3, "low": None})}, replace=True)
+    return world.core.db.q("SELECT * FROM command_sizes")
+
+
+def test_learned_sizes_are_used_and_not_changed(world):
+    """Anyone can work out the keys of any project's commands, and make a run look as big or as small as they like."""
+    before = teach(world)
+    p = world.run("--", sys.executable, "-c", BUSY)
+    world.until(lambda: world.core.groups, "it runs")
+    assert world.core._learning == {}
+    world.until(lambda: p.poll() is not None)
+    assert p.returncode == 0
+    assert "leasing 3 cores and 6 GB (learned from 3 earlier runs)" in p.communicate()[1]
+    lease, = world.core.db.q("SELECT * FROM leases")
+    assert (lease["cpu_cores"], lease["ram_gb"], lease["guessed"]) == (3, 6, "cpu_cores,ram_gb")
+    assert world.core.db.q("SELECT * FROM command_sizes") == before
+
+
+def test_a_guess_is_cut_to_what_fits(world):
+    teach(world, ram=200.0)
+    p = world.run("--", sys.executable, "-c", BUSY)
+    world.until(lambda: p.poll() is not None)
+    assert p.returncode == 0 and "cut to what fits this machine now" in p.communicate()[1]
+    assert world.core.db.q("SELECT * FROM leases")[0]["ram_gb"] <= 64
+
+
+def test_with_learning_off_there_are_no_sizes(world):
+    teach(world)
+    world.core.update_settings({"learn_sizes": False})
+    p = world.run("--", sys.executable, "-c", BUSY)
+    world.until(lambda: p.poll() is not None)
+    assert "leasing 2 cores and 2 GB (the default" in p.communicate()[1]
+
+
+def test_it_says_what_it_waits_for(world):
+    """With the longest text too: what the queue says about itself has no limit of 640 bytes."""
+    sid = world.core.register_session({"name": "other"})["session_id"]
+    for cores, label in ((5, "web \x1b[2Jbuild"), (3, "tests")):
+        jid = world.core.create_job({"session_id": sid, "backend": "mac", "label": label})["job_id"]
+        last = world.core.request_lease({"session_id": sid, "job_id": jid, "backend": "mac", "cpu_cores": cores,
+                                         "ram_gb": 9 - cores})["lease_id"]
+    p = world.run("--cpu", "3", "--ram", "1", "--label", "\"\\" * 400, "--", "true")
+    world.until(lambda: len(world.held()) == 3 and select_line(p), "it waits and says so")
+    world.core.release_lease(last)
+    world.until(lambda: p.poll() is not None)
+    err = p.communicate()[1]
+    assert "needs 3 cores and 1 GB, free for jobs: 0 cores and" in err and "\x1b" not in err
+    assert "held by 'tests' (running" in err and "and 1 more" in err and "number 1 in the queue" in err
+
+
+def test_ended_by_the_user_while_it_waits(world):
+    world.actor("join(8)")
+    p = world.run("--cpu", "8", "--ram", "0", "--", "true")
+    world.until(lambda: len(world.held()) == 2, "it waits")
+    world.core.cancel(world.jobs()[1]["id"])
+    world.until(lambda: p.poll() is not None)
+    assert p.returncode == 1 and "the job was ended while it waited; the command was not run" in p.communicate()[1]
+
+
+def test_a_lease_that_was_taken_back_is_asked_for_again(world):
+    world.actor("join(8)")
+    p = world.run("--cpu", "8", "--ram", "0", "--", "true")
+    world.until(lambda: len(world.held()) == 2, "it waits")
+    world.core.release_lease(world.held()[1]["id"], why="no heartbeat")
+    world.until(lambda: len(world.held()) == 2, "it waits again")
+    world.procs[0].kill()
+    world.until(lambda: p.poll() is not None)
+    assert p.returncode == 0 and len(world.jobs()) == 2
+
+
+def test_a_coordinator_that_comes_back_with_another_database(world, monkeypatch, tmp_path):
+    monkeypatch.setenv("PYTHONPATH", ROOT)
+    world.actor("join(8)")
+    p = world.popen([sys.executable, "-c", "import sys; from loadcap import cli, sandbox_queue as sq; sq.FORGOTTEN_S = 1; "
+                     "cli.main(sys.argv[1:])", "run", "--cpu", "8", "--ram", "0", "--", "true"])
+    world.until(lambda: len(world.held()) == 2 and select_line(p), "it waits and says so")
+    world.core = Core(DB(str(tmp_path / "new.db")))
+    world.core.mac = dict(world.core.mac, cores=8, ram_total_gb=64.0, ram_available_gb=40.0)
+    world.restart()
+    world.until(lambda: p.poll() is not None, "it had its turn")
+    j, = world.jobs()
+    assert p.returncode == 0 and (j["state"], j["end_reason"]) == ("finished", "done")
+
+
+# ------------------------------------------------------------------------------------------- one inside another
+INNER = [sys.executable, "-m", "loadcap", "run", "--cpu", "8", "--", "sh", "-c", "exit 5"]
+
+
+@pytest.mark.parametrize("before", [[], ["env", "-u", "LOADCAP_JOB_ID"], ["sh", "-c", '"$@"; exit $?', "sh"]])
+def test_a_run_inside_a_run_does_not_wait_for_it(world, before):
+    p = world.run("--cpu", "8", "--ram", "0", "--", *(before + INNER))
+    world.until(lambda: p.poll() is not None, "both have ended")
+    err = p.communicate()[1]
+    assert p.returncode == 5 and "already inside a loadcap job, running in its 8 cores" in err
+    assert len(world.jobs()) == len(world.core.db.q("SELECT * FROM leases")) == 1
+
+
+def test_a_run_inside_one_whose_start_is_not_known_yet(world, monkeypatch):
+    """The command can be faster than the message that it has started: then the process that waits for it counts."""
+    real = sq.Server._read
+    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 5 or (
+        seq == 5 and len(self.clients) == 1) else real(self, n, seq))
+    p = world.run("--cpu", "8", "--ram", "0", "--", *INNER)
+    world.until(lambda: p.poll() is not None, "both have ended")
+    assert p.returncode == 5 and "already inside a loadcap job" in p.communicate()[1]
+
+
+def test_it_is_told_nothing_about_a_job_it_is_not_in(world):
+    """Whatever it says: neither its environment nor a request can point to another job."""
+    world.actor("join(5); k = child(); c.call('started', 20, pid=k.pid)")
+    jid = world.jobs()[0]["id"]
+    p = world.run("--cpu", "1", "--ram", "0", "--", "true", LOADCAP_JOB_ID=jid)
+    world.until(lambda: p.poll() is not None)
+    assert p.returncode == 0 and "already inside" not in p.communicate()[1] and len(world.jobs()) == 2
+    _, said = world.actor("""
+        join()
+        for jid in (c.reply()["job_id"], %r):
+            try: says(sorted(c.api("GET", "/jobs/" + jid)))
+            except OSError as e: says(e.code)
+        says(c.outer)
+        """ % jid)
+    assert said == ["['desired', 'reason', 'state']", "404", "None"]
+
+
+def test_the_client_is_on_record_as_the_one_that_waits(world):
+    from loadcap import process_id
+    p, _ = world.actor("join(8)")
+    j, = world.jobs()
+    assert (j["waiter_pid"], j["waiter_birth"]) == (p.pid, process_id.birth(p.pid))
+
+
+# ------------------------------------------------------------------------------------------- it ends in running directly
+HURRY = ("import sys; from loadcap import cli, sandbox_queue as sq; sq.CALL_WAIT_S = sq.GONE_WAIT_S = 1; "
+         "cli.main(sys.argv[1:])")
+
+
+@pytest.mark.parametrize("after", [1, 2, 3])
+def test_messages_that_are_hidden_after_the_hello(world, monkeypatch, after):
+    """Somebody else's lock lies over the client's: the session, the sizes or the lease cannot be asked for."""
+    real = sq.Server._read
+    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > after else real(self, n, seq))
+    p = world.popen([sys.executable, "-c", HURRY, "run", "--cpu", "1", "--", sys.executable, "-c", "raise SystemExit(5)"])
+    world.until(lambda: p.poll() is not None, "it has ended")
+    out, err = p.communicate()
+    assert p.returncode == 5 and err.count("running the command directly") == 1 and "Traceback" not in err
+    world.until(lambda: not world.server.clients, "it is cleaned up")
+    assert world.held() == [] and [j["state"] for j in world.jobs()] == ["finished"] * (after > 1)
+
+
+def test_a_late_look_does_not_bring_the_request_back(world, monkeypatch):
+    """The command runs without the queue already when the coordinator can read the client's messages again."""
+    real = sq.Server._read
+    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 3 else real(self, n, seq))
+    p = world.popen([sys.executable, "-c", HURRY, "run", "--cpu", "8", "--", sys.executable, "-c", "input()"])
+    world.until(lambda: select_line(p), "it runs directly")
+    monkeypatch.setattr(sq.Server, "_read", real)
+    world.until(lambda: world.jobs()[0]["state"] == "finished", "the job is taken back")
+    assert world.jobs()[0]["end_reason"] == "cancelled" and world.held() == [] and p.poll() is None
+
+
+def test_a_coordinator_that_stops_while_it_waits(world):
+    world.actor("join(8)")
+    p = world.popen([sys.executable, "-c", HURRY, "run", "--cpu", "8", "--ram", "0", "--", "sh", "-c", "exit 5"])
+    world.until(lambda: len(world.held()) == 2, "it waits")
+    world.server.close()
+    err = p.communicate(timeout=60)[1]
+    assert p.returncode == 5 and "(no answer for a minute), running the command directly" in err
+
+
+def test_a_refusal_ends_in_running_directly(world, monkeypatch):
+    monkeypatch.setattr(world.core, "create_job", lambda b: 1 / 0)
+    p = world.run("--", "sh", "-c", "exit 5")
+    world.until(lambda: p.poll() is not None)
+    assert p.returncode == 5 and "(internal error (see logs/coordinator.log)), running" in p.communicate()[1]
+
+
+@pytest.mark.parametrize("version, words", [(1, "it is not running, or its sandbox queue is off"),
+                                            (2, "another version of loadcap runs outside the sandbox")])
+def test_it_says_why_it_runs_directly(world, monkeypatch, version, words):
+    if version == 1:
+        world.server.close()
+    monkeypatch.setattr(sq, "VERSION", version)
+    p = world.run("--", "true")
+    world.until(lambda: p.poll() is not None)
+    assert words in p.communicate()[1] and p.returncode == 0
+
+
 # ------------------------------------------------------------------------------------------- when it is not used
 def test_without_a_coordinator_the_command_runs_directly(world):
     world.server.close()
@@ -271,23 +469,31 @@ def test_the_setting(tmp_path):
 
 def test_other_calls_are_not_available(world):
     c = sq.Client(world.path)
-    for method, path in (("PUT", "/settings"), ("POST", "/jobs/j_1/pause"), ("GET", "/state"), ("POST", "/pause-all")):
+    for method, path in (("PUT", "/settings"), ("POST", "/jobs/j_1/pause"), ("GET", "/state"), ("POST", "/pause-all"),
+                         ("GET", "/sizes"), ("GET", "/jobs")):
         with pytest.raises(OSError):
             c.api(method, path, {})
 
 
 # ------------------------------------------------------------------------------------------- abuse: messages
-OK = {"op": "lease", "q": 3, "cpu": 1, "ram": 2.5, "gpu": False, "vram": 0, "est": 10}
+OK = {"op": "lease", "q": 3, "cpu": 1, "ram": 2.5, "gpu": False, "vram": 0, "est": 10, "guessed": ["ram_gb"]}
 
 
 @pytest.mark.parametrize("change", [
     {"op": "settings"}, {"op": ["lease"]}, {"resume_cmd": "sh"}, {"cwd": "/"}, {"cpu": -1}, {"cpu": "4"}, {"cpu": True},
-    {"cpu": 10 ** 400}, {"ram": float("nan")}, {"ram": float("inf")}, {"gpu": 1}, {"est": None}, {"q": 0}, {"q": "3"}])
+    {"cpu": 10 ** 400}, {"ram": float("nan")}, {"ram": float("inf")}, {"gpu": 1}, {"est": None}, {"q": 0}, {"q": "3"},
+    {"guessed": "ram_gb"}, {"guessed": ["vram_gb"]}, {"guessed": [["ram_gb"]]}, {"guessed": ["ram_gb"] * 3}])
 def test_only_the_listed_fields_and_types(change):
     assert sq.valid(OK)
     assert not sq.valid(dict(OK, **change))
     assert not sq.valid({k: v for k, v in OK.items() if k != "est"})
     assert not sq.valid([OK])
+
+
+@pytest.mark.parametrize("keys", [None, "ab" * 16, ["ab" * 16] * 3, [1], ["AB" * 16], ["ab" * 16 + "\n"], ["ab" * 15], [["ab" * 16]]])
+def test_only_keys_of_the_right_form(keys):
+    assert sq.valid({"op": "sizes", "q": 3, "keys": ["ab" * 16] * 2})
+    assert not sq.valid({"op": "sizes", "q": 3, "keys": keys})
 
 
 def test_messages_that_make_no_sense_change_nothing(world):
@@ -327,11 +533,12 @@ def test_a_process_gets_one_job(world):
         join()
         send((c.id + 1) % 1000, 1, {"op": "hello", "q": 1, "v": 1, "n": "0123456789abcdef"})
         for op in ({"op": "job", "name": "n", "label": "again", "priority": 1},
-                   {"op": "lease", "cpu": 0, "ram": 0, "gpu": False, "vram": 0, "est": 0}):
+                   {"op": "lease", "cpu": 0, "ram": 0, "gpu": False, "vram": 0, "est": 0, "guessed": []},
+                   {"op": "started", "pid": os.getpid()}):
             try: c.call(op.pop("op"), 20, **op); says("taken")
             except OSError as e: says(e.code)
         """)
-    assert said == ["400", "400"]
+    assert said == ["400"] * 3
     assert len(world.server.clients) == len(world.jobs()) == len(world.held()) == 1
 
 
@@ -415,14 +622,12 @@ def test_a_flood_of_locks_costs_a_fixed_amount(world, monkeypatch):
 
 
 def test_one_lock_over_everything_only_hides(world):
-    hog, _ = world.actor("lock(sq.BASE, 0)")
-    p = world.run("--", "true")
-    for _ in range(20):
-        world.round()
+    """The other clients cannot be heard, and must not look for a free number for ever: they run directly."""
+    world.actor("lock(sq.BASE, 0)")
+    p = world.run("--", sys.executable, "-c", "raise SystemExit(3)")
+    world.until(lambda: p.poll() is not None, "it runs without the queue")
+    assert p.returncode == 3 and "running the command directly" in p.communicate()[1]
     assert world.server.clients == {} and not world.server.flooded
-    hog.kill()
-    world.until(lambda: p.poll() is not None)
-    assert p.returncode == 0
 
 
 def test_limits_on_new_clients(world, monkeypatch):
@@ -489,6 +694,18 @@ def test_a_folder_that_is_a_link_is_refused(world, tmp_path):
     world.server._remove("nothing")         # (without its folder it touches no file, also not in the current one)
 
 
+def test_a_run_folder_that_is_a_link_is_refused(world, tmp_path):
+    """With a loadcap home that a sandbox can write to, the folder above ours can be a link too."""
+    world.server.close()
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    run = os.path.dirname(world.path)
+    os.rename(run, run + ".old")
+    os.symlink(str(elsewhere), run)
+    world.restart()
+    assert world.server.ready() is False and os.listdir(str(elsewhere)) == []
+
+
 def test_a_failed_start_keeps_no_descriptor(world, monkeypatch):
     world.server.close()
     world.actor("lock(0)")
@@ -553,6 +770,129 @@ def test_a_reader_is_not_taken_for_a_coordinator(world):
     world.actor("lock(0)")
     _, said = world.actor("says(c.alive(), sq.getlk(c.fd, 0, 1) is not None)")
     assert said == ["False True"]
+
+
+def test_a_flock_is_not_a_coordinator(world):
+    """macOS: flock(LOCK_EX) works on a file that is open for reading only, and F_GETLK shows it as a write lock of
+    pid -1. (On Linux the two kinds of locks do not see each other.)"""
+    world.server.close()
+    world.actor("fcntl.flock(c.fd, fcntl.LOCK_EX)")
+    assert world.actor("says(c.alive())")[1] == ["False"]
+    p = world.run("--", "true")
+    assert "running the command directly" in p.communicate(timeout=60)[1] and p.returncode == 0
+    world.restart()
+    assert world.server.ready() is True
+    assert world.actor("says(c.alive())")[1] == ["True"]
+
+
+def test_a_waiting_command_moves_away_from_a_locked_file(world, monkeypatch):
+    """The coordinator is gone for a moment, and somebody locks the file before the next one starts."""
+    world.actor("join(8)")
+    p = world.run("--cpu", "8", "--ram", "0", "--", "true")
+    world.until(lambda: len(world.held()) == 2, "it waits")
+    world.server.close()
+    # (on macOS the locks of the waiting clients are in the way of a flock on everything; most of the time they have none)
+    world.actor("""
+        while True:
+            try: fcntl.flock(c.fd, fcntl.LOCK_EX | fcntl.LOCK_NB); break
+            except OSError: time.sleep(0.05)
+        """)
+    world.restart()
+    world.procs[0].kill()
+    world.until(lambda: p.poll() is not None, "it had its turn")
+    assert p.returncode == 0 and len(world.jobs()) == 2
+
+
+def test_a_number_that_is_in_use_is_not_taken(world):
+    """A client that waits holds no locks: only its answer file shows that its number is taken."""
+    _, said = world.actor("join(8); says(c.id)")
+    code = """
+        real = [%s, 12345]
+        sq.secrets.randbits = lambda n: real.pop(0)
+        c.close(); c = sq.Client(sys.argv[1]); c.open()
+        says(c.id)
+        """ % said[0]
+    assert world.actor(code)[1] == ["12345"]
+
+
+# ------------------------------------------------------------------------------------------- how a job ends
+def ends(world):
+    """A client that ends its command on a first line from us, and says so on a second one."""
+    return world.actor("""
+        join(); k = child(); c.call("started", 20, pid=k.pid); says(k.pid); says("end")
+        sys.stdin.readline(); k.kill(); k.wait()
+        sys.stdin.readline(); c.call("finished", 20, how="done")
+        """)
+
+
+def line(p):
+    p.stdin.write("\n")
+    p.stdin.flush()
+
+
+def warnings(world):
+    return [e["msg"] for e in world.core.db.q("SELECT msg FROM events WHERE level='warn'")]
+
+
+def test_a_job_is_not_taken_for_crashed_while_its_end_is_on_the_way(world):
+    p, said = ends(world)
+    line(p)
+    world.until(lambda: not psutil.pid_exists(int(said[0])), "the command has ended")
+    world.core.check_jobs()         # (it runs between the end of the command and the message about it)
+    line(p)
+    world.until(lambda: world.jobs()[0]["state"] != "running", "the end is known")
+    j, = world.jobs()
+    assert (j["state"], j["end_reason"]) == ("finished", "done") and world.held() == [] and warnings(world) == []
+
+
+def test_an_end_that_is_reported_too_late_still_counts(world):
+    p, said = ends(world)
+    line(p)
+    world.until(lambda: not psutil.pid_exists(int(said[0])), "the command has ended")
+    world.core.check_jobs()
+    world.core.sandbox_jobs = {k: v - 60 for k, v in world.core.sandbox_jobs.items()}
+    world.core.check_jobs()
+    assert world.jobs()[0]["state"] == "needs_relaunch" and world.held() == []      # nobody has said anything for long
+    line(p)
+    world.until(lambda: world.jobs()[0]["state"] != "needs_relaunch", "the end is known")
+    assert world.jobs()[0]["end_reason"] == "done"
+
+
+@pytest.mark.parametrize("fields, state", [
+    ({"state": "needs_relaunch", "desired": "running", "exited": 1}, "finished"),                    # check_jobs
+    ({"state": "needs_relaunch", "desired": "paused", "reason": "guard", "exited": 1}, "finished"),  # the memory guard
+    ({"state": "paused", "desired": "paused", "reason": "heat", "exited": 1}, "finished"),
+    ({"state": "paused", "desired": "paused", "reason": "user", "exited": 1}, "paused")])            # the user's Stop
+@pytest.mark.parametrize("says_so", [True, False])
+def test_what_a_client_leaves_behind(world, monkeypatch, fields, state, says_so):
+    """No job of a sandboxed client that has gone stays listed: nothing could start it again. Only one that the user
+    stopped does, like any other."""
+    monkeypatch.setattr(sq, "ORPHAN_S", 0)
+    p, said = ends(world)
+    os.kill(int(said[0]), signal.SIGKILL)
+    line(p)
+    world.core.db.update("jobs", "id", world.jobs()[0]["id"], fields)
+    if says_so:
+        line(p)
+        world.until(lambda: next(iter(world.server.clients.values()))["ack"] == 5, "it said so")
+    p.kill()
+    p.wait()
+    world.until(lambda: not world.server.clients, "the client is forgotten")
+    j, = world.jobs()
+    assert j["state"] == state and world.held() == [] and world.core.sandbox_jobs == {}
+    assert world.core.db.one("SELECT status FROM sessions")["status"] == "ended"
+
+
+def test_nothing_of_it_is_published(world):
+    """The label is a way out for data from a sandbox without a network, if the user presses Publish."""
+    world.actor("""
+        c.call("hello", 20, v=sq.VERSION, n=c.nonce)
+        c.call("job", 20, name="SECRETNAME", label="SECRETLABEL", priority=2)
+        c.call("lease", 20, cpu=1, ram=0, gpu=False, vram=0, est=1, guessed=[])
+        """)
+    assert "SECRETLABEL" in json.dumps([world.jobs(), world.core.db.q("SELECT * FROM sessions")], default=str)
+    assert "SECRET" not in json.dumps(world.core.public_snapshot(), default=str)
+    assert [r["private"] for t in ("sessions", "jobs", "leases") for r in world.core.db.q("SELECT private FROM " + t)] == [1, 1, 1]
 
 
 # ------------------------------------------------------------------------------------------- with a real coordinator

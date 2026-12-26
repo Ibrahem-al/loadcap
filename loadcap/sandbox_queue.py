@@ -8,10 +8,12 @@ Such a sandbox allows no connection to the coordinator, but it does allow readin
                           message. The coordinator lists the locks with F_GETLK; the kernel says which process holds
                           each one, so neither the text nor the sender can be forged by another process.
   coordinator -> client   A small file per client in the same folder, which the sandbox can read and not write.
-  "is it running?"        The coordinator holds a *write* lock on byte 0. Nobody who can only read the file can.
+  "is it running?"        The coordinator holds a *write* lock on byte 0. Taking one needs a file that is open for
+                          writing. (Not so for flock(), which the same question shows on macOS: see write_locked.)
 
 So nothing a sandboxed process writes is ever opened, and no folder is shared. What it can ask for is the list in
-FIELDS: queue one job for itself, say which of its own children runs it, say that it ended. See "The sandbox queue" in
+FIELDS: queue one job for itself, ask what earlier runs of its command needed, say which of its own children runs it,
+say that it ended. A client that runs inside another loadcap job is told so, and queues nothing (run_nested.py). See "The sandbox queue" in
 docs/SECURITY_REVIEW.md for what this protects against.
 
 Layout of a lock offset (63 bits):  1 | client 19 | slot 2 | index 8 | data 32 | 0
@@ -25,6 +27,7 @@ import io
 import json
 import logging
 import os
+import re
 import secrets
 import stat
 import struct
@@ -32,6 +35,8 @@ import sys
 import time
 import urllib.error
 import zlib
+
+from . import process_id, run_nested, run_retry, service
 
 LOG = logging.getLogger("loadcap")
 VERSION = 1
@@ -42,9 +47,11 @@ CLIENT, SLOT, INDEX = 1 << 43, 1 << 41, 1 << 33
 MAX_BYTES = 640
 
 HELLO_WAIT_S = 10           # client: no answer to the first message for this long: the command runs without a lease
-CALL_WAIT_S = 30            # client: ...to a later one: an error, as when the coordinator cannot be reached
+CALL_WAIT_S = 30            # client: ...to a later one, from a coordinator that is there: it runs without one, too
 END_WAIT_S = 3              # client: ...to the last one: it is not needed, the coordinator sees the process go
 GONE_WAIT_S = 60            # client: a coordinator that restarts within this time finds the job still in line
+FORGOTTEN_S = 15            # client: it is there, but has no answer file for us: it came back with another database
+TRIES = 20                  # client: numbers tried; one lock on everything makes them all look taken
 
 MAX_CLIENTS = 64            # server: sandboxed `loadcap run` processes at once
 NEW_BURST, NEW_PER_S = 60, 0.5      # server: ...and how fast new ones are taken (each one leaves rows in the database)
@@ -72,6 +79,13 @@ def getlk(fd, start, length):
     return None if kind == fcntl.F_UNLCK else (at, n, pid, kind)
 
 
+def write_locked(fd):
+    """Does a coordinator hold byte 0? The kernel gives a write lock only on a file that is open for writing, which a
+    sandbox does not allow. macOS also lists flock() here, which works on any open file: those have no process id."""
+    lock = getlk(fd, 0, 1)
+    return lock is not None and lock[3] == fcntl.F_WRLCK and (lock[2] > 1 or sys.platform != "darwin")
+
+
 def slot_base(client, seq):
     return BASE + client * CLIENT + (seq % 4) * SLOT
 
@@ -87,20 +101,32 @@ def encode(client, seq, msg):
     return [base + i * INDEX + (w << 1) for i, w in enumerate(words, 1)] + [base + (head << 1)]
 
 
+def _own_dir(name, dir_fd=None):
+    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
+    if os.fstat(fd).st_uid != os.getuid():
+        os.close(fd)
+        raise OSError(errno.EPERM, "owned by another user", name)
+    return fd
+
+
 def private_dir(path, make=False):
-    """An fd of a folder that is really there (no link), ours, and closed to everyone else."""
+    """An fd of a folder that is really there, ours, and closed to everyone else. Neither it nor the folder it is in
+    (LOADCAP_HOME/run) may be a link: with a home that a sandbox can write to, it would lead anywhere."""
+    parent, name = os.path.split(path)
     if make:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        try:
-            os.mkdir(path, 0o700)
-        except FileExistsError:
-            pass
-    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        os.makedirs(parent, exist_ok=True)
+    up = _own_dir(parent)
     try:
-        st = os.fstat(fd)
-        if st.st_uid != os.getuid():
-            raise OSError(errno.EPERM, "owned by another user", path)
-        if make and stat.S_IMODE(st.st_mode) != 0o700:
+        if make:
+            try:
+                os.mkdir(name, 0o700, dir_fd=up)
+            except FileExistsError:
+                pass
+        fd = _own_dir(name, up)
+    finally:
+        os.close(up)
+    try:
+        if make and stat.S_IMODE(os.fstat(fd).st_mode) != 0o700:
             os.fchmod(fd, 0o700)
     except BaseException:
         os.close(fd)
@@ -133,37 +159,46 @@ def printable(v, limit):
 
 
 # ---------------------------------------------------------------------------------------------------- client
-def sandboxed():
-    """In the sandbox of Codex CLI, or of Claude Code: both say so."""
-    return os.environ.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1" or os.environ.get("SANDBOX_RUNTIME") == "1"
-
-
 def folder():
-    from . import service
     return os.path.join(service.home(), "run", "sandbox-%d" % service.port())
 
 
 def connect():
-    """A Client whose coordinator has answered, or None: not in a sandbox, no coordinator, switched off, full."""
-    from . import service
+    """A Client whose coordinator has answered, or None (service.problem says why): not in a sandbox, no coordinator,
+    switched off, full."""
     given = os.environ.get("LOADCAP_URL", "").rstrip("/")
     own = ("", "http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port())
-    if not sandboxed() or given not in own:
+    if not service.sandboxed() or given not in own:
         return None
     c = Client(folder())
     try:
-        c.open()
-        if c.alive():
-            c.call("hello", HELLO_WAIT_S, v=VERSION, n=c.nonce)
-            return c
-    except (OSError, ValueError):       # (URLError and HTTPError are OSErrors)
-        pass
+        c.hello()
+        return c
+    except FileNotFoundError:
+        service.problem = NOT_THERE
+    except (OSError, ValueError) as e:       # (URLError and HTTPError are OSErrors)
+        service.problem = why(e)
     c.close()
     return None
 
 
+NOT_THERE = "it is not running, or its sandbox queue is off"
+
+
+def why(e):
+    """An error in words for the user."""
+    if isinstance(e, urllib.error.HTTPError):
+        return str(e.reason)
+    if isinstance(e, urllib.error.URLError):
+        return str(e.reason)
+    return "it cannot be reached from inside this agent's sandbox: %s" % (getattr(e, "strerror", None) or e)
+
+
 class Client(object):
-    """Stands in for cli.api() in `loadcap run`: the same calls, the same answers, for the caller's own job only."""
+    """Stands in for cli.api() in `loadcap run`: the same calls, the same answers, for the caller's own job only.
+
+    Before the command has started, every failure is a run_retry.Gone: the command then runs without a lease. (Waiting
+    for a coordinator that restarts is done in here.)"""
 
     def __init__(self, path):
         self.path = path
@@ -173,14 +208,22 @@ class Client(object):
         self.seq = 0
         self.pending = []           # the locks of messages that have no answer yet
         self.seen_alive = time.monotonic()
+        self.last, self.missing = {}, None      # the last answer, and since when there has been none
+        self.outer = None           # the lease of the job this process runs in (run_nested.py), as the coordinator sees it
+        self.over = False           # the command runs without the queue: nothing more to say
 
     # One fd for the whole life of the process: closing any fd of a file drops all the process's locks on it.
     def open(self):
         self.close()
         self.dir = private_dir(self.path)
         self.fd = open_plain("box", os.O_RDONLY, self.dir)
-        while self.seq == 0 and getlk(self.fd, slot_base(self.id, 0), CLIENT):
-            self.id = secrets.randbits(CLIENT_BITS)     # somebody uses this number
+        for _ in range(TRIES if self.seq == 0 else 0):
+            # (a client that waits holds no locks: its answer file shows that the number is taken)
+            if getlk(self.fd, slot_base(self.id, 0), CLIENT) is None and "%05x.json" % self.id not in os.listdir(self.dir):
+                return
+            self.id = secrets.randbits(CLIENT_BITS)
+        if self.seq == 0:
+            raise OSError(errno.EBUSY, "another process has locked the queue's file")
 
     def close(self):
         for fd in (self.fd, self.dir):
@@ -188,9 +231,15 @@ class Client(object):
                 os.close(fd)
         self.fd = self.dir = None
 
+    def hello(self):
+        self.seq, self.pending, self.last, self.missing = 0, [], {}, None
+        self.open()
+        if not self.alive():
+            raise urllib.error.URLError(NOT_THERE)
+        self.outer = self.call("hello", HELLO_WAIT_S, v=VERSION, n=self.nonce).get("outer")
+
     def alive(self):
-        lock = getlk(self.fd, 0, 1) if self.fd is not None else None
-        ok = lock is not None and lock[3] == fcntl.F_WRLCK
+        ok = self.fd is not None and write_locked(self.fd)
         if ok:
             self.seen_alive = time.monotonic()
         return ok
@@ -216,72 +265,137 @@ class Client(object):
             return False
         return True
 
+    def _lock(self):
+        """Say what has no answer yet (again after an interruption, or in a new file: no harm). -> said"""
+        try:
+            for locks in self.pending:
+                for at in locks:
+                    fcntl.lockf(self.fd, fcntl.LOCK_SH | fcntl.LOCK_NB, 1, at)
+        except OSError:         # somebody has locked the whole file (macOS: flock). A new coordinator makes a new one
+            return False
+        return True
+
     def call(self, op, wait, **fields):
         """Say it and wait for the answer. wait 0: only say it, the next call sees to the rest."""
         seq = self.seq + 1
-        self.pending.append(encode(self.id, seq, dict(fields, op=op, q=seq)))
+        msg = dict(fields, op=op, q=seq)
+        if not valid(msg):
+            raise urllib.error.URLError("the sandbox queue does not take such a request")
+        self.pending.append(encode(self.id, seq, msg))
         self.seq = seq
         end, look, sent = time.monotonic() + wait, 0.0, False
         while True:
             if not sent and self.fd is not None:
-                for locks in self.pending:      # (again after an interruption, or in a new file: no harm)
-                    for at in locks:
-                        fcntl.lockf(self.fd, fcntl.LOCK_SH | fcntl.LOCK_NB, 1, at)
-                sent = True
+                sent = self._lock()
             if not wait:
                 return {}
             r = self.reply()
             if r.get("ack", 0) >= seq:
                 self.pending = []
+                self.last, self.missing = r, None
                 fcntl.lockf(self.fd, fcntl.LOCK_UN, CLIENT, slot_base(self.id, 0))
                 if r.get("error") and r["ack"] == seq:
-                    raise urllib.error.HTTPError(self.path, 400, "refused", {}, io.BytesIO(
+                    raise urllib.error.HTTPError(self.path, 400, str(r["error"]), {}, io.BytesIO(
                         json.dumps({"error": str(r["error"])}).encode("utf-8")))
                 return r
             t = time.monotonic()
             if t >= end:
-                raise urllib.error.URLError("the coordinator does not answer from outside the sandbox")
+                raise urllib.error.URLError("it does not answer from outside this agent's sandbox")
             if t >= look:
                 look = t + 1.0
                 if self._reopen():
                     sent = False
+                if wait >= CALL_WAIT_S and not self.alive() and t - self.seen_alive < GONE_WAIT_S:
+                    end = max(end, t + HELLO_WAIT_S)        # it may be restarting
             time.sleep(0.05)
 
     def api(self, method, path, body=None):
-        b = body or {}
-        what = path.strip("/").split("/")
-        if method == "POST" and what[-1] == "heartbeat":        # (from another thread: touches nothing)
+        b, what = body or {}, path.strip("/").split("/")
+        if self.over or (method == "POST" and what[-1] == "heartbeat"):     # (from another thread: touches nothing)
             return {}                                           # the coordinator sees that the process is there
-        if (method, path) == ("POST", "/sessions"):
-            return self._job(b.get("name"), b.get("task"), b.get("priority"))
-        if (method, path) == ("POST", "/jobs"):
-            r = self.reply()
-            return r if r.get("job_id") else self._job(os.path.basename(b.get("cwd") or ""), b.get("label"), None)
-        if (method, path) == ("POST", "/leases"):
-            return self.call("lease", CALL_WAIT_S, cpu=b.get("cpu_cores") or 0, ram=b.get("ram_gb") or 0,
-                             gpu=bool(b.get("gpu")), vram=b.get("vram_gb") or 0, est=b.get("est_minutes") or 0)
-        if (method, path) == ("GET", "/leases"):
-            return self._leases()
-        if method == "POST" and what[-1] == "progress" and b.get("pid"):
-            return self.call("started", 0, pid=b["pid"])        # (cmd_run forwards signals only after this returns)
-        if method == "POST" and what[-1] == "state" and b.get("state") == "finished":
-            return self.call("finished", END_WAIT_S, how=b.get("end_reason") or "done")
         if method == "DELETE":      # (the lease and the session end with the job, or with this process)
             return {"ok": True}
-        raise urllib.error.URLError("not available inside the agent's sandbox")
+        if method == "POST" and what[-1] == "progress" and b.get("pid"):
+            return self.call("started", 0, pid=b["pid"])        # (cmd_run is not to wait: its command runs)
+        if method == "POST" and what[-1] == "state" and b.get("state") == "finished":
+            return self.call("finished", END_WAIT_S, how=b.get("end_reason") or "done")
+        ask = {("POST", "/sessions"): self._session, ("POST", "/jobs"): self._job, ("POST", "/leases"): self._lease,
+               ("GET", "/leases"): self._leases}.get((method, path))
+        if (method, what[0]) == ("GET", "jobs") and len(what) == 2:
+            ask, b = self._state, what[1]
+        if ask is None:
+            raise urllib.error.URLError("not available inside the agent's sandbox")
+        try:
+            return ask(b)
+        except OSError as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code == 404:
+                raise
+            self._give_up()
+            raise run_retry.Gone(why(e))
 
-    def _job(self, name, label, priority):
+    def _give_up(self):
+        """Nothing that was asked for may still be done, or stay, now that the command runs without it."""
+        try:
+            if self.last.get("job_id"):
+                self.call("finished", 0, how="cancelled")
+            else:
+                self.close()
+        except OSError:
+            pass
+        self.over = True
+
+    def _session(self, b):
+        if self.seq > 1:        # asked for again: the coordinator has forgotten us (_mine)
+            self.hello()
+        return self._open(b.get("name"), b.get("task"), b.get("priority"))
+
+    def _open(self, name, label, priority):
         return self.call("job", CALL_WAIT_S, name=printable(name or "", 60) or "loadcap-run",
                          label=printable(label or "", 200) or "loadcap run", priority=priority or 2)
 
-    def _leases(self):
+    def _job(self, b):
+        r = self.reply()
+        if not r.get("job_id"):
+            r = self._open(os.path.basename(b.get("cwd") or ""), b.get("label"), None)
+        if b.get("size_keys"):      # (a message of its own: beside a long label it would not fit)
+            r = self.call("sizes", CALL_WAIT_S, keys=b["size_keys"])
+        return r
+
+    def _lease(self, b):
+        r = self.call("lease", CALL_WAIT_S, cpu=b.get("cpu_cores") or 0, ram=b.get("ram_gb") or 0,
+                      gpu=bool(b.get("gpu")), vram=b.get("vram_gb") or 0, est=b.get("est_minutes") or 0,
+                      guessed=b.get("guessed") or [])
+        r = {k: v for k, v in r.items() if v is not None}
+        return r if r.get("status") in ("queued", "granted", "refused") else dict(r, status="queued")
+
+    def _mine(self):
+        """The coordinator's last word, also while it restarts; {} once it is there and has clearly forgotten us."""
+        r, t = self.reply(), time.monotonic()
+        if r:
+            self.last, self.missing = r, None
+        elif not self.alive():
+            self.missing = None
+        else:
+            self.missing = self.missing or t
+            if t - self.missing >= FORGOTTEN_S:
+                return {}
+        return self.last
+
+    def _leases(self, _):
         self._reopen()
         if not self.alive() and time.monotonic() - self.seen_alive > GONE_WAIT_S:
-            raise urllib.error.URLError("it has stopped")
-        r = self.reply()
+            raise urllib.error.URLError("no answer for a minute")
+        r = self._mine()
         if not r.get("lease_id") or r.get("status") not in ("queued", "granted", "refused"):
             return []
-        return [dict({k: r.get(k) for k in ("job_id", "session_id", "status", "reason", "position")}, id=r["lease_id"])]
+        return [dict({k: r[k] for k in ("job_id", "session_id") + LEASE if r.get(k) is not None}, id=r["lease_id"])]
+
+    def _state(self, jid):
+        """Our own job. There is no other that a client could ask for."""
+        r = self._mine()
+        if not r.get("job") or r.get("job_id") != jid:
+            raise urllib.error.HTTPError(self.path, 404, "no such job", {}, io.BytesIO(b"{}"))
+        return r["job"]
 
 
 # ----------------------------------------------------------------------------------------------- coordinator
@@ -297,11 +411,20 @@ def _int(lo, hi):
     return lambda v: isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
 
 
+def _list(most, ok):
+    return lambda v: isinstance(v, list) and len(v) <= most and all(ok(x) for x in v)
+
+
+# what a client is told about its lease (as in GET /leases; see run_wait.py)
+LEASE = ("status", "reason", "position", "cpu_cores", "ram_gb", "waiting_since", "free", "held_by")
+
 # everything a sandboxed process can say: exactly these messages, with exactly these fields
 FIELDS = {
     "hello": {"v": _int(1, 1000), "n": lambda v: isinstance(v, str) and len(v) == 16 and v.isalnum() and v.isascii()},
     "job": {"name": _text(60), "label": _text(200), "priority": _int(1, 3)},
-    "lease": {"cpu": _num, "ram": _num, "gpu": lambda v: isinstance(v, bool), "vram": _num, "est": _num},
+    "sizes": {"keys": _list(2, lambda k: isinstance(k, str) and re.match(r"[0-9a-f]{32}\Z", k) is not None)},
+    "lease": {"cpu": _num, "ram": _num, "gpu": lambda v: isinstance(v, bool), "vram": _num, "est": _num,
+              "guessed": _list(2, lambda k: k in ("cpu_cores", "ram_gb"))},
     "started": {"pid": _int(1, 1 << 31)},
     "finished": {"how": lambda v: v in ("done", "failed", "cancelled")},
 }
@@ -324,8 +447,7 @@ def inner_pid(pid):
 
 
 def same_process(c, pid, started):
-    from .core.config import PID_START_TOLERANCE_S
-    return c["pid"] == pid and abs(c["started"] - started) <= PID_START_TOLERANCE_S
+    return c["pid"] == pid and abs(c["started"] - started) <= 0.001
 
 
 def own_child(holder, claimed):
@@ -333,11 +455,13 @@ def own_child(holder, claimed):
     of its own: only its own descendants can be in that group. The parent is what the kernel says. -> (pid, start
     time) or None"""
     import psutil
+    from .core.procs import proc_started
     try:
         for p in psutil.Process(holder).children():
             known_as = inner_pid(p.pid) if sys.platform.startswith("linux") else p.pid
             if known_as == claimed and os.getpgid(p.pid) == p.pid == os.getsid(p.pid):
-                return p.pid, p.create_time()
+                started = proc_started(p.pid)
+                return None if started is None else (p.pid, started)
     except (psutil.Error, OSError):
         pass
     return None
@@ -366,8 +490,7 @@ class Server(object):
             self.fd = open_plain("box", os.O_RDWR, self.dir)
             fcntl.lockf(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, 0)
         except OSError:
-            other = getlk(self.fd, 0, 1) if self.fd is not None else None
-            if other is not None and other[3] == fcntl.F_WRLCK:
+            if self.fd is not None and write_locked(self.fd):
                 self.close()
                 raise OSError(errno.EBUSY, "another coordinator serves it", self.path)
             if self.fd is not None:
@@ -402,7 +525,7 @@ class Server(object):
         if self.dir is None:        # no folder right now: open() writes them all
             return
         c = self.clients[n]
-        r = {k: c.get(k) for k in ("n", "ack", "error", "session_id", "job_id", "lease_id", "status", "reason", "position")}
+        r = {k: c.get(k) for k in ("n", "ack", "error", "session_id", "job_id", "job", "learned", "outer", "lease_id") + LEASE}
         name = "%05x.json" % n
         try:
             self._remove("." + name)
@@ -438,6 +561,8 @@ class Server(object):
     def load(self):
         for c in self.core.db.kv_get(KV, None) or []:
             self.clients[c["id"]] = c
+            if c.get("child") and not c.get("over"):
+                self.core.sandbox_jobs[c["job_id"]] = 0
 
     def save(self):
         self.core.db.kv_set(KV, list(self.clients.values()))
@@ -447,11 +572,10 @@ class Server(object):
         return not self.clients and getlk(self.fd, BASE, 0) is None
 
     def scan(self):
-        """-> ([(client number, pid, start time, message)], [numbers whose process is gone]). A fixed amount of work,
+        """-> ([(client number, pid, birth, message)], [numbers whose process is gone]). A fixed amount of work,
         whatever is locked: the messages of known clients first, then new ones."""
-        from .core.procs import proc_state
         self._left, self._until = SCAN_PROBES, time.monotonic() + SCAN_S
-        gone = [n for n, c in self.clients.items() if proc_state(c["pid"], c["started"]) == "dead"]
+        gone = [n for n, c in self.clients.items() if process_id.is_gone(c["pid"], c["started"])]
         found = [(n, self._read(n, c["ack"] + 1)) for n, c in self.clients.items() if n not in gone]
         ranges = [(BASE, TOP)]
         while ranges and self._go():
@@ -477,8 +601,7 @@ class Server(object):
         return self._left >= 0 and time.monotonic() < self._until
 
     def _read(self, n, seq):
-        """The complete message `seq` of client n. -> (pid, start time, message) or None"""
-        from .core.procs import proc_started
+        """The complete message `seq` of client n. -> (pid, birth, message) or None"""
         base = slot_base(n, seq)
 
         def word(i, pid=None):
@@ -499,8 +622,8 @@ class Server(object):
         raw = raw[:size]
         if zlib.crc32(raw) >> 10 != head & 0x3fffff:
             return None
-        started = proc_started(pid)
-        if started is None or word(0, pid)[0] != head:      # still the holder: the start time is that process's
+        started = process_id.birth(pid)
+        if started is None or word(0, pid)[0] != head:      # still the holder: the birth is that process's
             return None
         try:
             msg = json.loads(raw.decode("utf-8"))
@@ -529,21 +652,28 @@ class Server(object):
         t, poll = time.time(), time.monotonic() - self.polled >= POLL_S
         if poll:
             self.polled = time.monotonic()
+        waits = self._waits() if poll and any(c.get("status") == "queued" for c in self.clients.values()) else None
         for n, c in list(self.clients.items()):
-            if poll and c.get("status") == "queued" and self._status(c):
+            if waits is not None and c.get("status") == "queued" and self._status(c, waits):
                 self._write(n)
             if c.get("session_id") and not c.get("over") and t - c.get("beat", 0) > HEARTBEAT_S:
                 c["beat"] = t
                 self._try(self.core.heartbeat, c["session_id"], {"keepalive": True, "holding": c["label"]})
 
-    def _new(self, n, pid, started, msg):
+    def _token(self):
+        """May something new be written to the database now?"""
         t = time.monotonic()
         self.tokens = min(float(NEW_BURST), self.tokens + (t - self.token_at) * NEW_PER_S)
         self.token_at = t
-        if msg["op"] != "hello" or self.tokens < 1 or len(self.clients) >= MAX_CLIENTS or pid == os.getpid() or \
-                any(same_process(c, pid, started) for c in self.clients.values()):      # one job per process
-            return None
+        if self.tokens < 1:
+            return False
         self.tokens -= 1
+        return True
+
+    def _new(self, n, pid, started, msg):
+        if msg["op"] != "hello" or len(self.clients) >= MAX_CLIENTS or pid == os.getpid() or \
+                any(same_process(c, pid, started) for c in self.clients.values()) or not self._token():  # (one job per process)
+            return None
         c = self.clients[n] = {"id": n, "pid": pid, "started": started, "ack": 0, "n": msg["n"]}
         return c
 
@@ -562,33 +692,56 @@ class Server(object):
         """One message of client c. -> None or why not"""
         core, op, jid = self.core, m["op"], c.get("job_id")
         if op == "hello":
+            c["outer"] = self._outer(c["pid"])
             return None if m["v"] == VERSION else "another version of loadcap runs outside the sandbox: restart it"
         if op == "job" and not jid:
             c["label"] = printable(m["label"], 200) or "loadcap run"
-            r, why = self._try(core.register_session, {"name": printable(m["name"], 60) or "loadcap-run",
+            # (private: its text is not to get out of the sandbox through a published snapshot)
+            r, why = self._try(core.register_session, {"name": printable(m["name"], 60) or "loadcap-run", "private": True,
                                                        "task": c["label"], "priority": m["priority"]})
             if why:
                 return why
             c.update(session_id=r["session_id"], beat=time.time())
             # (no resume_cmd, no folder: nothing of a sandboxed process may be run or opened from out here)
-            r, why = self._try(core.create_job, {"session_id": c["session_id"], "backend": "mac", "label": c["label"]})
+            r, why = self._try(core.create_job, {"session_id": c["session_id"], "backend": "mac", "label": c["label"],
+                                                 "private": True, "waiter": {"pid": c["pid"], "birth": c["started"]}})
             if not why:
                 c["job_id"] = r["job_id"]
             return why
-        if op == "lease" and jid and not c.get("lease_id"):
+        if op == "sizes" and jid:
+            # Read, never taught: anyone can name the keys of any project's commands, and what a run "needs" is up to it.
+            c["learned"] = core.learned_for(m["keys"])
+            return None
+        if op == "lease" and jid and not c.get("child") and (not c.get("lease_id") or (
+                c.get("status") == "released" and self._token())):      # (taken back while it waited: the reaper)
             r, why = self._try(core.request_lease, {
                 "session_id": c["session_id"], "job_id": jid, "backend": "mac", "cpu_cores": m["cpu"], "ram_gb": m["ram"],
-                "gpu": m["gpu"], "vram_gb": m["vram"], "est_minutes": m["est"]})
+                "gpu": m["gpu"], "vram_gb": m["vram"], "est_minutes": m["est"], "guessed": m["guessed"], "private": True})
             if not why:
-                c.update(lease_id=r["lease_id"], status=r["status"], reason=r["reason"], position=r.get("position"))
+                c.update(lease_id=r["lease_id"], status=r["status"])
             return why
         if op == "started" and jid and not c.get("child"):
             return self._started(c, m["pid"])
         if op == "finished" and jid and not c.get("over"):
-            # (as `loadcap run` reports it over HTTP)
-            self._finish(c, {"end_reason": m["how"], "wrapper": m["how"] != "cancelled"})
+            c["how"] = m["how"]
+            self._finish(c)
             return None
         return "not now"
+
+    def _outer(self, pid):
+        """The granted lease of the job that process `pid` runs in, or None. The kernel says what it descends from, so a
+        client can neither ask about a job of others nor miss its own: one that queued behind the job around it would
+        wait for ever (run_nested.py)."""
+        try:
+            chain, group = process_id.ancestors(pid), os.getpgid(pid)
+        except OSError:
+            return None
+        for r in self.core.db.q("SELECT l.cpu_cores, l.ram_gb, l.gpu, j.pid, j.launch_pgid, j.waiter_pid, j.waiter_birth FROM "
+                                "leases l JOIN jobs j ON j.id = l.job_id WHERE l.status='granted' AND l.backend='mac' AND "
+                                "j.backend='mac' AND j.state != 'finished' AND COALESCE(j.exited,0)=0 ORDER BY l.created_at DESC"):
+            if run_nested.inside(r, chain, group):
+                return {k: r[k] for k in ("cpu_cores", "ram_gb", "gpu")}
+        return None
 
     def _started(self, c, claimed):
         from .core.config import PID_START_TOLERANCE_S
@@ -609,44 +762,72 @@ class Server(object):
                                                "launch_started": None})
             return "it has ended"
         c["child"] = True
+        core.sandbox_jobs[jid] = 0
         return None
 
-    def _status(self, c):
-        """The lease as it is now. -> changed"""
-        if not c.get("lease_id"):
+    def _waits(self):
+        rows = self.core.db.q("SELECT * FROM leases WHERE status IN ('granted','queued') ORDER BY created_at")
+        return {r["id"]: r for r in self.core.explain_waits(rows)}
+
+    def _status(self, c, waits=None):
+        """The job and its lease as they are now. -> changed"""
+        if not c.get("job_id"):
             return False
-        row = self.core.db.one("SELECT status, reason FROM leases WHERE id=?", (c["lease_id"],)) or {}
-        pos = None
-        if row.get("status") == "queued":
-            pos = next((q["position"] for q in self.core.queue() if q["id"] == c["lease_id"]), None)
-        now_ = {"status": row.get("status"), "reason": row.get("reason"), "position": pos}
+        j = self.core.job(c["job_id"], must=False)
+        now_ = {"job": {k: j[k] for k in ("state", "desired", "reason")} if j else None}
+        if c.get("lease_id"):
+            if waits is None and c["status"] == "queued":
+                waits = self._waits()
+            row = (waits or {}).get(c["lease_id"]) or \
+                self.core.db.one("SELECT * FROM leases WHERE id=?", (c["lease_id"],)) or {}
+            now_.update({k: row.get(k) for k in LEASE})
+            if row.get("status") == "queued":
+                now_["waiting_since"] = row["created_at"]
+            held = row.get("held_by")
+            if held:                    # (`loadcap run` names the first and counts the others)
+                now_["held_by"] = [{"job_id": held[0]["job_id"], "since": held[0]["since"],
+                                    "label": printable(held[0]["label"] or "", 200)}] + [{}] * (len(held) - 1)
         changed = any(c.get(k) != v for k, v in now_.items())
         c.update(now_)
         return changed
 
-    def _finish(self, c, report):
-        core = self.core
+    def _finish(self, c):
+        """The job has ended, as the client says or because it is gone."""
+        core, jid, first = self.core, c["job_id"], not c.get("over")
         c["over"] = True
-        self._try(core.report_state, c["job_id"], dict(report, state="finished", exited=True))
-        if c.get("lease_id"):
-            self._try(core.release_lease, c["lease_id"])
-        self._try(core.end_session, c["session_id"])
+        j = core.job(jid, must=False) or {}
+        how = c.get("how") or ("stopped" if c.get("child") else "cancelled")
+        # "wrapper": a job that was stopped stays as it is, though its command has ended. Not one that check_jobs only
+        # took for crashed, because this word of its end came late.
+        stays = j.get("state") != "needs_relaunch" or j.get("desired") == "paused" or bool(j.get("relaunches"))
+        self._try(core.report_state, jid, {"state": "finished", "exited": True, "end_reason": how,
+                                           "wrapper": how != "cancelled" and stays})
+        core.sandbox_jobs.pop(jid, None)
+        if first:
+            if c.get("lease_id"):
+                self._try(core.release_lease, c["lease_id"])
+            self._try(core.end_session, c["session_id"])
 
     def _ended(self, n):
         """The client's process is gone. Its job ends with it, unless the command itself runs on (the client was
         killed): then the job and its lease stay until that has ended too."""
-        c = self.clients[n]
-        j = self.core.job(c["job_id"], must=False) if c.get("job_id") else None
-        if j is not None and not c.get("over"):
+        c, core = self.clients[n], self.core
+        j = core.job(c["job_id"], must=False) if c.get("job_id") else None
+        if j is not None and j["state"] != "finished":
             if time.monotonic() < self.orphans.get(n, 0):
                 return
             self.orphans[n] = time.monotonic() + ORPHAN_S
-            if self.core._group_state(j["id"]) in ("alive", "unknown"):
+            if core._group_state(j["id"]) in ("alive", "unknown"):
                 return
-            # (a job the user stopped stays listed, as any other: see report_state, "wrapper")
-            self._finish(c, {"end_reason": "stopped" if c.get("child") else "cancelled", "wrapper": j["state"] == "paused"})
+            self._finish(c)
+            j = core.job(j["id"])
+            if j["state"] != "finished" and not (j["state"] == "paused" and j["reason"] == "user") and not j["relaunches"]:
+                # Stopped by the guard, say. Nothing can start it again (its command is not known out here), so it
+                # does not stay listed. One that the user stopped does, like any other, until they cancel it.
+                self._try(core.report_state, j["id"], {"state": "finished", "exited": True, "end_reason": c.get("how") or "stopped"})
         elif c.get("session_id") and not c.get("over"):
-            self._try(self.core.end_session, c["session_id"])
+            self._try(core.end_session, c["session_id"])
+        core.sandbox_jobs.pop(c.get("job_id"), None)
         del self.clients[n]
         self.orphans.pop(n, None)
         self._remove("%05x.json" % n)

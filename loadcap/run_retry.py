@@ -44,6 +44,9 @@ class Patient(object):
                     raise ValueError("not an answer of the coordinator")
                 self.failing = False
                 return r
+            except Gone:            # (the way out of an agent's sandbox has done its own waiting: sandbox_queue.py)
+                self.failing = True
+                raise
             except Exception as e:
                 if missing_ok and isinstance(e, urllib.error.HTTPError) and e.code == 404:
                     self.failing = False

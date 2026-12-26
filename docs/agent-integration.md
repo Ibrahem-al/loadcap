@@ -212,7 +212,13 @@ What is different inside the sandbox:
 - The coordinator must be running already: a sandboxed command cannot start it. `loadcap init` installs it as a service.
   After an upgrade from 0.2.1 or older, restart it once: `loadcap shutdown`, `loadcap start`.
 - If the coordinator does not answer, or the sandbox may not read `~/.loadcap`, `loadcap run` prints `coordinator
-  unavailable, running the command directly` and runs the command without a lease, as everywhere.
+  unavailable (<why>), running the command directly` and runs the command without a lease, as everywhere. That is also
+  how it ends when the coordinator goes away while the command waits, and does not come back within a minute.
+- [Learned sizes](#sizes-learned-from-earlier-runs) are used but not changed: a run inside the sandbox gets the size that
+  earlier runs outside it have taught, and teaches nothing itself. (It could name any project's commands and make itself
+  look as big or as small as it likes.) If all your runs are sandboxed, there is nothing to learn from: give `--cpu` and
+  `--ram`, or let the hook estimate them.
+- Such a job is private: it is on your own dashboard and never in the snapshot that Publish sends out.
 - The coordinator does not get the command line or the folder of such a job, so it never relaunches one.
 
 To turn it off, put `"sandbox_queue": false` in `~/.loadcap/config.json` and restart the coordinator. What a sandboxed

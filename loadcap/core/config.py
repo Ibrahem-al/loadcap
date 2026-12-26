@@ -177,6 +177,7 @@ RELAY_SEQ_RESET_S = 60               # a lower relay seq this much later than th
 RESUME_LOSS_S = 15 * 60              # a relaunch that lost more work than this (at the job's recent rate) is flagged
 # housekeeping (Core.housekeeping): what is deleted, and how often. Events and metrics are kept for good.
 OUTBOX_KEEP_DAYS = 14                # delivered heartbeat items (commands, notes, changes)
+SANDBOX_END_S = 15                   # a sandboxed `loadcap run` says how its command ended within this time
 LEASE_KEEP_DAYS = 30                 # released and refused leases
 FLAG_KEEP_DAYS = 90                  # resolved anomaly flags
 SIZE_KEEP_DAYS = 60                  # learned sizes of a command that has not run since

@@ -5,7 +5,7 @@ import secrets
 
 from ..process_id import is_gone as waiter_gone, known as waiter_known
 from .config import (CONFIRM_STOPPED, DETACHED_REASON, LINGER_FLAG_S, LOG, MAX_CWD, PAUSE_REASONS, PAUSING_FREEZE_S,
-    PID_START_TOLERANCE_S, SILENT_S, ON_MAC, ALLOW_RELAUNCH, RELAUNCH_OFF)
+    PID_START_TOLERANCE_S, SANDBOX_END_S, SILENT_S, ON_MAC, ALLOW_RELAUNCH, RELAUNCH_OFF)
 from .procs import (group_members, job_descendants, now, proc_started, proc_state)
 from .validate import (ApiError, fnum, new_id, src, text)
 
@@ -694,6 +694,10 @@ class JobsMixin(object):
                     self._stops.pop(j["id"], None)      # the user's Stop, seen here before _stops_tick saw it
                     self._land_user_stop(j)
                     continue
+                if j["id"] in self.sandbox_jobs:
+                    self.sandbox_jobs[j["id"]] = self.sandbox_jobs[j["id"]] or now()
+                    if now() - self.sandbox_jobs[j["id"]] < SANDBOX_END_S:
+                        continue
                 self._frozen.pop(j["id"], None)
                 ck = j["last_checkpoint_at"]
                 age = "%d min ago" % ((now() - ck) / 60) if ck else "never"

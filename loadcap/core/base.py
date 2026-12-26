@@ -59,6 +59,9 @@ class CoreBase(object):
         self._drains_ok = 0
         self._waiters_gone = set()     # jobs whose `loadcap run` was found gone at the last look (_reap_waiters)
         self._learning = {}            # job id -> what its run has shown so far (learned.py)
+        # Jobs of a `loadcap run` in an agent's sandbox: job id -> when its process was first missed (0: not yet).
+        # How such a command ended is known a moment later than that it did (sandbox_queue.py, check_jobs).
+        self.sandbox_jobs = {}
         self._guess_head = (None, 0)   # (the queued lease with a guessed size that is looked at first, since when)
         self.rdb = db.reader()         # read-only connection for build_state / public_snapshot (worker thread)
         self._metric_cache = {}        # (run, name) -> series; kept up to date incrementally (local state only)

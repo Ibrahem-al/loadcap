@@ -234,7 +234,7 @@ def cmd_run(args):
 
     ask = run_retry.Patient(api, args.quiet)    # from here on nothing starts a coordinator: it is waited for
     try:
-        outer = run_nested.outer_lease(ask)
+        outer = run_nested.outer_lease(ask) if _box is None else _box.outer
     except run_retry.Gone as e:
         return _run_directly(cmd, str(e))
     if outer is not None:
@@ -803,8 +803,8 @@ def connection_error_text(e):
         return http_error_text(e)
     if isinstance(e, urllib.error.URLError):
         if service.sandboxed():
-            return ("cannot reach the coordinator at %s from inside this agent's sandbox: it is stopped, or the "
-                    "sandbox blocks 127.0.0.1: %s" % (base_url(), service.SANDBOX_DOC))
+            return ("cannot reach the coordinator at %s from inside this agent's sandbox, which blocks 127.0.0.1: only "
+                    "`loadcap run` works in here: %s" % (base_url(), service.SANDBOX_DOC))
         return "cannot reach the coordinator at %s (%s); start it with `loadcap start`" % (base_url(), e.reason)
     return str(e)
 

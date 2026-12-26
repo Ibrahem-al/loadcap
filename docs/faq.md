@@ -119,8 +119,9 @@ on Linux than signal slicing and is on the roadmap.
   ([both, not only the port](configuration.md#another-port)).
 - **"LOADCAP_PORT=... needs its own data folder"**: the same line fixes it.
 - **"cannot write to loadcap's data folder"**: the disk is full or the folder is not yours.
-- **"this agent's sandbox blocks 127.0.0.1"**: it works in a terminal but not inside Codex or Claude Code. The setting is
-  in [agent-integration.md](agent-integration.md#codex-and-its-sandbox).
+- **"cannot be started from inside this agent's sandbox"**: start it in a terminal. `loadcap run` then queues inside the
+  sandbox of Codex or Claude Code too; the other commands work in a terminal only
+  ([details](agent-integration.md#codex-and-its-sandbox)).
 - **"it stopped right after starting: ..."**: the line after it is the coordinator's own last message; the log is in
   `~/.loadcap/logs/coordinator.log`.
 
