@@ -679,6 +679,7 @@ class Sim(object):
         # (a job without a process whose session was told to stop it: it is waited for until that session has been
         # quiet for 10 minutes, see _coop_running)
         told = any(c._coop_running(j) for j in jobs)
+        self.since.pop("queue" if told else "queue-told", None)
         self.bad_since("queue" + "-told" * told, bool(idle), 450 if told else 12, "nothing runs, there is room, and %s waits: %s; guard %s" % (
             q and q[0]["id"], q and q[0]["reason"], c.guard))
         never = q and w.sys_ram < 4 and not any(p.owner for p in w.procs.values()) and \
