@@ -234,6 +234,31 @@ def test_the_first_lease_does_not_rely_on_a_sample_from_before(sim):
     sim.check_grants()
 
 
+def _lease(sim, client):
+    return sim.core.db.one("SELECT * FROM leases WHERE id=?", (client.lid,))
+
+
+def test_a_size_loadcap_guessed_is_cut_where_one_that_was_asked_for_is_refused(sim):
+    sim.w.pressure = "critical"
+    ticks(sim, 3)
+    asked, guess = _client(sim, ram=10.0), _client(sim, ram=10.0, guessed=["cpu_cores", "ram_gb"])
+    sim.core.update_settings({"ram_headroom_gb": 7})    # 10 + 7 GB is more than the machine has
+    sim.w.pressure = "normal"
+    ticks(sim, 5)
+    assert status(sim, asked) == "refused" and status(sim, guess) == "granted"
+    assert 2.0 <= _lease(sim, guess)["ram_gb"] < 10.0
+
+
+def test_a_guessed_size_is_cut_to_the_memory_of_this_moment(sim):
+    sim.w.sys_ram = 8.0                                 # another program took 4 GB since the last sample
+    a = Client(sim, "run", ram=8.0, guessed=["cpu_cores", "ram_gb"])
+    sim.clients.append(a)
+    sim.check_grants()                                  # (granted from the old number: into the headroom)
+    ticks(sim, 2)
+    assert status(sim, a) == "granted" and _lease(sim, a)["ram_gb"] < 8.0
+    sim.check_grants()
+
+
 # ---- background priority: on macOS a process inherits it from the one that starts it, and keeps it
 def _in_background(sim):
     return sorted(p.pid for p in sim.w.procs.values() if p.bg)

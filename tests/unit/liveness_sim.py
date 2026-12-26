@@ -302,14 +302,16 @@ class Client(object):
     """One client with one job. kind "run": `loadcap run` (cli.py cmd_run). "train": the training client, which
     reports its own pid, polls and obeys. "hand": a session that runs a job by hand and registers no pid."""
 
-    def __init__(self, sim, kind, cores=1, ram=1.0, gpu=False, prio=2, life=10 ** 6, grow=0.5, stubborn=False, kids=0):
+    def __init__(self, sim, kind, cores=1, ram=1.0, gpu=False, prio=2, life=10 ** 6, grow=0.5, stubborn=False, kids=0,
+                 guessed=None):
         self.sim, self.kind, self.cores, self.ram, self.gpu, self.life = sim, kind, cores, ram, gpu, life
         self.grow, self.stubborn, self.kids = grow, stubborn, kids
         self.gone, self.pid, self.lid, self.stage, self.proc = False, None, None, "queued", None
         c = sim.core
         self.sid = c.register_session({"name": kind, "priority": prio, "cwd": "/"})["session_id"]
         self.jid = c.create_job({"session_id": self.sid, "backend": "mac", "label": kind, "cwd": "/", "resume_cmd": "x"})["job_id"]
-        r = c.request_lease({"session_id": self.sid, "job_id": self.jid, "cpu_cores": cores, "ram_gb": ram, "gpu": gpu})
+        r = c.request_lease({"session_id": self.sid, "job_id": self.jid, "cpu_cores": cores, "ram_gb": ram, "gpu": gpu,
+                             "guessed": guessed})
         self.lid = r["lease_id"]
         self.status = r["status"]
         self.beat = sim.w.t
@@ -486,7 +488,8 @@ class Sim(object):
             if len([k for k in self.clients if k.stage != "over"]) >= 10:
                 return
             cl = Client(self, name, cores=1 + int(x * 6), ram=0.5 + round(y * 7, 1), gpu=z < 0.15, prio=1 + int(z * 100) % 3,
-                        life=5 + int(z * 1000) % 60, grow=0.2 + 8 * y ** 4, stubborn=int(x * 1000) % 5 == 0, kids=int(y * 1000) % 3)
+                        life=5 + int(z * 1000) % 60, grow=0.2 + 8 * y ** 4, stubborn=int(x * 1000) % 5 == 0, kids=int(y * 1000) % 3,
+                        guessed=["cpu_cores", "ram_gb"] if name == "run" and int(y * 10000) % 3 == 0 else None)
             self.clients.append(cl)
             return self.say(name, cl.jid, cl.status, "cores", cl.cores, "ram", cl.ram, "stubborn" if cl.stubborn else "")
         live = [k for k in self.clients if k.stage != "over" and not k.gone]
@@ -657,7 +660,7 @@ class Sim(object):
             ours = lead is not None and lead.started == j["pid_started"] and c._authority(j)[0] is not None
             is_group = ours and c._authority(j)[0] == "group"
             self.bad_since(("runs", j["id"]), is_group and j["state"] == "paused" and j["reason"] in ("user", "heat") and
-                           not j["exited"] and any(not p.stopped for p in alive), 60, "%s is paused (%s) but runs on" % (j["id"], j["reason"]))
+                           not j["exited"] and any(not p.stopped for p in alive if p.pgid == lead.pgid), 60, "%s is paused (%s) but runs on" % (j["id"], j["reason"]))
             self.bad_since(("stop", j["id"]), ours and j["state"] == "pausing" and j["exit_after_save"] and
                            j["desired"] == "paused" and c.guard["status"] != "tripped",
                            120, "%s was asked to stop (%s) and nothing follows it up" % (j["id"], j["reason"]))
