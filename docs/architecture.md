@@ -331,7 +331,7 @@ nothing stays stopped. The same pid, parent and process-group exclusions apply. 
 - processes in groups listed by a peer throttler (`LOADCAP_PEER_PIDS_CMD`) are left alone, and slicing
   is suspended while that list is older than 60 s or could not be read;
 - the coordinator only continues processes it stopped itself, and only undoes background priority it
-  applied itself.
+  applied itself, or that a process inherited from one it applied it to (next section).
 
 ## Throttling tiers
 
@@ -346,6 +346,12 @@ client processes plus their descendants) can be:
   `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone
   ([why there is no replacement](#background-priority-on-linux));
 - **sliced** (levels 2 to 5): stopped and continued in 2 s slices so they run a share of the time.
+
+On macOS a process started by one at background priority is there too, and stays there when its parent is
+put back. So the coordinator keeps a list of what is in the background because of it (`_bg_mine` in
+`core/throttle.py`, by pid and start time), adds what those processes start, and on release looks again until
+nothing new turns up. A process that was in the background before, and what it starts, is left alone. Missed:
+a process whose parent has exited *and* that has moved to a process group of its own.
 
 Two controllers set the level, and the stricter one wins (`_effective_throttle` in `core/fans.py`):
 
@@ -421,7 +427,8 @@ priority, the coordinator keeps a small `/bin/sh` watchdog (`_watchdog_spawn` in
 reading a pipe. Before every SIGSTOP the coordinator writes `s <kind> <pid>`, and `c <kind> <pid>` once it
 has continued the process. When the pipe closes without the word `x` (the coordinator is gone), the
 watchdog sends SIGCONT to what is stopped at that moment and undoes the background priority it applied,
-checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched.
+checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched. Children those
+processes started since the watchdog's list was made are found by their parent and brought back as well.
 
 Slicing is only enabled once a watchdog that knows exactly those processes is running; if one cannot be
 started, nothing is sliced. On a normal shutdown (SIGTERM, SIGINT, `loadcap shutdown`) the coordinator

@@ -232,3 +232,105 @@ def test_the_first_lease_does_not_rely_on_a_sample_from_before(sim):
     sim.w.sys_ram = 12.0                                # another program took 8 GB since the last sample
     assert status(sim, Client(sim, "run", ram=5.0)) == "queued"
     sim.check_grants()
+
+
+# ---- background priority: on macOS a process inherits it from the one that starts it, and keeps it
+def _in_background(sim):
+    return sorted(p.pid for p in sim.w.procs.values() if p.bg)
+
+
+def _capped(sim, kind="run", **kw):
+    a = _client(sim, kind, **kw)
+    sim.core.update_settings({"cpu_cap_pct": 10})
+    ticks(sim, 3)
+    assert a.proc.bg
+    return a
+
+
+def _uncap(sim):
+    sim.core.update_settings({"cpu_cap_pct": 0})
+    ticks(sim, 3)
+
+
+@pytest.mark.parametrize("kind", ["run", "train"])
+@pytest.mark.parametrize("wait", [0, 5])
+def test_a_process_started_while_its_job_is_slowed_is_at_normal_priority_afterwards(sim, kind, wait):
+    a = _capped(sim, kind)
+    child = sim.w.spawn(a.jid, pgid=a.pid, ppid=a.pid)
+    grandchild = sim.w.spawn(a.jid, pgid=a.pid, ppid=child)
+    assert sim.w.procs[grandchild].bg
+    ticks(sim, wait)
+    _uncap(sim)
+    assert _in_background(sim) == []
+
+
+def test_a_process_started_while_the_cap_is_taken_off_is_at_normal_priority_too(sim, monkeypatch):
+    a = _capped(sim)
+    real, born = sim.core._taskpolicy, []
+
+    def taskpolicy(pid, started, on):
+        if not on and len(born) < 3:                    # just before its parent is put back
+            sim.w.t += 0.01
+            born.append(sim.w.spawn(a.jid, pgid=a.pid, ppid=pid))
+        return real(pid, started, on)
+
+    monkeypatch.setattr(sim.core, "_taskpolicy", taskpolicy)
+    _uncap(sim)
+    assert len(born) == 3 and _in_background(sim) == []
+
+
+def test_a_process_whose_parent_has_exited_is_at_normal_priority_afterwards(sim):
+    a = _capped(sim)
+    shell = sim.w.spawn(a.jid, pgid=a.pid, ppid=a.pid)
+    sim.w.spawn(a.jid, pgid=a.pid, ppid=shell)
+    sim.w.kill(shell)
+    _uncap(sim)
+    assert _in_background(sim) == []
+
+
+def test_what_somebody_else_put_in_the_background_stays_there_with_its_children(sim):
+    a = _client(sim, kids=1)
+    kid = next(p for p in sim.w.group(a.pid) if p.pid != a.pid)
+    kid.bg = kid.bg_theirs = True
+    before = sim.w.spawn(a.jid, pgid=a.pid, ppid=kid.pid)
+    sim.core.update_settings({"cpu_cap_pct": 10})
+    ticks(sim, 3)
+    after = sim.w.spawn(a.jid, pgid=a.pid, ppid=kid.pid)
+    ours = sim.w.spawn(a.jid, pgid=a.pid, ppid=a.pid)
+    ticks(sim, 3)
+    assert sim.w.procs[ours].bg
+    _uncap(sim)                                         # (the simulation raises if one of theirs is touched)
+    assert _in_background(sim) == sorted([kid.pid, before, after])
+
+
+def test_children_of_a_slowed_agent_process_are_at_normal_priority_afterwards(sim, monkeypatch):
+    from loadcap.core import throttle
+    _capped(sim)
+    build = sim.w.spawn("agent")
+
+    def found(exclude_pids=(), exclude_pgids=()):
+        return {build: (throttle.psutil.Process(build), sim.w.procs[build].started)} if build in sim.w.procs else {}
+
+    monkeypatch.setattr(throttle, "discover_agent_children", found)
+    ticks(sim, 5)
+    assert sim.w.procs[build].bg and sim.core.cpu_cap["tier3_bg"] == 1
+    sim.w.spawn("agent", pgid=build, ppid=build)
+    _uncap(sim)
+    assert _in_background(sim) == []
+
+
+def test_an_agent_process_that_becomes_busy_later_is_still_noticed(sim, monkeypatch):
+    from loadcap.core import throttle
+    _capped(sim)
+    build = sim.w.spawn("agent")
+    calls = []
+
+    def cpu_percent(self, _interval=None):              # as in psutil: the first call for an object only starts measuring
+        calls.append(self)
+        return 200.0 if len([c for c in calls if c is self]) > 1 else 0.0
+
+    monkeypatch.setattr(throttle, "discover_agent_children", lambda **kw: {
+        build: (throttle.psutil.Process(build), sim.w.procs[build].started)})
+    monkeypatch.setattr(type(throttle.psutil.Process(build)), "cpu_percent", cpu_percent)
+    ticks(sim, 5)
+    assert sim.w.procs[build].bg

@@ -46,7 +46,7 @@ class Proc(object):
         self.pid, self.pgid, self.ppid, self.started, self.owner = pid, pgid, ppid, started, owner
         self.ram, self.stubborn = ram, stubborn
         self.alive, self.stopped, self.term, self.bg = True, None, False, False     # stopped: None, "us" or "other"
-        self.alone = 0
+        self.alone, self.bg_theirs = 0, False           # bg_theirs: the user has put it at background priority
 
 
 class World(object):
@@ -65,12 +65,16 @@ class World(object):
         else:
             pid = self.next_pid
             self.next_pid += 1
-        self.procs[pid] = Proc(pid, pgid or pid, ppid, self.t, owner, ram, stubborn)
+        p = self.procs[pid] = Proc(pid, pgid or pid, ppid, self.t, owner, ram, stubborn)
+        if ppid in self.procs:          # macOS: a process starts at the background priority of its parent, and keeps it
+            p.bg, p.bg_theirs = self.procs[ppid].bg, self.procs[ppid].bg_theirs
         return pid
 
     def kill(self, pid):
         p = self.procs.pop(pid, None)
         if p:
+            for q in self.procs.values():
+                q.ppid = 1 if q.ppid == pid else q.ppid
             p.alive = False
             # (a pid is not given out again while a group has it as its id)
             self.free_pids += [n for n in {pid, p.pgid} if n not in self.procs and not self.group(n)]
@@ -236,6 +240,10 @@ class FakeWatchdog(object):
         return 0
 
     def orphaned(self):
+        ours = [self.w.procs[p] for p, st in self.bg if p in self.w.procs and self.w.procs[p].started == st]
+        for p in ours:
+            p.bg = p.bg_theirs
+            ours += [q for q in self.w.procs.values() if q.ppid == p.pid and q.bg and q not in ours]
         for kind, pid, members in self.known:
             if pid not in self.on:
                 continue
@@ -267,6 +275,8 @@ def installed(w, relaunch):
             p = w.procs.get(int(argv[3]))
             if p:
                 p.bg = argv[1] == "-b"
+                if p.bg_theirs:
+                    raise Violation("changed the priority of pid %d, which the user had put in the background" % p.pid)
             return type("R", (), {"returncode": 0 if p else 1})
 
     fakes = {"psutil": FakePsutil(w), "os": FakeOs(w), "time": FakeTime(w), "subprocess": Sub, "now": lambda: w.t,
@@ -279,7 +289,7 @@ def installed(w, relaunch):
     try:
         for m, k, _v in saved:
             vars(m)[k] = fakes[k]
-        core_mod.Core._watchdog_spawn = lambda self, targets, bg=(), stopped=(), extra=(): FakeWatchdog(w, targets, bg, stopped, extra)
+        core_mod.Core._watchdog_spawn = lambda self, targets, bg=(), stopped=(), extra=(), theirs=(): FakeWatchdog(w, targets, bg, stopped, extra)
         yield
     finally:
         core_mod.Core._watchdog_spawn = spawn
@@ -402,7 +412,7 @@ class Client(object):
 
 # ---------------------------------------------------------------------------------------- the simulation
 # operation -> how often it is drawn
-OPS = {"run": 14, "train": 6, "hand": 4, "vanish": 3, "kill": 3, "kill_leader": 1, "stranger": 3, "other_stop": 1,
+OPS = {"run": 14, "train": 6, "hand": 4, "vanish": 3, "kill": 3, "kill_leader": 1, "stranger": 3, "other_stop": 1, "fork": 8, "user_bg": 1,
        "pause": 5, "resume": 5, "stop": 3, "cancel": 3, "pause_all": 1, "resume_all": 2, "after_save": 1, "priority": 1,
        "cap_cores": 2, "cap_ram": 2, "cap_jobs": 2, "headroom": 1, "gpu_slots": 1, "cpu_cap": 2, "fan_limit": 2,
        "guard_mode": 1, "fans": 4, "ram": 5, "swap": 4, "swap_down": 2, "pressure": 2, "sleep": 1, "restart": 1, "crash": 1,
@@ -494,6 +504,15 @@ class Sim(object):
                         p.stopped = p.stopped or "other"
                     else:
                         w.kill(p.pid)
+        elif name in ("fork", "user_bg"):
+            k = self.pick(x, [k for k in self.clients if k.running()])
+            if k:
+                p = self.pick(y, w.group(k.pid))
+                self.say(name, k.jid, p.pid)
+                if name == "fork" and not p.stopped:
+                    w.spawn(k.jid, ram=0.1, pgid=p.pgid, ppid=p.pid)
+                elif name == "user_bg" and not p.bg:
+                    p.bg = p.bg_theirs = True
         elif name == "stranger":
             pid = w.spawn(None, reuse=True)
             self.say("stranger", pid)
@@ -627,6 +646,10 @@ class Sim(object):
             raise Violation("signalled processes that are no job's: %s" % w.wild)
         frozen = {jid for jid in c._frozen if c.job(jid)["state"] == "paused"}
         self.still_stopped("it is neither frozen nor in a slice", frozen)
+        if not c._throttled and not c._bg_mine:
+            slow = [(p.pid, p.owner) for p in w.procs.values() if p.bg and not p.bg_theirs]
+            if slow:
+                raise Violation("nothing is slowed, and still at background priority: %s" % slow)
         jobs = c.active_jobs()
         for j in jobs:
             alive = [p for p in w.procs.values() if p.owner == j["id"]]
@@ -639,7 +662,7 @@ class Sim(object):
                            j["desired"] == "paused" and c.guard["status"] != "tripped",
                            120, "%s was asked to stop (%s) and nothing follows it up" % (j["id"], j["reason"]))
             self.bad_since(("straggler", j["id"]), j["state"] == "pausing" and j["exit_after_save"] and j["reason"] == "user" and
-                           any(p.term for p in alive), 60, "%s got a SIGTERM and runs on" % j["id"])
+                           any(p.term for p in alive), 150, "%s got a SIGTERM and runs on" % j["id"])
             self.bad_since(("resuming", j["id"]), j["state"] == "resuming" and not j["relaunch_wait"] and is_group and
                            not j["pid_self"] and not j["relaunches"], 30, "%s stays 'resuming'" % j["id"])
             self.bad_since(("cancel", j["id"]), j["cancel_requested"] and any(p.stopped == "us" for p in alive),

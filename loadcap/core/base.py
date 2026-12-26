@@ -169,6 +169,11 @@ class CoreBase(object):
         self._tier3 = {}
         self._tier3_procs = {}         # pid -> psutil.Process (cached for cpu_percent deltas)
         self._tier3_seen = {}          # pid -> last ts it exceeded TIER3_BG_CPU_PCT
+        # Everything that is at background priority because of this coordinator: (pid, started) -> (since when, for whom:
+        # ("job", id) or ("tier3", its key)). Also what inherited it: a process started by one of them (_bg_adopt).
+        self._bg_mine = {}
+        self._bg_old = set()           # pids that were there before any of that (not looked at again with every tick)
+        self._bg_groups = {}           # the process groups those were in -> the same, for children whose parent has exited
         self._proc_cpu = {}            # pid -> psutil.Process (cached for Tier 1 cpu_percent deltas)
         self._desc_scan_at = 0.0
         self.external_cap_path = EXTERNAL_CAP_PATH if not ISOLATED else None
