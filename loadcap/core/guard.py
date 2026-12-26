@@ -181,9 +181,17 @@ class GuardMixin(object):
     def _unverified(self, j):
         """A Mac job that may be running although no process can be verified for it (no pid on record,
         or one that cannot be inspected): a cooperative candidate for the guard. Not one that waits for
-        its relaunch (nothing runs), and not a paused one."""
+        its relaunch (nothing runs), not a paused one, and not one whose lease is still queued (a waiting
+        `loadcap run`: its command has not started, so it holds no memory and nothing could confirm a stop;
+        asking it kept a trip about swap growth going for as long as it waited, with nothing running)."""
         return (j["backend"] == "mac" and not j["exited"] and j["state"] in ("running", "resuming", "pausing")
-                and not j.get("relaunch_wait") and self._alive(j) is None and self._group_state(j["id"]) is None)
+                and not j.get("relaunch_wait") and self._alive(j) is None and self._group_state(j["id"]) is None
+                and not self._lease_queued(j))
+
+    def _lease_queued(self, j):
+        """The job has asked for a local lease and holds none yet."""
+        got = {r["status"] for r in self.db.q("SELECT status FROM leases WHERE job_id=? AND backend='mac'", (j["id"],))}
+        return "queued" in got and "granted" not in got
 
     def _coop_running(self, j):
         """Does a Mac job without a verified process still count as running? Yes until something says
