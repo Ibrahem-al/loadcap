@@ -95,7 +95,6 @@ can never leave a job stopped mid-slice.
 | `scheduler.py` | leases, admission, queue, reaping, housekeeping |
 | `guard.py` | swap/RAM guard and stop escalation (the SIGTERM/SIGKILL gate) |
 | `fans.py` | fan limit and live CPU cap |
-| `autogroup.py` | Linux background priority |
 | `throttle.py` | freezing, background priority, SIGSTOP/SIGCONT slices (the SIGSTOP/SIGCONT gate), watchdog |
 | `anomalies.py` | anomaly flags on metrics |
 | `snapshot.py` | dashboard state and the public snapshot |
@@ -327,8 +326,9 @@ client processes plus their descendants) can be:
 
 - **frozen** on Pause (SIGSTOP; coordinator-launched groups only, and the 90 s fallback for a job stuck
   in `pausing`);
-- **moved to background priority** (level 1): `taskpolicy -b` on macOS, undone with `-B`. On Linux it
-  has an effect only outside systemd's CPU cgroups (see [below](#background-priority-on-linux));
+- **moved to background priority** (level 1): `taskpolicy -b` on macOS, undone with `-B`. On Linux
+  `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone
+  ([why there is no replacement](#background-priority-on-linux));
 - **sliced** (levels 2 to 5): stopped and continued in 2 s slices so they run a share of the time.
 
 Two controllers set the level, and the stricter one wins (`_effective_throttle` in `core/fans.py`):
@@ -351,37 +351,23 @@ Two controllers set the level, and the stricter one wins (`_effective_throttle` 
 
 ### Background priority on Linux
 
-The rule is that a job is never left in the background after the cap is lifted, without root. Measured as an
-unprivileged user on GitHub's Ubuntu 22.04 and 24.04 runners (kernels 6.8 and 7.0, `RLIMIT_NICE` 0):
+Level 1 has no Linux backend, because a job must never be left in the background after the cap is lifted, and
+loadcap does not run as root. What was measured as an ordinary user on GitHub's Ubuntu 22.04 and 24.04 runners
+(kernels 6.8 and 7.0, `RLIMIT_NICE` 0):
 
-| Mechanism | Can it be undone? | Left behind | Used |
-|---|---|---|---|
-| nice 19 | no (EACCES) | | no |
-| `SCHED_IDLE` | no (EPERM), unless `RLIMIT_NICE` allows it | | no |
-| I/O class idle (`ionice -c 3`) | yes | children keep it, also ones that leave the job | no; it also does not slow CPU work |
-| CPU affinity | yes | children keep it, also ones that leave the job | no |
-| session autogroup nice 19 | yes | nothing: a child that calls `setsid()` starts at 0 | **yes** |
-| cgroup `cpu.weight` | the user's own scopes had no `cpu` controller | | no ([roadmap](ROADMAP.md)) |
+| Mechanism | Can it be undone? | Why not |
+|---|---|---|
+| nice 19 | no (EACCES) | the job would stay slow |
+| `SCHED_IDLE` | no (EPERM), unless `RLIMIT_NICE` allows it | the job would stay slow |
+| I/O class idle (`ionice -c 3`) | yes | it does not slow CPU work, and children that leave the job keep it |
+| CPU affinity | yes | children that leave the job keep it |
+| nice value of the session's [autogroup](https://man7.org/linux/man-pages/man7/sched.7.html) | yes | no effect in a systemd login session: the kernel looks at autogroups only in the root CPU cgroup |
+| cgroup `cpu.weight` | not available | the user scopes on these runners had no `cpu` controller |
 
-So level 1 on Linux sets the nice value of the job's
-[autogroup](https://man7.org/linux/man-pages/man7/sched.7.html) to 19 and back to 0
-(`core/autogroup.py`). One write covers the whole session, later children included.
-
-**On the systemd machines tested it does nothing.** The kernel looks at autogroups only for
-processes in the root CPU cgroup. Where systemd has enabled the `cpu` controller around user processes, as
-on both runners, loadcap changes nothing and slows with the slices alone. It works where processes are in
-the root CPU cgroup (measured on a runner, on one contended core: the job's share fell from 50 % to 2 %),
-which can be the case without systemd or with no `cpu` controller enabled. It needs
-`kernel.sched_autogroup_enabled=1`. A container usually hides the cgroups around it (not tested): there the
-value may be set, and restored, with no effect.
-
-It is only done to a session the job owns (`loadcap run` and coordinator relaunches start one). A job
-inside a shell's or an agent's session is left alone, because the autogroup is shared by the whole session.
-A value that is not 0 was set by somebody else and is not touched. The autogroup is restored by its name,
-which the kernel does not reuse, through any process still in it, so a leader that has exited does not
-matter. An unprivileged write is refused more than once per 100 ms machine-wide; a restore that fails is
-tried again with every tick, and the watchdog retries too. One case cannot be restored: every process left
-in the session belongs to another user by then (`sudo`); the value goes when they exit.
+The autogroup was the closest: with the processes moved to the root CPU cgroup, a job's share of a contended core
+fell from 50 % to 2 % and came back. A backend built on it worked and was tested, but would do nothing on the systems
+most people use, so it was left out (commit 36fe0de in [#37](https://github.com/Ibrahem-al/loadcap/pull/37) has the
+code). A cgroup backend is the more promising way, see [#3](https://github.com/Ibrahem-al/loadcap/issues/3).
 
 ### Tier 2: the external cap file
 
@@ -405,8 +391,8 @@ skips the agent binaries themselves, shells and lock-sensitive tools (`git`, `np
 and groups a peer throttler controls.
 
 - `throttle_agent_children` (default **true**): such a child that used at least 15 % of one core within
-  the last 30 s is moved to background priority with `taskpolicy -b` (on Linux: only a child that leads
-  a session of its own, and only where level 1 works at all). No signals are sent.
+  the last 30 s is moved to background priority with `taskpolicy -b` (macOS only; nothing happens on
+  Linux). No signals are sent.
 - `throttle_agent_duty` (default **false**, opt-in): additionally, a child above 200 % CPU for at least
   30 s is sliced with SIGSTOP/SIGCONT, never below 50 % duty, never if it has an interactive terminal
   or somebody else has stopped it.
@@ -419,8 +405,7 @@ priority, the coordinator keeps a small `/bin/sh` watchdog (`_watchdog_spawn` in
 reading a pipe. Before every SIGSTOP the coordinator writes `s <kind> <pid>`, and `c <kind> <pid>` once it
 has continued the process. When the pipe closes without the word `x` (the coordinator is gone), the
 watchdog sends SIGCONT to what is stopped at that moment and undoes the background priority it applied,
-checking every process by pid and start time (`ps -o lstart=`; on Linux an autogroup by its name) so a
-reused pid is not touched.
+checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched.
 
 Slicing is only enabled once a watchdog that knows exactly those processes is running; if one cannot be
 started, nothing is sliced. On a normal shutdown (SIGTERM, SIGINT, `loadcap shutdown`) the coordinator

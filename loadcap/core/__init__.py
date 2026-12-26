@@ -3,7 +3,6 @@
     config     paths, ports, isolation, settings defaults, constants
     scrub      scrubbing of everything that may leave the machine
     procs      process identity, groups, priority, footprint, peer throttler, external cap
-    autogroup  Linux background priority
     validate   input validation for API records
     base       CoreBase: database, in-memory state, settings, events, outbox
     sessions   agent sessions, heartbeats, inbox

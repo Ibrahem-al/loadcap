@@ -20,8 +20,7 @@ actively throttling. It looks at descendants of processes named `claude`, `claud
 
 - `throttle_agent_children` is **on by default**. It moves such a child that used at least 15 % of one
   core in the last 30 s to background priority with macOS `taskpolicy -b`, and undoes that when the cap
-  is lifted. It sends no signals. On Linux it usually does nothing (see
-  [Does it run on Linux?](#does-it-run-on-linux)).
+  is lifted. It sends no signals. On Linux it does nothing.
 - `throttle_agent_duty` is **off by default**. If you turn it on, a child above 200 % CPU for at least
   30 s is also paused and continued in 2 s slices (never below 50 % of the time), unless it has an
   interactive terminal or something else has stopped it.
@@ -56,20 +55,12 @@ macOS-only parts are disabled on Linux:
   `systemd-inhibit` instead of `caffeinate`.
 - **Fan limit.** There are no fan readings. Setting a fan limit has no effect (the CLI says so), and the
   dashboard shows the limit as having no readings.
+- **Background priority.** `taskpolicy` does not exist, so throttle level 1 does nothing and Tier 3
+  background priority does nothing. Slowing is done by the slices alone
+  ([why](architecture.md#background-priority-on-linux)).
 - **GPU utilisation** is not reported (`gpu_pct` is null). GPU leases still count against
   `mac_gpu_slots`.
 - **Memory footprint** of a job is measured with USS instead of the macOS footprint.
-
-**Background priority** (throttle level 1) usually has no Linux equivalent, and the CPU cap then works by
-the slices alone. An unprivileged user cannot undo `nice` or `SCHED_IDLE`, so loadcap does not use them.
-It uses the session's autogroup, which the kernel ignores wherever systemd (or a container) has put
-processes in a CPU cgroup, as in a login session on Ubuntu 22.04 and 24.04 (tested on GitHub's runners). It
-works where processes are in the root CPU cgroup. Details: [architecture.md](architecture.md#background-priority-on-linux).
-
-**WSL2** has not been tested. It runs a Linux kernel, so the Linux notes above apply, but we have not run
-loadcap or its tests there, and do not know whether background priority has an effect (it depends on
-`kernel.sched_autogroup_enabled` and on whether systemd or anything else has enabled the `cpu` cgroup
-controller).
 
 Linux support is early; see [ROADMAP.md](ROADMAP.md) for the planned Linux backends.
 
@@ -113,8 +104,8 @@ Those set how the kernel schedules processes you point them at. loadcap works on
 - **Live caps.** `loadcap cap 30` holds the CPU use of loadcap jobs near a target; `loadcap fan quiet`
   slows them to keep the fans down (macOS).
 
-loadcap uses `taskpolicy` itself on macOS for background priority (on Linux, where possible, the session
-autogroup). cgroups v2 would be a better backend on Linux than signal slicing and is on the roadmap.
+loadcap uses `taskpolicy` itself on macOS for background priority. cgroups v2 would be a better backend
+on Linux than signal slicing and is on the roadmap.
 
 ### Why did my command wait?
 

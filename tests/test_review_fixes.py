@@ -5255,15 +5255,14 @@ class _Heat(object):
         self.calls = self.fake.calls
         self.run, self.old = Recorder(), core_mod.subprocess.run
         core_mod.subprocess.run = self.run
-        self.old_bg, self.old_ag = core_mod.proc_backgrounded, core_mod.AUTOGROUP
-        core_mod.AUTOGROUP = False              # (Linux: the taskpolicy path too, so that the calls are recorded)
+        self.old_bg = core_mod.proc_backgrounded
         if sys.platform != "darwin":
             core_mod.proc_backgrounded = lambda pid: False
         return self
 
     def __exit__(self, *a):
         core_mod.subprocess.run = self.old
-        core_mod.proc_backgrounded, core_mod.AUTOGROUP = self.old_bg, self.old_ag
+        core_mod.proc_backgrounded = self.old_bg
         self.fake.__exit__()
 
     def policy(self):

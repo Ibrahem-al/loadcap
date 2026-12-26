@@ -7,9 +7,9 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 ## Linux parity
 
 - Fan and thermal readings from `hwmon`, so the fan limit works on Linux.
-- A cgroup v2 / systemd slice backend for limits on CPU and memory, as an alternative to signal slicing.
-  It is also what throttle level 1 needs on systemd machines, where today's Linux background priority
-  [has no effect](architecture.md#background-priority-on-linux): the job has to start in a scope of its own.
+- A cgroup v2 / systemd slice backend for limits on CPU and memory, as an alternative to signal slicing. Background
+  priority (throttle level 1) on Linux depends on it too:
+  [what else was tried](architecture.md#background-priority-on-linux).
 - GPU utilisation for NVIDIA and AMD GPUs.
 - Pausing jobs before suspend through systemd-logind.
 

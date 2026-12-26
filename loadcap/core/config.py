@@ -198,8 +198,8 @@ PAUSING_FREEZE_S = 90                # client.py pausing fallback: freeze after 
 STOP_TERM_GRACE_S = 30               # user Stop: SIGTERM -> SIGKILL grace
 DESC_SCAN_S = 5.0                    # Tier 1 descendant rescan interval
 PEER_STALE_S = 60                      # the peer throttler's answer older than this: nothing is sliced (level 1 at most)
-TASKPOLICY = "/usr/sbin/taskpolicy"  # macOS, level 1 and up: background priority (-b), undone with -B
-AUTOGROUP = platform.system() == "Linux"    # there: the nice value of the job's session autogroup (autogroup.py)
+TASKPOLICY = "/usr/sbin/taskpolicy"  # macOS, level 1 and up: background priority (-b), undone with -B (absent on Linux:
+                                     # level 1 is then a no-op and slowing is done by the slices alone)
 PS = "/bin/ps" if os.path.exists("/bin/ps") else (shutil.which("ps") or "/bin/ps")
 # Tier 2: the active CPU cap, published for cooperating tools to read (see docs/configuration.md)
 EXTERNAL_CAP_PATH = os.path.join(RUN_DIR, "external_cap.json")

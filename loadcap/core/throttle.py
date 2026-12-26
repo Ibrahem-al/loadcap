@@ -8,8 +8,7 @@ import time
 
 import psutil
 
-from . import autogroup
-from .config import (AUTOGROUP, DESC_SCAN_S, HEAT_SLICE_S, LOG, PEER_STALE_S, PID_START_TOLERANCE_S, PS, TASKPOLICY,
+from .config import (DESC_SCAN_S, HEAT_SLICE_S, LOG, PEER_STALE_S, PID_START_TOLERANCE_S, PS, TASKPOLICY,
     TIER3_BG_CPU_PCT, TIER3_DUTY_FLOOR, TIER3_HOT_CPU_PCT, TIER3_HOT_HOLD_S)
 from .procs import (_is_interactive_tty_child, discover_agent_children, group_members, has_terminal, job_descendants,
     now, proc_backgrounded, proc_started, proc_state, ps_lstart, write_external_cap)
@@ -375,7 +374,6 @@ class ThrottleMixin(object):
     def _continue_leftovers(self):
         """Every tick: a process that is still stopped by this coordinator although it is in no slice
         and not intentionally frozen (its SIGCONT failed) is continued again."""
-        self._bg_leftovers()
         with self._throttle_lock:
             plan = self.throttle_plan
             inplan = {(k, p) for k, p, _s in plan[1]} if plan else set()
@@ -413,11 +411,9 @@ class ThrottleMixin(object):
 
     def _taskpolicy(self, pid, started, on):
         """taskpolicy -b (background priority) or -B (undo it) for one process of a job being slowed,
-        and only if the pid still is that process (same creation time). Linux: see _autogroup."""
+        and only if the pid still is that process (same creation time)."""
         if pid <= 1 or pid in (os.getpid(), os.getppid()) or started is None:
             return False
-        if AUTOGROUP:
-            return self._autogroup(pid, started, on)
         current = proc_started(pid)
         if current is None or abs(current - started) > PID_START_TOLERANCE_S:
             return False
@@ -426,46 +422,6 @@ class ThrottleMixin(object):
                                   timeout=5).returncode == 0
         except Exception:
             return False
-
-    def _autogroup(self, pid, started, on):
-        """_taskpolicy on Linux: the autogroup of the session this process leads goes to nice 19, or back.
-        Only a session of its own (an autogroup is shared by the whole session, so a job inside a shell's or an
-        agent's session is left alone, and so are the other members of the job's session: they are in it
-        already), only where it has an effect, and only from 0. self._lowered keeps what is not restored yet."""
-        key = (pid, started)
-        if not on:
-            name = self._lowered.get(key)
-            if name is None or not autogroup.restore(name, pid):
-                return False
-            del self._lowered[key]
-            return True
-        try:
-            if os.getsid(pid) != pid or os.getsid(0) == pid or not autogroup.effective(pid):
-                return False
-        except OSError:
-            return False
-        got = autogroup.read(pid)
-        current = proc_started(pid)         # (asked after the read: what was read is this process's)
-        if got is None or got[1] != 0 or current is None or abs(current - started) > PID_START_TOLERANCE_S:
-            return False
-        self._lowered[key] = got[0]         # the watchdog is told first: a crash right after the write is covered
-        try:
-            done = self._watchdog_sync() and autogroup.write(pid, got[0], autogroup.NICE)
-        except OSError:
-            done = False
-        if not done:
-            del self._lowered[key]
-        return done
-
-    def _bg_leftovers(self):
-        """Linux: restore every autogroup that nothing being slowed asks for any more: the write failed (the
-        100 ms limit), its leader has exited, or another throttler took the job over (it cannot undo this)."""
-        if not self._lowered:
-            return
-        wanted = {p for r in self._throttled.values() for p in r["bg"]}
-        wanted.update(k for k, info in self._tier3.items() if info.get("bg"))
-        for key in [k for k in self._lowered if k not in wanted]:
-            self._autogroup(key[0], key[1], False)
 
     def _throttle_release(self, jid, sync=True, keep_bg=False):
         """Stop slowing a job: out of the slice plan first, then SIGCONT if (and only if) this
@@ -511,7 +467,6 @@ class ThrottleMixin(object):
             self._continue(list(self._stopped_now))
         else:
             self._continue_leftovers()
-        self._bg_leftovers()
         self._watchdog_sync()
 
     def heat_shutdown(self):
@@ -650,18 +605,9 @@ class ThrottleMixin(object):
                         raise OSError("process %d could not be identified" % pid)
                     continue
                 lines.append('[ -n "$o_%d" ] && same %d \'%s\' && kill -s CONT -- %d 2>/dev/null' % (pid, pid, seen[pid], pid))
-        if any(key in self._lowered for key in bg):
-            # ag <autogroup> <pid>: nice 0 again, through that process or any other one still in it, if the
-            # value is still ours; tried for a few seconds (the kernel's 100 ms limit)
-            lines.append('ag() { for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do l=; '
-                         'for f in /proc/$2/autogroup /proc/[0-9]*/autogroup; do g=; read -r g n v <$f; '
-                         '[ "$g" = "$1" ] || continue; [ "$v" = %d ] || return; echo 0 >$f && return; l=1; '
-                         'done; [ "$l" ] || return; sleep 0.2; done; }' % autogroup.NICE)
-        for key in bg:
-            pid = int(key[0])
-            if key in self._lowered:
-                lines.append("ag %s %d" % (self._lowered[key], pid))
-            elif pid > 1 and pid in seen:       # (one that has exited needs nothing undone)
+        for pid, _started in bg:
+            pid = int(pid)
+            if pid > 1 and pid in seen:         # (one that has exited needs nothing undone)
                 lines.append("same %d '%s' && %s -B -p %d 2>/dev/null" % (pid, seen[pid], TASKPOLICY, pid))
         lines.append("exit 0")
         return subprocess.Popen(["/bin/sh", "-c", "\n".join(lines)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -726,8 +672,6 @@ class ThrottleMixin(object):
         targets = tuple(sorted(set(tlist)))
         groups = tuple(sorted((pid, tuple(sorted(group_members(pid) or []))) for kind, pid, _s in targets if kind == "group"))
         bg_list = [p for r in recs for p in r["bg"]]
-        if self.heat_live:
-            bg_list.extend(self._lowered)       # (Linux: also what is still to be restored)
         if self.heat_live:
             bg_list.extend(key for key, info in self._tier3.items() if info.get("bg") and not info.get("was_bg"))
         bg = tuple(sorted(set(bg_list)))
