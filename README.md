@@ -223,7 +223,24 @@ same way on macOS, which has no cgroups. A cgroup v2 backend is on the roadmap.
 
 ## Benchmark
 
-`bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
+**When the jobs need more memory than the machine has.** On a 4-core Linux machine with 16 GB of RAM and 3 GB of
+swap, four runs each, starting everything at once got 21 of 88 jobs killed for memory. Through `loadcap run`, none
+were.
+
+| Median time until every job had succeeded | All at once | Through `loadcap run`, sizes declared |
+|---|---|---|
+| 4 VS Code type-checks | 219 s (8 of 16 jobs killed) | 120 s (0 killed) |
+| 6 Grafana builds | 191 s (5 of 24 killed) | 175 s (0 killed) |
+| 6 synthetic jobs, 24 GB together | 62 s (8 of 24 killed) | 71 s (0 killed) |
+| 6 synthetic jobs, 16.5 GB together | 47 s (0 killed) | 66 s (0 killed) |
+
+The times include starting the killed jobs again. The real builds finished sooner through loadcap, the synthetic
+jobs usually later. With sizes declared, one real build ran at a time, so a plain loop over them should take about as
+long: what loadcap adds is that separate agents don't have to arrange that. Without sizes, two type-checks together
+came within 0.2 GB of running out, so give `--ram` for anything big. This was measured on cloud machines, not on a Mac.
+[Method, every run and limits](docs/benchmark.md).
+
+**When the jobs would have fit anyway**, waiting only costs time. `bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
 the same jobs through `loadcap run` against an isolated instance, and records wall time, peak RAM in use,
 peak swap growth, the highest 1-minute load average and the most jobs running at once.
 
@@ -246,9 +263,7 @@ What this shows: loadcap trades wall time for headroom. Under the cap, half as m
 the peak extra memory roughly halved, and the machine kept about a third of its CPU free, at the cost
 of the batch taking about twice as long. The 1-minute load average is a slow-moving number that this
 20-second test doesn't capture well (it is also affected by the other work on the machine). Neither run
-swapped, because the test was deliberately kept far below the machine's RAM. The case where loadcap
-matters most, jobs that together need more memory than the machine has, was not run here, because the
-"all at once" side of that test would push this shared machine into swap.
+swapped, because the test was deliberately kept far below the machine's RAM.
 
 To reproduce: `python bench/bench.py --jobs 6 --ram-gb 1.5 --cpus 2 --seconds 20 --cap-cores 6`.
 The script refuses to start if the jobs would need more than half of the RAM available at that moment.
