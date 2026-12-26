@@ -97,3 +97,14 @@ def test_a_skill_backup_is_not_a_second_skill(home):
     assert os.listdir(skills) == ["loadcap"]
     baks = [f for f in os.listdir(home / ".claude") if f.startswith("loadcap-skill.loadcap-backup-")]
     assert len(baks) == 1 and (home / ".claude" / baks[0] / "SKILL.md").read_text() == "mine"
+
+
+def test_a_link_to_the_users_dotfiles_stays_one(home):
+    real, link = home / "dotfiles.md", home / ".codex" / "AGENTS.md"
+    real.write_text("mine\n")
+    link.parent.mkdir()
+    link.symlink_to(real)
+    agents.install(["codex"], say=lambda *_: None)
+    assert link.is_symlink() and agents.BEGIN in real.read_text() and real.read_text().startswith("mine\n")
+    agents.uninstall(["codex"], say=lambda *_: None)
+    assert link.is_symlink() and real.read_text() == "mine\n"

@@ -88,6 +88,7 @@ def _read(path):
 
 
 def _write(path, text):
+    path = os.path.realpath(path)       # (through a link, to the user's dotfiles)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".loadcap-tmp"
     with open(tmp, "w") as f:
