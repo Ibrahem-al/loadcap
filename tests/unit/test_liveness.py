@@ -93,3 +93,13 @@ def test_a_job_paused_while_it_was_queued_does_not_run_once_it_is_granted(sim):
     ticks(sim, 15)                                      # the first one ends, the second one's command starts
     assert first.stage == "over" and second.running()
     assert second.proc.stopped == "us"
+
+
+def test_cancel_reaches_a_training_client_that_was_frozen_while_it_did_not_answer(sim):
+    a = _client(sim, "train", stubborn=True, life=80)   # in a step that takes 160 s: it cannot confirm the pause
+    sim.core.request_pause(a.jid)
+    ticks(sim, 60)
+    assert a.proc.stopped == "us"                       # (the 90 s fallback)
+    sim.core.cancel(a.jid)
+    ticks(sim, 60)
+    assert sim.core.job(a.jid)["state"] == "finished" and not sim.w.group(a.pid)

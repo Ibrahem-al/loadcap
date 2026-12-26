@@ -591,6 +591,7 @@ class JobsMixin(object):
             j = self._job_update(j, {"cancel_requested": 1, "desired": "running" if j["state"] == "running" else j["desired"],
                                      "resume_owed": 0},
                                  "Cancelling '%s' (it will save and stop)" % j["label"], source="user")
+            self._unfreeze_job(jid)     # (frozen because it did not confirm a Pause: it could never act on the Cancel)
         self.outbox(j["session_id"], "command", {"kind": "cancel", "job_id": jid, "at": now()})
         return self.control(j)
 
