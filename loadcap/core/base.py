@@ -31,6 +31,7 @@ class CoreBase(object):
         # The guard's stop requests, one record per job (see _stop_open): job id -> {gen, asked_at,
         # stage: asked|term|kill|coop, at, kind: group|pid|None, pid, started, prev}
         self._stops = {}
+        self._stops_restored = False   # the guard's requests from before a restart are open again (_stops_restore)
         # Signal authority lives in this process's memory; a database row alone gives none. On start,
         # _adopt_running_jobs (jobs.py) re-adopts only the process groups and client pids on record that are
         # still alive with the same pid and creation time (also when the database is a copy). Kept here: the

@@ -181,6 +181,7 @@ Main transitions (`core/jobs.py`, `core/progress.py`, `core/guard.py`):
 | `running` | Pause, and the job has a process that can confirm | `pausing`, then `paused` when it reports |
 | `running` | Pause of a process group the coordinator launched (reason `user` or `heat`) | `paused` at once: the group is frozen with SIGSTOP (no work lost; RAM stays held) |
 | `running` | Pause of a job with no process on record that never reported | `paused` at once; its session is told through the outbox |
+| `running` | Stop while its lease is still queued (its command has not started) | `paused` (reason `user`, `exited`): it gives up its place in the queue |
 | `pausing` | no confirmation after 90 s, and the coordinator may signal the process | `paused`, frozen in place |
 | `running` | Stop (`POST /jobs/{id}/stop`) | `pausing` with `exit_after_save`; if the coordinator may signal the job: SIGTERM at once, SIGKILL 30 s later if needed, then `paused` (reason `user`, `exited`, RAM and leases freed). Otherwise its session gets a `stop_job` command |
 | `running` | the process dies without saying so | `needs_relaunch` |
@@ -306,7 +307,8 @@ Any other pid (registered by hand, reported by a session) is cooperative only.
 
 After a coordinator restart, `_adopt_running_jobs` re-adopts such groups and client pids from the
 database, but only when the pid still exists with exactly the recorded creation time, so a reused pid is
-never adopted.
+never adopted. Stop requests go on after a restart too (`_stops_restore`): a Stop you pressed is carried
+out from its SIGTERM, one the guard had made is withdrawn if memory is fine, and is asked for again if not.
 
 **`_signal_job` (core/guard.py): SIGTERM and SIGKILL.** It re-reads the job and sends nothing unless the
 job is still asked to save and stop by this very request (same generation), the coordinator still has

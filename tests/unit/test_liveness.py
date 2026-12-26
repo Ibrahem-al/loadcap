@@ -125,3 +125,44 @@ def test_sigkill_never_goes_to_a_group_that_only_has_the_same_number(sim):
     assert sorted(others) == [a.pid, worker.pid]
     ticks(sim, 25)
     assert all(sim.w.procs[pid].alive for pid in others) and not sim.w.wild
+
+
+def test_a_stop_pressed_while_the_job_was_queued_is_carried_out_when_it_starts(sim):
+    first, second = _client(sim, cores=8, life=5), _client(sim, cores=8)
+    sim.core.request_stop(second.jid)
+    ticks(sim, 15)
+    assert first.stage == "over" and not second.running()
+    assert sim.core.job(second.jid)["exited"] and status(sim, second) == "released"
+
+
+def test_the_end_of_a_guard_trip_does_not_take_back_the_users_stop(sim):
+    a = _client(sim, "hand")                            # no process on record: its session has to stop it
+    sim.core.request_stop(a.jid)
+    sim.w.pressure = "critical"
+    ticks(sim, 3)
+    assert sim.core.guard["status"] == "tripped"
+    sim.w.pressure = "normal"
+    ticks(sim, 15)                                      # (its next heartbeat fetches the command)
+    assert not a.running() and sim.core.job(a.jid)["exited"]
+
+
+@pytest.mark.parametrize("crash", [False, True])
+def test_a_stop_is_followed_up_after_a_restart(sim, crash):
+    a = _client(sim, stubborn=True)
+    sim.core.request_stop(a.jid)
+    sim.down(crash)
+    ticks(sim, 25)
+    assert not a.running() and sim.core.job(a.jid)["exited"]
+
+
+@pytest.mark.parametrize("crash", [False, True])
+def test_a_guard_stop_that_a_restart_cut_short_is_withdrawn_when_memory_is_fine(sim, crash):
+    a = _client(sim)
+    sim.w.pressure = "critical"
+    ticks(sim, 3)
+    assert sim.core.job(a.jid)["exit_after_save"]
+    sim.w.pressure = "normal"
+    sim.down(crash)
+    ticks(sim, 5)
+    j = sim.core.job(a.jid)
+    assert a.running() and not j["exit_after_save"] and j["desired"] == "running"

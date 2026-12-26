@@ -157,6 +157,7 @@ class JobsMixin(object):
             if j.get("pid_self") and pid and pst is not None and proc_state(pid, pst) == "alive":
                 self._self_pids[jid] = (int(pid), pst)
                 LOG.info("adopted live client.py pid %d for job %s", int(pid), jid)
+        self._stops_restore()
 
     def _group_state(self, jid):
         """The process group this coordinator started (or adopted via setsid/restart) for the job:
@@ -446,13 +447,16 @@ class JobsMixin(object):
             return self.request_pause(jid, reason=reason, exit_after_save=True)
         if (j["exited"] and not self._lingering(j)) or j["state"] == "needs_relaunch":
             return self.request_pause(jid, reason=reason)
+        if not j["pid"] and not j.get("reported") and not j.get("relaunch_wait") and self._lease_queued(j):
+            # its command has not started (a `loadcap run` that waits): it gives up its place, and never starts
+            self._land_user_stop(j)
+            return self.control(self.job(jid))
         prev = dict(j)
         j = self._job_update(j, {"state": "pausing", "desired": "paused", "reason": reason,
                                  "exit_after_save": 1},
                              "Stopping '%s' (%s; releasing RAM)" % (j["label"], self.reason_words(reason)),
                              source="user" if reason == "user" else "agent")
-        r = self._stop_open(j, prev=prev)
-        r["force_now"] = True
+        self._stop_open(j, prev=prev, force=True)
         self._stops_tick(False)
         return self.control(self.job(jid))
 
