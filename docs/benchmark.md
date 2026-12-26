@@ -160,12 +160,12 @@ Medians, with the lowest and highest run in brackets.
 - **It may never start a job that would fit.** An idle runner has 3.8-5 GB of its 7 GB free, and loadcap
   keeps 1.5 GB free. Grafana's build needs 3.7 GB and runs well alone here (68 s, no memory pressure). Declared as
   `--ram 4`, it was still waiting after 75 s on an idle machine when the check ended ("would leave 0.4 GB free,
-  under the 1.5 GB headroom"), and nothing was running that could have made room. A lower `ram_headroom_gb` in the
-  settings lets such a job in. For the same reason Excalidraw's build, which needs 2.52 GB, was declared as 2.5 GB
+  under the 1.5 GB headroom"), and nothing was running that could have made room. The only way around it is a
+  much lower `ram_headroom_gb` in the settings (0.4 here), or declaring less than the job needs. For the same reason Excalidraw's build, which needs 2.52 GB, was declared as 2.5 GB
   and not rounded up to 3 GB as on Linux: 3 GB was not let in on an idle runner either.
 - **It can let in one job too many.** In three of the four runs with declared sizes, a third synthetic job of 1.5 GB was
   started after 6-8 s, although only two fit next to the headroom. loadcap reads the free memory as macOS's "free" plus
-  "inactive" pages, and inactive pages can belong to a running job: with two jobs holding 3.0 GB, the
+  "inactive" pages, and inactive pages can belong to a running job, which is the most likely cause: with two jobs holding 3.0 GB, the
   free memory had gone down by only 1.5-2.2 GB. In run 3 the first three jobs then took 47-52 s instead of 19 s, with more
   unpacking of memory than in the other runs, and in run 4 62-68 s instead of 23 s. All finished.
 - loadcap ran **one build at a time**. A plain "one after another" loop should take as long or slightly less: loadcap needs
@@ -173,6 +173,8 @@ Medians, with the lowest and highest run in brackets.
 
 **What it does not show**
 
+- **Nothing about later versions.** `main` has since changed how a job without declared sizes is sized and how free memory is
+  checked before a job starts.
 - **Nothing about larger Macs.** 7 GB and 3 cores is less than any Mac sold today, and the jobs were chosen to need
   far more than it has. With enough memory for all jobs, loadcap has nothing to gain here.
 - **"No sizes given" looks safer than it is.** The default is 2 cores, so on 3 cores only one job runs at a time,
