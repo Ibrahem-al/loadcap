@@ -82,20 +82,23 @@ def test_a_nested_run_keeps_the_exit_code(start):
 
 
 def test_the_variable_alone_does_not_switch_queueing_off_and_a_killed_wait_ends(coordinator, start):
-    """One after the other on the same queue: a process with a job's variables that is not in the job queues; it keeps its
-    place while it is stopped (Ctrl-Z) and loses it when it is killed, although its session lives on."""
+    """On the same queue: a process with a job's variables that is not in the job queues; it keeps its place while it is
+    stopped (Ctrl-Z) and loses it when it is killed, although its session lives on."""
     outer = start("--cpu", "2", *SMALL + ("--", "sleep", "300"))
     held = until(lambda: leases(coordinator, "granted"), "the first lease")[0]
     until(lambda: coordinator.api("/jobs/" + held["job_id"])["pid"], "its process")
     env = {"LOADCAP_JOB_ID": held["job_id"], "LOADCAP_SESSION_ID": held["session_id"]}      # as in an old tmux server
     p = start("--cpu", "1", *SMALL + ("--", "true"), **env)
     mine = until(lambda: leases(coordinator, "queued"), "the second lease")[0]
+    q = start("--cpu", "1", *SMALL + ("--", "true"), **env)
+    other = until(lambda: [l for l in leases(coordinator, "queued") if l["id"] != mine["id"]], "the third lease")[0]
     p.send_signal(signal.SIGSTOP)
-    time.sleep(15)                                      # (the coordinator looks every 6 s, and twice)
+    q.send_signal(signal.SIGSTOP)
+    q.send_signal(signal.SIGKILL)
+    # the coordinator looks at both every 6 s, and it has looked twice when the killed one is gone
+    until(lambda: other["id"] not in [l["id"] for l in leases(coordinator, "queued")], "the killed one to lose its place")
     assert [l["id"] for l in leases(coordinator, "queued")] == [mine["id"]]
-    p.send_signal(signal.SIGKILL)
-    until(lambda: not leases(coordinator, "queued"), "the killed one to lose its place")
-    assert coordinator.api("/jobs/" + mine["job_id"])["state"] == "finished"
+    assert coordinator.api("/jobs/" + other["job_id"])["state"] == "finished" and p.poll() is None
     assert outer.poll() is None and [l["id"] for l in leases(coordinator, "granted")] == [held["id"]]
 
 

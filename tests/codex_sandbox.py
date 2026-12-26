@@ -49,6 +49,9 @@ def lock(at): fcntl.lockf(fd, fcntl.LOCK_SH | fcntl.LOCK_NB, 1, at)
 def ack(n):
     try: return json.load(open(os.path.join(path, "%05x.json" % n)))["ack"]
     except (OSError, ValueError): return 0
+def believed(n):                    # does the coordinator take this process for client n?
+    try: return json.load(open(os.path.join(path, "%05x.json" % n)))["who"]["pid"] == os.getpid()
+    except (OSError, ValueError): return False
 def copy(n):                        # the locks that say the first message of client n
     base = sq.slot_base(n, 1)
     head = sq.getlk(fd, base, sq.INDEX)
@@ -75,7 +78,7 @@ if sys.argv[1] == "hijack":         # repeats a client's hello under its number,
                        (3, dict(op="sizes", keys=[])),
                        (4, dict(op="lease", cpu=1e6, ram=0, gpu=False, vram=0, est=0, guessed=[]))):
             for at in sq.encode(n, seq, dict(m, q=seq)): lock(at)
-            end = time.time() + 2
+            end = time.time() + (2 if believed(n) else 0.3)     # (or it only talks the client down for a while)
             while ack(n) < seq and time.time() < end: time.sleep(0.001)
         fcntl.lockf(fd, fcntl.LOCK_UN, 0, sq.BASE)
         done.add(n)

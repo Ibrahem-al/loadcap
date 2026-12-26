@@ -538,7 +538,7 @@ def test_a_repeated_hello_does_not_take_a_client_over(world):
         p = world.run("--cpu", "1", "--ram", "0", "--", "sh", "-c", "exit 5")
         world.until(lambda: p.poll() is not None, "it has ended")
         err = p.communicate()[1]
-        assert p.returncode == 5 and "refused" not in err
+        assert p.returncode == 5 and "refused" not in err and "directly" not in err
     assert "hijacked" in [j["label"] for j in world.jobs()]        # (it did get through to the coordinator)
 
 

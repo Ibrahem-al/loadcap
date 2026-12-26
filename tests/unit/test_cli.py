@@ -183,8 +183,10 @@ def test_run_says_when_the_command_does_not_exist(monkeypatch, capfd):
 
 
 def test_another_program_on_the_port_is_named(monkeypatch, capsys):
+    import socket
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
+    monkeypatch.setattr(socket, "getfqdn", lambda name="": name)     # (HTTPServer asks for it: 35 s on a Mac CI runner)
 
     class Html(BaseHTTPRequestHandler):
         def do_GET(self):

@@ -3,6 +3,7 @@ still asked through the proxy."""
 import http.server
 import json
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -41,7 +42,8 @@ def _serve(answer):
     return srv, "http://127.0.0.1:%d" % srv.server_address[1]
 
 
-def test_only_requests_to_other_hosts_use_the_proxy(tmp_path):
+def test_only_requests_to_other_hosts_use_the_proxy(tmp_path, monkeypatch):
+    monkeypatch.setattr(socket, "getfqdn", lambda name="": name)     # (HTTPServer asks for it: 35 s on a Mac CI runner)
     coordinator, url = _serve("coordinator")
     proxy, proxy_url = _serve("proxy")
     try:
