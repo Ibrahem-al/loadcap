@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jest worker SIGKILL or Vitest out of memory</title>
+<meta name="description" content="Run one test file at a time in Jest or Vitest. Find out why maxConcurrency can leave workers running and when to check the Node heap instead.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Jest worker SIGKILL or Vitest out of memory">
+<meta property="og:description" content="Run one test file at a time in Jest or Vitest. Find out why maxConcurrency can leave workers running and when to check the Node heap instead.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Jest and Vitest commands that run one file at a time with concurrent tests limited to one.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Jest worker killed or Vitest out of memory",
+  "description": "Run one test file at a time in Jest or Vitest. Find out why maxConcurrency can leave workers running and when to check the Node heap instead.",
+  "url": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/",
+  "image": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/og.png",
+  "datePublished": "2026-12-26",
+  "dateModified": "2026-12-26",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Jest worker killed or Vitest out of memory</h1>
+<div class="answer">
+<p>Run one file at a time, with other test runs stopped. Use <code class="flag">--runInBand</code> in Jest or <code class="flag">--no-file-parallelism</code> in Vitest. If you use <code>test.concurrent</code>, add <code class="flag">--maxConcurrency=1</code> too. On its own, that last option still lets several files run together.</p>
+</div>
+
+<h2>Start with one file at a time</h2>
+<p>From the project that has the runner installed, use the command for your suite.</p>
+<h3>Jest</h3>
+<div class="code"><pre tabindex="0"><code>npx jest <span class="flag">--runInBand</span> <span class="flag">--maxConcurrency=1</span></code></pre></div>
+<p><a href="https://jestjs.io/docs/cli#--runinband">Run in band</a> keeps tests in the main process. Leave out <code class="flag">--maxWorkers</code> when using this mode. If a tip also suggests <a href="https://jestjs.io/docs/cli#--detectopenhandles"><code class="flag">--detectOpenHandles</code></a>, save it for tests that finish but leave Jest hanging. That option also turns on <code class="flag">--runInBand</code>.</p>
+<h3>Vitest</h3>
+<div class="code"><pre tabindex="0"><code>npx vitest run <span class="flag">--no-file-parallelism</span> <span class="flag">--maxConcurrency=1</span></code></pre></div>
+<p><code>run</code> exits after the suite. Turning off <a href="https://vitest.dev/config/fileparallelism">file parallelism</a> gives Vitest one worker at a time. Files can still run in separate processes, one after the other.</p>
+
+<h2>Read the error before raising the heap</h2>
+<ul>
+<li><strong>A Jest worker process was terminated by another process</strong> with <code>signal=SIGKILL</code> means the worker was forcibly stopped. The parent can report a failed suite even if you never see exit code 137. Check for a <a href="/loadcap/exit-code-137-killed/">memory kill or a timeout</a>. Raising every worker’s heap can make the machine run out sooner.</li>
+<li><strong>JavaScript heap out of memory</strong> means a Node process hit its own limit. If it still happens with one file at a time, <a href="/loadcap/javascript-heap-out-of-memory/">check the heap limit</a> and try the failing file alone by appending its path to the command.</li>
+<li><strong>A worker exited unexpectedly</strong> without a signal or heap message gives you less to go on. Look earlier in the log for a native crash, an explicit process exit or an error during setup.</li>
+</ul>
+
+<h2 id="workers">If the smaller run passes</h2>
+<p>Allow two files at once. Keep the tests inside each file running one at a time. Pick the command for your runner:</p>
+<div class="code"><pre tabindex="0"><code>npx jest <span class="flag">--maxWorkers=2</span> <span class="flag">--maxConcurrency=1</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code>npx vitest run <span class="flag">--maxWorkers=2</span> <span class="flag">--maxConcurrency=1</span></code></pre></div>
+<p>We recorded start and finish times in four small files, each with two <code>test.concurrent</code> cases. With just the single-file option, the two cases overlapped in both runners. Adding <code class="flag">--maxConcurrency=1</code> stopped that. With the two-worker commands above, Vitest ran two files together and Jest ran one at a time. The worker count is an upper bound.</p>
+<p>If the suite fails with two workers, look for expensive setup repeated in each file, such as a browser or a database server. Check for a shared port as well. If the run passes, remove <code class="flag">--maxConcurrency=1</code> and try again. A failure only then points to work inside a file. In both <a href="https://jestjs.io/docs/cli#--maxconcurrencynum">Jest</a> and <a href="https://vitest.dev/config/maxconcurrency">Vitest</a>, a single test can still start many requests at once with <code>Promise.all</code>.</p>
+
+<h2>If the suite grows as it runs</h2>
+<p>Ask your runner to print heap use. For a local Jest install in <code>node_modules</code>, <a href="https://jestjs.io/docs/cli#--logheapusage">Jest recommends</a> making garbage collection available during the check:</p>
+<div class="code"><pre tabindex="0"><code>node --expose-gc ./node_modules/jest/bin/jest.js \
+  <span class="flag">--runInBand</span> <span class="flag">--maxConcurrency=1</span> <span class="flag">--logHeapUsage</span></code></pre></div>
+<p>For Vitest, use its <a href="https://vitest.dev/guide/cli#logheapusage">heap log</a>:</p>
+<div class="code"><pre tabindex="0"><code>npx vitest run <span class="flag">--no-file-parallelism</span> \
+  <span class="flag">--maxConcurrency=1</span> <span class="flag">--logHeapUsage</span></code></pre></div>
+<p>Compare readings from the same process. A fresh worker can reset the number. If the heap keeps growing, check what survives teardown. Heap figures leave out other processes and much of the memory used by native code. Jest’s <a href="https://jestjs.io/docs/configuration#workeridlememorylimit-numberstring">workerIdleMemoryLimit</a> can recycle a worker between suites, too late to save one file that exhausts memory.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>Two terminals running two workers each can still start four. If the runs fit separately, run them in sequence, use <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a shared lock</a> or have <a href="/loadcap/">loadcap</a> wait for enough memory for each whole run. Keep the runner’s own worker flag. The 4 GB here is an example.</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- npx jest <span class="flag">--maxWorkers=2</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- \
+  npx vitest run <span class="flag">--maxWorkers=2</span></code></pre></div>
+<p>Use a one-off run. A watcher can keep its reservation while it waits for edits. A queue cannot fix a leak or a file that fails on its own.</p>
+</section>
+<p class="meta">Commands checked with Node 24.22.2, Jest 30.5.2 and Vitest 5.1.2 on macOS 27.2.1, 26 December 2026.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
