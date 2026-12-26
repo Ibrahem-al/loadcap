@@ -57,6 +57,9 @@ class JobsMixin(object):
         self.event("Job '%s' started on %s" % (text(b.get("label") or jid, 200), backend), session_id=sid, tab_id=b.get("tab_id"),
                    private=bool(b.get("private")), job_id=jid)
         out = {"job_id": jid, "state": "running"}
+        learned = self.learn_start(jid, b)
+        if learned:
+            out["learned"] = learned
         if token:
             out["job_token"] = token
         return out
@@ -86,6 +89,7 @@ class JobsMixin(object):
         # (for the dashboard: when it finished, and since when its relaunch has been waiting for admission)
         if fields.get("state") == "finished" and j["state"] != "finished":
             fields["ended_at"] = now()
+            self.learn_end(j["id"], fields.get("end_reason"))
             if j["backend"] != "mac":
                 # what the relay still holds for it (reports it accepted before the end) is collected and applied
                 # until a drain finds its lists empty (app.cloud_jobs_live, final_drained)

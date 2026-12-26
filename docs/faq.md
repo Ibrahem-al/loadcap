@@ -83,7 +83,9 @@ the roadmap but not started.
   re-adopts process groups and training-client pids whose pid and start time still match the database,
   gives sessions a fresh heartbeat window, and continues from `state.db`.
 - **A `loadcap run` that cannot reach the coordinator** runs the command directly, so a build is never
-  blocked by loadcap being down.
+  blocked by loadcap being down. If the coordinator goes away while the command waits for its turn, `loadcap run`
+  keeps trying for about a minute: after a restart it goes on waiting in the same place, otherwise it runs the
+  command directly. The exit code is the command's own in every case.
 
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.
@@ -109,10 +111,10 @@ on Linux than signal slicing and is on the roadmap.
 
 ### Why did my command wait?
 
-`loadcap run` waits while its lease is queued and says why on stderr, for example
-`queued (would leave 2.9 GB free, under the 8 GB headroom)`. `loadcap status` shows active jobs and the
-number of queued leases; the dashboard shows the queue with reasons. Lower your `--ram` estimate if it was
-too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
+`loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,
+what it needs, what is free and which job holds the rest. `loadcap status` shows active jobs and the
+number of queued leases; the dashboard shows the queue with reasons. Give a lower `--ram` if the
+estimate (yours, or the learned one) is too high, lower `ram_headroom_gb`, or wait for other jobs to finish.
 
 ### Why was my command refused?
 

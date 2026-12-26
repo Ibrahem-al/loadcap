@@ -89,7 +89,8 @@ rounded up to the next 0.5 GB. It was set from trial runs before the runs on thi
 
 **Modes.** `solo` is one job alone, for reference. `at-once` starts all jobs together. `loadcap` starts all together
 through `loadcap run --cpu C --ram R -- <command>`. `loadcap-default` does the same with plain
-`loadcap run -- <command>`, which stands for 2 cores and 2 GB.
+`loadcap run -- <command>`, which stood for 2 cores and 2 GB when this was measured (sizes are now learned from
+earlier runs).
 
 **Order.** The order changes with every repetition, after `solo`: at-once, loadcap, default / default, loadcap,
 at-once / loadcap, at-once, default / default, at-once, loadcap.

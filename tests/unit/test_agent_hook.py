@@ -270,3 +270,28 @@ def test_a_rewritten_command_runs_through_a_real_coordinator(env, tmp_path, monk
         assert p.stdout.decode() == "['test', '--', 'a b', '--label', 'x'] True\nrc=3\n", (p.stdout, p.stderr)
     # the coordinator is gone: the next command is left alone
     assert run_hook("codex", event("cargo test", env), **e) is None
+
+
+def test_estimates_are_marked_only_for_the_loadcap_the_coordinator_names(env, tmp_path, monkeypatch):
+    """A loadcap that does not know --approx-cpu would not run the user's command at all."""
+    exe = tmp_path / "bin" / "loadcap"
+    real = tmp_path / "Cellar" / "libexec" / "bin" / "loadcap"
+    real.parent.mkdir(parents=True)
+    real.write_text("#!/bin/sh\n")
+    real.chmod(0o755)
+    exe.unlink()
+    exe.symlink_to(real)                    # as Homebrew, pipx and uv do it
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+
+    def options(**extra):
+        monkeypatch.setattr(hook, "coordinator_settings", lambda: dict(SETTINGS, **extra))
+        words = shlex.split(hook.rewrite("cargo build", str(env), "claude"))
+        return [w for w in words[:words.index("--")] if w.startswith("--")]
+    plain = ["--cpu", "--ram", "--label"]
+    own = os.path.realpath(str(real))
+    assert options(approx_command=own) == ["--approx-cpu", "--approx-ram", "--label"]
+    for other in (None, 7, "", own + "2", str(exe), os.path.dirname(own)):
+        assert options(approx_command=other) == plain, other
+    assert options() == plain               # an older coordinator
+    monkeypatch.setenv("PYTHONPATH", "/some/older/clone")
+    assert options(approx_command=own) == plain

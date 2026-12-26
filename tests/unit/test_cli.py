@@ -3,9 +3,9 @@ import pytest
 from loadcap import cli, external_cap
 
 
-def test_run_defaults_are_two_cores_and_two_gb():
+def test_run_tells_a_size_that_was_not_given_from_one_that_was():
     a = cli.build_parser().parse_args(["run", "--", "echo", "hi"])
-    assert (a.cpu, a.ram, a.gpu) == (2.0, 2.0, False)
+    assert (a.cpu, a.ram, a.gpu) == (None, None, False)     # (chosen later: run_sizes.choose)
     assert a.cmd[-2:] == ["echo", "hi"]
 
 

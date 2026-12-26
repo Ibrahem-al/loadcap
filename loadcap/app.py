@@ -17,6 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import own_command
 from . import sysmon
 from . import core as core_mod
 from .core import Core, ApiError, BASE, LOG_DIR, PORT, DB_PATH, ISOLATED, now
@@ -519,12 +520,22 @@ async def r_leases_list():
     rows = db.q("SELECT * FROM leases WHERE status IN ('granted','queued') ORDER BY created_at")
     for l in rows:
         l["waiting_since"] = l["created_at"] if l["status"] == "queued" else None
-    return jresp(rows)
+    return jresp(core.explain_waits(rows))
 
 
 @app.get("/leases/check")
 async def r_leases_check(cpu_cores: str = None, ram_gb: str = None, gpu: str = None):
     return jresp(core.check_lease({"cpu_cores": cpu_cores, "ram_gb": ram_gb, "gpu": gpu}))
+
+
+@app.get("/sizes")
+async def r_sizes():
+    return jresp(core.learned_sizes())
+
+
+@app.delete("/sizes")
+async def r_sizes_forget():
+    return jresp(core.forget_sizes())
 
 
 @app.delete("/leases/{lid}")
@@ -584,7 +595,8 @@ async def r_panel_del(pid: str):
 
 @app.get("/settings")
 async def r_settings():
-    return jresp(core.settings())
+    # (for the agents' hook; about this installation, not a setting: never stored, published or taken from a PUT)
+    return jresp(dict(core.settings(), approx_command=own_command.approx_command()))
 
 
 @app.put("/settings")
@@ -986,6 +998,7 @@ async def loop_fast():
                 await asyncio.to_thread(peer_refresh_blocking)
             heat_step()
             core.schedule()
+            core.learn_tick()
             n += 1
             if n % 3 == 0:
                 core.check_jobs()

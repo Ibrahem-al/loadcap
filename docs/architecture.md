@@ -93,6 +93,8 @@ can never leave a job stopped mid-slice.
 | `progress.py` | state and progress reports, resume checks, relay drains, silent jobs |
 | `sleep.py` | sleep and wake |
 | `scheduler.py` | leases, admission, queue, reaping, housekeeping |
+| `learned.py` | sizes learned from a command's earlier runs, and fitting a guessed lease to the machine |
+| `waiting.py` | what a queued lease waits for (`GET /leases`) |
 | `guard.py` | swap/RAM guard and stop escalation (the SIGTERM/SIGKILL gate) |
 | `fans.py` | fan limit and live CPU cap |
 | `throttle.py` | freezing, background priority, SIGSTOP/SIGCONT slices (the SIGSTOP/SIGCONT gate), watchdog |
@@ -226,6 +228,16 @@ measured is each process's private memory footprint (`proc_pid_rusage` on macOS,
 shows) or, where that cannot be read, its unique set size (USS); RSS is not used because shared pages
 would be counted once per worker. A lease whose job has nothing to measure (no pid, or no `job_id`)
 counts its full `ram_gb` until it is released.
+
+**Guessed sizes** (`guessed` in the request; `fit_guess` in `core/learned.py`). `loadcap run` marks sizes it chose
+itself from earlier runs. They are cut to the machine and the caps instead of being refused. While such a lease waits,
+its `ram_gb` counts as no more than the memory there would be if all loadcap jobs ended (at least 2 GB), worked out
+again in every round and stored when the lease is granted. After 30 minutes at the front of the queue it asks for
+what is free then. Declared sizes are never changed.
+
+**Learned sizes.** The fast loop reads the footprint of each `loadcap run` job at most every 5 s, and less often when
+reading is slow (at most 0.5 % of the time per job). Samples stay in memory; the table `command_sizes` is written once,
+when the job finishes. A coordinator restart during a run loses that run's measurement.
 
 The queue is ordered by session priority, then age, per backend, with no overtaking: a queued lease that
 does not fit holds up the leases behind it on the same backend.
@@ -430,9 +442,9 @@ Everything lives in the loadcap home folder (`~/.loadcap`, or `LOADCAP_HOME`):
 - `state.db`: SQLite in WAL mode with `synchronous=NORMAL` (`loadcap/db.py`). One writer connection
   behind a lock, plus a read-only connection for building the dashboard state in a worker thread.
   Tables: sessions, tabs, recaps, decisions, jobs, leases, events, metrics, versions, baselines, panels,
-  flags, outbox, settings, capacity, kv and quarantine. Schema changes are additive migrations.
+  flags, outbox, settings, capacity, kv, command_sizes and quarantine. Schema changes are additive migrations.
   `synchronous=NORMAL` means an operating system crash can lose the last moments of commits.
-- Housekeeping runs at startup and then hourly: delivered outbox rows older than 14 days, released or
+- Housekeeping runs at startup and then hourly: learned sizes not used for 60 days, delivered outbox rows older than 14 days, released or
   refused leases older than 30 days, resolved flags older than 90 days and quarantined relay items
   older than 30 days are deleted. Events and metrics are kept.
 - `logs/`, `run/` and `bin/` are described in [configuration.md](configuration.md#files-and-folders).

@@ -5,7 +5,8 @@
 The agent runs this before every shell command, so it uses the standard library only and imports little.
 
 What it does: when a command is on the list of heavy ones (HEAVY below, documented in
-docs/agent-integration.md) it puts `loadcap run --cpu N --ram G --label L -- ` in front of that command.
+docs/agent-integration.md) it puts `loadcap run --cpu N --ram G --label L -- ` in front of that command
+(--approx-cpu and --approx-ram where they are known: these numbers are estimates, and a learned size is better).
 The rest of the text is never re-quoted or moved: `cd web && next build 2>&1 | tail` becomes
 `cd web && loadcap run ... -- next build 2>&1 | tail`.
 
@@ -539,6 +540,13 @@ def lease_size(cpu, ram, st):
     return max(1, int(cpu)), round(ram, 1)
 
 
+def takes_estimates(exe, st, env=os.environ):
+    """Does this loadcap command know --approx-cpu/--approx-ram? Any other would not run the user's command at all, so
+    only the one that the coordinator names as its own counts (and not when PYTHONPATH may make it load other code)."""
+    own = st.get("approx_command")
+    return isinstance(own, str) and os.path.realpath(exe) == own and not env.get("PYTHONPATH")
+
+
 def quote(s):
     return s if re.match(r"[A-Za-z0-9_./+-]+$", s) else "'" + s.replace("'", "'\"'\"'") + "'"
 
@@ -598,14 +606,15 @@ def rewrite(command, cwd, agent, env=os.environ):
     st = exe and coordinator_settings()
     if not st:
         return None
+    approx = "approx-" if takes_estimates(exe, st, env) else ""
     for c, (pos, prefix, label, cpu, ram) in reversed(found):
         size = lease_size(cpu, ram, st)
         if not size:
             return None
         # no "queued" line on stderr where the command's own output is captured or filtered
         quiet = "-q " if c.redirected or sum(1 for x in cmds if x.pipeline == c.pipeline) > 1 else ""
-        command = "%s%s run %s--cpu %d --ram %g --label %s -- %s%s" % (
-            command[:pos], quote(exe), quiet, size[0], size[1], quote(label), prefix, command[pos:])
+        command = "%s%s run %s--%scpu %d --%sram %g --label %s -- %s%s" % (
+            command[:pos], quote(exe), quiet, approx, size[0], approx, size[1], quote(label), prefix, command[pos:])
     return command
 
 

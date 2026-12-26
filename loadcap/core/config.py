@@ -98,6 +98,8 @@ DEFAULT_SETTINGS = {
     "cpu_cap_pct": 0,
     "throttle_agent_children": True,
     "throttle_agent_duty": False,
+    # `loadcap run` without --cpu/--ram: measure commands and size their next lease by it (core/learned.py)
+    "learn_sizes": True,
     # Health, plan, facts, recaps and metrics written before the visibility boundary (Core: visibility_boundary)
     # are withheld from the public snapshot: an older version stored them without the "private" of the
     # envelope they came in. True: the user has looked at them and wants them published.
@@ -124,7 +126,7 @@ INT_SETTINGS = {"fan_max_rpm": (1500, 7000), "max_cpu_cores": (0, None), "max_ma
                 "cpu_cap_pct": (0, 95)}
 # settings that are nobody's business but the user's: a change is logged in a private event
 LOCAL_SETTINGS = {"fan_limit", "fan_max_rpm", "max_cpu_cores", "max_ram_gb", "max_mac_jobs", "mac_gpu_slots",
-                  "cpu_cap_pct", "throttle_agent_children", "throttle_agent_duty", "publish_pre_2026_11_30"}
+                  "cpu_cap_pct", "throttle_agent_children", "throttle_agent_duty", "learn_sizes", "publish_pre_2026_11_30"}
 # Settings that no longer exist: a stored value is removed at startup, and PUT /settings refuses them.
 REMOVED_SETTINGS = {"publish_auto_minutes": "timed auto-publish was removed: publishing is manual, a snapshot is "
                                             "sent only when Publish is pressed (POST /publish)"}
@@ -171,6 +173,7 @@ RESUME_LOSS_S = 15 * 60              # a relaunch that lost more work than this 
 OUTBOX_KEEP_DAYS = 14                # delivered heartbeat items (commands, notes, changes)
 LEASE_KEEP_DAYS = 30                 # released and refused leases
 FLAG_KEEP_DAYS = 90                  # resolved anomaly flags
+SIZE_KEEP_DAYS = 60                  # learned sizes of a command that has not run since
 FLAG_COOLDOWN_MAX_S = 3600           # the longest flag cooldown in use: older in-memory cooldown entries are dropped
 HOUSEKEEPING_EVERY_S = 3600
 # the fan limit & unified throttle controller (Core.heat_tick / Core.cpu_cap_tick)

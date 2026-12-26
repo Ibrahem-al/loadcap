@@ -24,6 +24,7 @@ class ProgressMixin(object):
         st = b.get("state")
         if st not in JOB_STATES:
             raise ApiError(400, "state must be one of %s" % sorted(JOB_STATES))
+        self.learn_report(jid, b)
         if j["state"] == "finished":
             # finished is final: a duplicate 'finished' (client.py sends it twice) or a late report must
             # not repeat the event or reopen the job. A 'running' report reopens it only when it means

@@ -109,14 +109,17 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
 `stopped`. See [architecture.md](architecture.md#the-job-state-machine) for the transitions.
 
 - `POST /jobs {session_id, tab_id?, backend: mac|colab|kaggle, label, resume_cmd?, checkpoint_dir?,
-  cwd?, needs_mac?, pid?, self_pid?, self_pgid?, total_steps?, source?, private?}` ->
-  `{job_id, state, job_token?}`. Use `backend: mac` for any local job, also on Linux. Cloud jobs get a
+  cwd?, needs_mac?, pid?, self_pid?, self_pgid?, total_steps?, source?, private?, size_keys?, size_name?}` ->
+  `{job_id, state, job_token?, learned?}`. Use `backend: mac` for any local job, also on Linux. Cloud jobs get a
   random `job_token` for the optional relay. `resume_cmd`, `checkpoint_dir`, `cwd`, `pid` and
   `job_token` are local only. `cwd` must be an absolute path; a relaunch runs `resume_cmd` there.
   `self_pid: true` means "this pid is the reporting process itself" (the training client and
   `loadcap run` send it; `loadcap run` also sends `self_pgid: true` for the command's process group);
   only then may the coordinator signal it. The coordinator cannot verify who sends this: it binds the pid
   to its creation time so a stale or reused pid is never signalled, but it is not authentication.
+  `size_keys` (one or two hex hashes: the exact command, then its test family) and `size_name` (a program name)
+  let the coordinator measure the job; `learned: {ram_gb, cpu_cores, runs, similar}` is what earlier runs with
+  these keys used, left out when there are none. `similar`: from the second key.
 - `GET /jobs` -> the jobs in the state (active ones, and finished ones from the last 7 days).
   `GET /jobs?state=&before=&limit=` pages through all jobs, newest first: `state` filters, `before` is a
   unix time (pass the last row's `ended_at` to get the next page), `limit` 1-200 (default 50).
@@ -137,8 +140,9 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
 - `POST /pause-all`, `POST /resume-all` -> `{ok, jobs}`: pause (reason `user`) or resume every job that
   can be.
 - `POST /jobs/{id}/state {state, reason?, exited?, released?, end_reason?, pid?, self_pid?, cwd?,
-  process_alive?}` (or the bare string body `"running"`) -> the control object. Reports the job's actual
-  state. A `finished` job is never reopened by a late report.
+  process_alive?, run_s?, cpu_s?}` (or the bare string body `"running"`) -> the control object. Reports the job's actual
+  state. A `finished` job is never reopened by a late report. `run_s` and `cpu_s` (seconds the command ran, and its
+  CPU time) are used for learned sizes.
 - `POST /jobs/{id}/progress {step, total_steps?, epoch?, last_checkpoint_at?, compute_s?, vram_pct?,
   pid?, self_pid?, self_pgid?, resumed_from_step?, metrics?: {name: value}, run?, private?, state?}` ->
   the control object. The training client calls this about every 3 s from a background thread.
@@ -154,10 +158,16 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
 ## Leases
 
 - `POST /leases {session_id, job_id?, backend, cpu_cores, ram_gb, gpu: bool, vram_gb, est_minutes,
-  private?}` -> `{lease_id, status: granted|queued|refused, reason, position?}`. Sizes must be finite
+  private?, guessed?}` -> `{lease_id, status: granted|queued|refused, reason, cpu_cores, ram_gb, position?}`. Sizes must be finite
   numbers >= 0. The session must exist and not be ended; a `job_id` must belong to that session, must
-  not be finished and must run on the same backend (400 otherwise).
-- `GET /leases` -> granted and queued leases, with `waiting_since` for queued ones.
+  not be finished and must run on the same backend (400 otherwise). `guessed` lists the sizes (`cpu_cores`,
+  `ram_gb`) that nobody declared: they are cut to fit instead of being refused
+  ([Leases and admission](architecture.md#leases-and-admission)); the reply has the sizes after that.
+- `GET /leases` -> granted and queued leases. Queued ones also have `waiting_since` and `position`, and local
+  ones `free: {ram_gb, cpu_cores}` (what a new lease could get now) and `held_by: [{job_id, label, since,
+  cpu_cores, ram_gb}]` (the granted local leases, largest first).
+- `GET /sizes` -> `{on, sizes: [{name, ram_gb, cpu_cores, runs, updated_at}]}`: what was learned from earlier
+  runs. `DELETE /sizes` -> `{ok, forgotten}`.
 - `GET /leases/check?cpu_cores=&ram_gb=&gpu=` -> `{status: granted|queued|refused, reason}`: what a local
   (`mac`) lease of that size would get if it were asked for now at normal priority. A dry run: nothing is
   stored, queued or logged, and the answer is not a reservation.
@@ -196,7 +206,9 @@ first) and cut to a length limit.
 
 ## Settings
 
-- `GET /settings` -> all settings.
+- `GET /settings` -> all settings, and `approx_command`: the real path of the `loadcap` command of the coordinator's
+  own installation when it takes `--approx-cpu`/`--approx-ram`, else null. The [hook](agent-integration.md#the-hook-wrapping-heavy-commands-automatically)
+  uses it. It is not a setting: `PUT` ignores it and it is never stored or published.
 - `PUT /settings {partial}` -> all settings after the change. All or nothing: the whole patch is
   validated first (400 with a message on any invalid value), then written in one transaction. Unknown
   keys are ignored. `publish_auto_minutes` was removed and gives 400 (publishing is manual).
