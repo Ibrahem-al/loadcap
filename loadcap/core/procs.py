@@ -19,10 +19,28 @@ def now():
     return time.time()
 
 
+# When the machine started, by the clock as it was when this process did (Linux counts a process's start from there)
+try:
+    _BOOTED = psutil.boot_time()
+except Exception:           # (a container that hides /proc/stat)
+    _BOOTED = 0.0
+
+
+def _created(p):
+    """When psutil.Process p was created, as a number that stays the same for as long as it lives. It is what tells
+    a job's process from another one with the same pid, and create_time() is no good for that: since psutil 7.1 it
+    follows the system clock, so after the clock was set (time sync, waking up) every process seemed to be another."""
+    try:
+        t = p._proc.create_time(monotonic=True)
+    except (AttributeError, TypeError):         # an older psutil: its create_time() stays the same
+        return p.create_time()
+    return t if sys.platform == "darwin" else t + _BOOTED       # (macOS: the kernel's own record, never changed)
+
+
 def proc_started(pid):
     """When the process with this pid was created (unix time), or None if there is no such process."""
     try:
-        return psutil.Process(int(pid)).create_time()
+        return _created(psutil.Process(int(pid)))
     except Exception:
         return None
 
@@ -38,7 +56,7 @@ def proc_state(pid, started):
             return "dead"
         if started is None:
             return "alive"
-        return "alive" if abs(p.create_time() - started) <= PID_START_TOLERANCE_S else "dead"
+        return "alive" if abs(_created(p) - started) <= PID_START_TOLERANCE_S else "dead"
     except psutil.NoSuchProcess:                    # includes psutil.ZombieProcess
         return "dead"
     except Exception:
