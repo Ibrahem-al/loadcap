@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-25",
+  "dateModified": "2026-12-26",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -88,7 +88,7 @@ export CARGO_BUILD_JOBS=3</code></pre></div>
 max_concurrent_threads_per_session = 3</code></pre></div>
 <p>Both limits count per session, so three sessions can still run three times as many. References: <a href="https://code.claude.com/docs/en/env-vars">Claude Code</a>, <a href="https://learn.chatgpt.com/docs/config-file/config-reference">Codex</a>.</p>
 
-<h3>Run one heavy command at a time</h3>
+<h3 id="lock">Run one heavy command at a time</h3>
 <p>macOS 27 includes <code>lockf</code>, which runs a command while holding a lock file. A second command with the same lock waits for the first. Save this as <code>heavy</code> somewhere on your <code>PATH</code> and make it executable:</p>
 <div class="code"><pre tabindex="0"><code>#!/bin/sh
 exec lockf -k "$HOME/.heavy.lock" "$@"</code></pre></div>

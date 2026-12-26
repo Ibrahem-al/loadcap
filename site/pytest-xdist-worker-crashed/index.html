@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pytest-xdist worker crashed or ran out of memory</title>
+<meta name="description" content="Compare pytest -n 0, -n 1 and -n 2 to find out why workers die. Check collection, repeated session fixtures and overlapping runs before changing the suite.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/pytest-xdist-worker-crashed/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/pytest-xdist-worker-crashed/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="pytest-xdist worker crashed or ran out of memory">
+<meta property="og:description" content="Compare pytest -n 0, -n 1 and -n 2 to find out why workers die. Check collection, repeated session fixtures and overlapping runs before changing the suite.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/pytest-xdist-worker-crashed/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three pytest commands compare no workers, one worker and two workers with restarts off.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Why pytest-xdist workers crash or run out of memory",
+  "description": "Compare pytest -n 0, -n 1 and -n 2 to find out why workers die. Check collection, repeated session fixtures and overlapping runs before changing the suite.",
+  "url": "https://ibrahem-al.github.io/loadcap/pytest-xdist-worker-crashed/",
+  "image": "https://ibrahem-al.github.io/loadcap/pytest-xdist-worker-crashed/og.png",
+  "datePublished": "2026-12-26",
+  "dateModified": "2026-12-26",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Why pytest-xdist workers crash or run out of memory</h1>
+<div class="answer">
+<p>If pytest prints <code>node down</code> or <code>worker 'gw0' crashed</code>, it lost contact with a worker. A crash alone does not tell you whether memory ran out. Stop other runs and try the same tests with no workers, then one, then two. Note which run fails first.</p>
+<div class="code"><pre tabindex="0"><code>pytest -n 0
+pytest -n 1 --max-worker-restart=0
+pytest -n 2 --max-worker-restart=0</code></pre></div>
+</div>
+<p>Use these commands with pytest-xdist installed. If you know which file failed, append its path to each line. <a href="https://pytest-xdist.readthedocs.io/en/stable/crash.html">Turning off restarts</a> keeps replacement workers from burying the first error.</p>
+
+<h2>What changed when it failed?</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">First failure</th><th scope="col">What changed</th><th scope="col">Check next</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>-n 0</code></th><td data-l="What changed">No worker processes yet</td><td data-l="Check next">Look for an ordinary traceback, an import problem or one large test.</td></tr>
+<tr><th scope="row"><code>-n 1</code></th><td data-l="What changed">A controller and a separate Python process</td><td data-l="Check next">Look at worker startup, plugins, process exits and the extra memory of a second interpreter.</td></tr>
+<tr><th scope="row"><code>-n 2</code></th><td data-l="What changed">Two workers can collect and run tests together</td><td data-l="Check next">Look for repeated setup, a shared database or port, and memory pressure.</td></tr>
+<tr><th scope="row">Another run</th><td data-l="What changed">A second set of workers</td><td data-l="Check next">Count workers across terminals. Also check for collisions between runs using the same resources.</td></tr>
+</tbody></table></div>
+<p>A worker can disappear because a native extension crashed or the process exited abruptly. If you suspect a kill, <a href="/loadcap/exit-code-137-killed/">look for the kernel’s record on Linux</a> or <a href="/loadcap/see-what-is-using-memory-mac/">watch memory pressure on a Mac</a>. The controller can survive and report a test failure, so its exit code may never be 137.</p>
+
+<h2>Does memory jump before the first test?</h2>
+<div class="code"><pre tabindex="0"><code>pytest -n 0 --collect-only -q</code></pre></div>
+<p>The <a href="https://docs.pytest.org/en/stable/reference/reference.html#cmdoption-collect-only">collection option</a> lists tests without running them. Watch memory while it runs. <a href="https://pytest-xdist.readthedocs.io/en/stable/how-it-works.html">Every worker collects the whole suite</a>, even if it only runs a few tests. A large file read at the top of a test module can cost memory in every worker. Move that work into a fixture requested only by the tests that need it. To narrow collection, pass a file path. A <code>-k</code> filter still lets pytest import other test modules.</p>
+
+<h2>Why a session fixture runs twice</h2>
+<p>See which tests use the same fixture and when pytest sets it up in one process:</p>
+<div class="code"><pre tabindex="0"><code>pytest -n 0 --setup-show</code></pre></div>
+<p>Look for <code>SETUP S</code>. The S means session scope. With xdist, each worker has its own session. If the fixture loads a large dataset, two workers that need it can hold two copies.</p>
+<p>If those tests are in the same file, keep that file on one worker:</p>
+<div class="code"><pre tabindex="0"><code>pytest -n 2 --dist=loadfile</code></pre></div>
+<p>In a two-file example, only one file needed our session fixture. With the default distribution and two workers, both workers set it up. With <code>--dist=loadfile</code>, just one did. The trade-off is that a long file can leave other workers idle.</p>
+<p>When several files need the same data, xdist shows how to <a href="https://pytest-xdist.readthedocs.io/en/stable/how-to.html#making-session-scoped-fixtures-execute-only-once">create it once under a file lock</a>. That saves setup work. Reading the result back into a Python object in each worker still costs memory in each one.</p>
+
+<h2>If two runs overlap</h2>
+<p>For a project that uses <code>-n auto</code>, try a smaller <a href="https://pytest-xdist.readthedocs.io/en/stable/distribution.html">worker count</a> for this invocation:</p>
+<div class="code"><pre tabindex="0"><code>PYTEST_XDIST_AUTO_NUM_WORKERS=2 pytest -n auto</code></pre></div>
+<p>Two such runs can still start four workers plus two controllers. If they pass one after the other, run them in sequence or use <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a shared lock</a> across terminals.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>If several test runs fit alone but together use too much memory, <a href="/loadcap/">loadcap</a> can make a run wait for room. Estimate memory for the controller and all its workers together. The 4 GB here is an example.</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- pytest -n 2</code></pre></div>
+<p>It cannot share a fixture between workers, fix a crash or enforce a memory ceiling on a test. If one smaller run solves it, keep the lower worker count.</p>
+</section>
+<p class="meta">Commands checked with pytest 8.4.2 and pytest-xdist 3.8.0 on macOS 27.2.1, 26 December 2026.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
