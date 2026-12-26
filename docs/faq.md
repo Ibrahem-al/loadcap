@@ -82,7 +82,9 @@ the roadmap but not started.
   re-adopts process groups and training-client pids whose pid and start time still match the database,
   gives sessions a fresh heartbeat window, and continues from `state.db`.
 - **A `loadcap run` that cannot reach the coordinator** runs the command directly, so a build is never
-  blocked by loadcap being down.
+  blocked by loadcap being down. If the coordinator goes away while the command waits for its turn, `loadcap run`
+  keeps trying for about a minute: after a restart it goes on waiting in the same place, otherwise it runs the
+  command directly. The exit code is the command's own in every case.
 
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.

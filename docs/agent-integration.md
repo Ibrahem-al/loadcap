@@ -381,7 +381,15 @@ A request that can never be granted:
 loadcap run: lease refused: needs 60.0 GB + 8 GB headroom but the Mac has 64 GB
 ```
 
-`-q` / `--quiet` suppresses these lines and the one about the size.
+If the coordinator stops answering during the wait (a restart after an upgrade, for example), the wait goes on when it is
+back. After about a minute without an answer the command runs without it:
+
+```
+loadcap run: the coordinator does not answer; trying again for up to a minute, then the command runs directly
+loadcap run: coordinator unavailable (no answer for a minute), running the command directly
+```
+
+`-q` / `--quiet` suppresses these lines and the one about the size, except the last one.
 
 ## MCP server
 

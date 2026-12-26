@@ -29,7 +29,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, run_sizes, run_wait, service
+from . import __version__, run_retry, run_sizes, run_wait, service
 
 
 def base_url():
@@ -185,6 +185,26 @@ def shell_rc(rc):
     return 128 - rc if rc < 0 else rc
 
 
+def _run_directly(cmd, why):
+    """Without the coordinator, but never not at all."""
+    why = " (%s)" % why.split("\n")[0] if why else ""
+    print("loadcap run: coordinator unavailable%s, running the command directly" % why, file=sys.stderr, flush=True)
+    try:
+        return shell_rc(run_retry.call(cmd))
+    except OSError as e:
+        return _not_started(cmd, e)
+
+
+def _not_started(cmd, e):
+    """The command itself could not be started: say so, with a shell's exit codes."""
+    if isinstance(e, FileNotFoundError):
+        print("loadcap run: command not found: %s (for a shell builtin, alias or several commands: "
+              "loadcap run -- sh -c '...')" % cmd[0], file=sys.stderr)
+        return 127
+    print("loadcap run: cannot run %s: %s" % (cmd[0], e.strerror or e), file=sys.stderr)
+    return 126
+
+
 def cmd_run(args):
     cmd = args.cmd
     if cmd and cmd[0] == "--":
@@ -194,15 +214,17 @@ def cmd_run(args):
         return 2
 
     if not ensure_up():
-        print("loadcap run: coordinator unavailable, running the command directly", file=sys.stderr)
-        return shell_rc(subprocess.call(cmd))
+        return _run_directly(cmd, "")
 
+    ask = run_retry.Patient(api, args.quiet)    # from here on nothing starts a coordinator: it is waited for
     cwd = os.getcwd()
     label = args.label or " ".join(cmd)[:120]
     sid = args.session or os.environ.get("LOADCAP_SESSION_ID")
     own_session = False
-    if not sid:
-        r = api("POST", "/sessions", {
+
+    def open_session():
+        nonlocal sid, own_session
+        r = ask("POST", "/sessions", {
             "name": args.name or os.path.basename(cwd) or "loadcap-run",
             "task": label,
             "priority": args.priority,
@@ -211,10 +233,17 @@ def cmd_run(args):
         sid = r["session_id"]
         own_session = True
 
+    if not sid:
+        try:
+            open_session()
+        except run_retry.Gone as e:
+            return _run_directly(cmd, str(e))
+
     jid = None
     lid = None
     proc = None
     launched = False
+    tidy = None
     stop_hb = threading.Event()
 
     def hb_loop():
@@ -227,9 +256,9 @@ def cmd_run(args):
     hb_thread = threading.Thread(target=hb_loop, daemon=True)
     hb_thread.start()
 
-    try:
-        about = run_sizes.job_fields(cmd, cwd)
-        jr = api("POST", "/jobs", {
+    def open_job():
+        nonlocal jid
+        r = ask("POST", "/jobs", {
             **about,
             "session_id": sid,
             "tab_id": args.tab,
@@ -238,11 +267,12 @@ def cmd_run(args):
             "resume_cmd": shlex.join(cmd),
             "cwd": cwd,
         })
-        jid = jr["job_id"]
-        sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
-                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
+        jid = r["job_id"]
+        return r
 
-        lr = api("POST", "/leases", {
+    def open_lease():
+        nonlocal lid
+        r = ask("POST", "/leases", {
             "session_id": sid,
             "job_id": jid,
             "backend": "mac",
@@ -252,14 +282,36 @@ def cmd_run(args):
             "gpu": bool(args.gpu),
             "vram_gb": args.vram,
             "est_minutes": args.est,
-        })
-        lid = lr.get("lease_id")
-        status = lr.get("status")
+        }, already=lambda: run_retry.lease_of(api, jid))
+        lid = r.get("lease_id")
+        return r
 
+    def open_lease_again():
+        """The lease is not there any more. None: because someone ended the job or the session."""
+        job = ask("GET", "/jobs/%s" % jid, missing_ok=True)
+        try:
+            if job is None:         # it came back with another database
+                open_session()
+                open_job()
+            elif run_retry.ended_by_user(job):
+                return None
+            return open_lease()
+        except urllib.error.HTTPError as e:
+            if job is None:
+                raise run_retry.Gone("it answers with HTTP %d" % e.code)
+            return None
+
+    try:
         def _quit_waiting(signum, _frame):
             raise SystemExit(128 + signum)      # unwinds through `finally`: the queued job and lease are cleaned up
         for s in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(s, _quit_waiting)
+        about = run_sizes.job_fields(cmd, cwd)
+        jr = open_job()
+        sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
+                                 {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
+        lr = open_lease()
+        status = lr.get("status")
         if status == "refused":
             print("loadcap run: lease refused: %s" % lr.get("reason", "unknown"), file=sys.stderr)
             return 1
@@ -267,15 +319,20 @@ def cmd_run(args):
             print(sizes.line(lr), file=sys.stderr, flush=True)
         waiting = run_wait.Waiting(args.quiet)
         while status == "queued":
-            leases = api("GET", "/leases")
+            leases = ask("GET", "/leases", expect=list)
             cur = next((x for x in leases if x.get("id") == lid), None)
             if cur is not None and cur.get("status") == "queued":
                 waiting.update(cur)
                 time.sleep(2.0)
                 continue
             if cur is None:
-                print("loadcap run: queued lease disappeared", file=sys.stderr)
-                return 1
+                cur = open_lease_again()
+                if cur is None:
+                    print("loadcap run: the job was ended while it waited; the command was not run", file=sys.stderr)
+                    return 1
+                if cur.get("status") == "queued":
+                    time.sleep(2.0)
+                    continue
             status = cur.get("status")
             if status == "refused":
                 print("loadcap run: lease refused: %s" % cur.get("reason", "unknown"), file=sys.stderr)
@@ -321,8 +378,16 @@ def cmd_run(args):
         except Exception:
             pass
         return shell_rc(rc)       # a command killed by a signal exits as in a shell: 128 + the signal
+    except run_retry.Gone as e:     # (only requests before the start of the command raise it)
+        stop_hb.set()
+        tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None)
+        tidy.in_background()
+        return _run_directly(cmd, str(e))
     finally:
         stop_hb.set()
+        if ask.failing:     # interrupted while it did not answer, or run without it: one short try
+            (tidy or run_retry.Tidy(api, jid, lid, sid if own_session else None)).finish()
+            jid = lid = sid = None
         if jid and not launched:    # refused, or interrupted while queued: the job never ran
             try:
                 api("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "cancelled"})

@@ -90,7 +90,7 @@ def _coordinator_sources(src_dir):
 # modules of the loadcap package that run in the user's or agent's own process, not in the coordinator:
 # the "signals only from the gates" invariant is about the coordinator
 CLIENT_SIDE = {"cli.py", "client.py", "selftest.py", "service.py", "install.py", "agents.py", "external_cap.py",
-               "__main__.py", "awake.py"}
+               "__main__.py", "awake.py", "run_retry.py"}
 NEW_CODE = hasattr(core_mod, "ISOLATED")      # False for a pre-fix copy: then nothing may be started
 U = "http://127.0.0.1:%d" % PORT
 _n = [0]
