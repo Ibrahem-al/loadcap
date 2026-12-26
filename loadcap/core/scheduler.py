@@ -30,36 +30,17 @@ class SchedulerMixin(object):
                 raise ApiError(400, "job %s has finished" % b["job_id"])
             if j["backend"] != backend:
                 raise ApiError(400, "job %s runs on %s, not on %s" % (b["job_id"], j["backend"], backend))
-        size = {}
-        for k in ("cpu_cores", "ram_gb", "vram_gb", "est_minutes"):
-            v = b.get(k)
-            if v is None:
-                size[k] = None if k == "est_minutes" else 0
-                continue
-            try:
-                size[k] = float(v) if isinstance(v, (int, float, str)) and not isinstance(v, bool) else float("nan")
-            except ValueError:
-                size[k] = float("nan")
-            if not math.isfinite(size[k]) or size[k] < 0:    # a negative size would make room for others
-                raise ApiError(400, "%s must be a finite number >= 0" % k)
+        size = self._lease_size(b)
         lid = new_id("l")
         row = {"id": lid, "session_id": sid, "job_id": b.get("job_id"), "backend": backend,
                "cpu_cores": size["cpu_cores"], "ram_gb": size["ram_gb"],
                "gpu": bool(b.get("gpu")), "vram_gb": size["vram_gb"],
                "est_minutes": size["est_minutes"], "status": "queued", "reason": "waiting",
                "private": bool(b.get("private")), "created_at": now()}
-        st = self.settings()
-        if not st["backends"].get(backend, True):
-            row.update(status="refused", reason="%s is switched off in settings" % backend)
-        elif backend == "mac":
-            total = self.mac["ram_total_gb"]
-            if row["ram_gb"] + st["ram_headroom_gb"] > total:
-                row.update(status="refused", reason="needs %.1f GB + %g GB headroom but %s has %.0f GB"
-                           % (row["ram_gb"], st["ram_headroom_gb"], THE_MACHINE, total))
-            elif row["cpu_cores"] > self.mac["cores"]:
-                row.update(status="refused", reason="asks for more cores than %s has" % THE_MACHINE)
-            elif self._never_fits(row):
-                row.update(status="refused", reason=self._never_fits(row))
+        why, local = self._refusal(row)
+        if why:
+            row.update(status="refused", reason=why)
+            if local:
                 self._lease_local[lid] = True       # (it quotes a cap: its line stays on the Mac)
         self.db.insert("leases", row)
         if row["job_id"] and row["status"] != "refused":
@@ -76,6 +57,53 @@ class SchedulerMixin(object):
         if l["status"] == "queued":
             out["position"] = next((q["position"] for q in self.queue() if q["id"] == lid), None)
         return out
+
+    @staticmethod
+    def _lease_size(b):
+        size = {}
+        for k in ("cpu_cores", "ram_gb", "vram_gb", "est_minutes"):
+            v = b.get(k)
+            if v is None:
+                size[k] = None if k == "est_minutes" else 0
+                continue
+            try:
+                size[k] = float(v) if isinstance(v, (int, float, str)) and not isinstance(v, bool) else float("nan")
+            except ValueError:
+                size[k] = float("nan")
+            if not math.isfinite(size[k]) or size[k] < 0:    # a negative size would make room for others
+                raise ApiError(400, "%s must be a finite number >= 0" % k)
+        return size
+
+    def _refusal(self, row):
+        """Why a lease of this size can never be granted, or None. -> (why, local: it quotes a cap)."""
+        st = self.settings()
+        if not st["backends"].get(row["backend"], True):
+            return "%s is switched off in settings" % row["backend"], False
+        if row["backend"] != "mac":
+            return None, False
+        total = self.mac["ram_total_gb"]
+        if row["ram_gb"] + st["ram_headroom_gb"] > total:
+            return ("needs %.1f GB + %g GB headroom but %s has %.0f GB"
+                    % (row["ram_gb"], st["ram_headroom_gb"], THE_MACHINE, total)), False
+        if row["cpu_cores"] > self.mac["cores"]:
+            return "asks for more cores than %s has" % THE_MACHINE, False
+        never = self._never_fits(row)
+        return (never, True) if never else (None, False)
+
+    def check_lease(self, b):
+        """Would a Mac lease of this size be granted if it were asked for now, at normal priority? A dry run
+        for GET /leases/check: nothing is stored, queued or logged."""
+        size = self._lease_size(b)
+        row = {"backend": "mac", "cpu_cores": size["cpu_cores"], "ram_gb": size["ram_gb"],
+               "gpu": str(b.get("gpu") or "").lower() in ("1", "true", "yes")}
+        why, _ = self._refusal(row)
+        if why:
+            return {"status": "refused", "reason": why}
+        ahead = sum(1 for q in self.queue() if q["backend"] == "mac" and q["priority"] <= 2)
+        if ahead:      # no overtaking (see schedule): it would wait behind these even if it fits by itself
+            return {"status": "queued", "reason": "%d lease(s) are already waiting ahead of it" % ahead}
+        ok, why, _ = self._admit(row, self.db.q("SELECT * FROM leases WHERE status='granted'"))
+        return {"status": "granted" if ok else "queued", "reason": str(why)}
 
     def release_lease(self, lid, why="released"):
         l = self.db.one("SELECT * FROM leases WHERE id=?", (lid,))

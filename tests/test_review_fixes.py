@@ -1988,6 +1988,35 @@ def test_25_client_sigterm_handler_is_not_inherited_by_forked_children():
         _reap_kids()
 
 
+def test_25_a_child_terminated_as_soon_as_it_is_forked_dies():
+    """The first moments of a forked child: Python drops the signals noted before the child was set up, so
+    an inherited handler would lose this SIGTERM. The process that forks keeps its handler and its mask."""
+    code = ("import os, signal, sys, time; sys.path.insert(0, %r); import client as lc; "
+            "c = lc.init(label='forker', checkpoint_dir=%r, offline=True)\n"
+            "kids = []\n"
+            "for i in range(80):\n"
+            "    k = os.fork()\n"
+            "    if not k:\n"
+            "        time.sleep(60); os._exit(0)\n"
+            "    time.sleep((i %% 8) * 0.0002); os.kill(k, signal.SIGTERM); kids.append(k)\n"
+            "end, codes = time.time() + 5, []\n"
+            "while kids and time.time() < end:\n"
+            "    for k in list(kids):\n"
+            "        p, st = os.waitpid(k, os.WNOHANG)\n"
+            "        if p: kids.remove(k); codes.append(st)\n"
+            "    time.sleep(0.01)\n"
+            "for k in kids: os.kill(k, signal.SIGKILL); os.waitpid(k, 0)\n"
+            "own = signal.getsignal(signal.SIGTERM) == c._on_sigterm\n"
+            "held = signal.SIGTERM in signal.pthread_sigmask(signal.SIG_BLOCK, [])\n"
+            "print('ready', len(kids), codes.count(signal.SIGTERM), own, held, flush=True)\n"
+            % (CLIENT, os.path.join(TMP, "term-fork-early")))
+    try:
+        _p, said = _child(code, env=dict(os.environ, LOADCAP_URL=U, LOADCAP_OFFLINE="1"))
+        assert said == ["0", "80", "True", "False"], "[survived, died of SIGTERM, handler kept, SIGTERM held back]: %s" % said
+    finally:
+        _reap_kids()
+
+
 def test_25_client_sigterm_handler_is_only_installed_where_it_is_safe():
     import importlib.util
     import signal

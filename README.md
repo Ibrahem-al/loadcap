@@ -37,8 +37,8 @@ loadcap init
 (Xcode Command Line Tools; skipped otherwise), installs a launchd user agent (macOS) or a systemd user
 unit (Linux) that keeps the coordinator running, and prints the agent rules with the command to install
 them. It took about 3 seconds on the machine it was developed on, including the Swift compile. A
-Homebrew formula is in [`packaging/homebrew`](packaging/homebrew/loadcap.rb) and will be published with
-the first release.
+Homebrew formula template is in [`packaging/homebrew`](packaging/homebrew/loadcap.rb), but loadcap is not
+in a Homebrew tap or on PyPI yet.
 
 From a clone:
 

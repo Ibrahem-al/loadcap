@@ -519,6 +519,51 @@ class ResumableSampler(object):
 
 
 # ----------------------------------------------------------------------------- controller
+# -- fork ---------------------------------------------------------------------
+# A forked child (a DataLoader worker, multiprocessing) starts with our SIGTERM handler, and Python drops
+# the signals it noted before the child was set up: a SIGTERM sent in the first moments of the child's
+# life would be lost, and whoever sent it would wait for ever. So SIGTERM is held back while a fork is
+# under way and the child gets the default handler before it is let through again: it dies on its first one.
+_fork_mask = threading.local()
+_forks_guarded = False
+
+
+def _our_sigterm():
+    return getattr(signal.getsignal(signal.SIGTERM), "__func__", None) is Controller._on_sigterm
+
+
+def _before_fork():
+    _fork_mask.old = None
+    try:
+        if _our_sigterm():
+            _fork_mask.old = signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGTERM])
+    except Exception:
+        pass
+
+
+def _after_fork():
+    old, _fork_mask.old = getattr(_fork_mask, "old", None), None
+    if old is not None:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+def _after_fork_in_child():
+    try:
+        if _our_sigterm():
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    except Exception:
+        pass
+    finally:
+        _after_fork()
+
+
+def _guard_forks():
+    global _forks_guarded
+    if not _forks_guarded and hasattr(os, "register_at_fork"):      # (not on Windows, which cannot fork)
+        os.register_at_fork(before=_before_fork, after_in_child=_after_fork_in_child, after_in_parent=_after_fork)
+        _forks_guarded = True
+
+
 class Controller(object):
     def __init__(self, label="job", checkpoint_dir=None, session_id=None, tab_id=None, job_id=None,
                  backend=None, resume_cmd=None, total_steps=None, relay_url=None, job_token=None,
@@ -955,14 +1000,15 @@ class Controller(object):
             self._term_pid = os.getpid()
             signal.signal(signal.SIGTERM, self._on_sigterm)
             self._term_installed = True
+            _guard_forks()
         except Exception:
             pass
 
     def _on_sigterm(self, signum, frame):
         # Sets a flag and nothing else (no lock, no I/O): step() acts on it. A second SIGTERM, for a
         # process that never reaches its next step, ends it the usual way.
-        # A process forked from this one (a DataLoader worker, multiprocessing) inherits the handler but
-        # never calls step(): there SIGTERM keeps its usual meaning.
+        # A process forked from this one (a DataLoader worker, multiprocessing) never calls step(): there
+        # SIGTERM keeps its usual meaning (_guard_forks; this is for a fork Python did not see).
         if self._term or os.getpid() != self._term_pid:
             signal.signal(signal.SIGTERM, signal.SIG_DFL)
             os.kill(os.getpid(), signal.SIGTERM)

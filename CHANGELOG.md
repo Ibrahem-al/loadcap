@@ -12,6 +12,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `GET /prometheus`: machine, guard, cap and queue gauges in the Prometheus text exposition format, for
   existing Prometheus or Grafana setups (local-only, like the rest of the API).
 
+### Fixed
+
+- `client.py`: a process forked from a training job (a DataLoader worker, `multiprocessing`) could ignore a
+  SIGTERM sent right after it started, leaving whoever sent it waiting. It now dies on the first one.
+
 ## [0.1.0] - 2026-12-13
 
 First public release, extracted from a private tool. Early and macOS-first; the core also runs on
