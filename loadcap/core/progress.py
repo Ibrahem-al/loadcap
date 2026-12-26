@@ -135,8 +135,9 @@ class ProgressMixin(object):
             if j["desired"] == "paused" and not restarted:
                 # a pause is still requested (the report was sent just before the process saw it, or a
                 # relaunched process is attaching): keep the request, its reason and exit_after_save.
-                # The process pauses at its next step and then reports 'paused'.
-                f["state"] = "pausing"
+                # The process pauses at its next step and then reports 'paused'. A frozen one is paused: it takes no
+                # step, so this was sent before it was frozen, or by somebody else.
+                f["state"] = j["state"] if jid in self._frozen and f.get("pid") in (None, j["pid"]) else "pausing"
             else:
                 f.update({"reason": None, "exit_after_save": 0, "desired": "running"})
                 if restarted:   # otherwise the old cancel/stop request would end the new run at once

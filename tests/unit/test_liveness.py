@@ -77,6 +77,17 @@ def test_what_is_frozen_for_a_job_that_is_not_paused_any_more_runs_on(sim):
     assert [p.stopped for p in sim.w.group(a.pid)] == [None, None] and not sim.core._frozen
 
 
+@pytest.mark.parametrize("report", [{"state": "running"}, {"state": "running", "pid": 0}])
+def test_a_report_from_before_the_freeze_does_not_wake_a_paused_job(sim, report):
+    a = _client(sim, kids=1)
+    sim.core.request_pause(a.jid)
+    sim.core.report_state(a.jid, dict(report, **({"pid": a.pid} if "pid" in report else {})))
+    ticks(sim, 5)
+    assert [p.stopped for p in sim.w.group(a.pid)] == ["us", "us"] and sim.core.job(a.jid)["state"] == "paused"
+    sim.core.request_resume(a.jid)
+    assert [p.stopped for p in sim.w.group(a.pid)] == [None, None] and sim.core.job(a.jid)["state"] == "running"
+
+
 def test_a_pid_that_went_to_another_process_gets_no_sigcont(sim):
     a = _client(sim, "train", stubborn=True, life=80)
     sim.core.request_pause(a.jid)
