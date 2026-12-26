@@ -425,17 +425,20 @@ output, terminal, signals and exit code. (A command can return 122 by itself; th
   default from `config.json`, it says so and runs without a limit.
 
 **How exact it is.** On Linux with a systemd user session the kernel holds the limit: the job never gets past it. Everywhere else a small
-process looks up to 200 times a second, so a fast job gets a little further. Measured with `bench/max_ram.py`, 10 runs each:
+process looks up to 200 times a second, so a fast job gets a little further. Measured with `bench/max_ram.py`, 10 runs in each series:
 
 | Memory added | Past the limit, median | at most |
 |---|---|---|
-| Mac with an M5 Pro, busy with other work, one process, 11 GB/s | 54 MB | 90 MB |
-| the same, 4 processes, 29 GB/s together | 426 MB | 558 MB |
-| GitHub's Ubuntu runners without systemd's help, 4 processes, 5 to 12 GB/s together | 46 to 160 MB | 250 MB |
+| Mac with an M5 Pro, busy with other work, one process, 10 GB/s | 10 and 26 MB | 70 MB |
+| the same, 4 processes, 31 GB/s together (limit 0.2 GB) | 1040 MB | 1170 MB, close to where the benchmark stops itself |
+| GitHub's Ubuntu runners without systemd's help, 4 processes, 4 to 7 GB/s together | 136 to 344 MB (6 series) | 762 MB |
 | the same with systemd (249, 255, 259) | never past it | never past it |
 
-That is as fast as these machines can fill memory. The runaway test that led to this added about 0.25 GB/s. When several processes are over the
-limit together, what they share has to be counted first. That takes about 10 ms per GB on a Mac, so leave some room for it with a large limit.
+That is as fast as these machines can fill memory. The runaway test that led to this added about 0.25 GB/s: a few MB in that time.
+
+When several processes are over the limit only together, what they share has to be counted first, and a job is ended only when a second count
+right after the first says the same: processes that start and end during a count can spoil it. That is why several processes get further than
+one. Each count takes about 10 ms per GB on a quiet Mac, and 25 to 45 ms for four processes on those runners, so leave some room with a large limit.
 
 **What is counted.** Private memory, also when it is compressed or swapped out, and shared memory once, not once per process. Not counted:
 

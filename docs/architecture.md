@@ -436,11 +436,16 @@ it, `loadcap run` starts another one. About 11 MB, 0.1 s at the start, and 2 to 
 - *When it looks.* After the time a job that grows by 40 GB/s would need to the limit, between 5 and 250 ms, and at least 8 times as
   long as the last look took.
 - *Who is in the job.* A process whose parent is in it, or that is in a process group or session a process of the job began. Once
-  in, always in, whoever its parent is later. It works without the process table of `sysctl`, which Codex's sandbox on macOS does not allow.
+  in, always in, whoever its parent is later. A group or session whose last process has ended is forgotten: its number may
+  come back as somebody else's. It works without the process table of `sysctl`, which Codex's sandbox on macOS does not allow.
 - *What they use.* On macOS the footprint the rest of loadcap uses. It counts a page that several processes share once in each of them, so
   when the sum is over the limit and no process is by itself, the shared objects are looked up (`PROC_PIDREGIONPATHINFO`) and
   counted once. On Linux `RssAnon + RssShmem + VmSwap`, and when that is over the limit, the proportional share (`smaps_rollup`). The unique set
   size loadcap shows on Linux would miss what a job's own processes share, and swap.
+- *When a count is trusted.* Processes come and go while they are counted, and a worker that ends at the wrong moment has its full
+  footprint but no shared objects any more. So what has ended, has become another program or has another start time at the end
+  of a count is left out, and a job is ended only when a second count, made at once, finds it over the limit too. (One process
+  that is over the limit by itself needs no such count: its own number is read twice.)
 - *How it ends the job.* SIGSTOP to every process until no new one turns up, then SIGKILL, each only to the same process (pid and start
   time) that was seen in the job. A coordinator that was started from inside the job is left out.
 

@@ -22,8 +22,8 @@ END_S = 10.0                    # how long it waits for what it has killed
 # ------------------------------------------------------------------------------------------------- the system
 class Mac(object):
     """libproc. (Not the process table of sysctl, as in ps and psutil: Codex's sandbox does not let a command read that.)"""
-    INFO = struct.Struct("<4xI8xI28x16s32s4xI16x2Q")        # of struct proc_bsdinfo
-    REGION = struct.Struct("<36x3I16x3I4x2Q8xQ")            # of struct proc_regionwithpathinfo
+    INFO = struct.Struct("<2I8xI28x16s32s4xI16x2Q")         # of struct proc_bsdinfo
+    REGION = struct.Struct("<16xQ16x2I4xI4x4I4x2Q8xQ")      # of struct proc_regionwithpathinfo
     # The system's libraries are mapped here in every process: hundreds of regions and next to no memory of its own
     SYSTEM = ((0x180000000, 0xFC0000000), (0x7FF800000000, 0x7FFFFE000000))
 
@@ -46,46 +46,57 @@ class Mac(object):
         buf = ctypes.create_string_buffer(136)
         if self.lib.proc_pidinfo(pid, 3, ctypes.c_uint64(0), buf, 136) != 136:      # PROC_PIDTBSDINFO
             return False if ctypes.get_errno() == 1 else None
-        status, parent, comm, name, group, sec, usec = self.INFO.unpack_from(buf)
+        flags, status, parent, comm, name, group, sec, usec = self.INFO.unpack_from(buf)
         try:
             session = os.getsid(pid)
         except OSError:
             return None
-        if status == 5:         # a zombie
+        if status == 5 or flags & 4:        # a zombie, or on its way out (PROC_FLAG_INEXIT): its memory is being given back
             return None
         return parent, group, session, sec * 1000000 + usec, (name.split(b"\0")[0] or comm.split(b"\0")[0]).decode("utf-8", "replace")
 
     def own(self, pid):
         return footprint(pid)
 
-    def exact(self, own):
+    def parts(self, pid):
+        """What the process has mapped: (pages of its own, [(what it may share, pages)]). Takes about 10 ms per GB."""
+        alone, shares = 0, []
+        for moved, swapped, refs, mode, private, shared, thing, inode in self._regions(pid):
+            if inode:                   # a file: only the pages that the process has changed for itself
+                alone += moved
+                continue
+            alone += private
+            if mode == 2 or (refs == 1 and not shared):         # SM_PRIVATE, or nobody else is left
+                alone += swapped
+                continue
+            # Compressed pages of a region that several processes have: whose they are is not said. When the pages in RAM
+            # are the process's own (it has written to its copy), those are too. Without any in RAM: the shared ones.
+            mine = swapped * private // (private + shared) if private else 0
+            alone += mine
+            shares.append((thing, shared + swapped - mine))
+        return alone, shares
+
+    def join(self, own, parts):
         """The footprint counts memory that several processes share once in each that has touched it (forked workers, a
-        shared mapping). Here every piece counts once. Takes about 10 ms per GB."""
-        alone, times, once = 0, {}, {}
+        shared mapping). Here every piece counts once."""
+        alone, times, once = 0, 0, {}
         for pid in own:
-            for moved, swapped, private, shared, thing, inode in self._regions(pid):
-                if inode:               # a file: only the pages that the process has changed for itself
-                    alone += moved
-                    continue
-                alone += private
-                if shared:
-                    times[thing] = times.get(thing, 0) + shared + swapped
-                    once[thing] = max(once.get(thing, 0), shared + swapped)
-                else:
-                    alone += swapped
-        page, all_once = os.sysconf("SC_PAGE_SIZE"), sum(once.values())
-        total = sum(own.values())
+            alone += parts[pid][0]
+            for thing, pages in parts[pid][1]:
+                times += pages
+                once[thing] = max(once.get(thing, 0), pages)
+        page, all_once, total = os.sysconf("SC_PAGE_SIZE"), sum(once.values()), sum(own.values())
         # (the first is right when every process has touched what it shares, the second when not all have)
-        return min(total, max(total - (sum(times.values()) - all_once) * page, (alone + all_once) * page))
+        return min(total, max(total - (times - all_once) * page, (alone + all_once) * page))
 
     def _regions(self, pid):
         at, buf = 0, ctypes.create_string_buffer(1272)
         while self.lib.proc_pidinfo(pid, 8, ctypes.c_uint64(at), buf, 1272) == 1272:       # PROC_PIDREGIONPATHINFO
-            _, moved, swapped, private, shared, thing, start, size, inode = self.REGION.unpack_from(buf)
+            offset, moved, swapped, refs, mode, private, shared, thing, start, size, inode = self.REGION.unpack_from(buf)
             at = next((end for first, end in self.SYSTEM if first <= start < end), 0)
             if not at:
                 at = start + size
-                yield moved, swapped, private, shared, thing, inode
+                yield moved, swapped, refs, mode, private, shared, (thing, offset), inode
 
 
 class Linux(object):
@@ -118,13 +129,12 @@ class Linux(object):
         """What it has in RAM and swap, without file pages. Quick, but shared pages count in every process."""
         return self._sum(pid, "status", "RssAnon", "RssShmem", "VmSwap")
 
-    def exact(self, own):
-        """The same with every shared page divided among the processes that share it."""
-        total = 0
-        for pid, most in own.items():
-            pss = self._sum(pid, "smaps_rollup", "Pss_Anon", "Pss_Shmem", "SwapPss")
-            total += most if pss is None else min(pss, most)
-        return total
+    def parts(self, pid):
+        """The same with every shared page divided among the processes that share it, or None."""
+        return self._sum(pid, "smaps_rollup", "Pss_Anon", "Pss_Shmem", "SwapPss")
+
+    def join(self, own, parts):
+        return sum(most if parts[pid] is None else min(parts[pid], most) for pid, most in own.items())
 
 
 _libproc = None
@@ -146,19 +156,29 @@ def footprint(pid):
         return None
 
 
+def group_exists(group):
+    try:
+        os.killpg(group, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:             # not ours to signal, but there
+        pass
+    return True
+
+
 # ---------------------------------------------------------------------------------------------------- the job
 class Job(object):
     """The process `root` and everything that comes from it."""
 
     def __init__(self, system, root, coordinator=lambda: None):
         self.system, self.root, self.coordinator = system, root, coordinator
-        self.members = {}               # pid: (start, name)
-        self.ids = set()                # pids that are or were members: groups and sessions with such a number are the job's
+        self.members = {}               # pid: (start, name, session)
+        self.ids = set()                # groups and sessions with such a number are the job's: pids of members, also of ended ones
         self.outside = set()            # pids that are not
         self.twice, self.took, self.again = 0, 0.0, 0.0         # bytes counted more than once, by the last exact count
         first = system.info(root)
         if first:
-            self.members[root], self.ids = first[3:], {root}
+            self.members[root], self.ids = first[3:] + first[2:3], {root}
 
     def look(self):
         """Who is there now. A process belongs to the job if its parent does, or if it is in a process group or a
@@ -179,7 +199,8 @@ class Job(object):
             if not mine:
                 break
             for p in mine:
-                self.members[p] = new.pop(p)[3:]
+                i = new.pop(p)
+                self.members[p] = i[3:] + i[2:3]
                 self.ids.add(p)
         self.outside.update(new)
         # `loadcap run` in the job may have started the coordinator: it is everybody's
@@ -188,23 +209,48 @@ class Job(object):
             del self.members[c]
             self.ids.discard(c)
             self.outside.add(c)
+        # As long as a group or session exists, no process gets its number. After that, one that has nothing to do with the job may.
+        sessions = {m[2] for m in self.members.values()}
+        self.ids = {i for i in self.ids if i in self.members or i in sessions or group_exists(i)}
 
     def used(self, limit):
         """-> (bytes, {pid: bytes}). What the processes share is counted out only when that decides whether it is more
         than the limit. That takes long with a lot of memory, so what it found is used for a while: as long as the job
         does not get over the limit with it."""
         self.took = 0.0
-        own = {p: self.system.own(p) for p in self.members}
-        own = {p: b for p, b in own.items() if b is not None}
+        own = self._own()
         total = sum(own.values())
-        if total > limit and len(own) > 1 and max(own.values()) <= limit:
-            t = time.perf_counter()
-            if total - self.twice > limit or t >= self.again:
-                self.twice = total - self.system.exact(own)
-                now = time.perf_counter()
-                self.took, self.again = now - t, now + max(LATEST_S, REST * (now - t))
-            total -= self.twice
-        return total, own
+        if total <= limit or any(b > limit and self._still(p, b) > limit for p, b in own.items()):
+            return total, own
+        t = time.perf_counter()
+        if total - self.twice <= limit and t < self.again:
+            return total - self.twice, own
+        used = self._exact(own)
+        if used > limit:                # Processes come and go during a count. Only what a second one finds too is true.
+            self.look()
+            own = self._own()
+            used = self._exact(own)
+        now = time.perf_counter()
+        self.took, self.again = now - t, now + max(LATEST_S, REST * (now - t))
+        return used, own
+
+    def _own(self):
+        own = {p: self.system.own(p) for p in self.members}
+        return {p: b for p, b in own.items() if b is not None}
+
+    def _still(self, pid, before):
+        """The bytes of a process at the end of a count: 0 when it has ended (or its pid is another one's by now), and no
+        more than before it: one that has called exec or freed something no longer has what it had then."""
+        i = self.system.info(pid)
+        return min(before, self.system.own(pid) or 0) if i and i[3] == self.members[pid][0] else 0
+
+    def _exact(self, own):
+        parts = {p: self.system.parts(p) for p in own}
+        still = {p: self._still(p, b) for p, b in own.items()}
+        still = {p: b for p, b in still.items() if b}
+        used = self.system.join(still, parts)
+        self.twice = sum(still.values()) - used
+        return used
 
     def signal(self, pid, sig):
         """Only to the very process that was seen in the job."""

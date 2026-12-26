@@ -31,7 +31,7 @@ class Table(object):
 
     def __init__(self, **memory):
         self.procs = {1: [0, 1, 1, 0], 50: [1, 50, 50, 1], 100: [50, 100, 100, 5]}
-        self.memory, self.exactly = {}, None
+        self.memory, self.exactly, self.counted = {}, [], []
 
     def pids(self):
         return set(self.procs)
@@ -42,13 +42,19 @@ class Table(object):
     def own(self, pid):
         return self.memory.get(pid, 0)
 
-    def exact(self, own):
-        return self.exactly
+    def parts(self, pid):
+        return None
+
+    def join(self, own, parts):
+        self.counted.append(dict(own))
+        return self.exactly.pop(0)
 
 
 @pytest.fixture
-def table():
-    return Table()
+def table(monkeypatch):
+    t = Table()
+    monkeypatch.setattr(job_memory, "group_exists", lambda g: any(p[1] == g for p in t.procs.values()), raising=False)
+    return t
 
 
 def who(job):
@@ -85,6 +91,17 @@ def test_a_pid_that_is_given_out_again_is_somebody_else(table):
     assert who(job) == [100]
 
 
+def test_a_group_nobody_of_the_job_is_in_any_more_is_not_the_jobs(table):
+    """`a | b` in another terminal, long after: a got a pid the job once had, and ended before anybody looked."""
+    job = Job(table, 100)
+    table.procs[101] = [100, 101, 100, 6]
+    who(job)
+    del table.procs[101]
+    who(job)
+    table.procs[120] = [50, 101, 50, 91]
+    assert who(job) == [100]
+
+
 def test_the_coordinator_is_not_part_of_the_job_that_started_it(table):
     job = Job(table, 100, lambda: 105)
     table.procs.update({105: [100, 105, 105, 6], 106: [105, 106, 106, 7]})
@@ -110,14 +127,56 @@ def test_shared_memory_is_looked_at_only_when_it_decides(table):
     job.look()
     table.memory = {100: 40, 101: 50}
     assert job.used(100)[0] == 90
-    table.memory, table.exactly = {100: 80, 101: 80}, 85
+    table.memory, table.exactly = {100: 80, 101: 80}, [85]
     assert job.used(100)[0] == 85
-    table.memory, table.exactly = {100: 90, 101: 80}, None      # (still under it with what the last count found)
+    table.memory = {100: 90, 101: 80}                   # (still under it with what the last count found)
     assert job.used(100)[0] == 95
-    table.memory, table.exactly = {100: 95, 101: 90}, 101
-    assert job.used(100)[0] == 101
+    table.memory, table.exactly = {100: 95, 101: 90}, [101, 102]
+    assert job.used(100)[0] == 102
     table.memory = {100: 120, 101: 5}                   # one alone is over
     assert job.used(100)[0] == 125
+
+
+def test_only_what_a_second_count_finds_too_ends_a_job(table):
+    job = Job(table, 100)
+    table.procs[101] = [100, 100, 100, 6]
+    job.look()
+    table.memory, table.exactly = {100: 80, 101: 80}, [130, 85]
+    assert job.used(100)[0] == 85 and not table.exactly
+
+
+def test_what_is_gone_at_the_end_of_a_count_is_left_out(table):
+    job = Job(table, 100)
+    for pid in (101, 102, 103, 104):
+        table.procs[pid] = [100, 100, 100, 6]
+    job.look()
+    table.memory, table.exactly = dict.fromkeys(range(100, 105), 90), [50]
+
+    def parts(pid):                                     # while the processes are looked at one after another...
+        if pid == 104:
+            del table.procs[101]                        # one ends,
+            table.procs[102] = [1, 102, 102, 99]        # another process gets the pid of one that has ended,
+            table.memory[103] = 7                       # and one calls exec
+    table.parts = parts
+    assert job.used(100)[0] == 50
+    assert table.counted == [{100: 90, 103: 7, 104: 90}]
+
+
+# (pages: changed, compressed; references, mode; pages: own, shared; object, file)
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS")
+@pytest.mark.parametrize("regions, pages", [
+    ([[(0, 0, 3, 1, 0, 100, "a", 0)]] * 3, 100),                    # shared and in RAM
+    ([[(0, 100, 3, 1, 0, 0, "a", 0)]] * 3, 100),                    # shared and all of it compressed
+    ([[(0, 60, 3, 4, 0, 40, "a", 0)]] * 3, 100),                    # partly
+    ([[(0, 50, 3, 1, 50, 0, "a", 0)]] * 3, 300),                    # each has written to its copy
+    ([[(0, 40, 1, 2, 60, 0, n, 0)] for n in "abc"], 300),           # nothing shared
+    ([[(0, 0, 3, 4, 0, 100, ("a", n), 0)] for n in range(3)], 300),  # three parts of one object
+])
+def test_shared_memory_counts_once_also_when_it_is_compressed(monkeypatch, regions, pages):
+    mac = job_memory.Mac()
+    monkeypatch.setattr(mac, "_regions", lambda pid: regions[pid])
+    page = os.sysconf("SC_PAGE_SIZE")
+    assert mac.join({pid: 100 * page for pid in range(3)}, {pid: mac.parts(pid) for pid in range(3)}) == pages * page
 
 
 def test_it_looks_more_often_near_the_limit():
@@ -242,6 +301,49 @@ print([os.waitpid(k, 0)[1] for k in kids])""")
     assert (rc, out) == (0, "[0, 0, 0, 0]\n"), err
 
 
+# 8 workers at a time that live for some milliseconds: each touches the 100 MB of its parent, and the 40 MB of a mapping that is
+# made anew all the time. Then it ends, or becomes another program. Never more than about 220 MB together.
+CHURN = """
+block = hold(100)
+def worker(shared, n):
+    for m in (block, shared): sum(m[at] for at in range(0, len(m), 4096))
+    if n % 3 == 0: os.execv("/bin/sh", ["sh", "-c", ":"])
+    if n % 3 == 1: shared.close(); time.sleep(0.005)
+    os._exit(0)
+print("ready", flush=True)
+kids, n, end = set(), 0, time.time() + 60
+while time.time() < end:
+    if n % 8 == 0: shared = mmap.mmap(-1, 40 << 20); shared[:] = b"1" * len(shared)
+    n += 1
+    pid = os.fork()
+    if not pid: worker(shared, n)
+    kids.add(pid)
+    while len(kids) >= 8: kids.discard(os.wait()[0])
+"""
+
+
+def test_a_count_while_processes_come_and_go_is_never_too_high():
+    """The job stays far below 400 MB; counted once per process it is about a gigabyte."""
+    p = subprocess.Popen([sys.executable, "-c", HOLD + CHURN], stdout=subprocess.PIPE, start_new_session=True)
+    try:
+        assert p.stdout.readline() == b"ready\n"
+        job = Job(job_memory.Mac() if sys.platform == "darwin" else job_memory.Linux(), p.pid)
+        rounds, wrong = 0, []
+        end = time.time() + 30
+        while rounds < 400 and time.time() < end:
+            job.twice = job.again = 0               # count exactly each time the quick sum is over the limit
+            job.look()
+            used, own = job.used(400 * MB)
+            rounds += sum(own.values()) > 400 * MB
+            if used > 400 * MB:
+                wrong.append(used // MB)
+        assert not wrong, "%d of %d counts were wrong: %s MB" % (len(wrong), rounds, wrong)
+        assert rounds > 100, "only %d rounds had something to count" % rounds
+    finally:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+
+
 SEE = "import json, os, signal, sys; print(json.dumps([dict(os.environ), os.getcwd(), os.getpid() == os.getsid(0), " \
       "[str(signal.getsignal(s)) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)], sys.stdin.isatty(), " \
       "sorted(int(f) for f in os.listdir('/dev/fd') if int(f) < 20)]))"
@@ -349,7 +451,16 @@ def test_a_paused_job_keeps_its_limit_and_stop_ends_it(coordinator):
     # Resume starts it again, with its limit: nested in its own lease
     coordinator.api("/jobs/%s/resume" % jid, "POST", {})
     pid = until(lambda: job(coordinator, "stopped")["state"] in ("resuming", "running") and job(coordinator, "stopped")["pid"], "the relaunch")
-    words = until(lambda: [c.cmdline() for c in psutil.Process(pid).children(recursive=True) if "sleep" in c.cmdline()[:1]], "sleep")
+
+    def sleeping():
+        found = []
+        for c in psutil.Process(pid).children(recursive=True):
+            try:
+                found.append(c.cmdline())
+            except psutil.Error:            # it has just ended (busctl)
+                pass
+        return [words for words in found if words[:1] == ["sleep"]]
+    words = until(sleeping, "sleep")
     assert words == [["sleep", "60"]] and "--max-ram 0.2" in " ".join(psutil.Process(pid).cmdline())
     coordinator.api("/jobs/%s/cancel" % jid, "POST", {})
     until(lambda: gone(pid, 0.1), "the end of the relaunch")
