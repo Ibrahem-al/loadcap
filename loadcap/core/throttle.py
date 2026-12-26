@@ -31,6 +31,8 @@ class ThrottleMixin(object):
             return False
         if self._guarded(kind, pid) is True:
             return False
+        if self._stopped_by_other(kind, pid):
+            return False        # (ours would be the SIGCONT that undoes their stop)
         self._throttle_release(jid, sync=False)
         extras = [(int(cp), cs) for cp, cs in extra_pids if cp and cs is not None and not has_terminal(cp)]
         # Register in _frozen and arm watchdog BEFORE SIGSTOP so a crash mid-freeze still continues it

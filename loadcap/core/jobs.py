@@ -424,7 +424,8 @@ class JobsMixin(object):
         # continues instantly with SIGCONT; Stop or memory guard escalates to SIGTERM + SIGCONT).
         kind, pid, started = self._authority(j)
         if not exit_after_save and reason in ("user", "heat") and kind == "group" and not j.get("pid_self"):
-            if self._freeze_job(j, kind, pid, started):
+            # (one that somebody else has stopped is left to them; once they continue it, _refreeze holds it)
+            if self._freeze_job(j, kind, pid, started) or self._stopped_by_other(kind, pid):
                 j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": reason,
                                          "paused_at": now(), "exit_after_save": 0},
                                      "Paused '%s' (%s; frozen in place — 0 work lost, Resume continues instantly)"

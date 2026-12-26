@@ -184,3 +184,14 @@ def test_the_fan_limit_pauses_a_job_that_runs_and_not_one_that_is_queued(sim):
     ticks(sim, 60)                                      # over the limit with every job slowed for more than 60 s
     assert sim.core.job(b.jid)["state"] == "running" and not b.running()
     assert sim.core.job(a.jid)["reason"] == "heat" and a.proc.stopped == "us"
+
+
+def test_what_somebody_else_has_stopped_is_not_continued_by_pause_and_resume(sim):
+    a = _client(sim)
+    a.proc.stopped = "other"                            # (kill -STOP by the user, a battery guard, a debugger)
+    sim.core.request_pause(a.jid)
+    assert sim.core.job(a.jid)["state"] == "paused"
+    ticks(sim, 5)
+    sim.core.request_resume(a.jid)
+    ticks(sim, 5)
+    assert a.proc.stopped == "other" and sim.core.job(a.jid)["state"] == "running"
