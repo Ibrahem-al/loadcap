@@ -85,7 +85,8 @@ the roadmap but not started.
 - **A `loadcap run` that cannot reach the coordinator** runs the command directly, so a build is never
   blocked by loadcap being down. If the coordinator goes away while the command waits for its turn, `loadcap run`
   keeps trying for about a minute: after a restart it goes on waiting in the same place, otherwise it runs the
-  command directly. The exit code is the command's own in every case.
+  command directly. The exit code is the command's own in every case. (Codex's default sandbox is no such case: `loadcap run` queues
+  there too.)
 
 On a normal stop (`loadcap shutdown`, SIGTERM) the coordinator continues everything it stopped and
 restores priorities before it exits.

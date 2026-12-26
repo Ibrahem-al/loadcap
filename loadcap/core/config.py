@@ -69,6 +69,12 @@ RELAUNCH_OFF = ("relaunch from the coordinator is off: its agent session (or you
                 "to let loadcap relaunch it, set LOADCAP_ALLOW_RELAUNCH=1 or allow_relaunch in config.json")
 
 
+# `loadcap run` inside an agent's sandbox that blocks 127.0.0.1 queues through loadcap/sandbox_queue.py.
+# "sandbox_queue": false in LOADCAP_HOME/config.json turns that off. The folder belongs to this home and this port.
+SANDBOX_QUEUE = USER_CONFIG.get("sandbox_queue") is not False
+SANDBOX_DIR = os.path.join(RUN_DIR, "sandbox-%d" % PORT)
+
+
 def check_instance():
     """A test instance may never open the live database."""
     live = os.path.join(os.path.realpath(DEFAULT_DATA), "state.db")

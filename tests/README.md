@@ -25,7 +25,8 @@ fan monitor and never asks a peer throttler. The runner also clears the job vari
 | `harness/harness_relaunch_stale.py` | a relaunch right after Resume, with the real client and a stub relay |
 | `harness/test_relay_compat.py` | the real client against the relay code in `relay/`, served locally (needs node) |
 | `harness/harness_smoke_leak.py` | the smoke test never prints a token when a check fails |
-| `unit/` | CLI, agent rules installer, service files, start/stop safety, and `test_liveness.py`: the queue, the guard, pauses and stops on a simulated machine |
+| `unit/` | CLI, agent rules installer, service files, start/stop safety, the sandbox queue and attacks on it, and `test_liveness.py`: the queue, the guard, pauses and stops on a simulated machine |
+| `codex_sandbox.py` | by hand only: `loadcap run` in the real sandbox of Codex CLI (needs `codex`; no login, no model) |
 
 `unit/liveness_sim.py` simulates a whole machine (processes, memory, clock) around the real coordinator and
 does random things to it. A few fixed seeds run with the unit tests; to search for new problems, and to shrink

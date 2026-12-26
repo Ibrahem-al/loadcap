@@ -25,6 +25,13 @@ Useful context before you report:
   as a user on the same machine can call it. That alone is not a vulnerability. Treat access to the API as
   equivalent to running code as you: do not give an agent you want to keep in a sandbox network access to
   `127.0.0.1:7777` unless you accept what the API can do (below).
+- **`loadcap run` inside an agent's sandbox** that blocks `127.0.0.1` (Codex CLI's default one) queues through locks on
+  a file in the loadcap home, not through the API. Through that a sandboxed process can queue one job for itself, say
+  which of its own child processes runs it, and end it, and nothing else. A way to do more is in scope: signal or slow
+  a process that is not the caller's own child or a descendant of it, act on another job, change a setting, make the
+  coordinator run, open or write something of the caller's choice, or stall it. (Asking for a lot and holding it for
+  long is not: that is what a queue is for.) `"sandbox_queue": false` in `LOADCAP_HOME/config.json` turns it off. The
+  threat model is in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md#the-sandbox-queue).
 - It must not be possible for a **web page or a remote host** to drive the API. The coordinator checks
   the `Host` header (against DNS rebinding), the `Origin` header and `Sec-Fetch-Site`, and refuses
   framing. A way around these checks is in scope.

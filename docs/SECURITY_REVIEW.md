@@ -21,6 +21,47 @@ certified the code, and passing checks do not prove there are no bugs. Please re
 - A test instance (any port but 7777, or another home) never opens the default database, never reads the
   relay token and never runs the `kaggle` CLI.
 
+- A sandboxed process that uses the sandbox queue gets nothing from the coordinator but a place in the line for a job
+  of its own (see [below](#the-sandbox-queue)).
+
+## The sandbox queue
+
+`loadcap run` inside a sandbox that blocks `127.0.0.1` reaches the coordinator through `loadcap/sandbox_queue.py`. The
+coordinator runs outside the sandbox, as the user, so everything it takes from there is hostile until checked. The
+tests are in `tests/unit/test_sandbox_queue.py`.
+
+**How it works.** The coordinator owns `LOADCAP_HOME/run/sandbox-<port>/` (mode 700) and an empty file `box` in it. A
+sandboxed client opens `box` read-only and takes read locks on it; their offsets spell a message of at most 640 bytes.
+The coordinator lists the locks with `F_GETLK` and answers with one small file per client in that folder. It holds a
+write lock on byte 0 while it runs; a process that can only read the file cannot take one, so it cannot pose as the
+coordinator.
+
+**Why not a shared folder in `/tmp`.** That was the first idea. The coordinator would then open files that hostile code
+made, and have to get links, FIFOs, huge files, swapped folders and other users right every time. One case cannot be
+told from the file alone: a sandboxed process can move a file from the project into the folder while a program outside
+the sandbox (a dev server with an SQLite database, say) holds a lock on it, and the lock's holder would then pass for the
+caller. Here the coordinator opens nothing that a sandbox can write, and only a process that takes exactly these locks
+itself is a caller.
+
+| Threat | What prevents it |
+|---|---|
+| A false pid, or speaking for another client | The sender is the lock's holder, as the kernel says, bound to its start time and read again after that. A message from any other process under a client's number is ignored. |
+| Making loadcap signal a foreign process | The process to signal must be a direct child of the caller (the kernel's parent pid) that leads a session of its own; only its own descendants can be in its group. It is checked again after it is recorded. From there the usual rules hold (`_authority`, `_signal_job`). On Linux the pid of the sandbox's own namespace is looked up among the caller's children only. |
+| More than queueing | Five messages with fixed fields, types and limits (`FIELDS`); one job per process. No settings, no other jobs, no `resume_cmd`, folder, URL or path. The coordinator never opens or runs anything a message names. |
+| Writing outside the sandbox through a planted link | Answers go to a folder the sandbox cannot write. In case it can (a sandbox whose workspace is the home folder), files are made new (`O_EXCL`, `O_NOFOLLOW`, relative to the open folder) and renamed into place; a folder that is a link or somebody else's is refused; a replaced one is noticed. |
+| FIFOs, devices | Only `box` and answer files are opened, without waiting, and only if they are regular files of the user. |
+| Endless input, thousands of requests | A look at the locks ends after 4000 questions or 25 ms, runs outside the event loop, and is made every 3 s instead of every 0.5 s while there is more. 64 clients at once; 60 new ones, then one every two seconds. |
+| Control characters in a label | Removed: `loadcap status` prints labels in the user's terminal. |
+| Pid reuse, a client killed at any point | A client is its pid and start time. When it is gone, its job and lease end; if its command still runs, when that has ended. |
+| Two coordinators, a restart | The write lock on byte 0 admits one. Clients are kept in the database and checked again by pid and start time. |
+| Another instance's data | The folder belongs to one home and one port. |
+
+**What remains.** A sandboxed process can ask for the whole machine and hold it, or fill the 64 places: other work then
+waits, or runs without a lease, until the user cancels the job. It can hide other clients' messages by locking the whole
+file; they then run without a lease. Each job leaves a few rows in the database. Its label, which other agents may read
+through `loadcap status` or the MCP server, is text of its choice. The answers tell it whether the machine is busy.
+None of this was possible from a sandbox before; `"sandbox_queue": false` in `config.json` takes it all away.
+
 ## Regression checks
 
 `tests/test_review_fixes.py` holds one or more checks per coordinator issue, named after its number (for
@@ -151,7 +192,7 @@ allowed. Test scripts refuse to run against port 7777 and do not print token val
 ## Known limits, documented instead of changed
 
 - The API is unauthenticated: any process running as the user can call it, including an agent whose
-  sandbox allows loopback connections. Such a process can make loadcap signal processes of the user's
+  sandbox allows loopback connections (one that does not has only the sandbox queue). Such a process can make loadcap signal processes of the user's
   (which it could usually signal itself) and, if the user enabled relaunch, run commands. Relaunch is off
   by default for this reason.
 
