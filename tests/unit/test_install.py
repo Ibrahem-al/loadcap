@@ -1,4 +1,8 @@
+import os
 import plistlib
+import subprocess
+
+import pytest
 
 from loadcap import install, service
 
@@ -60,6 +64,7 @@ def test_service_is_not_loaded_onto_a_port_someone_else_uses(home, monkeypatch):
         monkeypatch.delenv("LOADCAP_HOME", raising=False)
         monkeypatch.delenv("LOADCAP_PORT", raising=False)
         monkeypatch.setattr(service, "port", lambda: srv.getsockname()[1])
+        monkeypatch.setattr(service, "DEFAULT_PORT", srv.getsockname()[1])
         monkeypatch.setattr(service, "healthy", lambda *a, **k: False)
         msg = install.install_service(load=True)
         assert msg.startswith("skipped: port") and "already used" in msg, msg
@@ -73,3 +78,66 @@ def test_unit_file_keeps_a_path_with_spaces_as_one_argument(home, monkeypatch):
     line = next(ln for ln in install.unit_text().splitlines() if ln.startswith("ExecStart="))
     assert shlex.split(line[len("ExecStart="):]) == ["/opt/my venv/bin/python", "-m", "loadcap.server"]
     assert install._sd_quote("50%") == '"50%%"' and install._sd_quote("a$b") == '"a$$b"'
+
+
+@pytest.fixture
+def default_instance(home, monkeypatch):
+    monkeypatch.delenv("LOADCAP_HOME")
+    monkeypatch.delenv("LOADCAP_PORT")
+    monkeypatch.setattr(service, "healthy", lambda *a, **k: False)
+    monkeypatch.setattr(service, "port_busy", lambda: False)
+
+
+def test_init_after_an_upgrade_restarts_the_running_agent(default_instance, monkeypatch):
+    """The launchd file is the same after most upgrades; the old version must not keep running."""
+    monkeypatch.setattr(install.platform, "system", lambda: "Darwin")
+    loaded, calls = [True], []
+
+    def launchctl(*args):
+        calls.append(args[0])
+        if args[0] == "print":
+            return subprocess.CompletedProcess(args, 0 if loaded[0] else 113, "", "")
+        loaded[0] = args[0] != "bootout"
+        return subprocess.CompletedProcess(args, 0, "", "")
+    monkeypatch.setattr(service, "_launchctl", launchctl)
+    install.install_service()
+    calls.clear()
+    assert install.install_service().startswith("launchd agent")        # the file has not changed
+    assert [c for c in calls if c != "print"] == ["bootout", "bootstrap"]
+
+
+def test_install_replaces_a_coordinator_started_without_the_service(home, monkeypatch):
+    """One that `loadcap run` started would keep the port, and the service would fail to start for ever."""
+    order = []
+    monkeypatch.setattr(service, "stop_detached", lambda *a: order.append("stop"))
+    monkeypatch.setattr(install, "install_service", lambda *a, **k: order.append("service") or "x")
+    monkeypatch.setattr(service, "start", lambda **k: order.append("start") or True)
+    assert install.install(say=lambda *_: None, helpers=False) is True
+    assert order == ["stop", "service", "start"]
+
+
+def test_no_unit_is_written_without_a_user_session(default_instance, monkeypatch):
+    monkeypatch.setattr(install.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(install.shutil, "which", lambda name: "/bin/" + name)
+    monkeypatch.setattr(service, "systemd_available", lambda: False)
+    msg = install.install_service()
+    assert msg.startswith("skipped: no systemd user session") and not os.path.exists(service.unit_path())
+
+
+def test_uninstall_of_another_instance_leaves_the_service(home, monkeypatch):
+    path = service.plist_path() if service.is_mac() else service.unit_path()
+    os.makedirs(os.path.dirname(path))
+    open(path, "w").close()
+    monkeypatch.setattr(service, "launchd_loaded", lambda: pytest.fail("looked at the default instance's service"))
+    install.uninstall(say=lambda *_: None)              # LOADCAP_PORT and LOADCAP_HOME are set (conftest.py)
+    assert os.path.exists(path)
+
+
+def test_the_swiftc_stub_is_not_run(home, monkeypatch):
+    """Without the Command Line Tools, /usr/bin/swiftc opens a dialog instead of compiling."""
+    monkeypatch.setattr(install.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(install.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(install.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 2))
+    monkeypatch.setattr(install.subprocess, "Popen", lambda *a, **k: pytest.fail("ran swiftc"))
+    out = install.compile_helpers(say=lambda *_: None)
+    assert all(v.startswith("skipped") for v in out.values())

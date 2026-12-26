@@ -16,12 +16,14 @@
   loadcap start | shutdown | serve   start in the background / stop / run in the foreground
 """
 import argparse
+import http.client
 import json
 import os
 import platform
 import shlex
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -54,10 +56,12 @@ def ensure_up():
         return True
     given = os.environ.get("LOADCAP_URL", "").rstrip("/")
     if given and given not in ("http://127.0.0.1:%d" % service.port(), "http://localhost:%d" % service.port()):
+        service.problem = "nothing answers at LOADCAP_URL=%s" % given
         return False        # someone else's coordinator: never start one for it
-    if os.environ.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1" or os.environ.get("SANDBOX_RUNTIME") == "1":
-        return False        # in the sandbox of Codex / Claude Code, which blocks 127.0.0.1: starting one can't help
-    return service.start(quiet=True, wait=10)
+    if service.sandboxed():
+        service.problem = "stopped, or this agent's sandbox blocks 127.0.0.1"
+        return False        # starting one can't help
+    return service.start(quiet=True, wait=20)
 
 
 # --------------------------------------------------------------------------------------------- status
@@ -214,7 +218,7 @@ def cmd_run(args):
         return 2
 
     if not ensure_up():
-        return _run_directly(cmd, "")
+        return _run_directly(cmd, service.problem)
 
     ask = run_retry.Patient(api, args.quiet)    # from here on nothing starts a coordinator: it is waited for
     cwd = os.getcwd()
@@ -355,7 +359,10 @@ def cmd_run(args):
         usage = run_sizes.Usage()
         early = []              # from here on a signal is for the command
         signal.signal(signal.SIGINT, on_signal)
-        proc = subprocess.Popen(cmd, env=env, start_new_session=True)
+        try:
+            proc = subprocess.Popen(cmd, env=env, start_new_session=True)
+        except OSError as e:
+            return _not_started(cmd, e)
         launched = True
         for s in early:
             on_signal(s, None)
@@ -546,7 +553,7 @@ def cmd_serve(_args):
 
 
 def cmd_start(_args):
-    return 0 if service.start(wait=15) else 1
+    return 0 if service.start(wait=30) else 1
 
 
 def cmd_shutdown(_args):
@@ -617,6 +624,8 @@ def _agent_hooks(names, action, quiet=False):
 
 def cmd_init(args):
     from . import agents, install
+    if args.hooks and not args.agents:
+        raise UsageError("init: --hooks needs --agents, for example: loadcap init --agents codex,claude --hooks")
     t0 = time.time()
     print("loadcap %s: setting up (no root needed)\n" % __version__)
     ok = install.install(load=not args.no_load, helpers=not args.no_helpers)
@@ -634,20 +643,25 @@ def cmd_init(args):
         agents.install(names)
         if args.hooks and _agent_hooks(names, "install"):
             ok = False
-    else:
-        print("Agents use loadcap when their instructions say so. The rules block is:\n")
-        print(agents.block())
-        if found:
-            print("Detected: %s. Add the block (a backup is written first) with:" % ", ".join(found))
-            print("  loadcap agents install " + " ".join("--" + n for n in found))
-            if {"codex", "claude"} & set(found):
-                print("Add --hooks to also wrap their heavy commands automatically (Codex CLI, Claude Code).")
-        else:
-            print("Add it to your agent's instructions file, or run e.g.: loadcap agents install --codex")
+    elif ok:
+        print("Agents use loadcap when their instructions say so. To add a short block of rules (`loadcap agents show`")
+        print("prints it; a backup of each file is written first):")
+        print("  loadcap agents install " + (" ".join("--" + n for n in found) or "--codex   # or --claude, --gemini"))
+        if not found or {"codex", "claude"} & set(found):
+            print("Add --hooks to also wrap heavy commands automatically (Codex CLI, Claude Code).")
         print("Cursor (per project): loadcap agents install --cursor .")
-    print("\nDashboard: %s   (done in %.1f s)" % (service.url(), time.time() - t0))
-    print("Try it:   loadcap run --cpu 2 --ram 1 -- python3 -c \"print('hello from loadcap')\"")
-    return 0 if ok else 1
+    if args.no_load:
+        print("\nNot started (--no-load). Start it with: loadcap start")
+        return 0 if ok else 1
+    if not ok:
+        sys.stdout.flush()          # (so that "above" is above when both go to one pipe)
+        print("\nSetup is not finished: see above, then run `loadcap init` again. Until then `loadcap run` runs "
+              "commands directly.", file=sys.stderr)
+        return 1
+    print("\nTry it:    loadcap run --cpu 1 --ram 0.1 --label \"my first job\" -- sleep 30")
+    print("Dashboard: %s   (the job is listed there, and in `loadcap status`)" % service.url())
+    print("Done in %.1f s." % (time.time() - t0))
+    return 0
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -759,19 +773,35 @@ def http_error_text(e):
     return "HTTP %s: %s" % (e.code, raw.strip()[:300] or e.reason)
 
 
+def connection_error_text(e):
+    """What to do about a request that failed. (Other OSErrors, such as a file's, keep their own words.)"""
+    if (isinstance(e, (urllib.error.URLError, http.client.HTTPException, ValueError, ConnectionError, socket.timeout))
+            and service.port_busy() and not service.healthy()):
+        return service.port_taken()
+    if isinstance(e, urllib.error.HTTPError):
+        return http_error_text(e)
+    if isinstance(e, urllib.error.URLError):
+        if service.sandboxed():
+            return ("cannot reach the coordinator at %s from inside this agent's sandbox: it is stopped, or the "
+                    "sandbox blocks 127.0.0.1: %s" % (base_url(), service.SANDBOX_DOC))
+        return "cannot reach the coordinator at %s (%s); start it with `loadcap start`" % (base_url(), e.reason)
+    return str(e)
+
+
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    if not (sys.argv[1:] if argv is None else argv):
+        parser.print_help(sys.stderr)
+        sys.exit(2)
+    args = parser.parse_args(argv)
     try:
+        service.port()          # (a bad LOADCAP_PORT is said before anything is done)
         sys.exit(args.fn(args))
     except UsageError as e:
         print("loadcap %s" % e, file=sys.stderr)
         sys.exit(2)
-    except urllib.error.HTTPError as e:
-        print("loadcap: %s" % http_error_text(e), file=sys.stderr)
-        sys.exit(1)
-    except urllib.error.URLError as e:
-        print("loadcap: cannot reach the coordinator at %s (%s); start it with `loadcap start`" % (base_url(), e.reason),
-              file=sys.stderr)
+    except (OSError, http.client.HTTPException, json.JSONDecodeError) as e:     # (OSError: urllib's errors too)
+        print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
         sys.exit(1)
     except KeyboardInterrupt:
         sys.exit(130)
