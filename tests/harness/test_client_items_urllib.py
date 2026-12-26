@@ -197,8 +197,9 @@ run("terminal retry", t_terminal_retry)
 
 def t_offline_no_retry(d):
     c = lc.Controller(label="o", checkpoint_dir=d, offline=True); c._stop.set()
-    t0 = time.time(); c.finish({"step": 1})
-    check("offline finish() does not wait on retries", time.time() - t0 < 0.5, "%.2fs" % (time.time() - t0))
+    waits = []; time.sleep = waits.append          # counted, not timed: a busy machine can take a while to write the files
+    c.finish({"step": 1})
+    check("offline finish() does not wait on retries", not waits, "waits: %s" % waits)
 run("offline", t_offline_no_retry)
 
 def t_resume_before_release(d):
