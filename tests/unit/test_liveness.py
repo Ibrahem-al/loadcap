@@ -334,3 +334,12 @@ def test_an_agent_process_that_becomes_busy_later_is_still_noticed(sim, monkeypa
     monkeypatch.setattr(type(throttle.psutil.Process(build)), "cpu_percent", cpu_percent)
     ticks(sim, 5)
     assert sim.w.procs[build].bg
+
+
+# ---- and the whole simulation, for a few seeds (the same every time: its clock, processes and choices are its own).
+# To search for new ones: python tests/unit/liveness_sim.py --seeds 0:500 --ticks 250 (see --help)
+@pytest.mark.parametrize("seed", range(12))
+def test_nothing_stands_still_in_a_random_run(seed):
+    from liveness_sim import run
+    problem = run(seed, ticks=150)
+    assert problem is None, problem
