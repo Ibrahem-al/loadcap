@@ -7,10 +7,31 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 
+- A hook for Codex CLI and Claude Code that puts `loadcap run` in front of heavy commands before they run
+  (#7): `loadcap agents install --codex --claude --hooks`. It leaves alone what it cannot parse with
+  certainty, commands named in your permission rules, and everything when the coordinator does not answer.
+- The hook and the loadcap skill as a plugin for Codex and Claude Code, with this repository as the
+  marketplace (`Ibrahem-al/loadcap`, plugin `loadcap@loadcap`).
+- `loadcap mcp`: a stdio MCP server (standard library only) with the tools `status`, `would_fit`, `list_jobs`,
+  `pause_job`, `resume_job`, `stop_job` and `set_cpu_cap`. Releases attach it as `loadcap-mcp-<version>.mcpb`
+  and list it in the MCP Registry as `io.github.Ibrahem-al/loadcap`.
+- `GET /leases/check`: whether a job of a given size would start now, queue or be refused, without reserving
+  anything.
+- A website with guides for slow Macs, CPU and memory limits: https://ibrahem-al.github.io/loadcap/, checked
+  by `scripts/check_site.py`.
+- The Homebrew formula is built and tested in CI, and each release attaches it with its checksum filled in.
+- `tests/run_all.py -j N` runs the regression suites side by side.
 - `GET /prometheus`: machine, guard, cap and queue gauges in the Prometheus text exposition format, for
   existing Prometheus or Grafana setups (local-only, like the rest of the API).
+
+### Changed
+
+- Inside an agent's sandbox, `loadcap run` no longer tries to start a coordinator there: it says that it cannot
+  reach one and runs the command directly.
 
 ### Fixed
 
@@ -21,6 +42,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With a proxy configured (`http_proxy`, or in the macOS network settings), loadcap asked the proxy for the
   coordinator on this machine, did not reach it, and ran commands without a lease. Requests to this machine
   now never go through a proxy.
+- macOS: with a CPU cap or fan limit active, a process that ended while loadcap was looking at it could make
+  loadcap let go of everything it was slowing for a moment, with an error in the log.
 
 ## [0.1.0] - 2026-12-13
 

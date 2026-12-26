@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "loadcap",
   "display_name": "loadcap",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Check this machine's load and control loadcap jobs from your agent",
   "long_description": "Tools for a running loadcap coordinator: machine status, whether a job would fit, the job list, pause, resume, stop and a CPU cap. loadcap itself (the coordinator that runs your jobs) is installed separately: https://github.com/Ibrahem-al/loadcap#install. Needs python3 3.9 or newer on the PATH; macOS and Linux.",
   "author": { "name": "the loadcap authors", "url": "https://github.com/Ibrahem-al/loadcap" },

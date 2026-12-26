@@ -15,6 +15,8 @@ import shlex
 import shutil
 import sys
 
+from . import service
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "agents", "hooks", "pre_tool_use.py")
 MARKER = "# loadcap:hook:"
@@ -35,18 +37,12 @@ def hook_path(name):
     return os.path.join(base, "settings.json")
 
 
-def _stable(path):
-    """Homebrew: the version-independent path (.../opt/loadcap/...), which an upgrade does not remove."""
-    p = re.sub(r"/Cellar/loadcap/[^/]+/", "/opt/loadcap/", path)
-    return p if os.path.exists(p) else path
-
-
 def hook_command(name, depth):
     """Always exits 0: when loadcap has been removed (a missing Python script is exit status 2, which both
     agents read as "block the command") and when the hook itself fails."""
-    script = shlex.quote(_stable(SCRIPT))
+    script = shlex.quote(service.stable_path(SCRIPT))
     return "test -f %s && %s -S -E %s %s 2>/dev/null || exit 0 %s%d" % (
-        script, shlex.quote(_stable(sys.executable)), script, name, MARKER, depth)
+        script, shlex.quote(service.stable_path(sys.executable)), script, name, MARKER, depth)
 
 
 def group(name, depth):
