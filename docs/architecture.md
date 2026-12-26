@@ -181,6 +181,7 @@ Main transitions (`core/jobs.py`, `core/progress.py`, `core/guard.py`):
 | `running` | Pause, and the job has a process that can confirm | `pausing`, then `paused` when it reports |
 | `running` | Pause of a process group the coordinator launched (reason `user` or `heat`) | `paused` at once: the group is frozen with SIGSTOP (no work lost; RAM stays held) |
 | `running` | Pause of a job with no process on record that never reported | `paused` at once; its session is told through the outbox |
+| `running` | Stop while its lease is still queued (its command has not started) | `paused` (reason `user`, `exited`): it gives up its place in the queue |
 | `pausing` | no confirmation after 90 s, and the coordinator may signal the process | `paused`, frozen in place |
 | `running` | Stop (`POST /jobs/{id}/stop`) | `pausing` with `exit_after_save`; if the coordinator may signal the job: SIGTERM at once, SIGKILL 30 s later if needed, then `paused` (reason `user`, `exited`, RAM and leases freed). Otherwise its session gets a `stop_job` command |
 | `running` | the process dies without saying so | `needs_relaunch` |
@@ -210,7 +211,7 @@ A user pause always wins: a user pause on a job paused for sleep or the guard ch
 A Mac lease is **refused** at once when the Mac backend is switched off, when `ram_gb` plus the RAM
 headroom is more than the machine's total RAM, when it asks for more cores than the machine has, or
 when it can never fit one of your caps (`max_cpu_cores`, `max_ram_gb`, `mac_gpu_slots` 0). A lease
-that is already queued is refused when a cap is lowered so that it can never fit.
+that is already queued is refused when a cap is lowered, or the headroom raised, so that it can never fit.
 
 Otherwise it is **queued** and granted when all of these hold:
 
@@ -296,7 +297,9 @@ The coordinator sends signals from exactly two functions.
 
 - `("group", pgid, start time)`: a process group this coordinator created for the job (a relaunch via
   `launch_mac_job`, or a `loadcap run` child that reported itself with `self_pid` and `self_pgid` and is
-  verifiably the leader of its own group), and has tracked since;
+  verifiably the leader of its own group), and has tracked since. Once the group has had its SIGTERM this
+  also holds without the leader, for as long as a process that was in the group at that moment (same pid
+  and creation time) is still in it: the SIGKILL then reaches a worker that ignored the SIGTERM;
 - `("pid", pid, start time)`: a pid the training client reported as its own (`self_pid: true`), still
   matching the pid and creation time on record.
 
@@ -304,7 +307,8 @@ Any other pid (registered by hand, reported by a session) is cooperative only.
 
 After a coordinator restart, `_adopt_running_jobs` re-adopts such groups and client pids from the
 database, but only when the pid still exists with exactly the recorded creation time, so a reused pid is
-never adopted.
+never adopted. Stop requests go on after a restart too (`_stops_restore`): a Stop you pressed is carried
+out from its SIGTERM, one the guard had made is withdrawn if memory is fine, and is asked for again if not.
 
 **`_signal_job` (core/guard.py): SIGTERM and SIGKILL.** It re-reads the job and sends nothing unless the
 job is still asked to save and stop by this very request (same generation), the coordinator still has
@@ -327,7 +331,7 @@ nothing stays stopped. The same pid, parent and process-group exclusions apply. 
 - processes in groups listed by a peer throttler (`LOADCAP_PEER_PIDS_CMD`) are left alone, and slicing
   is suspended while that list is older than 60 s or could not be read;
 - the coordinator only continues processes it stopped itself, and only undoes background priority it
-  applied itself.
+  applied itself, or that a process inherited from one it applied it to (next section).
 
 ## Throttling tiers
 
@@ -342,6 +346,12 @@ client processes plus their descendants) can be:
   `taskpolicy` does not exist, so level 1 does nothing there and slowing is done by the slices alone
   ([why there is no replacement](#background-priority-on-linux));
 - **sliced** (levels 2 to 5): stopped and continued in 2 s slices so they run a share of the time.
+
+On macOS a process started by one at background priority is there too, and stays there when its parent is
+put back. So the coordinator keeps a list of what is in the background because of it (`_bg_mine` in
+`core/throttle.py`, by pid and start time), adds what those processes start, and on release looks again until
+nothing new turns up. A process that was in the background before, and what it starts, is left alone. Missed:
+a process whose parent has exited *and* that has moved to a process group of its own.
 
 Two controllers set the level, and the stricter one wins (`_effective_throttle` in `core/fans.py`):
 
@@ -417,11 +427,13 @@ priority, the coordinator keeps a small `/bin/sh` watchdog (`_watchdog_spawn` in
 reading a pipe. Before every SIGSTOP the coordinator writes `s <kind> <pid>`, and `c <kind> <pid>` once it
 has continued the process. When the pipe closes without the word `x` (the coordinator is gone), the
 watchdog sends SIGCONT to what is stopped at that moment and undoes the background priority it applied,
-checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched.
+checking every process by pid and start time (`ps -o lstart=`) so a reused pid is not touched. Children those
+processes started since the watchdog's list was made are found by their parent and brought back as well.
 
 Slicing is only enabled once a watchdog that knows exactly those processes is running; if one cannot be
 started, nothing is sliced. On a normal shutdown (SIGTERM, SIGINT, `loadcap shutdown`) the coordinator
-continues everything it stopped, frozen jobs included, and restores priorities before it exits.
+continues everything it stopped, frozen jobs included, and restores priorities before it exits. A job that is still
+paused (by you or for the fan limit) is frozen again within seconds of the next start, if it can be re-adopted.
 
 ## Sleep and wake
 

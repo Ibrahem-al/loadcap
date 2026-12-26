@@ -117,6 +117,10 @@ class JobsMixin(object):
                        job_id=nj["id"])
         if nj["id"] in self._throttled and not self._throttle_ok(nj):
             self._throttle_release(nj["id"])    # paused, cancelled, stopped, finished: never left slowed or stopped
+        if nj["id"] in self._frozen and (nj["state"] == "finished" or nj["exited"]):
+            # it ended while it was frozen (killed from outside): what is left of its group is continued, and the
+            # watchdog no longer waits for a process that is gone (it could not be armed for any other job then)
+            self._unfreeze_job(nj["id"])
         self.changed()
         return nj
 
@@ -153,6 +157,7 @@ class JobsMixin(object):
             if j.get("pid_self") and pid and pst is not None and proc_state(pid, pst) == "alive":
                 self._self_pids[jid] = (int(pid), pst)
                 LOG.info("adopted live client.py pid %d for job %s", int(pid), jid)
+        self._stops_restore()
 
     def _group_state(self, jid):
         """The process group this coordinator started (or adopted via setsid/restart) for the job:
@@ -317,10 +322,24 @@ class JobsMixin(object):
                          private=bool((by or {}).get("private")) or self._private_owner(job_id=jid))
         self.release_job_leases(other, "job stopped")
 
+    @staticmethod
+    def _known_members(g):
+        """Is a process that was in the group when it got its SIGTERM (_signal_job notes them) still in it, by pid and
+        creation time? Then the group has had members ever since, and its id cannot have gone to another one: it is
+        still the job's group, also when its leader has exited on the SIGTERM."""
+        for pid, started in g.get("termed", ()):
+            try:
+                if started is not None and os.getpgid(pid) == g["pgid"] and proc_state(pid, started) == "alive":
+                    return True
+            except OSError:
+                continue
+        return False
+
     def _authority(self, j):
         """What the coordinator may signal for this job, as (kind, pid, start time). There are exactly
         two cases. ("group", pgid, leader's start time): a process group a coordinator created for the
-        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs). ("pid",
+        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs); once it has had
+        a SIGTERM also without its leader, while a member from that moment is left (_known_members). ("pid",
         pid, start time): a process that client.py reported as its own ("self_pid": true), and that is
         still the pid and creation time on record for the job. Anything else (a pid registered by hand
         or reported by a session, a process on record whose creation time no longer matches) is
@@ -335,7 +354,7 @@ class JobsMixin(object):
             except OSError:
                 moved = False
             if not moved:       # (client.py started somewhere else has taken the job over: then only that process)
-                if g["child"] is not None or proc_state(g["pgid"], g["started"]) == "alive":
+                if g["child"] is not None or proc_state(g["pgid"], g["started"]) == "alive" or self._known_members(g):
                     return ("group", g["pgid"], g["started"])
         return ("pid", me[0], me[1]) if me else (None, 0, None)
 
@@ -405,7 +424,8 @@ class JobsMixin(object):
         # continues instantly with SIGCONT; Stop or memory guard escalates to SIGTERM + SIGCONT).
         kind, pid, started = self._authority(j)
         if not exit_after_save and reason in ("user", "heat") and kind == "group" and not j.get("pid_self"):
-            if self._freeze_job(j, kind, pid, started):
+            # (one that somebody else has stopped is left to them; once they continue it, _refreeze holds it)
+            if self._freeze_job(j, kind, pid, started) or self._stopped_by_other(kind, pid):
                 j = self._job_update(j, {"state": "paused", "desired": "paused", "reason": reason,
                                          "paused_at": now(), "exit_after_save": 0},
                                      "Paused '%s' (%s; frozen in place — 0 work lost, Resume continues instantly)"
@@ -428,13 +448,16 @@ class JobsMixin(object):
             return self.request_pause(jid, reason=reason, exit_after_save=True)
         if (j["exited"] and not self._lingering(j)) or j["state"] == "needs_relaunch":
             return self.request_pause(jid, reason=reason)
+        if not j["pid"] and not j.get("reported") and not j.get("relaunch_wait") and self._lease_queued(j):
+            # its command has not started (a `loadcap run` that waits): it gives up its place, and never starts
+            self._land_user_stop(j)
+            return self.control(self.job(jid))
         prev = dict(j)
         j = self._job_update(j, {"state": "pausing", "desired": "paused", "reason": reason,
                                  "exit_after_save": 1},
                              "Stopping '%s' (%s; releasing RAM)" % (j["label"], self.reason_words(reason)),
                              source="user" if reason == "user" else "agent")
-        r = self._stop_open(j, prev=prev)
-        r["force_now"] = True
+        self._stop_open(j, prev=prev, force=True)
         self._stops_tick(False)
         return self.control(self.job(jid))
 
@@ -539,7 +562,9 @@ class JobsMixin(object):
             j = self._job_update(j, dict(base, state="running", reason=None, running_since=now()),
                                  "Resuming '%s' (unfrozen)%s" % (j["label"], why), source=src_)
             return self.control(j)
-        j = self._job_update(j, dict(base, state="running" if self.reporterless(j) else "resuming", reason=None,
+        # (nothing in a `loadcap run` command, or another plain group, would ever report that it runs again)
+        plain = not j.get("pid_self") and self._authority(j)[0] == "group"
+        j = self._job_update(j, dict(base, state="running" if plain or self.reporterless(j) else "resuming", reason=None,
                                      running_since=now()),
                              "Resuming '%s'%s" % (j["label"], why), source=src_)
         return self.control(j)
@@ -587,6 +612,7 @@ class JobsMixin(object):
             j = self._job_update(j, {"cancel_requested": 1, "desired": "running" if j["state"] == "running" else j["desired"],
                                      "resume_owed": 0},
                                  "Cancelling '%s' (it will save and stop)" % j["label"], source="user")
+            self._unfreeze_job(jid)     # (frozen because it did not confirm a Pause: it could never act on the Cancel)
         self.outbox(j["session_id"], "command", {"kind": "cancel", "job_id": jid, "at": now()})
         return self.control(j)
 
@@ -604,6 +630,17 @@ class JobsMixin(object):
             n += 1
         return {"ok": True, "jobs": n}
 
+    def _refreeze(self, j):
+        """A job that is paused by being frozen, and whose processes run: the coordinator was restarted (it continues
+        everything when it goes), or it was paused before `loadcap run` had started its command. It is frozen
+        (again); otherwise it would run on for good, neither held back nor slowed, while it is shown as paused."""
+        if j["state"] != "paused" or j["desired"] != "paused" or j["reason"] not in ("user", "heat") or j["exit_after_save"] or \
+                j.get("pid_self") or j["id"] in self._frozen or j["id"] in self._stops:
+            return
+        kind, pid, started = self._authority(j)
+        if kind == "group" and self._freeze_job(j, kind, pid, started):
+            self._job_update(j, {}, "'%s' is paused, but its processes were running: frozen in place" % j["label"])
+
     def check_jobs(self):
         """Detect Mac job processes that died without saying so."""
         # The leader of a group this coordinator started is reaped here, once no member of the group is
@@ -616,6 +653,7 @@ class JobsMixin(object):
             if j["state"] == "resuming" and now() - (j["updated_at"] or 0) < 60 and not j.get("resume_owed"):
                 continue
             if groups.get(j["id"]) in ("alive", "unknown"):
+                self._refreeze(j)
                 # 90 s fallback: if a job is still stuck in 'pausing' without confirming, freeze it so it stops burning CPU
                 if j["state"] == "pausing" and j["desired"] == "paused" and j["id"] not in self._frozen and \
                         not j["exit_after_save"] and now() - (j["updated_at"] or 0) >= PAUSING_FREEZE_S:

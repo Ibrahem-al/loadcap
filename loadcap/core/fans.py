@@ -322,7 +322,8 @@ class FansMixin(object):
         pri = {s["id"]: s["priority"] for s in self.db.q("SELECT id, priority FROM sessions")}
         cands = [j for j in self.active_jobs(cloud=False)
                  if j["state"] in ("running", "resuming") and j["desired"] == "running" and not j["exited"]
-                 and not j.get("relaunch_wait") and not j["cancel_requested"]]
+                 and not j.get("relaunch_wait") and not j["cancel_requested"]
+                 and (j["pid"] or not self._lease_queued(j))]       # (one that is still queued makes no heat)
         if not cands:
             h["action"] = "every Mac job is slowed or paused; nothing more can be done"
             return

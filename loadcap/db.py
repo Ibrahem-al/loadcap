@@ -140,6 +140,8 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     "ALTER TABLE jobs ADD COLUMN linger_since REAL",
     # the sizes of the lease that loadcap chose itself ("cpu_cores,ram_gb"): cut to fit (Core.fit_guess)
     "ALTER TABLE leases ADD COLUMN guessed TEXT",
+    # the latest stop request (stop_gen) is the user's Stop, not the guard's: a restarted coordinator goes on with it
+    "ALTER TABLE jobs ADD COLUMN stop_forced INTEGER DEFAULT 0",
 )
 
 

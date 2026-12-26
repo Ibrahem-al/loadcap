@@ -25,7 +25,16 @@ fan monitor and never asks a peer throttler. The runner also clears the job vari
 | `harness/harness_relaunch_stale.py` | a relaunch right after Resume, with the real client and a stub relay |
 | `harness/test_relay_compat.py` | the real client against the relay code in `relay/`, served locally (needs node) |
 | `harness/harness_smoke_leak.py` | the smoke test never prints a token when a check fails |
-| `unit/` | CLI, agent rules installer, service files, start/stop safety |
+| `unit/` | CLI, agent rules installer, service files, start/stop safety, and `test_liveness.py`: the queue, the guard, pauses and stops on a simulated machine |
+
+`unit/liveness_sim.py` simulates a whole machine (processes, memory, clock) around the real coordinator and
+does random things to it. A few fixed seeds run with the unit tests; to search for new problems, and to shrink
+one to its smallest case:
+
+```bash
+python tests/unit/liveness_sim.py --seeds 0:200 --ticks 250
+python tests/unit/liveness_sim.py --seeds 17 --ticks 250 --shrink --log
+```
 
 Every suite runs on macOS and Linux. Checks of macOS-only mechanisms (background priority through
 `taskpolicy`, the private memory footprint) record the same decisions on Linux with the platform probe
