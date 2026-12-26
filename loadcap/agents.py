@@ -15,34 +15,55 @@ import re
 import shutil
 import time
 
+from . import service
+
 BEGIN = "<!-- loadcap:begin -->"
 END = "<!-- loadcap:end -->"
 HERE = os.path.dirname(os.path.abspath(__file__))
 RULES = os.path.join(HERE, "agents", "rules.md")
 SKILL_SRC = os.path.join(HERE, "agents", "skill", "loadcap")
 
-# name -> (file, what it is). Paths are relative to the home folder unless absolute.
+# name -> (config folder in the home folder, the variable that moves it, the instructions file in it)
 TARGETS = {
-    "codex": (os.path.join(".codex", "AGENTS.md"), "Codex CLI global instructions"),
-    "claude": (os.path.join(".claude", "CLAUDE.md"), "Claude Code user memory"),
-    "gemini": (os.path.join(".gemini", "GEMINI.md"), "Gemini CLI global context"),
+    "codex": (".codex", "CODEX_HOME", "AGENTS.md"),
+    "claude": (".claude", "CLAUDE_CONFIG_DIR", "CLAUDE.md"),
+    "gemini": (".gemini", None, "GEMINI.md"),
 }
 CURSOR_RULE = os.path.join(".cursor", "rules", "loadcap.mdc")
 _BLOCK_RE = re.compile(r"\n*" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", re.S)
 
 
+def _packaged(path):
+    """A packaged text that names the default address, with the one in use here instead."""
+    with open(path) as f:
+        return f.read().replace("http://127.0.0.1:%d" % service.DEFAULT_PORT, service.url())
+
+
 def rules_text():
-    with open(RULES) as f:
-        return f.read().strip() + "\n"
+    return _packaged(RULES).strip() + "\n"
 
 
 def block():
     return "%s\n%s%s\n" % (BEGIN, rules_text(), END)
 
 
+def config_dir(name):
+    """The agent's config folder: where its variable points (as the agent itself does), or the one in ~."""
+    folder, var, _ = TARGETS[name]
+    return (var and os.environ.get(var)) or os.path.join(os.path.expanduser("~"), folder)
+
+
 def target_path(name):
-    rel = TARGETS[name][0]
-    return rel if os.path.isabs(rel) else os.path.join(os.path.expanduser("~"), rel)
+    return os.path.join(config_dir(name), TARGETS[name][2])
+
+
+def _note_other_folder(name, say):
+    """loadcap 0.2.1 and older wrote to ~/.codex and ~/.claude whatever the variable said."""
+    folder, var, file = TARGETS[name]
+    other = os.path.join(os.path.expanduser("~"), folder, file)
+    if os.path.realpath(other) != os.path.realpath(target_path(name)) and BEGIN in (_read(other) or ""):
+        say("%s: %s has loadcap rules too; to remove those, run `loadcap agents uninstall --%s` without %s"
+            % (name, other, name, var))
 
 
 def _backup(path, say):
@@ -109,18 +130,22 @@ def remove_block(path, say=print, label=""):
 
 
 def skill_dir():
-    return os.path.join(os.path.expanduser("~"), ".claude", "skills", "loadcap")
+    return os.path.join(config_dir("claude"), "skills", "loadcap")
 
 
 def install_skill(say=print):
-    dst = skill_dir()
+    dst, text = skill_dir(), _packaged(os.path.join(SKILL_SRC, "SKILL.md"))
     existed = os.path.isdir(dst)
     if existed:
-        bak = "%s.loadcap-backup-%s" % (dst, time.strftime("%Y%m%d-%H%M%S"))
+        if os.listdir(dst) == ["SKILL.md"] and _read(os.path.join(dst, "SKILL.md")) == text:
+            say("claude: %s already has the current loadcap skill (unchanged)" % dst)
+            return
+        # not next to it: every folder in skills/ is a skill of its own
+        bak = os.path.join(config_dir("claude"), "loadcap-skill.loadcap-backup-%s" % time.strftime("%Y%m%d-%H%M%S"))
         shutil.copytree(dst, bak)
         say("  backup:  %s" % bak)
         shutil.rmtree(dst)
-    shutil.copytree(SKILL_SRC, dst)
+    _write(os.path.join(dst, "SKILL.md"), text)
     say("claude: %s the loadcap skill in %s" % ("updated" if existed else "installed", dst))
 
 
@@ -141,6 +166,7 @@ def install(names, say=print, skill=True, cursor_dir=None):
         install_block(target_path(n), say, label=n)
         if n == "claude" and skill:
             install_skill(say)
+        _note_other_folder(n, say)
     if cursor_dir:
         path = os.path.join(os.path.abspath(cursor_dir), CURSOR_RULE)
         old = _read(path)
@@ -151,6 +177,10 @@ def install(names, say=print, skill=True, cursor_dir=None):
             say("cursor: %s %s" % ("updated" if old is not None else "wrote", path))
             _backup(path, say)
             _write(path, text)
+    say("Agents read these files when a session starts: open a new session.")
+    if not service.is_default():
+        say("The rules name %s, from LOADCAP_* variables in this shell. Your agents need the same variables: "
+            "export them in your shell profile." % service.url())
 
 
 def uninstall(names, say=print, cursor_dir=None):
@@ -158,6 +188,7 @@ def uninstall(names, say=print, cursor_dir=None):
         remove_block(target_path(n), say, label=n)
         if n == "claude":
             remove_skill(say)
+        _note_other_folder(n, say)
     if cursor_dir:
         path = os.path.join(os.path.abspath(cursor_dir), CURSOR_RULE)
         if os.path.exists(path):
@@ -167,5 +198,5 @@ def uninstall(names, say=print, cursor_dir=None):
 
 
 def detected():
-    """Agents whose config folder exists in the home folder."""
-    return [n for n in TARGETS if os.path.isdir(os.path.dirname(target_path(n)))]
+    """Agents whose config folder exists."""
+    return [n for n in TARGETS if os.path.isdir(config_dir(n))]
