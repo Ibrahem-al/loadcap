@@ -54,9 +54,11 @@ SCENARIOS = {
     # macOS runners have 3 cores and 7 GB. These jobs read their memory all the time, and do a fixed amount of work.
     "macos-synthetic": {"jobs": 5, "cpu": 1, "ram": 1.5, "argv": [
         sys.executable, WORKLOAD, "--ram-gb", "1.5", "--fill", "half-random", "--passes", "20"]},
-    "macos-excalidraw": {"jobs": 4, "cpu": 2, "ram": 2, "argv": ["yarn", "build"]},
-    "macos-grafana": {"jobs": 4, "cpu": 3, "ram": 4.5, "argv": ["pnpm", "run", "build"]},
-    "macos-swift-format": {"jobs": 4, "cpu": 3, "ram": 2, "clean": [".build"], "argv": ["swift", "build"]},
+    # `yarn build` of Excalidraw 0.18.1. Alone: 2.52 GB, 2.6 cores. Declared as 2.5 GB, not rounded up to 3: an idle
+    # runner has 3.8-4.9 GB free and loadcap keeps 1.5 GB of it, so a 3 GB job might never be let in.
+    "macos-excalidraw": {"jobs": 4, "cpu": 3, "ram": 2.5, "clean": ["excalidraw-app/build"], "argv": ["yarn", "build"]},
+    # Grafana's build again. Alone: 3.74 GB, 3 cores. At that size loadcap never lets it in here (docs/benchmark.md).
+    "macos-grafana": {"jobs": 3, "cpu": 3, "ram": 4, "argv": ["pnpm", "run", "build"]},
     # the type-check of VS Code 1.151.1
     "vscode": {"jobs": 4, "cpu": 3, "ram": 7.5, "argv": ["pnpm", "run", "typecheck-client"]},
 }

@@ -73,43 +73,49 @@ jobs:
           name: oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}
           path: out
 
-  macos-trial:                  # one job of each candidate alone: sizes are chosen from this, before any comparison
-    if: inputs.machine == 'macos-trial'
-    runs-on: macos-26
-    timeout-minutes: 12
+  macos:
+    if: inputs.machine == 'macos'
+    name: ${{ matrix.scenario }} (${{ matrix.repetition }})
+    runs-on: macos-26           # Apple M1 (virtual), 3 cores, 7 GB RAM
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        repetition: [1, 2, 3, 4]
+        scenario: [macos-synthetic, macos-excalidraw]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install .
-      - run: |
-          sw_vers; sysctl hw.memsize hw.ncpu hw.model vm.swapusage; vm_stat; df -h / /System/Volumes/VM; swift --version
-          top -l 1 -o mem -n 15 -stats pid,command,mem,cpu | tail -17
-          ls -l /private/var/vm /System/Volumes/VM; sudo mdutil -s / || true
-      - name: Synthetic
-        run: python bench/oversubscribed.py --scenario macos-synthetic --order solo --work "$RUNNER_TEMP/synthetic" --yes-overload-this-machine --out out/trial-synthetic.json
       - uses: actions/setup-node@v4
+        if: matrix.scenario == 'macos-excalidraw'
         with:
           node-version: "22.22.0"
-      - name: Excalidraw
-        if: ${{ !cancelled() }}
+      - name: One checkout of the project per job
+        if: matrix.scenario == 'macos-excalidraw'
         run: |
-          mkdir -p "$RUNNER_TEMP/excalidraw"
-          git clone -q --depth 1 -b v0.18.1 https://github.com/excalidraw/excalidraw "$RUNNER_TEMP/excalidraw/job0"
+          mkdir -p "$RUNNER_TEMP/work" && cd "$RUNNER_TEMP/work"
+          git clone -q --depth 1 -b v0.18.1 https://github.com/excalidraw/excalidraw job0
           npm install -g yarn@1.22.22 --force
-          (cd "$RUNNER_TEMP/excalidraw/job0" && time yarn install --frozen-lockfile > install.log 2>&1) || tail -30 "$RUNNER_TEMP/excalidraw/job0/install.log"
-          python bench/oversubscribed.py --scenario macos-excalidraw --order solo --work "$RUNNER_TEMP/excalidraw" --yes-overload-this-machine --out out/trial-excalidraw.json
-      - name: Is a job of Grafana's size (3.7 GB alone) let in on an idle machine?
-        if: ${{ !cancelled() }}
+          (cd job0 && yarn install --frozen-lockfile > install.log 2>&1) || { tail -30 job0/install.log; exit 1; }
+          if [ -n "$(find job0/node_modules -maxdepth 2 -type l -lname '/*')" ]; then echo "absolute links: a copy would use job0"; exit 1; fi
+          for i in 1 2 3; do cp -cR job0 job$i; done      # each its own files, made by APFS in seconds
+      - name: Run
         run: |
-          sudo purge; sleep 5
-          export LOADCAP_HOME="$RUNNER_TEMP/lc" LOADCAP_PORT=7921
-          python -m loadcap.server > server.log 2>&1 & sleep 5
-          for ram in 2 2.5 3 3.5 4 5.5 6; do curl -s "http://127.0.0.1:7921/leases/check?cpu_cores=3&ram_gb=$ram"; echo " <- $ram GB"; done
-          python -m loadcap run --cpu 3 --ram 4 -- echo STARTED & sleep 75; curl -s http://127.0.0.1:7921/leases; kill %2 %1
+          case ${{ matrix.repetition }} in      # no mode always has the same place
+            1) order=solo,at-once,loadcap,loadcap-default ;;
+            2) order=solo,loadcap-default,loadcap,at-once ;;
+            3) order=solo,loadcap,at-once,loadcap-default ;;
+            4) order=solo,loadcap-default,at-once,loadcap ;;
+          esac
+          python bench/oversubscribed.py --scenario ${{ matrix.scenario }} --repetition ${{ matrix.repetition }} \
+            --order $order --work "$RUNNER_TEMP/work" --yes-overload-this-machine --timeout 300 --total-timeout 400 \
+            --out "out/oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: macos-trial
+          name: oversubscribed-${{ matrix.scenario }}-${{ matrix.repetition }}
           path: out
