@@ -7,6 +7,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-26
+
 ### Added
 
 - A benchmark of jobs that together need more memory than the machine has, with every raw result:

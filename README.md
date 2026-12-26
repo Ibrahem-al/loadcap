@@ -22,7 +22,7 @@ machine starts swapping. A one-time setup adds a short rules block to your agent
 Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Codex and Claude Code, an
 optional hook does it even when the agent forgets.
 
-> **Status: early (v0.2.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
+> **Status: early (v0.2.1), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
 > the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling, fan readings and
 > background-priority throttling are macOS-only for now. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
