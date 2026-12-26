@@ -174,3 +174,13 @@ def test_a_job_that_cannot_answer_does_not_stay_resuming(sim):
     sim.core.on_wake()
     ticks(sim, 3)
     assert sim.core.job(a.jid)["state"] == "running"
+
+
+def test_the_fan_limit_pauses_a_job_that_runs_and_not_one_that_is_queued(sim):
+    a = _client(sim, cores=8)
+    b = _client(sim, cores=8, prio=3)
+    sim.core.update_settings({"fan_limit": "quiet"})
+    sim.w.rpm = 5000
+    ticks(sim, 60)                                      # over the limit with every job slowed for more than 60 s
+    assert sim.core.job(b.jid)["state"] == "running" and not b.running()
+    assert sim.core.job(a.jid)["reason"] == "heat" and a.proc.stopped == "us"
