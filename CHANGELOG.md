@@ -15,7 +15,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - A job that fits only by using some reserved RAM can start alone after 30 seconds on an idle machine. If it still won’t fit, the queue explains what to change (#45).
 - On macOS, loadcap discounts memory that running jobs still hold when deciding whether another job fits (#46).
-- Stop and Cancel also end a worker that was left frozen after the main process of its paused job was killed.
+- Stop and Cancel now end frozen workers even if the paused job’s main process has died (#51).
 
 ## [0.3.0] - 2026-12-26
 
