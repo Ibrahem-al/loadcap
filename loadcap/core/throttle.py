@@ -671,7 +671,9 @@ class ThrottleMixin(object):
                 tlist.append((fr["kind"], fr["pid"], fr["started"]))
                 for cp, cs in fr.get("extra", ()):
                     tlist.append(("pid", cp, cs))
-        targets = tuple(sorted(set(tlist)))
+        # (one that has exited since it was listed needs nobody to continue it. It must not count as a target that
+        # cannot be identified either: that switches all slicing off, for every job)
+        targets = tuple(sorted(x for x in set(tlist) if not self._stop_target_gone(x[:2], x[2])))
         groups = tuple(sorted((pid, tuple(sorted(group_members(pid) or []))) for kind, pid, _s in targets if kind == "group"))
         bg_list = [p for r in recs for p in r["bg"]]
         if self.heat_live:

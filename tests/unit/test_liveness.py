@@ -195,3 +195,16 @@ def test_what_somebody_else_has_stopped_is_not_continued_by_pause_and_resume(sim
     sim.core.request_resume(a.jid)
     ticks(sim, 5)
     assert a.proc.stopped == "other" and sim.core.job(a.jid)["state"] == "running"
+
+
+def test_a_worker_that_has_just_ended_does_not_switch_the_slowing_off(sim):
+    a = _client(sim, "train", kids=2)
+    b = _client(sim)
+    sim.core.update_settings({"cpu_cap_pct": 10})
+    ticks(sim, 5)
+    assert sim.core._throttled[a.jid]["duty"] and sim.core._throttled[b.jid]["duty"]
+    sim.w.kill(next(p.pid for p in sim.w.group(a.pid) if p.pid != a.pid))
+    sim.w.spawn(b.jid, pgid=b.pid, ppid=b.pid)          # (what is slowed has changed: a new watchdog is armed)
+    sim.core._desc_scan_at = sim.w.t                    # (the list of a's workers is up to 5 s old)
+    sim.core._throttle_sync(sim.w.t)
+    assert sim.core._throttled[a.jid]["duty"] and sim.core._throttled[b.jid]["duty"]
