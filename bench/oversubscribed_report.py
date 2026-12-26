@@ -7,6 +7,7 @@ Prints Markdown: a summary (medians, with the lowest and highest run) and one ro
 import argparse
 import glob
 import json
+import math
 import os
 from statistics import median
 
@@ -73,19 +74,18 @@ def tables(data):
 STYLE = """
 .bg{fill:#ffffff}.t{fill:#191919}.s{fill:#666666}.g{stroke:#e7e7e7}.b{stroke:#c2c2c2}
 .at-once{fill:#f47230;stroke:#f47230}.loadcap{fill:#257de0;stroke:#257de0}.loadcap-default{fill:#00b894;stroke:#00b894}
-.ring{fill:#ffffff}
 @media (prefers-color-scheme: dark){
 .bg{fill:#191919}.t{fill:#efefef}.s{fill:#9c9c9c}.g{stroke:#303030}.b{stroke:#474747}
-.at-once{fill:#e76624;stroke:#e76624}.loadcap{fill:#338ced;stroke:#338ced}.loadcap-default{fill:#00a888;stroke:#00a888}
-.ring{fill:#191919}}
+.at-once{fill:#e76624;stroke:#e76624}.loadcap{fill:#338ced;stroke:#338ced}.loadcap-default{fill:#00a888;stroke:#00a888}}
 text{font:13px system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}.h{font-size:16px;font-weight:600}.w{font-weight:600}
 """.strip()
 
 
 def chart(data, title):
     """One dot per run: seconds until every job of the batch had succeeded, failed jobs started again."""
-    limit = max(d["total_timeout_s"] for runs in data.values() for _, _, _, d in runs)
-    x0, x1, never, right, row = 190.0, 610.0, 645.0, 860, 24
+    every = [r["wall_until_all_succeeded_s"] for (_, m), runs in data.items() if m != "solo" for _, _, r, _ in runs]
+    limit = 60 * math.ceil(max(v for v in every if v is not None) / 60.0)
+    x0, x1, never, right, row, lane = 190.0, 610.0 if None in every else 660.0, 645.0, 860, 34, 7
     out, y = [], 96
     px = lambda v: x0 + (x1 - x0) * v / limit
     groups = []
@@ -93,45 +93,47 @@ def chart(data, title):
         rows = [(m, label, data[(sc, m)]) for m, label in MODES if (sc, m) in data]
         if rows:
             groups.append((name, rows))
-    height = 96 + sum(30 + row * len(r) + 12 for _, r in groups) + 62
-    ticks = range(0, int(limit) + 1, 120)
+    height = 96 + sum(24 + row * len(r) + 16 for _, r in groups) + 62
+    ticks = range(0, limit + 1, 60)
     bottom = height - 62
     for t in ticks:
-        out.append('<line class="%s" x1="%.1f" x2="%.1f" y1="84" y2="%d"/>' % ("b" if t == 0 else "g", px(t), px(t), bottom))
         out.append('<text class="s" x="%.1f" y="%d" text-anchor="middle">%d s</text>' % (px(t), bottom + 18, t))
-    out.append('<text class="s" x="%.1f" y="76" text-anchor="middle">never</text>' % never)
+    if None in every:
+        out.append('<text class="s" x="%.1f" y="76" text-anchor="middle">never</text>' % never)
     out.append('<text class="s" x="%d" y="76" text-anchor="end">failed the first time</text>' % (right - 20))
     for name, rows in groups:
         n = rows[0][2][0][2]["jobs"]
         out.append('<text class="t w" x="20" y="%d">%s, %d jobs</text>' % (y + 14, name, n))
-        y += 30
+        y += 24
+        for t in ticks:
+            out.append('<line class="%s" x1="%.1f" x2="%.1f" y1="%d" y2="%d"/>' % (
+                "b" if t == 0 else "g", px(t), px(t), y, y + row * len(rows)))
         for mode, label, runs in rows:
             cy = y + row / 2.0
             out.append('<text class="s" x="20" y="%.1f">%s</text>' % (cy + 4, label))
-            seen = 0
             for rep, _, r, _ in runs:
                 done, clean = r["wall_until_all_succeeded_s"], r["jobs_failed"] == 0
-                x = px(done) if done is not None else never - 15 + 10 * seen
-                seen += done is None
+                x = px(done) if done is not None else never
+                dot = cy + lane * (rep - (len(runs) + 1) / 2.0)      # a lane per repetition: close runs do not hide each other
                 tip = "%s, %s, run %d: %s; %d of %d jobs failed the first time" % (
                     name, label, rep, "never finished" if done is None else "%.0f s" % done, r["jobs_failed"], r["jobs"])
                 if done is None:
-                    mark = '<path class="%s" stroke-width="2.5" d="M%.1f %.1fl8 8m0 -8l-8 8"/>' % (mode, x - 4, cy - 4)
+                    mark = '<path class="%s" stroke-width="2.5" d="M%.1f %.1fl6 6m0 -6l-6 6"/>' % (mode, x - 3, dot - 3)
                 else:
-                    mark = '<circle class="ring" cx="%.1f" cy="%.1f" r="7"/><circle class="%s" cx="%.1f" cy="%.1f" r="4.5" stroke-width="2"%s/>' % (
-                        x, cy, mode, x, cy, "" if clean else ' style="fill:none"')
+                    mark = '<circle class="%s" cx="%.1f" cy="%.1f" r="3" stroke-width="1.5"%s/>' % (
+                        mode, x, dot, "" if clean else ' style="fill:none"')
                 out.append("<g><title>%s</title>%s</g>" % (tip, mark))
             out.append('<text class="t" x="%d" y="%.1f" text-anchor="end">%d of %d</text>' % (
                 right - 20, cy + 4, sum(r["jobs_failed"] for _, _, r, _ in runs), sum(r["jobs"] for _, _, r, _ in runs)))
             y += row
-        y += 12
+        y += 16
     return '\n'.join([
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s">' % (right, height, title),
         "<style>%s</style>" % STYLE, '<rect class="bg" width="100%" height="100%" rx="6"/>',
         '<text class="t h" x="20" y="28">%s</text>' % title,
-        '<text class="s" x="20" y="50">Each mark is one run on a 4-core, 16 GB machine. Lower is better.</text>'] + out + [
-        '<text class="s" x="20" y="%d">Filled: every job succeeded the first time. Hollow: failed jobs were started again. '
-        'Cross: some job still had not succeeded.</text>' % (height - 16), "</svg>", ""])
+        '<text class="s" x="20" y="50">Each mark is one run on a 4-core, 16 GB machine. Further left is better.</text>'] + out + [
+        '<text class="s" x="20" y="%d">Filled: every job succeeded the first time. Hollow: failed jobs were started again.%s</text>' % (
+            height - 16, " Cross: some job still had not succeeded." if None in every else ""), "</svg>", ""])
 
 
 def main():

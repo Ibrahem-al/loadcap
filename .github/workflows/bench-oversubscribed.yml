@@ -1,12 +1,9 @@
 # Jobs that together need more memory than the machine has, all at once and through loadcap: docs/benchmark.md.
-# It overloads its own runner on purpose. Start it by hand from the Actions tab; a push to its own branch runs it too.
+# It overloads its own runner on purpose. Start it by hand from the Actions tab.
 name: Benchmark (oversubscribed)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [bench/oversubscribed]
-    paths: [bench/**.py, .github/workflows/bench-oversubscribed.yml]
 
 permissions:
   contents: read
@@ -55,7 +52,7 @@ jobs:
           NX_SKIP_NX_CACHE: "true"
           NX_DAEMON: "false"
         run: |
-          case ${{ matrix.repetition }} in      # every mode comes first, in the middle and last
+          case ${{ matrix.repetition }} in      # no mode always has the same place
             1) order=solo,at-once,loadcap,loadcap-default ;;
             2) order=solo,loadcap-default,loadcap,at-once ;;
             3) order=solo,loadcap,at-once,loadcap-default ;;

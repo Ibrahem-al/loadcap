@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 726" role="img" aria-label="Seconds until every job of the batch had succeeded">
+<style>.bg{fill:#ffffff}.t{fill:#191919}.s{fill:#666666}.g{stroke:#e7e7e7}.b{stroke:#c2c2c2}
+.at-once{fill:#f47230;stroke:#f47230}.loadcap{fill:#257de0;stroke:#257de0}.loadcap-default{fill:#00b894;stroke:#00b894}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}.t{fill:#efefef}.s{fill:#9c9c9c}.g{stroke:#303030}.b{stroke:#474747}
+.at-once{fill:#e76624;stroke:#e76624}.loadcap{fill:#338ced;stroke:#338ced}.loadcap-default{fill:#00a888;stroke:#00a888}}
+text{font:13px system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}.h{font-size:16px;font-weight:600}.w{font-weight:600}</style>
+<rect class="bg" width="100%" height="100%" rx="6"/>
+<text class="t h" x="20" y="28">Seconds until every job of the batch had succeeded</text>
+<text class="s" x="20" y="50">Each mark is one run on a 4-core, 16 GB machine. Further left is better.</text>
+<text class="s" x="190.0" y="682" text-anchor="middle">0 s</text>
+<text class="s" x="284.0" y="682" text-anchor="middle">60 s</text>
+<text class="s" x="378.0" y="682" text-anchor="middle">120 s</text>
+<text class="s" x="472.0" y="682" text-anchor="middle">180 s</text>
+<text class="s" x="566.0" y="682" text-anchor="middle">240 s</text>
+<text class="s" x="660.0" y="682" text-anchor="middle">300 s</text>
+<text class="s" x="840" y="76" text-anchor="end">failed the first time</text>
+<text class="t w" x="20" y="110">Grafana production build, 6 jobs</text>
+<line class="b" x1="190.0" x2="190.0" y1="120" y2="222"/>
+<line class="g" x1="284.0" x2="284.0" y1="120" y2="222"/>
+<line class="g" x1="378.0" x2="378.0" y1="120" y2="222"/>
+<line class="g" x1="472.0" x2="472.0" y1="120" y2="222"/>
+<line class="g" x1="566.0" x2="566.0" y1="120" y2="222"/>
+<line class="g" x1="660.0" x2="660.0" y1="120" y2="222"/>
+<text class="s" x="20" y="141.0">All at once</text>
+<g><title>Grafana production build, All at once, run 1: 183 s; 2 of 6 jobs failed the first time</title><circle class="at-once" cx="477.2" cy="126.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>Grafana production build, All at once, run 2: 199 s; 1 of 6 jobs failed the first time</title><circle class="at-once" cx="501.8" cy="133.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>Grafana production build, All at once, run 3: 170 s; 1 of 6 jobs failed the first time</title><circle class="at-once" cx="456.0" cy="140.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>Grafana production build, All at once, run 4: 228 s; 1 of 6 jobs failed the first time</title><circle class="at-once" cx="546.6" cy="147.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<text class="t" x="840" y="141.0" text-anchor="end">5 of 24</text>
+<text class="s" x="20" y="175.0">loadcap, sizes declared</text>
+<g><title>Grafana production build, loadcap, sizes declared, run 1: 155 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="433.0" cy="160.5" r="3" stroke-width="1.5"/></g>
+<g><title>Grafana production build, loadcap, sizes declared, run 2: 185 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="480.1" cy="167.5" r="3" stroke-width="1.5"/></g>
+<g><title>Grafana production build, loadcap, sizes declared, run 3: 165 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="449.1" cy="174.5" r="3" stroke-width="1.5"/></g>
+<g><title>Grafana production build, loadcap, sizes declared, run 4: 221 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="536.9" cy="181.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="175.0" text-anchor="end">0 of 24</text>
+<text class="s" x="20" y="209.0">loadcap, no sizes given</text>
+<g><title>Grafana production build, loadcap, no sizes given, run 1: 131 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="395.4" cy="194.5" r="3" stroke-width="1.5"/></g>
+<g><title>Grafana production build, loadcap, no sizes given, run 2: 171 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="457.7" cy="201.5" r="3" stroke-width="1.5"/></g>
+<g><title>Grafana production build, loadcap, no sizes given, run 3: 138 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="407.0" cy="208.5" r="3" stroke-width="1.5"/></g>
+<g><title>Grafana production build, loadcap, no sizes given, run 4: 194 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="494.1" cy="215.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="209.0" text-anchor="end">0 of 24</text>
+<text class="t w" x="20" y="252">VS Code type-check, 4 jobs</text>
+<line class="b" x1="190.0" x2="190.0" y1="262" y2="364"/>
+<line class="g" x1="284.0" x2="284.0" y1="262" y2="364"/>
+<line class="g" x1="378.0" x2="378.0" y1="262" y2="364"/>
+<line class="g" x1="472.0" x2="472.0" y1="262" y2="364"/>
+<line class="g" x1="566.0" x2="566.0" y1="262" y2="364"/>
+<line class="g" x1="660.0" x2="660.0" y1="262" y2="364"/>
+<text class="s" x="20" y="283.0">All at once</text>
+<g><title>VS Code type-check, All at once, run 1: 254 s; 2 of 4 jobs failed the first time</title><circle class="at-once" cx="587.1" cy="268.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>VS Code type-check, All at once, run 2: 193 s; 2 of 4 jobs failed the first time</title><circle class="at-once" cx="492.7" cy="275.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>VS Code type-check, All at once, run 3: 244 s; 2 of 4 jobs failed the first time</title><circle class="at-once" cx="572.9" cy="282.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>VS Code type-check, All at once, run 4: 194 s; 2 of 4 jobs failed the first time</title><circle class="at-once" cx="494.1" cy="289.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<text class="t" x="840" y="283.0" text-anchor="end">8 of 16</text>
+<text class="s" x="20" y="317.0">loadcap, sizes declared</text>
+<g><title>VS Code type-check, loadcap, sizes declared, run 1: 125 s; 0 of 4 jobs failed the first time</title><circle class="loadcap" cx="385.7" cy="302.5" r="3" stroke-width="1.5"/></g>
+<g><title>VS Code type-check, loadcap, sizes declared, run 2: 114 s; 0 of 4 jobs failed the first time</title><circle class="loadcap" cx="368.0" cy="309.5" r="3" stroke-width="1.5"/></g>
+<g><title>VS Code type-check, loadcap, sizes declared, run 3: 161 s; 0 of 4 jobs failed the first time</title><circle class="loadcap" cx="442.2" cy="316.5" r="3" stroke-width="1.5"/></g>
+<g><title>VS Code type-check, loadcap, sizes declared, run 4: 115 s; 0 of 4 jobs failed the first time</title><circle class="loadcap" cx="370.8" cy="323.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="317.0" text-anchor="end">0 of 16</text>
+<text class="s" x="20" y="351.0">loadcap, no sizes given</text>
+<g><title>VS Code type-check, loadcap, no sizes given, run 1: 123 s; 0 of 4 jobs failed the first time</title><circle class="loadcap-default" cx="382.7" cy="336.5" r="3" stroke-width="1.5"/></g>
+<g><title>VS Code type-check, loadcap, no sizes given, run 2: 122 s; 0 of 4 jobs failed the first time</title><circle class="loadcap-default" cx="380.5" cy="343.5" r="3" stroke-width="1.5"/></g>
+<g><title>VS Code type-check, loadcap, no sizes given, run 3: 161 s; 0 of 4 jobs failed the first time</title><circle class="loadcap-default" cx="442.5" cy="350.5" r="3" stroke-width="1.5"/></g>
+<g><title>VS Code type-check, loadcap, no sizes given, run 4: 126 s; 0 of 4 jobs failed the first time</title><circle class="loadcap-default" cx="386.8" cy="357.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="351.0" text-anchor="end">0 of 16</text>
+<text class="t w" x="20" y="394">Synthetic, just over the RAM, 6 jobs</text>
+<line class="b" x1="190.0" x2="190.0" y1="404" y2="506"/>
+<line class="g" x1="284.0" x2="284.0" y1="404" y2="506"/>
+<line class="g" x1="378.0" x2="378.0" y1="404" y2="506"/>
+<line class="g" x1="472.0" x2="472.0" y1="404" y2="506"/>
+<line class="g" x1="566.0" x2="566.0" y1="404" y2="506"/>
+<line class="g" x1="660.0" x2="660.0" y1="404" y2="506"/>
+<text class="s" x="20" y="425.0">All at once</text>
+<g><title>Synthetic, just over the RAM, All at once, run 1: 111 s; 0 of 6 jobs failed the first time</title><circle class="at-once" cx="364.1" cy="410.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, All at once, run 2: 50 s; 0 of 6 jobs failed the first time</title><circle class="at-once" cx="269.0" cy="417.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, All at once, run 3: 37 s; 0 of 6 jobs failed the first time</title><circle class="at-once" cx="248.0" cy="424.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, All at once, run 4: 44 s; 0 of 6 jobs failed the first time</title><circle class="at-once" cx="259.6" cy="431.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="425.0" text-anchor="end">0 of 24</text>
+<text class="s" x="20" y="459.0">loadcap, sizes declared</text>
+<g><title>Synthetic, just over the RAM, loadcap, sizes declared, run 1: 66 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="293.6" cy="444.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, loadcap, sizes declared, run 2: 66 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="293.6" cy="451.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, loadcap, sizes declared, run 3: 66 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="293.7" cy="458.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, loadcap, sizes declared, run 4: 65 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="292.5" cy="465.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="459.0" text-anchor="end">0 of 24</text>
+<text class="s" x="20" y="493.0">loadcap, no sizes given</text>
+<g><title>Synthetic, just over the RAM, loadcap, no sizes given, run 1: 66 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="293.7" cy="478.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, loadcap, no sizes given, run 2: 66 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="293.4" cy="485.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, loadcap, no sizes given, run 3: 67 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="294.3" cy="492.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, just over the RAM, loadcap, no sizes given, run 4: 66 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="292.6" cy="499.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="493.0" text-anchor="end">0 of 24</text>
+<text class="t w" x="20" y="536">Synthetic, far over the RAM, 6 jobs</text>
+<line class="b" x1="190.0" x2="190.0" y1="546" y2="648"/>
+<line class="g" x1="284.0" x2="284.0" y1="546" y2="648"/>
+<line class="g" x1="378.0" x2="378.0" y1="546" y2="648"/>
+<line class="g" x1="472.0" x2="472.0" y1="546" y2="648"/>
+<line class="g" x1="566.0" x2="566.0" y1="546" y2="648"/>
+<line class="g" x1="660.0" x2="660.0" y1="546" y2="648"/>
+<text class="s" x="20" y="567.0">All at once</text>
+<g><title>Synthetic, far over the RAM, All at once, run 1: 74 s; 2 of 6 jobs failed the first time</title><circle class="at-once" cx="305.9" cy="552.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>Synthetic, far over the RAM, All at once, run 2: 62 s; 2 of 6 jobs failed the first time</title><circle class="at-once" cx="287.8" cy="559.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>Synthetic, far over the RAM, All at once, run 3: 62 s; 2 of 6 jobs failed the first time</title><circle class="at-once" cx="286.4" cy="566.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<g><title>Synthetic, far over the RAM, All at once, run 4: 56 s; 2 of 6 jobs failed the first time</title><circle class="at-once" cx="276.9" cy="573.5" r="3" stroke-width="1.5" style="fill:none"/></g>
+<text class="t" x="840" y="567.0" text-anchor="end">8 of 24</text>
+<text class="s" x="20" y="601.0">loadcap, sizes declared</text>
+<g><title>Synthetic, far over the RAM, loadcap, sizes declared, run 1: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="300.9" cy="586.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, far over the RAM, loadcap, sizes declared, run 2: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="300.9" cy="593.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, far over the RAM, loadcap, sizes declared, run 3: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="300.6" cy="600.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, far over the RAM, loadcap, sizes declared, run 4: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap" cx="301.2" cy="607.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="601.0" text-anchor="end">0 of 24</text>
+<text class="s" x="20" y="635.0">loadcap, no sizes given</text>
+<g><title>Synthetic, far over the RAM, loadcap, no sizes given, run 1: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="300.8" cy="620.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, far over the RAM, loadcap, no sizes given, run 2: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="301.1" cy="627.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, far over the RAM, loadcap, no sizes given, run 3: 70 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="300.3" cy="634.5" r="3" stroke-width="1.5"/></g>
+<g><title>Synthetic, far over the RAM, loadcap, no sizes given, run 4: 71 s; 0 of 6 jobs failed the first time</title><circle class="loadcap-default" cx="301.2" cy="641.5" r="3" stroke-width="1.5"/></g>
+<text class="t" x="840" y="635.0" text-anchor="end">0 of 24</text>
+<text class="s" x="20" y="710">Filled: every job succeeded the first time. Hollow: failed jobs were started again.</text>
+</svg>
