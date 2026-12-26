@@ -130,6 +130,11 @@ In a container, or in WSL without systemd, `loadcap init` installs no service an
 it is needed. On a server you reach by SSH, systemd ends your user services when you log out; `loginctl enable-linger` keeps
 them.
 
+### My command ended with exit code 122. Why?
+
+It went over its [memory limit](agent-integration.md#a-hard-memory-limit): `--max-ram`, or `job_max_ram_gb` in `~/.loadcap/config.json`.
+The message on stderr names the processes that used the most. Without either of the two there is no limit.
+
 ### Why did my command wait?
 
 `loadcap run` waits while its lease is queued and says why on stderr, about every 30 seconds: its place in the queue,

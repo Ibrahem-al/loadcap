@@ -142,8 +142,9 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
 - `POST /pause-all`, `POST /resume-all` -> `{ok, jobs}`: pause (reason `user`) or resume every job that
   can be.
 - `POST /jobs/{id}/state {state, reason?, exited?, released?, end_reason?, pid?, self_pid?, cwd?,
-  process_alive?, run_s?, cpu_s?}` (or the bare string body `"running"`) -> the control object. Reports the job's actual
-  state. A `finished` job is never reopened by a late report. `run_s` and `cpu_s` (seconds the command ran, and its
+  process_alive?, run_s?, cpu_s?, memory_limit_gb?}` (or the bare string body `"running"`) -> the control object. Reports the job's actual
+  state. A `finished` job is never reopened by a late report. `memory_limit_gb` with `end_reason: "failed"`: `loadcap run --max-ram`
+  ended the command at this limit; it becomes the job's `reason`. `run_s` and `cpu_s` (seconds the command ran, and its
   CPU time) are used for learned sizes.
 - `POST /jobs/{id}/progress {step, total_steps?, epoch?, last_checkpoint_at?, compute_s?, vram_pct?,
   pid?, self_pid?, self_pgid?, resumed_from_step?, metrics?: {name: value}, run?, private?, state?}` ->

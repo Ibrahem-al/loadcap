@@ -149,10 +149,13 @@ class ProgressMixin(object):
         elif st == "finished":
             er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped") else "done"
             f.update({"end_reason": er, "exited": 1})
+            gb = fnum(b.get("memory_limit_gb"))
+            if er == "failed" and gb and not via_relay:         # `loadcap run --max-ram` has ended it
+                f["reason"] = "ended at its memory limit of %g GB (--max-ram)" % gb
             self.pending_kaggle.discard(jid)
             if not self._linger_fields(j, b, f).get("linger_since"):
                 self.release_job_leases(jid, "job finished")
-            note = "'%s' finished (%s)" % (j["label"], er)
+            note = "'%s' finished (%s%s)" % (j["label"], er, ": " + f["reason"] if f.get("reason") else "")
         elif st == "needs_relaunch":
             f["exited"] = 1
             note = "'%s' needs relaunch" % j["label"]

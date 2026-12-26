@@ -109,6 +109,10 @@ With `--cpu N`, loadcap also tells Cargo, Go, CMake (Ninja, Xcode) and `pytest -
 one per core. Variables you set yourself stay as they are; `--no-worker-limits` switches it off
 ([details](docs/agent-integration.md#workers-inside-a-command)).
 
+`--ram` reserves memory; it doesn't stop a command that takes more. `--max-ram` does: `loadcap run --max-ram 8 -- npm test` ends the
+command and everything it started when they use more than 8 GB, with exit code 122
+([details](docs/agent-integration.md#a-hard-memory-limit)).
+
 ![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
 <sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
 and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instance.py`.</sub>
@@ -192,6 +196,8 @@ that are certainly left over; a "maybe" is ended only by its id. It needs no coo
   on Linux). On new swap growth, critical pressure, or free RAM below the headroom, it refuses new leases
   and asks the newest low-priority job to save and stop, escalating to SIGTERM and then SIGKILL only for
   a process it can prove it owns.
+- **A hard memory limit per job.** `--max-ram 8` ends a runaway job before it takes the machine down, on macOS and Linux, also
+  when the coordinator isn't running.
 - **Live CPU cap and fan limit.** `loadcap cap 40` keeps loadcap jobs near 40 % of the machine by running
   them in shorter slices; `loadcap fan quiet|balanced|<rpm>` (macOS) slows jobs, then pauses the
   lowest-priority one, while the fans are over your limit, and resumes when it is quiet.
@@ -217,7 +223,7 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
   refused, so a web page in your browser cannot drive it (DNS rebinding, cross-site requests).
 - **No root.** It runs as you, from a launchd user agent or a systemd user unit, and only ever signals
   your own processes.
-- **It signals only what it started.** Signals go out from two functions only (`_signal_job` and
+- **It signals only what it started.** The coordinator's signals go out from two functions only (`_signal_job` and
   `_throttle_signal`, enforced by a test that walks the source). A target must be a process group the
   coordinator launched, or a pid or process group a job reported as its own (`self_pid` / `self_pgid`:
   the training client and `loadcap run` do this), and is bound to its exact start time, so a reused pid
@@ -258,7 +264,8 @@ checks that run against isolated instances in CI; the classes of issue they cove
 
 cgroups and systemd slices can enforce hard limits on Linux and are more precise for a single process
 tree; loadcap is about deciding *which* job runs *when* across many independent agents, and it works the
-same way on macOS, which has no cgroups. A cgroup v2 backend is on the roadmap.
+same way on macOS, which has no cgroups. (`--max-ram` uses a cgroup where systemd offers one.) A cgroup v2 backend for the rest is on the
+roadmap.
 
 ## Benchmark
 

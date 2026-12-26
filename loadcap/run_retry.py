@@ -134,7 +134,7 @@ def _terminal_signals_us():
         os.close(fd)
 
 
-def call(cmd):
+def call(cmd, popen=subprocess.Popen):
     """subprocess.call, but SIGINT, SIGTERM and SIGHUP are passed on to the command, and its own exit code is kept
     (subprocess.call kills it at once when a handler raises)."""
     child, early = [], []
@@ -149,7 +149,7 @@ def call(cmd):
     for s in before:
         signal.signal(s, forward)
     try:
-        child.append(subprocess.Popen(cmd))
+        child.append(popen(cmd))
         for s in early:
             child[0].send_signal(s)
         return child[0].wait()

@@ -34,8 +34,9 @@ The `loadcap` command. `loadcap run` registers a session, a job and a lease, wai
 queued, starts the command with `start_new_session=True` (so the command is the leader of its own
 process group), reports that pid to the coordinator with `self_pid` and `self_pgid`, forwards SIGTERM,
 SIGINT and SIGHUP to the group, and releases the lease and ends its session when the command exits. It
-returns the command's exit code. If the coordinator cannot be started, it runs the command directly (not with `--strict`:
-`loadcap/run_max_wait.py`, which also has `--max-wait`). Inside a command of
+returns the command's exit code, or 122 when it ended the command [for its memory](#the-memory-limit-of-one-job). If the
+coordinator cannot be started, it runs the command directly (not with `--strict`: `loadcap/run_max_wait.py`, which also has
+`--max-wait`). Inside a command of
 another `loadcap run` it registers nothing and runs the command in the lease of that one (`loadcap/run_nested.py`).
 On macOS it also starts `caffeinate -i -w <pid>` so the machine does not idle-sleep while the command
 runs.
@@ -422,6 +423,34 @@ gone quiet for 10 minutes, the job is flagged `unconfirmed` and the guard stops 
 In growth mode, the swap baseline is moved up to the current value only once the job it acted on is
 really gone, or when there is no Mac job left that could be stopped (otherwise the guard would stay
 tripped until reboot, because swap rarely shrinks).
+
+## The memory limit of one job
+
+`loadcap run --max-ram` ([what it does for the user](agent-integration.md#a-hard-memory-limit)). The coordinator has no part in it: it samples every
+few seconds, and may be down, slow or restarting just when memory runs out. It is only told the result (`memory_limit_gb`).
+
+**The watcher** (`loadcap/job_memory.py`, started by `Watch` in `loadcap/run_memory.py`) is a small process in a session of its own, so
+Ctrl-Z, Ctrl-C or a kill of `loadcap run` do not reach it. It must say that it can measure before the command starts. If somebody kills
+it, `loadcap run` starts another one. About 11 MB, 0.1 s at the start, and 2 to 7 % of one core beside a job with nine processes.
+
+- *When it looks.* After the time a job that grows by 40 GB/s would need to the limit, between 5 and 250 ms, and at least 8 times as
+  long as the last look took.
+- *Who is in the job.* A process whose parent is in it, or that is in a process group or session a process of the job began. Once
+  in, always in, whoever its parent is later. It works without the process table of `sysctl`, which Codex's sandbox on macOS does not allow.
+- *What they use.* On macOS the footprint the rest of loadcap uses. It counts a page that several processes share once in each of them, so
+  when the sum is over the limit and no process is by itself, the shared objects are looked up (`PROC_PIDREGIONPATHINFO`) and
+  counted once. On Linux `RssAnon + RssShmem + VmSwap`, and when that is over the limit, the proportional share (`smaps_rollup`). The unique set
+  size loadcap shows on Linux would miss what a job's own processes share, and swap.
+- *How it ends the job.* SIGSTOP to every process until no new one turns up, then SIGKILL, each only to the same process (pid and start
+  time) that was seen in the job. A coordinator that was started from inside the job is left out.
+
+**The kernel** (`Scope` in `loadcap/run_memory.py`) does it on Linux when there is cgroup v2 and a systemd user session. The command's
+process waits at a gate, before it becomes the command, until systemd has put it into a transient scope (`StartTransientUnit` with
+`Delegate`, over `busctl`) and `memory.max`, `memory.swap.max` = 0 and `memory.oom.group` = 1 are set and read back on a cgroup in it. The gate is
+the same process, so pid, terminal, environment and error messages stay as they are. A second cgroup in the scope holds a process that
+does nothing, so that `memory.events` can still be read when the job is gone. If anything of this does not work, the watcher is used.
+Inside another job with such a scope it always is: a new scope would leave the outer limit. A cgroup that was delegated without
+systemd is not used. Like everything in a systemd user session, the scope ends when you log out, unless lingering is on (`loginctl enable-linger`).
 
 ## Signal authority and the two signal gates
 

@@ -100,9 +100,10 @@ swiftc -O -o /tmp/fanwatch loadcap/helpers/fanwatch.swift
 - `ruff check .` must pass (line length 130; see `pyproject.toml`).
 - Match the surrounding code: comments explain why, and safety rules (who may be signalled, what may be
   published) are stated where they are enforced.
-- Anything that sends a signal goes through `_signal_job` (`loadcap/core/guard.py`) or
-  `_throttle_signal` (`loadcap/core/throttle.py`). Do not add a third place. (`loadcap leftovers --stop` runs in the CLI and
-  has its own, `Stopping` in `loadcap/leftovers.py`.)
+- Any signal the coordinator sends goes through `_signal_job` (`loadcap/core/guard.py`) or
+  `_throttle_signal` (`loadcap/core/throttle.py`). Do not add a third place. (Two commands are processes of their own and
+  have their own: `loadcap leftovers --stop` in `Stopping`, `loadcap/leftovers.py`, and `loadcap run`, which passes signals on
+  to its command and ends a job over its `--max-ram` in `loadcap/job_memory.py`.)
 - Anything that may leave the machine goes through the public snapshot allowlist and the scrubber
   (`loadcap/core/snapshot.py`, `loadcap/core/scrub.py`).
 

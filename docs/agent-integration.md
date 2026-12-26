@@ -383,6 +383,71 @@ learned size and more than the plain default (`estimated from the command` in th
 same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the
 larger of the two is used.
 
+### A hard memory limit
+
+`--ram` only reserves memory in the queue. Nothing stops a command that then takes more. `--max-ram` does:
+
+```bash
+loadcap run --max-ram 8 -- npm test
+```
+
+When the command and everything it started use more than 8 GB together, all of it is ended at once, `loadcap run` exits with
+code **122**, and it says why (also with `-q`):
+
+```
+loadcap run: memory limit: 'npm' used 8.04 GB, more than the 8 GB it may use (--max-ram), so it was ended with all its processes (exit code 122)
+  most of it: node 7.3 GB (pid 4711), node 0.41 GB (pid 4709)
+  Run again unchanged, it will probably end the same way. Find what needs the memory (a runaway test, too many workers),
+  or allow more with --max-ram if the command really needs it.
+```
+
+The job is then `finished` / `failed`, with the limit as its reason. Nothing starts it again. Within the limit nothing changes: same
+output, terminal, signals and exit code. (A command can return 122 by itself; the message makes the difference.)
+
+| | What it does | When memory runs out |
+|---|---|---|
+| `--ram 6` | reserves 6 GB: the command waits until there is room | nothing by itself |
+| `--max-ram 8` | a limit for this one job, wherever it runs | ends this job, within milliseconds |
+| [the guard](architecture.md#the-swapram-guard) | watches the whole machine every 1-2 s | asks the newest job of the lowest priority to stop, which can take more than a minute; it needs the coordinator |
+| `max_ram_gb` (a [cap](configuration.md#settings)) | how much all leases together may reserve | nothing by itself |
+
+- **It is off unless you ask for it.** For a limit on every run that doesn't say `--max-ram`, put `"job_max_ram_gb": 8` in
+  `~/.loadcap/config.json` ([configuration](configuration.md#a-memory-limit-for-every-run-job_max_ram_gb)). `--max-ram 0` means no limit for that run.
+- **With `--ram`:** an explicit `--ram` above `--max-ram` is refused (exit code 2). A size loadcap chose itself is cut to the limit. A run ended
+  at its limit teaches the [learned sizes](#sizes-learned-from-earlier-runs) nothing.
+- **It doesn't need the coordinator.** It also holds when the command runs directly, in Codex's sandbox (checked on macOS), and when `loadcap run`
+  itself is stopped or killed.
+- **Pause, stop, Resume, nesting.** A paused job keeps its memory and its limit. A job that Resume starts again gets the same limit. A `loadcap
+  run --max-ram` inside another has its own limit, and also counts for the outer one. The default counts only once, for the outer one.
+- **There is no polite request first.** A process that adds gigabytes per second would use the time to fill the machine. So the command
+  can't clean up: temporary files and lock files stay.
+- **If the limit can't be held** (the processes can't be measured), a run with `--max-ram` is refused with exit code 1. With only the
+  default from `config.json`, it says so and runs without a limit.
+
+**How exact it is.** On Linux with a systemd user session the kernel holds the limit: the job never gets past it. Everywhere else a small
+process looks up to 200 times a second, so a fast job gets a little further. Measured with `bench/max_ram.py`, 10 runs each:
+
+| Memory added | Past the limit, median | at most |
+|---|---|---|
+| Mac with an M5 Pro, busy with other work, one process, 11 GB/s | 54 MB | 90 MB |
+| the same, 4 processes, 29 GB/s together | 426 MB | 558 MB |
+| GitHub's Ubuntu runners without systemd's help, 4 processes, 5 to 12 GB/s together | 46 to 160 MB | 250 MB |
+| the same with systemd (249, 255, 259) | never past it | never past it |
+
+That is as fast as these machines can fill memory. The runaway test that led to this added about 0.25 GB/s. When several processes are over the
+limit together, what they share has to be counted first. That takes about 10 ms per GB on a Mac, so leave some room for it with a large limit.
+
+**What is counted.** Private memory, also when it is compressed or swapped out, and shared memory once, not once per process. Not counted:
+
+- files that are only read or mapped (the system can drop those at any time). Where the kernel holds the limit, it drops them first;
+- work done elsewhere: the Docker daemon and its containers, `systemd-run`, a build daemon that was already running;
+- with the measuring process: a daemon that detaches itself completely (its parent ends and it leaves the session) faster than the next look,
+  processes of another user (`sudo`), and files in a RAM disk such as `/dev/shm` that no process has mapped;
+- processes that are still there when the command itself has ended. The kernel's limit stays on those.
+
+A build daemon that the command starts (Gradle, for example) is part of the job, and is ended with it. So is a loadcap
+coordinator that was first started from inside the job, but only where the kernel holds the limit.
+
 ### Workers inside a command
 
 A lease does not stop a command from starting one worker per core of the machine. So with `--cpu N`, `loadcap run` also sets

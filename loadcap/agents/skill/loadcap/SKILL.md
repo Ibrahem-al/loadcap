@@ -25,6 +25,9 @@ the scheduler admits work against free RAM minus a headroom (by default 15 % of 
 1.5 and 8 GB). If the coordinator cannot start, `loadcap run` runs the command directly; if the `loadcap`
 command itself is missing, run the command without it.
 
+`--ram` only reserves. For a command that might run away (a leaking test), add `--max-ram 8`: it is ended with everything it started
+when it uses more than 8 GB. Exit code 122 means exactly that; don't repeat the command unchanged, find what needs the memory.
+
 Controls: `loadcap status`, `loadcap pause|resume|stop|cancel <job_id>`, `loadcap cap <pct|off>` (live CPU cap),
 `loadcap fan quiet|balanced|full|<rpm>` (macOS). When the user asks to slow things down, use these; never
 write a separate throttling script. Pass these rules to subagents that run heavy commands.

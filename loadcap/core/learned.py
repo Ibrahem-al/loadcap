@@ -117,6 +117,8 @@ class LearnedMixin(object):
 
     def learn_report(self, jid, b):
         """`loadcap run` says with "finished" how long its command ran and how much CPU time it used."""
+        if b.get("memory_limit_gb"):            # ended for its memory: what a runaway reached is nothing to reserve again
+            self._learning.pop(jid, None)
         r = self._learning.get(jid)
         cpu_s, run_s = fnum(b.get("cpu_s")), fnum(b.get("run_s"))
         if r is not None and cpu_s is not None and run_s is not None and cpu_s >= 0 and run_s > 0:

@@ -12,6 +12,7 @@ import time
 
 import psutil
 
+from ..job_memory import footprint as proc_footprint  # noqa: F401  (one definition: --max-ram counts with it too)
 from .config import (PEER_PIDS_CMD, PID_START_TOLERANCE_S, PS)
 
 
@@ -112,27 +113,6 @@ def proc_backgrounded(pid):
         if _libproc.proc_pidinfo(int(pid), 4, ctypes.c_uint64(0), ctypes.byref(buf), ctypes.sizeof(buf)) != ctypes.sizeof(buf):
             return None
         return buf[23] <= 4
-    except Exception:
-        return None
-
-
-_RUSAGE_INFO_V4 = 4
-_FOOTPRINT_AT = 9           # rusage_info_v4 as 64-bit words: uuid (2 words), user, system, idle/interrupt wakeups, pageins,
-                            # wired, resident, then ri_phys_footprint
-
-
-def proc_footprint(pid):
-    """The process's private memory footprint in bytes (proc_pid_rusage, ri_phys_footprint: what Activity Monitor
-    shows as Memory; shared and file-backed pages are not in it), or None when it cannot be read (no such process,
-    not allowed). Unlike USS (task_for_pid), macOS lets a process read this for the user's other processes."""
-    global _libproc
-    try:
-        if _libproc is None:
-            _libproc = ctypes.CDLL(ctypes.util.find_library("proc") or "/usr/lib/libproc.dylib", use_errno=True)
-        buf = (ctypes.c_uint64 * 64)()          # (rusage_info_v4 is 37 words; room to spare)
-        if _libproc.proc_pid_rusage(int(pid), _RUSAGE_INFO_V4, ctypes.byref(buf)) != 0:
-            return None
-        return int(buf[_FOOTPRINT_AT])
     except Exception:
         return None
 

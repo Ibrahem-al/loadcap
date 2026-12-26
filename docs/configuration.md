@@ -81,6 +81,19 @@ echo '{"sandbox_queue": false}' > ~/.loadcap/config.json    # then restart: load
 Sandboxed commands then run directly, without a lease. (`config.json` is one JSON object: if you also use
 `allow_relaunch`, put both in it.) Like `allow_relaunch`, it cannot be changed over the API.
 
+### A memory limit for every run (`job_max_ram_gb`)
+
+`loadcap run --max-ram 8` ends a command that uses more than 8 GB ([how](agent-integration.md#a-hard-memory-limit)). To give every `loadcap run` such
+a limit, also those your agents and the hook start:
+
+```bash
+echo '{"job_max_ram_gb": 8}' > ~/.loadcap/config.json    # works at once, no restart
+```
+
+`--max-ram` wins over it, and `--max-ram 0` runs without a limit. A command with an explicit `--ram` above it may use that much. `loadcap run`
+reads the file itself, so the limit also holds while the coordinator is down. A value that is not a number is an error, and the
+command is not run. (`max_ram_gb` below is something else: how much all leases together may reserve.)
+
 ### Set by loadcap for the commands it runs
 
 | Variable | Set by | Meaning |

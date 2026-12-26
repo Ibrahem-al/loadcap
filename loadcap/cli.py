@@ -1,7 +1,7 @@
 """loadcap: command-line interface.
 
   loadcap init                       install the background service, then show how to hook up your agents
-  loadcap run [--cpu N] [--ram G] [--gpu] [--label TEXT] -- <cmd...>
+  loadcap run [--cpu N] [--ram G] [--max-ram G] [--gpu] [--label TEXT] -- <cmd...>
                                      lease CPU/RAM (waits while the machine is full), run <cmd> in its own
                                      process group, release the lease when it ends; keeps <cmd>'s exit code
   loadcap status                     the machine, the CPU cap, the fan limit and every active job
@@ -32,7 +32,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import (__version__, process_id, run_max_wait, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue,
+from . import (__version__, process_id, run_max_wait, run_memory, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue,
                service)
 
 
@@ -198,24 +198,27 @@ def shell_rc(rc):
     return 128 - rc if rc < 0 else rc
 
 
-def _run_directly(cmd, why, limit):
+def _run_directly(cmd, why, limit, memory):
     """Without the coordinator, but never not at all (unless --strict says so)."""
     why = " (%s)" % why.split("\n")[0] if why else ""
     if limit.strict:
         return limit.refuse(why)
     print("loadcap run: coordinator unavailable%s, running the command directly" % why, file=sys.stderr, flush=True)
-    return _call(cmd)
+    return _call(cmd, memory)
 
 
-def _call(cmd):
+def _call(cmd, memory):
     try:
-        return shell_rc(run_retry.call(cmd))
-    except OSError as e:
+        return memory.ended(run_retry.call(cmd, memory.popen))
+    except (OSError, run_memory.CannotLimit) as e:
         return _not_started(cmd, e)
 
 
 def _not_started(cmd, e):
     """The command itself could not be started: say so, with a shell's exit codes."""
+    if isinstance(e, run_memory.CannotLimit):
+        print("loadcap run: --max-ram cannot be held here, so the command was not run: %s" % e, file=sys.stderr)
+        return 1
     if isinstance(e, FileNotFoundError):
         print("loadcap run: command not found: %s (for a shell builtin, alias or several commands: "
               "loadcap run -- sh -c '...')" % cmd[0], file=sys.stderr)
@@ -232,22 +235,25 @@ def cmd_run(args):
     if not cmd:
         print("loadcap run: missing command after --", file=sys.stderr)
         return 2
-
+    if args.max_ram and args.ram and args.ram > args.max_ram:
+        raise UsageError("run: --ram %g reserves more than --max-ram %g lets the command use" % (args.ram, args.max_ram))
+    memory = run_memory.Limit(args.max_ram, args.ram, cmd)
     limit = run_max_wait.Limit(args, cmd)
     up = ensure_up()
     _box = None if up else sandbox_queue.connect()
     if not up and _box is None:
-        return _run_directly(cmd, service.problem, limit)
+        return _run_directly(cmd, service.problem, limit, memory)
 
     ask = run_retry.Patient(api, args.quiet, limit)    # from here on nothing starts a coordinator: it is waited for
     try:
         outer = run_nested.outer_lease(ask) if _box is None else _box.outer
     except run_retry.Gone as e:
-        return _run_directly(cmd, str(e), limit)
+        return _run_directly(cmd, str(e), limit, memory)
     if outer is not None:
         if not args.quiet:
             print(run_nested.line(outer, args.cpu, args.ram, args.gpu), file=sys.stderr, flush=True)
-        return _call(cmd)
+        memory.nested()
+        return _call(cmd, memory)
     cwd = os.getcwd()
     label = args.label or " ".join(cmd)[:120]
     sid = args.session or os.environ.get("LOADCAP_SESSION_ID")
@@ -268,7 +274,7 @@ def cmd_run(args):
         try:
             open_session()
         except run_retry.Gone as e:
-            return _run_directly(cmd, str(e), limit)
+            return _run_directly(cmd, str(e), limit, memory)
 
     jid = None
     lid = None
@@ -295,7 +301,7 @@ def cmd_run(args):
             "tab_id": args.tab,
             "backend": "mac",
             "label": label,
-            "resume_cmd": shlex.join(cmd),
+            "resume_cmd": shlex.join(memory.again(cmd)),
             "cwd": cwd,
             "waiter": process_id.myself(),
         })
@@ -357,6 +363,8 @@ def cmd_run(args):
         jr = open_job()
         sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
                                  {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
+        if memory.gb and sizes.ram > memory.gb:       # (a size loadcap chose: it cannot use more)
+            sizes.ram = memory.gb
         lr = open_lease()
         status = lr.get("status")
         if status == "refused":
@@ -400,8 +408,8 @@ def cmd_run(args):
         early = []              # from here on a signal is for the command
         signal.signal(signal.SIGINT, on_signal)
         try:
-            proc = subprocess.Popen(cmd, env=env, start_new_session=True)
-        except OSError as e:
+            proc = memory.popen(cmd, env=env, start_new_session=True)
+        except (OSError, run_memory.CannotLimit) as e:
             return _not_started(cmd, e)
         launched = True
         for s in early:
@@ -419,22 +427,24 @@ def cmd_run(args):
             pass
 
         rc = proc.wait()
+        code = memory.ended(rc)     # a command killed by a signal exits as in a shell: 128 + the signal
         try:
             api("POST", "/jobs/%s/state" % jid, {
                 "state": "finished",
                 "exited": True,
                 "wrapper": True,
                 "end_reason": "done" if rc == 0 else "failed",
+                **({"memory_limit_gb": memory.gb} if memory.over else {}),
                 **usage.fields(),
             })
         except Exception:
             pass
-        return shell_rc(rc)       # a command killed by a signal exits as in a shell: 128 + the signal
+        return code
     except run_retry.Gone as e:     # (only requests before the start of the command raise it)
         stop_hb.set()
         tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None)
         tidy.in_background()
-        return _run_directly(cmd, str(e), limit)
+        return _run_directly(cmd, str(e), limit, memory)
     finally:
         stop_hb.set()
         if ask.failing:     # interrupted while it did not answer, or run without it: one short try
@@ -724,6 +734,13 @@ def cmd_init(args):
 
 
 # ----------------------------------------------------------------------------------------------- main
+def _gigabytes(text):
+    gb = float(text)
+    if not 0 <= gb < float("inf"):
+        raise argparse.ArgumentTypeError("expected a number of GB, or 0 for no limit (got %s)" % text)
+    return gb
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="loadcap", description="A local compute governor for parallel AI coding "
                                 "agents and heavy dev builds.")
@@ -736,6 +753,9 @@ def build_parser():
                    help="CPU cores the command needs (default: learned from its earlier runs, else 2)")
     r.add_argument("--ram", type=float, default=None,
                    help="peak RAM in GB (default: learned from its earlier runs, else 2)")
+    r.add_argument("--max-ram", type=_gigabytes, default=None, metavar="GB",
+                   help="end the command and everything it started when they use more than this, with exit code %d "
+                        "(0: no limit; default: %s in config.json, else none)" % (run_memory.EXIT, run_memory.KEY))
     # estimates (the agents' hook): a size learned from earlier runs is better, and they are cut to fit
     r.add_argument("--approx-cpu", type=float, default=None, help=argparse.SUPPRESS)
     r.add_argument("--approx-ram", type=float, default=None, help=argparse.SUPPRESS)
