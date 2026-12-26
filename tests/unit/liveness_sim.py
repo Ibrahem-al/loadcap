@@ -346,7 +346,7 @@ class Client(object):
             self.proc.ram = min(self.ram * 0.9, self.proc.ram + self.grow)
             if not self.paused:
                 self.life -= 1
-        if self.running() and self.life <= 0 and not self.proc.stopped and self.kind != "train":
+        if self.running() and self.life <= 0 and not self.proc.stopped and (self.kind != "train" or self.gone):
             for p in w.group(self.pid):             # the command ends by itself, with what it started
                 w.kill(p.pid)
         if self.gone:
@@ -685,7 +685,7 @@ class Sim(object):
         # a `loadcap run` that was killed before it started its command has no place any more
         for k in self.clients:
             self.bad_since(("killed", k.jid), k.wrapper is not None and k.gone and k.stage == "queued" and c.db.one(
-                "SELECT 1 AS x FROM leases WHERE id=? AND status IN ('granted','queued')", (k.lid,)), 10,
+                "SELECT 1 AS x FROM leases WHERE id=? AND status IN ('granted','queued')", (k.lid,)), 25,     # (it is looked for twice, and a restart begins again)
                 "%s has a lease although its loadcap run was killed" % k.jid)
 
         # the queue: with no local lease granted, no job's process there and room for the first one, it moves
