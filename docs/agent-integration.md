@@ -392,6 +392,19 @@ loadcap run: queued for 1 min, number 1 in the queue (would leave 3.6 GB free, u
 
 "Free for jobs" is what is left after the headroom and after the memory promised to running jobs.
 
+When no loadcap job is running and a command fits in the free memory, but not next to the headroom, it starts after about
+30 seconds all the same, and nothing else is started next to it:
+
+```
+loadcap run: runs below the RAM headroom, as no other loadcap job is running: about 0.4 GB will stay free, and nothing else is started next to it until there is more
+```
+
+When it does not fit even then, the reason says that waiting is unlikely to help:
+
+```
+loadcap run: queued for 1 min, number 1 in the queue (needs 6.0 GB, and other programs leave 4.1 GB for a job: waiting is unlikely to help, close some of them, ask for less RAM); needs 2 cores and 6 GB, free for jobs: 3 cores and 2.9 GB; no loadcap job is running
+```
+
 A request that can never be granted:
 
 ```

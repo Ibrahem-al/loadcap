@@ -108,6 +108,7 @@ can never leave a job stopped mid-slice.
 | `scheduler.py` | leases, admission, queue, reaping, housekeeping |
 | `learned.py` | sizes learned from a command's earlier runs, and fitting a guessed lease to the machine |
 | `waiting.py` | what a queued lease waits for (`GET /leases`) |
+| `alone.py` | starting a job that fits only without the RAM headroom, when nothing of loadcap's runs |
 | `guard.py` | swap/RAM guard and stop escalation (the SIGTERM/SIGKILL gate) |
 | `fans.py` | fan limit and live CPU cap |
 | `throttle.py` | freezing, background priority, SIGSTOP/SIGCONT slices (the SIGSTOP/SIGCONT gate), watchdog |
@@ -120,6 +121,7 @@ can never leave a job stopped mid-slice.
 CPU and RAM come from psutil everywhere. Swap: `sysctlbyname("vm.swapusage")` on macOS, psutil on Linux.
 Memory pressure: `kern.memorystatus_vm_pressure_level` on macOS, PSI (`/proc/pressure/memory`) on Linux
 when the kernel provides it. GPU utilisation: Apple GPUs via `ioreg` on macOS; `None` on other systems.
+On macOS the sample also says how memory is divided up (`host_statistics64`: free, file cache, programs), for admission.
 
 ### Dashboard (`web/`)
 
@@ -233,8 +235,35 @@ Otherwise it is **queued** and granted when all of these hold:
 - fewer than `max_mac_jobs` Mac leases are granted (0 = no limit);
 - granted cores plus this lease stay within `max_cpu_cores` (0 = no limit) and within the machine's core count;
 - leased RAM plus this lease stays within `max_ram_gb` (0 = no limit);
-- `available RAM - RAM still promised to granted leases - ram_gb >= ram_headroom_gb` (default 8 GB);
+- `free RAM - RAM still promised to granted leases - ram_gb >= ram_headroom_gb` (15 % of the machine's RAM, 1.5 to 8 GB, by
+  default), or it [starts alone](#a-job-that-fits-only-without-the-headroom);
 - for a GPU lease, fewer than `mac_gpu_slots` granted Mac leases use the GPU.
+
+**Free RAM** (`_ram_free`). On Linux it is `MemAvailable`. macOS has no such number. What is called "available" there is
+free plus inactive memory, and macOS keeps about half of all memory inactive, also memory that a running job uses. On a
+7 GB Mac, two jobs that held 3 GB lowered it by only 1.8 GB, and a third job was let in. So while jobs of ours run, free
+RAM is worked out from what the memory is used for:
+
+```
+free pages + file cache + half of (memory of programs - footprint of our jobs)
+```
+
+The file cache can always be given back, however big it is. What our jobs hold cannot. Of what other programs hold,
+about half is idle and gets compressed when memory is needed, which is also what "available" assumes. The result is never
+above "available" and never below "available" minus the footprint of our jobs. With no job of ours running it is
+"available" itself, so an idle Mac is judged as before. Measured on GitHub's `macos-26` runners (3 cores, 7 GB; GB):
+
+| Our jobs hold | "available" | free RAM as used here | "available" before the jobs, minus what they hold |
+|---|---|---|---|
+| 1.5 | 3.0 | 3.0 | 3.2 |
+| 3.1 | 3.0 | 1.8 | 1.7 |
+| 4.6 | 2.6 | 0.8 | 0.2 |
+| 1.5, with 3 GB of file cache | 2.8 | 2.8 | 2.7 |
+| 3.1, with 3 GB of file cache | 2.8 | 1.9 | 1.2 |
+| 3.0 (one job) | 2.8 | 1.7 | 1.8 |
+| 3.7 (one job) | 2.6 | 1.2 | 1.1 |
+
+The guard and the dashboard still use "available": with the lower number the guard would stop jobs it leaves alone now.
 
 **RAM still promised:** free memory does not show RAM that a granted job has not allocated yet. So a
 granted lease keeps counting `ram_gb` minus what its processes already use, never below 0. What is
@@ -248,6 +277,34 @@ itself from earlier runs. They are cut to the machine and the caps instead of be
 its `ram_gb` counts as no more than the memory there would be if all loadcap jobs ended (at least 2 GB), worked out
 again in every round and stored when the lease is granted. After 30 minutes at the front of the queue it asks for
 what is free then. Declared sizes are never changed.
+
+### A job that fits only without the headroom
+
+`core/alone.py`. The headroom is there for what the machine and other jobs may need. But when no job of loadcap's is
+running, nothing will end and make room, and a job that needs nearly all free memory would wait forever. So the first
+Mac lease in the queue is granted below the headroom when all of this has been so for 30 s without a break:
+
+- everything else in the list above holds: the caps, the cores, the fans, the guard;
+- no Mac lease is granted and no job of loadcap's has a process here (those that wait in the queue do not count);
+- free RAM covers `ram_gb`, and a reserve stays free next to it: a fifth of the headroom, and all of what you set it above
+  the default (a raised headroom is a wish, not a precaution);
+- memory pressure is normal, and the guard has not stopped a job within the last 10 minutes.
+
+The 30 s count again for every such job, and are measured with nothing of loadcap's running. So jobs do not start this
+way one after another while other programs use up the memory. `leases.alone` keeps how much is expected to stay free. While
+the job runs:
+
+- nothing else is let in until there is room for it next to the headroom (the ordinary rule);
+- the guard's limit for free RAM is half of `alone` instead of the headroom, so that the job is not stopped for being
+  there. Swap growth and critical pressure trip the guard as always;
+- `loadcap run` says so in one line.
+
+When free RAM does not cover the job either, the queue's reason says that waiting is unlikely to help, and what to change.
+A guessed size that was cut to fit next to the headroom is granted at once, with `alone` set when free RAM covers the size
+before the cut: the command will probably use that much again. A size that can never fit (more than the machine's RAM
+minus the headroom) is still refused.
+
+### Sizes nobody declared, the queue, and release
 
 **Learned sizes.** The fast loop reads the footprint of each `loadcap run` job at most every 5 s, and less often when
 reading is slow (at most 0.5 % of the time per job). Samples stay in memory; the table `command_sizes` is written once,
@@ -274,7 +331,7 @@ is stopped (Ctrl-Z) or slept through the night has not, and a clock change makes
 
 **Trip conditions** (any of):
 
-- available RAM below `ram_headroom_gb`;
+- available RAM below `ram_headroom_gb` (below half of `alone` while a job [runs alone](#a-job-that-fits-only-without-the-headroom));
 - `guard_mode: growth` (default): swap grew more than `swap_growth_mb` (default 64 MB) above a
   baseline (the lowest swap use seen; it is kept in the database);
 - `guard_mode: strict`: any swap in use;
@@ -282,6 +339,10 @@ is stopped (Ctrl-Z) or slept through the night has not, and a clock change makes
 
 It trips after 2 bad samples in a row. A trip that involved free RAM ends only after 3 samples in a row
 with free RAM at least headroom + 1 GB; a swap or pressure trip ends with its cause.
+
+When free RAM is the only trouble and no job of loadcap's has been there for 60 s, other programs hold the memory and
+there is nothing to stop. The guard then only watches (`watch`) instead of keeping the queue closed for as long as they
+run; admission looks at the free RAM itself. Not within 10 minutes after the guard last stopped a job.
 
 **While tripped:** no Mac lease is granted. On each bad sample, if no job is currently being waited on,
 the guard picks one job: among Mac jobs with a live process, and Mac jobs that may be running without a

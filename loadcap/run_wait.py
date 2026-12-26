@@ -55,6 +55,14 @@ def describe(lease, now):
     return "loadcap run: %s" % "; ".join(parts)
 
 
+def alone(lease):
+    """The line for a job that starts below the RAM headroom (lease: with "alone", the GB expected to stay free), or None."""
+    if (lease or {}).get("alone") is None:
+        return None
+    return "loadcap run: runs below the RAM headroom, as no other loadcap job is running: about %.1f GB will stay free, and " \
+           "nothing else is started next to it until there is more" % lease["alone"]
+
+
 class Waiting(object):
     """Decides when the next line is due."""
 

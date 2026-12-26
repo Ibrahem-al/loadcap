@@ -56,6 +56,7 @@ class World(object):
         self.t, self.mono = 1.8e9, 5000.0
         self.procs, self.free_pids, self.next_pid = {}, [], 1000
         self.sys_ram, self.swap, self.pressure, self.rpm = 4.0, 0.0, "normal", 1200
+        self.macos = False              # free RAM is reported the way macOS does it: see ram()
         self.wrappers, self.n_wrappers = set(), 0           # the `loadcap run` processes (not in procs: nobody signals them), by number
         self.signals = []
         self.wild = []                  # signals that went to a process that is not a job's
@@ -106,10 +107,22 @@ class World(object):
     def available(self):
         return RAM_GB - self.sys_ram - sum(p.ram for p in self.procs.values())
 
+    def ram(self):
+        """The free RAM as sysmon.ram reports it. macOS: "available" contains up to half of what the jobs hold; how the
+        memory is divided up is there as well. (Of other programs' memory half can be given back, so that sys_ram is
+        what cannot.)"""
+        real = self.available()
+        if not self.macos:
+            return {"ram_available_gb": round(real, 2)}
+        jobs = sum(p.ram for p in self.procs.values())
+        rest = max(0.0, RAM_GB - 1.5 * self.sys_ram - jobs)         # free and file cache
+        return {"ram_available_gb": round(real + max(0.0, jobs / 2 - rest / 4), 2), "ram_free_gb": round(rest / 2, 2),
+                "ram_file_gb": round(rest / 2, 2), "ram_app_gb": round(max(0.0, 2 * (real - rest)) + jobs, 2)}
+
     def sample(self):
         busy = sum(1.0 for p in self.procs.values() if p.owner and not p.stopped and p.ram)
-        return {"cpu_pct": min(100.0, 100.0 * busy * 2 / CORES), "cores": CORES, "ram_total_gb": RAM_GB,
-                "ram_available_gb": round(self.available(), 2), "ram_used_pct": 50.0, "pressure": self.pressure,
+        return {"cpu_pct": min(100.0, 100.0 * busy * 2 / CORES), "cores": CORES, "ram_total_gb": RAM_GB, **self.ram(),
+                "ram_used_pct": 50.0, "pressure": self.pressure,
                 "swap_used_mb": self.swap, "swap_total_mb": 9000.0, "gpu_pct": None, "ts": self.t}
 
 
@@ -442,6 +455,7 @@ class Sim(object):
     def __init__(self, seed, ticks, folder, log=None):
         self.seed, self.ticks, self.log = seed, ticks, log
         self.w = World()
+        self.w.macos = seed // 2 % 2 == 1
         self.path = os.path.join(folder, "sim.db")
         self.clients, self.n, self.core = [], 0, None
         self.since = {}                 # what looks wrong -> the tick it was first seen
@@ -458,7 +472,7 @@ class Sim(object):
         c.db.x("UPDATE sessions SET last_heartbeat=? WHERE status='active'", (self.w.t,))
         c.on_startup()
         c.heat_live = True
-        c.peer_on, c.external_cap_path, c.ram_now = False, None, self.w.available
+        c.peer_on, c.external_cap_path, c.ram_now = False, None, self.w.ram
         self.loops = 0
 
     def down(self, crash):
@@ -645,8 +659,29 @@ class Sim(object):
             used = sum(p.ram for p in self.w.procs.values() if p.owner == r["job_id"])
             promised += max(0.0, r["ram_gb"] - used)
         left = self.w.available() - promised
-        if left < st["ram_headroom_gb"] - 0.02:
+        # (what a job without its lease still holds looks like another program's memory: half of it could be given back)
+        loose = sum(p.ram for p in self.w.procs.values() if p.owner and p.owner not in [r["job_id"] for r in rows])
+        if left < st["ram_headroom_gb"] - 0.02 - (loose / 2 if self.w.macos else 0):
+            if any(r["alone"] is not None for r in new):
+                return self.check_alone(rows, left, st)
             raise Violation("granted into the headroom: %.2f GB would be left of %g" % (left, st["ram_headroom_gb"]))
+
+    def reserve(self, st):
+        return max(st["ram_headroom_gb"] / 5, st["ram_headroom_gb"] - 2.4)          # (2.4: the default for 16 GB)
+
+    def check_alone(self, rows, left, st):
+        """A job was started below the headroom: only when nothing of ours is there, a part of it stays free, nothing
+        is wrong with the memory, and the guard has not stopped a job a moment ago."""
+        queued = {r["job_id"] for r in self.core.db.q("SELECT job_id FROM leases WHERE status='queued'")}
+        # (what a job that is over left behind is a program like any other: nobody waits for its end. Nor for that of a
+        # job without a pid whose session went quiet: the guard has given up on it)
+        queued |= {j["id"] for j in self.core.db.q("SELECT * FROM jobs") if j["state"] in ("finished", "needs_relaunch") or
+                   not (j["pid"] or self.core._coop_running(j))} | {rows[0]["job_id"]}
+        others = [p.owner for p in self.w.procs.values() if p.owner and p.owner not in queued]
+        if len(rows) > 1 or others or left < self.reserve(st) - 0.02 or self.w.pressure != "normal" or \
+                self.w.t - (self.core.guard["last_action_at"] or 0) < 600:
+            raise Violation("started alone with %d leases, jobs %s, %.2f GB left, pressure %s, guard %s" % (
+                len(rows), others, left, self.w.pressure, self.core.guard))
 
     def still_stopped(self, when, allowed=()):
         for p in self.w.procs.values():
@@ -701,7 +736,21 @@ class Sim(object):
         self.since.pop("queue" if told else "queue-told", None)
         self.bad_since("queue" + "-told" * told, bool(idle), 450 if told else 12, "nothing runs, there is room, and %s waits: %s; guard %s" % (
             q and q[0]["id"], q and q[0]["reason"], c.guard))
-        never = q and w.sys_ram < 4 and not any(p.owner for p in w.procs.values()) and \
+        # ...and with room for the first one, but not next to the headroom, it is started alone (after 30 s, and a minute
+        # for a guard that has tripped for the memory of other programs)
+        alone = q and w.available() - q[0]["ram_gb"] >= self.reserve(st) + 0.05 and w.pressure == "normal" and \
+            (st["guard_mode"] != "strict" or not w.swap) and not any(p.owner for p in w.procs.values()) and c.mac_awake and \
+            c.heat["status"] != "over" and not c.db.one("SELECT 1 AS x FROM leases WHERE status='granted'") and \
+            w.t - (c.guard["last_action_at"] or 0) > 600 and not told
+        self.bad_since("alone", bool(alone), 60, "nothing runs, it fits alone, and %s waits: %s; guard %s" % (
+            q and q[0]["id"], q and q[0]["reason"], c.guard))
+        # a job that was started below the headroom is not stopped for being there
+        held = c.db.q("SELECT * FROM leases WHERE status='granted' AND backend='mac'")
+        if len(held) == 1 and held[0]["alone"] is not None and c.guard["reason"].startswith("only") and \
+                c.guard["status"] == "tripped" and c.guard["free_gb"] >= held[0]["alone"] / 2 + 0.02:
+            raise Violation("%s runs alone, %.2f GB of %.2f are free, and the guard trips: %s" % (
+                held[0]["job_id"], c.guard["free_gb"], held[0]["alone"], c.guard["reason"]))
+        never = q and not q[0]["guessed"] and w.sys_ram < 4 and not any(p.owner for p in w.procs.values()) and \
             q[0]["ram_gb"] + st["ram_headroom_gb"] > RAM_GB
         self.bad_since("never", bool(never), 12, "%s can never fit and holds up the queue: %s" % (q and q[0]["id"], q and q[0]["reason"]))
 

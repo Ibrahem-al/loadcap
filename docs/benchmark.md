@@ -163,11 +163,16 @@ Medians, with the lowest and highest run in brackets.
   under the 1.5 GB headroom"), and nothing was running that could have made room. The only way around it is a
   much lower `ram_headroom_gb` in the settings (0.4 here), or declaring less than the job needs. For the same reason Excalidraw's build, which needs 2.52 GB, was declared as 2.5 GB
   and not rounded up to 3 GB as on Linux: 3 GB was not let in on an idle runner either.
+  With the fix in the version after 0.3.0 ([#45](https://github.com/Ibrahem-al/loadcap/issues/45)), a job using 3.7 GB with
+  `--ram 4` started after 34 seconds in both runs and finished without swap growth or intervention from the memory guard.
 - **It can let in one job too many.** In three of the four runs with declared sizes, a third synthetic job of 1.5 GB was
   started after 6-8 s, although only two fit next to the headroom. loadcap reads the free memory as macOS's "free" plus
   "inactive" pages, and inactive pages can belong to a running job, which is the most likely cause: with two jobs holding 3.0 GB, the
   free memory had gone down by only 1.5-2.2 GB. In run 3 the first three jobs then took 47-52 s instead of 19 s, with more
   unpacking of memory than in the other runs, and in run 4 62-68 s instead of 23 s. All finished.
+  The version after 0.3.0 fixes the memory estimate that let a third job start
+  ([#46](https://github.com/Ibrahem-al/loadcap/issues/46)). In a separate comparison that happened in 3 of 15 runs before the
+  fix and 0 of 15 after.
 - loadcap ran **one build at a time**. A plain "one after another" loop should take as long or slightly less: loadcap needs
   up to 3 s to start the next job.
 

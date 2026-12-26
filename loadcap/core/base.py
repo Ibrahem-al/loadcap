@@ -46,11 +46,13 @@ class CoreBase(object):
         self._guard_bad = 0            # consecutive samples that call for a trip
         self._guard_good = 0           # consecutive samples with enough RAM margin to end a RAM trip
         self._guard_ram = False        # the current trip was (also) about free RAM
+        self._short_since = None       # since when RAM has been short with no job of ours there (monotonic)
+        self._alone_since = (None, 0)  # (the queued lease that could start alone, since when (monotonic)): alone.py
         self.guard_trip_samples = 2    # trip only after this many bad samples in a row
         self.guard_clear_samples = 3   # a RAM trip ends after this many samples with...
         self.guard_clear_margin_gb = 1.0   # ...free RAM >= headroom + this margin
         self.pending_kaggle = set()    # Kaggle jobs waiting for `kaggle kernels push` (see app.kaggle_dispatch)
-        self.ram_now = None            # reads the free RAM in GB (app.py sets it): the last sample is up to 2 s old
+        self.ram_now = None            # reads the free RAM (app.py sets it to sysmon.ram): the last sample is up to 2 s old
         self._rss = {}                 # job id -> (when, GB): memory of its processes, measured at most every 5 s
         # Relay drains (check_silent). _drains_ok: complete passes in a row that worked, since the last wake.
         # _drain_seen: per cloud job, when the last two of those passes that covered the job ended: a job is

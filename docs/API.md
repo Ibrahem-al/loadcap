@@ -160,11 +160,13 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
 ## Leases
 
 - `POST /leases {session_id, job_id?, backend, cpu_cores, ram_gb, gpu: bool, vram_gb, est_minutes,
-  private?, guessed?}` -> `{lease_id, status: granted|queued|refused, reason, cpu_cores, ram_gb, position?}`. Sizes must be finite
+  private?, guessed?}` -> `{lease_id, status: granted|queued|refused, reason, cpu_cores, ram_gb, alone, position?}`. Sizes must be finite
   numbers >= 0. The session must exist and not be ended; a `job_id` must belong to that session, must
   not be finished and must run on the same backend (400 otherwise). `guessed` lists the sizes (`cpu_cores`,
   `ram_gb`) that nobody declared: they are cut to fit instead of being refused
   ([Leases and admission](architecture.md#leases-and-admission)); the reply has the sizes after that.
+  `alone` (also in `GET /leases`): null, or the GB expected to stay free next to a job that was
+  [started below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom).
 - `GET /leases` -> granted and queued leases. Queued ones also have `waiting_since` and `position`, and local
   ones `free: {ram_gb, cpu_cores}` (what a new lease could get now) and `held_by: [{job_id, label, since,
   cpu_cores, ram_gb}]` (the granted local leases, largest first).
@@ -249,7 +251,7 @@ The macOS `sleepwatch` helper calls these; they can also be called to simulate s
 {
   server: {version, started_at, pid, rss_mb, uptime_s, relay_quarantined, mac_awake, last_wake_at,
            public: false, publish: {last_at, last_ok, last_error, site_url, configured}},
-  mac: {cpu_pct, cores, ram_total_gb, ram_available_gb, ram_used_pct, pressure: normal|warn|critical,
+  mac: {cpu_pct, cores, ram_total_gb, ram_available_gb, ram_free_gb?, ram_file_gb?, ram_app_gb? (macOS), ram_used_pct, pressure: normal|warn|critical,
         swap_used_mb, swap_total_mb, gpu_pct, ts, fans: [{rpm, max}] | null,
         thermal: nominal|fair|serious|critical | null},
   guard: {mode, status: ok|watch|tripped, reason, swap_baseline_mb, headroom_gb, free_gb,

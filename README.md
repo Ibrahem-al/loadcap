@@ -172,7 +172,7 @@ The HTTP API for long-running jobs is described there too.
 
 - **Leases and a queue.** Jobs ask for cores, RAM and GPU. A lease is granted only if the job fits in
   free RAM minus a headroom (15 % of the machine's RAM, between 1.5 and 8 GB, unless you set one) and under your caps (cores, RAM, jobs at once, GPU jobs);
-  otherwise it waits. Priority 1 (someone is waiting) goes before 3 (background).
+  otherwise it waits. A job that fits only without the headroom starts alone after 30 seconds if no loadcap job is running. Priority 1 (someone is waiting) goes before 3 (background).
 - **Its own process group per job.** `loadcap run` starts the command with `setsid`, so loadcap can act on
   exactly that group: freeze it (SIGSTOP), continue it, slow it in time slices, or stop it.
 - **RAM and swap guard.** Every 2 s it reads swap and memory pressure (`sysctl` on macOS, psutil and PSI

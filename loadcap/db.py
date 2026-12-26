@@ -145,6 +145,9 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     # the `loadcap run` that waits to start the command (process_id.py): once it is gone, nobody will (Core._reap_waiters)
     "ALTER TABLE jobs ADD COLUMN waiter_pid INTEGER",
     "ALTER TABLE jobs ADD COLUMN waiter_birth REAL",
+    # a lease that was granted although it goes below the RAM headroom, because nothing of ours ran: the GB that are
+    # expected to stay free next to it (Core._alone). NULL: an ordinary lease
+    "ALTER TABLE leases ADD COLUMN alone REAL",
 )
 
 

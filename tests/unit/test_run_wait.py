@@ -42,6 +42,11 @@ def test_a_line_at_once_every_30_s_and_when_the_reason_changes():
     assert lines() == 3
 
 
+def test_the_line_for_a_job_that_starts_below_the_headroom():
+    assert run_wait.alone({"alone": None}) is run_wait.alone({}) is run_wait.alone(None) is None
+    assert run_wait.alone({"alone": 0.42}).startswith("loadcap run: runs below the RAM headroom") and "about 0.4 GB" in run_wait.alone({"alone": 0.42})
+
+
 def test_get_leases_names_the_place_the_free_room_and_the_holder(tmp_path):
     c = Core(DB(str(tmp_path / "w.db")))
     c.mac = dict(c.mac, cores=8, ram_total_gb=64.0, ram_available_gb=40.0)
