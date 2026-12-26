@@ -31,7 +31,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, process_id, run_retry, run_sizes, run_wait, service
+from . import __version__, process_id, run_nested, run_retry, run_sizes, run_wait, service
 
 
 def base_url():
@@ -193,6 +193,10 @@ def _run_directly(cmd, why):
     """Without the coordinator, but never not at all."""
     why = " (%s)" % why.split("\n")[0] if why else ""
     print("loadcap run: coordinator unavailable%s, running the command directly" % why, file=sys.stderr, flush=True)
+    return _call(cmd)
+
+
+def _call(cmd):
     try:
         return shell_rc(run_retry.call(cmd))
     except OSError as e:
@@ -221,6 +225,14 @@ def cmd_run(args):
         return _run_directly(cmd, service.problem)
 
     ask = run_retry.Patient(api, args.quiet)    # from here on nothing starts a coordinator: it is waited for
+    try:
+        outer = run_nested.outer_lease(ask)
+    except run_retry.Gone as e:
+        return _run_directly(cmd, str(e))
+    if outer is not None:
+        if not args.quiet:
+            print(run_nested.line(outer, args.cpu, args.ram, args.gpu), file=sys.stderr, flush=True)
+        return _call(cmd)
     cwd = os.getcwd()
     label = args.label or " ".join(cmd)[:120]
     sid = args.session or os.environ.get("LOADCAP_SESSION_ID")

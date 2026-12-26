@@ -34,7 +34,8 @@ The `loadcap` command. `loadcap run` registers a session, a job and a lease, wai
 queued, starts the command with `start_new_session=True` (so the command is the leader of its own
 process group), reports that pid to the coordinator with `self_pid` and `self_pgid`, forwards SIGTERM,
 SIGINT and SIGHUP to the group, and releases the lease and ends its session when the command exits. It
-returns the command's exit code. If the coordinator cannot be started, it runs the command directly.
+returns the command's exit code. If the coordinator cannot be started, it runs the command directly. Inside a command of
+another `loadcap run` it registers nothing and runs the command in the lease of that one (`loadcap/run_nested.py`).
 On macOS it also starts `caffeinate -i -w <pid>` so the machine does not idle-sleep while the command
 runs.
 

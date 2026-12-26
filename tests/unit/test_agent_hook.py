@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import threading
+import urllib.request
 
 import pytest
 
@@ -174,8 +175,13 @@ def test_commands_with_a_permission_rule_are_left_alone(env, home, monkeypatch):
     assert wrapped("cargo clippy", env, "codex") and wrapped("docker build .", env, "codex")
 
 
-def test_nothing_happens_without_loadcap_or_coordinator_or_inside_a_job(env, monkeypatch, tmp_path):
-    assert hook.rewrite("cargo build", str(env), "codex", env={"LOADCAP_JOB_ID": "j_1"}) is None
+def test_inside_a_job_loadcap_run_decides(env):
+    """The variable alone says nothing (a tmux server started in a job keeps it): see run_nested.py."""
+    plain = hook.rewrite("cargo build", str(env), "codex", env={})
+    assert plain and hook.rewrite("cargo build", str(env), "codex", env={"LOADCAP_JOB_ID": "j_1"}) == plain
+
+
+def test_nothing_happens_without_loadcap_or_coordinator(env, monkeypatch, tmp_path):
     assert hook.rewrite("cargo build", str(env), "codex", env={"LOADCAP_HOOK": "off"}) is None
     with monkeypatch.context() as m:
         m.setattr(hook, "coordinator_settings", lambda: None)
@@ -268,6 +274,14 @@ def test_a_rewritten_command_runs_through_a_real_coordinator(env, tmp_path, monk
         new = out["hookSpecificOutput"]["updatedInput"]["command"]
         p = subprocess.run(["/bin/sh", "-c", new], env=e, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         assert p.stdout.decode() == "['test', '--', 'a b', '--label', 'x'] True\nrc=3\n", (p.stdout, p.stderr)
+        # an agent that runs inside a job itself: the same, in the lease of that job (here: every core there may be)
+        http = urllib.request.Request(inst.url + "/settings", json.dumps({"max_cpu_cores": 2, "ram_headroom_gb": 0}).encode(),
+                                      {"Content-Type": "application/json"}, method="PUT")
+        urllib.request.urlopen(http, timeout=10).close()
+        p = subprocess.run([str(bin_ / "loadcap"), "run", "--cpu", "2", "--ram", "0.1", "--", "/bin/sh", "-c", new], env=e,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        assert p.stdout.decode() == "['test', '--', 'a b', '--label', 'x'] True\nrc=3\n", (p.stdout, p.stderr)
+        assert "already inside a loadcap job, running in its 2 cores" in p.stderr.decode()
     # the coordinator is gone: the next command is left alone
     assert run_hook("codex", event("cargo test", env), **e) is None
 
