@@ -194,7 +194,9 @@ command, and it runs only for commands the agent starts as a shell command.
 - **Codex** applies its approvals and sandbox to the wrapped command. (Its hook format requires the answer `allow` for a
   changed command; that does not skip an approval.)
 - Time spent waiting for a lease counts towards the agent's own command timeout (2 minutes by default in Claude
-  Code), so on a busy machine a command can time out before it starts.
+  Code), so on a busy machine a command can reach it before it starts. What happens then, and what `--max-wait` can do
+  about it: [Giving up after a while](#giving-up-after-a-while---max-wait). The hook does not set a limit itself;
+  `LOADCAP_MAX_WAIT` in the agent's environment applies to the commands it wraps too.
 
 ### Codex and its sandbox
 
@@ -458,6 +460,53 @@ loadcap run: coordinator unavailable (no answer for a minute), running the comma
 ```
 
 `-q` / `--quiet` suppresses these lines and the ones about the size and the workers, except the last one.
+
+### Giving up after a while: `--max-wait`
+
+`loadcap run` waits as long as it takes. With `--max-wait 90` it gives up when the command has not started 90 seconds after
+`loadcap run` was called, and exits with **75**:
+
+```
+loadcap run: gave up after waiting 90 s (--max-wait); it was number 2 in the queue: waiting for the jobs ahead of it
+loadcap run: the command was NOT started; this is not a failure of the command
+loadcap run: its place in the queue is kept for 10 min. Do something else meanwhile, then run the same command again from the same folder: loadcap run --max-wait 90 -- npm test
+```
+
+- **The place.** The same command, run again from the same folder within 10 minutes, goes back to where it was in the queue
+  instead of to the end, with or without `--max-wait`. If it gives up again, the 10 minutes start again. A kept place holds
+  nothing: the commands behind it move on, and nobody has to come back. `loadcap status` lists kept places. They survive a
+  restart of the coordinator.
+- **Whose it is.** Two agents that run the same command in the same folder each have their own place: it belongs to the
+  agent's session (`CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `ANTIGRAVITY_CONVERSATION_ID` or `LOADCAP_SESSION_ID`).
+  Without one of these, and always inside a sandbox, it goes back to a command started by the same agent process or shell.
+  Subagents of one session count as one agent. So do several agents that run inside one process and set none of these.
+- **When it can't be kept** (the coordinator does not answer at that moment, or is older than this option), the message says
+  so. A coordinator that is just restarting gets 5 seconds more.
+- **Exit code 75** can also come from the command itself; the lines above are printed only when it was not started, also with
+  `-q`. In a pipeline (`loadcap run ... | tail`) the shell reports the last command's exit code, and after `;` it goes on.
+- For all commands: `export LOADCAP_MAX_WAIT=90`. `--max-wait 0` lifts the limit for one of them.
+- Below about 40 seconds, a command that could only [start below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom)
+  never does: it has to be first in the queue for 30 seconds in one go.
+
+Which value fits, by what the agent does with a command that takes long:
+
+| Agent | Its limit | `--max-wait` |
+|---|---|---|
+| Claude Code | [2 minutes by default](https://code.claude.com/docs/en/tools-reference#timeout-and-output-limits), up to 10 when Claude asks for it (`BASH_DEFAULT_TIMEOUT_MS`, `BASH_MAX_TIMEOUT_MS`). Then the command normally [moves to the background](https://code.claude.com/docs/en/tools-reference#foreground-commands-that-move-to-the-background) and goes on. | Not needed. With `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` or in bare mode the command is stopped instead: **90**, and let Claude ask for a longer timeout, since the command's own time counts too. |
+| Codex CLI (0.180.0) | [10 seconds by default, at most 30](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/tools/handlers/shell_spec.rs), until it gets the output so far. The command goes on, and Codex looks at it again. | Not needed. If you want Codex to do something else meanwhile: **90**. |
+| Codex CLI where a managed policy forbids [unified exec](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/tools/spec_plan.rs) | The command is stopped after [10 seconds](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/exec.rs), unless Codex asks for more. | No value fits 10 seconds: nearly every heavy command needs a longer timeout anyway. About 30 seconds less than that timeout. |
+
+### Never without the queue: `--strict`
+
+When the coordinator can't be reached, `loadcap run` runs the command without a lease. With `--strict` it does not:
+
+```
+loadcap run: coordinator unavailable (no answer for a minute); the command was NOT started (--strict)
+loadcap run: start the coordinator with `loadcap start`, or leave out --strict to run the command without a lease
+```
+
+The exit code is **69**. It is still started when it is needed, and one that goes away during the wait still has about a
+minute to come back.
 
 ## MCP server
 

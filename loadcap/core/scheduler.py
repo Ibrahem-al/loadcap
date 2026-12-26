@@ -44,6 +44,9 @@ class SchedulerMixin(object):
             row.update(status="refused", reason=why)
             if local:
                 self._lease_local[lid] = True       # (it quotes a cap: its line stays on the Mac)
+        asked_at = None if why else self.take_place(b.get("place"), row["job_id"])
+        if asked_at:
+            row["created_at"] = asked_at        # (the queue is sorted by this)
         self.db.insert("leases", row)
         if row["job_id"] and row["status"] != "refused":
             # kept on the job: a relaunch asks for the same again, also after housekeeping has deleted this row
@@ -59,6 +62,8 @@ class SchedulerMixin(object):
                "alone": l["alone"]}
         if l["status"] == "queued":
             out["position"] = next((q["position"] for q in self.queue() if q["id"] == lid), None)
+        if asked_at:
+            out["asked_at"] = asked_at
         return out
 
     @staticmethod

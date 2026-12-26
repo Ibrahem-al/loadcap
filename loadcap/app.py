@@ -539,6 +539,11 @@ async def r_sizes_forget():
     return jresp(core.forget_sizes())
 
 
+@app.post("/leases/{lid}/leave")
+async def r_lease_leave(lid: str, request: Request):
+    return jresp(core.leave_queue(lid, obj(await body(request))))
+
+
 @app.delete("/leases/{lid}")
 async def r_lease_del(lid: str):
     return jresp(core.release_lease(lid))

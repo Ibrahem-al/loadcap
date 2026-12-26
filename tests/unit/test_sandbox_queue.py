@@ -347,8 +347,8 @@ def test_a_run_inside_a_run_does_not_wait_for_it(world, before):
 def test_a_run_inside_one_whose_start_is_not_known_yet(world, monkeypatch):
     """The command can be faster than the message that it has started: then the process that waits for it counts."""
     real = sq.Server._read
-    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 5 or (
-        seq == 5 and len(self.clients) == 1) else real(self, n, seq))
+    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 6 or (
+        seq == 6 and len(self.clients) == 1) else real(self, n, seq))
     p = world.run("--cpu", "8", "--ram", "0", "--", *INNER)
     world.until(lambda: p.poll() is not None, "both have ended")
     assert p.returncode == 5 and "already inside a loadcap job" in p.communicate()[1]
@@ -383,9 +383,9 @@ HURRY = ("import sys; from loadcap import cli, sandbox_queue as sq; sq.CALL_WAIT
          "cli.main(sys.argv[1:])")
 
 
-@pytest.mark.parametrize("after", [1, 2, 3])
+@pytest.mark.parametrize("after", [1, 2, 3, 4])
 def test_messages_that_are_hidden_after_the_hello(world, monkeypatch, after):
-    """Somebody else's lock lies over the client's: the session, the sizes or the lease cannot be asked for."""
+    """Somebody else's lock lies over the client's: the session, the sizes, the place or the lease cannot be asked for."""
     real = sq.Server._read
     monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > after else real(self, n, seq))
     p = world.popen([sys.executable, "-c", HURRY, "run", "--cpu", "1", "--", sys.executable, "-c", "raise SystemExit(5)"])
@@ -399,7 +399,7 @@ def test_messages_that_are_hidden_after_the_hello(world, monkeypatch, after):
 def test_a_late_look_does_not_bring_the_request_back(world, monkeypatch):
     """The command runs without the queue already when the coordinator can read the client's messages again."""
     real = sq.Server._read
-    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 3 else real(self, n, seq))
+    monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 4 else real(self, n, seq))
     p = world.popen([sys.executable, "-c", HURRY, "run", "--cpu", "8", "--", sys.executable, "-c", "input()"])
     world.until(lambda: select_line(p), "it runs directly")
     monkeypatch.setattr(sq.Server, "_read", real)

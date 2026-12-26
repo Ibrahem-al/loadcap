@@ -32,7 +32,8 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, process_id, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue, service
+from . import (__version__, process_id, run_max_wait, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue,
+               service)
 
 
 def base_url():
@@ -112,6 +113,8 @@ def cmd_status(_args):
     queued = [lease for lease in (st.get("leases") or []) if lease.get("status") == "queued"]
     if queued:
         print("Queued leases: %d" % len(queued))
+    for line in run_max_wait.status_lines(st):
+        print(line)
     return 0
 
 
@@ -195,9 +198,11 @@ def shell_rc(rc):
     return 128 - rc if rc < 0 else rc
 
 
-def _run_directly(cmd, why):
-    """Without the coordinator, but never not at all."""
+def _run_directly(cmd, why, limit):
+    """Without the coordinator, but never not at all (unless --strict says so)."""
     why = " (%s)" % why.split("\n")[0] if why else ""
+    if limit.strict:
+        return limit.refuse(why)
     print("loadcap run: coordinator unavailable%s, running the command directly" % why, file=sys.stderr, flush=True)
     return _call(cmd)
 
@@ -228,16 +233,17 @@ def cmd_run(args):
         print("loadcap run: missing command after --", file=sys.stderr)
         return 2
 
+    limit = run_max_wait.Limit(args, cmd)
     up = ensure_up()
     _box = None if up else sandbox_queue.connect()
     if not up and _box is None:
-        return _run_directly(cmd, service.problem)
+        return _run_directly(cmd, service.problem, limit)
 
-    ask = run_retry.Patient(api, args.quiet)    # from here on nothing starts a coordinator: it is waited for
+    ask = run_retry.Patient(api, args.quiet, limit)    # from here on nothing starts a coordinator: it is waited for
     try:
         outer = run_nested.outer_lease(ask) if _box is None else _box.outer
     except run_retry.Gone as e:
-        return _run_directly(cmd, str(e))
+        return _run_directly(cmd, str(e), limit)
     if outer is not None:
         if not args.quiet:
             print(run_nested.line(outer, args.cpu, args.ram, args.gpu), file=sys.stderr, flush=True)
@@ -262,7 +268,7 @@ def cmd_run(args):
         try:
             open_session()
         except run_retry.Gone as e:
-            return _run_directly(cmd, str(e))
+            return _run_directly(cmd, str(e), limit)
 
     jid = None
     lid = None
@@ -308,6 +314,7 @@ def cmd_run(args):
             "gpu": bool(args.gpu),
             "vram_gb": args.vram,
             "est_minutes": args.est,
+            "place": limit.place(),
         }, already=lambda: run_retry.lease_of(api, jid))
         lid = r.get("lease_id")
         return r
@@ -357,14 +364,20 @@ def cmd_run(args):
             return 1
         if sizes.line(lr) and not args.quiet:
             print(sizes.line(lr), file=sys.stderr, flush=True)
+        if run_max_wait.back(lr) and not args.quiet:
+            print(run_max_wait.back(lr), file=sys.stderr, flush=True)
         waiting, cur = run_wait.Waiting(args.quiet), lr
         while status == "queued":
             leases = ask("GET", "/leases", expect=list)
             cur = next((x for x in leases if x.get("id") == lid), None)
             if cur is not None and cur.get("status") == "queued":
-                waiting.update(cur)
-                time.sleep(2.0)
-                continue
+                if limit.left() > 0:
+                    waiting.update(cur)
+                    time.sleep(limit.nap())
+                    continue
+                cur = limit.leave(ask, cur)     # (exits, unless it is not queued any more)
+                if cur["status"] != "granted":
+                    continue
             if cur is None:
                 cur = open_lease_again()
                 if cur is None:
@@ -421,7 +434,7 @@ def cmd_run(args):
         stop_hb.set()
         tidy = run_retry.Tidy(api, jid, lid, sid if own_session else None)
         tidy.in_background()
-        return _run_directly(cmd, str(e))
+        return _run_directly(cmd, str(e), limit)
     finally:
         stop_hb.set()
         if ask.failing:     # interrupted while it did not answer, or run without it: one short try
@@ -729,6 +742,7 @@ def build_parser():
     r.add_argument("--no-worker-limits", action="store_true",
                    help="don't tell cargo, go, cmake and pytest-xdist to start about --cpu workers "
                         "(always off: LOADCAP_WORKER_LIMITS=0)")
+    run_max_wait.add_options(r)
     r.add_argument("--gpu", action="store_true", help="the command uses the GPU")
     r.add_argument("--vram", type=float, default=0.0, help="GPU memory in GB")
     r.add_argument("--est", type=float, default=10.0, help="expected minutes (default 10)")

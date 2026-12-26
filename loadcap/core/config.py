@@ -185,6 +185,7 @@ LEASE_KEEP_DAYS = 30                 # released and refused leases
 FLAG_KEEP_DAYS = 90                  # resolved anomaly flags
 SIZE_KEEP_DAYS = 60                  # learned sizes of a command that has not run since
 FLAG_COOLDOWN_MAX_S = 3600           # the longest flag cooldown in use: older in-memory cooldown entries are dropped
+PLACE_KEEP_S = 600                   # the place in the queue of a `loadcap run --max-wait` that gave up (places.py)
 HOUSEKEEPING_EVERY_S = 3600
 # the fan limit & unified throttle controller (Core.heat_tick / Core.cpu_cap_tick)
 HEAT_OVER_S = 6                      # a fan above the limit for this long: over the limit (cut fast)

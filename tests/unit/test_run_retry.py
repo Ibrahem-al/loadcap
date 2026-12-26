@@ -14,7 +14,7 @@ import urllib.request
 
 import pytest
 
-from loadcap import cli, run_retry, service
+from loadcap import cli, run_max_wait, run_retry, service
 from loadcap.core import Core
 from loadcap.core.validate import ApiError
 from loadcap.db import DB
@@ -79,6 +79,8 @@ class World(object):
                 return {"/sessions": c.register_session, "/jobs": c.create_job, "/leases": c.request_lease}[path](body)
             if method == "POST" and p[-1] == "state":
                 return c.report_state(p[1], body)
+            if method == "POST" and p[-1] == "leave":
+                return c.leave_queue(p[1], body)
             if method == "DELETE":
                 return (c.release_lease if p[0] == "leases" else c.end_session)(p[1])
             return {}
@@ -96,6 +98,9 @@ def world(tmp_path, monkeypatch, runs):
     clock = types.SimpleNamespace(sleep=w.sleep, monotonic=lambda: w.t, time=time.time)
     monkeypatch.setattr(cli, "time", clock)
     monkeypatch.setattr(run_retry, "time", clock)
+    monkeypatch.setattr(run_max_wait, "time", clock)
+    for k in run_max_wait.AGENT_IDS + ("LOADCAP_MAX_WAIT",):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(cli, "api", w.api)
     monkeypatch.setattr(cli, "_keep_awake_while", lambda pid: None)
     ups = []

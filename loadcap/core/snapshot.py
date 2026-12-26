@@ -195,7 +195,7 @@ class SnapshotMixin(object):
             "cpu_cap": dict(self.cpu_cap),
             "cloud": {"colab": caps.get("colab"), "kaggle": caps.get("kaggle")},
             "settings": st, "sessions": sessions, "tabs": tabs, "jobs": jobs, "leases": leases,
-            "queue": self.queue(db),
+            "queue": self.queue(db), "places": self.places_view(db),
             "events": db.q("SELECT * FROM events ORDER BY id DESC LIMIT 200"),
             "flags": db.q("SELECT * FROM flags WHERE resolved_at IS NULL ORDER BY id DESC"),
             "versions": versions, "baselines": baselines,

@@ -34,7 +34,8 @@ The `loadcap` command. `loadcap run` registers a session, a job and a lease, wai
 queued, starts the command with `start_new_session=True` (so the command is the leader of its own
 process group), reports that pid to the coordinator with `self_pid` and `self_pgid`, forwards SIGTERM,
 SIGINT and SIGHUP to the group, and releases the lease and ends its session when the command exits. It
-returns the command's exit code. If the coordinator cannot be started, it runs the command directly. Inside a command of
+returns the command's exit code. If the coordinator cannot be started, it runs the command directly (not with `--strict`:
+`loadcap/run_max_wait.py`, which also has `--max-wait`). Inside a command of
 another `loadcap run` it registers nothing and runs the command in the lease of that one (`loadcap/run_nested.py`).
 On macOS it also starts `caffeinate -i -w <pid>` so the machine does not idle-sleep while the command
 runs.
@@ -150,6 +151,7 @@ can never leave a job stopped mid-slice.
 | `scheduler.py` | leases, admission, queue, reaping, housekeeping |
 | `learned.py` | sizes learned from a command's earlier runs, and fitting a guessed lease to the machine |
 | `waiting.py` | what a queued lease waits for (`GET /leases`) |
+| `places.py` | places in the queue kept for `loadcap run --max-wait` |
 | `alone.py` | starting a job that fits only without the RAM headroom, when nothing of loadcap's runs |
 | `guard.py` | swap/RAM guard and stop escalation (the SIGTERM/SIGKILL gate) |
 | `fans.py` | fan limit and live CPU cap |
@@ -354,6 +356,19 @@ when the job finishes. A coordinator restart during a run loses that run's measu
 
 The queue is ordered by session priority, then age, per backend, with no overtaking: a queued lease that
 does not fit holds up the leases behind it on the same backend.
+
+#### Places that are kept
+
+`core/places.py`. A `loadcap run --max-wait` that gives up calls `POST /leases/{id}/leave`. If the lease was granted just
+then, the command runs. Otherwise its lease and its job end, and a note stays behind for 10 minutes (`PLACE_KEEP_S`):
+which command it was, and since when it had waited. When the same command asks for a lease again, the note is used up and
+the new lease gets the old `created_at`, which is what the queue is sorted by. A note is not a lease: it holds up nobody.
+Notes are in the database (`kv`), at most 100, so they survive a restart.
+
+Two agents may run the same command in the same folder. `loadcap run` sends a hash of the command, the folder and the
+agent's session id. Where the environment has no such id, and for every client of the sandbox queue, the hash is not
+enough: the nearest ancestor of the process that gave up that still lives must also be an ancestor of the one that comes
+back.
 
 Colab and Kaggle leases without a GPU are granted. GPU leases respect a reported `gpu_count` (0 = no GPU,
 not reported = no limit) and, on Kaggle, the reported weekly quota minus what granted GPU leases still

@@ -14,6 +14,7 @@
     scheduler  leases, admission, queue, reaping, housekeeping
     learned    sizes learned from a command's earlier runs
     waiting    what a queued lease waits for
+    places     places kept for `loadcap run --max-wait`
     alone      a job that fits only without the RAM headroom
     guard      swap/RAM guard and stop escalation (SIGTERM/SIGKILL gate)
     fans       fan limit and live CPU cap
@@ -29,8 +30,8 @@ module of the package that uses it, exactly as it did when this was one file.
 import sys as _sys
 import types as _types
 
-from . import (alone, anomalies, base, config, fans, guard, jobs, learned, procs, progress, records, relaunch, relay,  # noqa: F401
-               scheduler, scrub, sessions, sleep, snapshot, throttle, validate, waiting)
+from . import (alone, anomalies, base, config, fans, guard, jobs, learned, places, procs, progress, records, relaunch,  # noqa: F401
+               relay, scheduler, scrub, sessions, sleep, snapshot, throttle, validate, waiting)
 from .config import *  # noqa: F401,F403
 from .scrub import *  # noqa: F401,F403
 from .procs import *  # noqa: F401,F403
@@ -67,6 +68,7 @@ from .sleep import SleepMixin
 from .scheduler import SchedulerMixin
 from .learned import LearnedMixin
 from .waiting import WaitingMixin
+from .places import PlacesMixin
 from .alone import AloneMixin
 from .guard import GuardMixin
 from .fans import FansMixin
@@ -85,6 +87,7 @@ class Core(SessionsMixin,
            SchedulerMixin,
            LearnedMixin,
            WaitingMixin,
+           PlacesMixin,
            AloneMixin,
            GuardMixin,
            FansMixin,
@@ -96,7 +99,7 @@ class Core(SessionsMixin,
     """The coordinator: one instance per process, over one database (see loadcap/app.py)."""
 
 
-_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, waiting, alone, guard, fans, throttle, relay)
+_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, waiting, places, alone, guard, fans, throttle, relay)
 
 
 class _Package(_types.ModuleType):

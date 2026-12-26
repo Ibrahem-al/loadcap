@@ -102,7 +102,8 @@ If it says `queued`, there is not enough free RAM or CPU for what it asks: it st
 ask for less (`--ram`). `loadcap run` keeps the command's exit code (128 + the signal if it was killed, as in a shell),
 forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it says why and runs
 the command directly, so wrapping is safe in scripts and Makefiles. If it restarts, waiting commands keep their place; if
-it stays away, they run without it after about a minute.
+it stays away, they run without it after about a minute (`--strict`: not at all). `--max-wait 90` gives up after 90 seconds
+and keeps the command's place in the queue for 10 minutes ([details](docs/agent-integration.md#giving-up-after-a-while---max-wait)).
 
 With `--cpu N`, loadcap also tells Cargo, Go, CMake (Ninja, Xcode) and `pytest -n auto` to start about N workers instead of
 one per core. Variables you set yourself stay as they are; `--no-worker-limits` switches it off

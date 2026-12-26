@@ -27,8 +27,9 @@ def is_trouble(e, method="GET"):
 class Patient(object):
     """api() that puts up with an outage. Never starts a coordinator, and leaves Ctrl-C and SIGTERM alone."""
 
-    def __init__(self, api, quiet=False):
-        self.api, self.quiet = api, quiet
+    def __init__(self, api, quiet=False, limit=None):
+        """limit: run_max_wait.Limit (--max-wait, --strict)."""
+        self.api, self.quiet, self.limit = api, quiet, limit
         self.failing = False
 
     def __call__(self, method, path, body=None, already=None, expect=dict, missing_ok=False):
@@ -59,11 +60,14 @@ class Patient(object):
                     raise Gone("it answers with an error")
             self.failing = True
             since, failures = t0 if since is None else since, failures + 1
+            if self.limit:
+                self.limit.check()      # (may exit: --max-wait)
             if time.monotonic() - since >= GIVE_UP_S:
                 raise Gone("no answer for a minute")
             if failures == 2 and not self.quiet:        # (one slow answer is nothing to talk about)
-                print("loadcap run: the coordinator does not answer; trying again for up to a minute, then the command "
-                      "runs directly", file=sys.stderr, flush=True)
+                print("loadcap run: the coordinator does not answer; trying again for up to a minute, then %s"
+                      % ("loadcap gives up (--strict)" if self.limit and self.limit.strict else "the command runs directly"),
+                      file=sys.stderr, flush=True)
             time.sleep(PAUSE_S)
 
 

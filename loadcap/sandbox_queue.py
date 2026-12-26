@@ -12,9 +12,9 @@ Such a sandbox allows no connection to the coordinator, but it does allow readin
                           writing. (Not so for flock(), which the same question shows on macOS: see write_locked.)
 
 So nothing a sandboxed process writes is ever opened, and no folder is shared. What it can ask for is the list in
-FIELDS: queue one job for itself, ask what earlier runs of its command needed, say which of its own children runs it,
-say that it ended. A client that runs inside another loadcap job is told so, and queues nothing (run_nested.py). See "The sandbox queue" in
-docs/SECURITY_REVIEW.md for what this protects against.
+FIELDS: queue one job for itself, leave the queue and come back to its place, ask what earlier runs of its command
+needed, say which of its own children runs it, say that it ended. A client that runs inside another loadcap job is told
+so, and queues nothing (run_nested.py). See "The sandbox queue" in docs/SECURITY_REVIEW.md for what this protects against.
 
 Layout of a lock offset (63 bits):  1 | client 19 | slot 2 | index 8 | data 32 | 0
 A message is JSON of at most MAX_BYTES. Index 0 holds its length and checksum and is locked last; 1.. hold four
@@ -48,6 +48,7 @@ MAX_BYTES = 640
 
 HELLO_WAIT_S = 10           # client: no answer to the first message for this long: the command runs without a lease
 CALL_WAIT_S = 30            # client: ...to a later one, from a coordinator that is there: it runs without one, too
+LEAVE_WAIT_S = 5            # client: ...to "I give up waiting" (--max-wait): it stops then in any case
 END_WAIT_S = 3              # client: ...to the last one: it is not needed, the coordinator sees the process go
 GONE_WAIT_S = 60            # client: a coordinator that restarts within this time finds the job still in line
 FORGOTTEN_S = 15            # client: it is there, but has no answer file for us: it came back with another database
@@ -55,7 +56,7 @@ TRIES = 20                  # client: numbers tried; one lock on everything make
 
 MAX_CLIENTS = 64            # server: sandboxed `loadcap run` processes at once
 NEW_BURST, NEW_PER_S = 60, 0.5      # server: ...and how fast new ones are taken (each one leaves rows in the database)
-MSG_BURST, MSG_PER_S = 10, 1.0      # server: ...what one of them can say (an honest one needs six messages in all)
+MSG_BURST, MSG_PER_S = 10, 1.0      # server: ...what one of them can say (an honest one needs eight messages in all)
 SCAN_PROBES, SCAN_S = 4000, 0.025   # server: most work in one look at the locks
 STEP_S = 0.05               # server: ...and for the messages found, on the event loop; the others wait for the next look
 TICK_S, BUSY_TICK_S, FLOOD_TICK_S = 0.5, 0.1, 3.0
@@ -227,6 +228,7 @@ class Client(object):
         self.seen_alive = time.monotonic()
         self.last, self.missing = {}, None      # the last answer, and since when there has been none
         self.outer = None           # the lease of the job this process runs in (run_nested.py), as the coordinator sees it
+        self.placed = False         # it has said which place in the queue is its own
         self.over = False           # the command runs without the queue: nothing more to say
 
     # One fd for the whole life of the process: closing any fd of a file drops all the process's locks on it.
@@ -251,7 +253,7 @@ class Client(object):
     def hello(self):
         end = time.monotonic() + HELLO_WAIT_S
         for _ in range(TRIES):
-            self.seq, self.pending, self.last, self.missing = 0, [], {}, None
+            self.seq, self.pending, self.last, self.missing, self.placed = 0, [], {}, None, False
             self.open()
             if not self.alive():
                 raise urllib.error.URLError(NOT_THERE)
@@ -358,6 +360,8 @@ class Client(object):
                ("GET", "/leases"): self._leases}.get((method, path))
         if (method, what[0]) == ("GET", "jobs") and len(what) == 2:
             ask, b = self._state, what[1]
+        if method == "POST" and what[-1] == "leave":
+            ask = self._leave
         if ask is None:
             raise urllib.error.URLError("not available inside the agent's sandbox")
         try:
@@ -396,12 +400,24 @@ class Client(object):
             r = self.call("sizes", CALL_WAIT_S, keys=b["size_keys"])
         return r
 
+    def _can(self, op):
+        """Does the coordinator know this message? An older one would never answer it."""
+        return op in (self.last.get("can") or [])
+
     def _lease(self, b):
+        if b.get("place") and self._can("place") and not self.placed:
+            self.placed = True
+            self.call("place", CALL_WAIT_S, **b["place"])
         r = self.call("lease", CALL_WAIT_S, cpu=b.get("cpu_cores") or 0, ram=b.get("ram_gb") or 0,
                       gpu=bool(b.get("gpu")), vram=b.get("vram_gb") or 0, est=b.get("est_minutes") or 0,
                       guessed=b.get("guessed") or [])
         r = {k: v for k, v in r.items() if v is not None}
         return r if r.get("status") in ("queued", "granted", "refused") else dict(r, status="queued")
+
+    def _leave(self, _):
+        if not self._can("leave"):
+            raise urllib.error.HTTPError(self.path, 404, "not known", {}, io.BytesIO(b"{}"))
+        return self.call("leave", LEAVE_WAIT_S).get("left") or {}
 
     def _mine(self):
         """The coordinator's last word, also while it restarts; {} once it is there and has clearly forgotten us."""
@@ -452,6 +468,8 @@ def _list(most, ok):
 
 # what a client is told about its lease (as in GET /leases; see run_wait.py)
 LEASE = ("status", "reason", "position", "cpu_cores", "ram_gb", "waiting_since", "free", "held_by")
+# ...and which messages this coordinator takes that older ones did not
+CAN = ["place", "leave"]
 
 # everything a sandboxed process can say: exactly these messages, with exactly these fields
 FIELDS = {
@@ -460,6 +478,9 @@ FIELDS = {
     "sizes": {"keys": _list(2, lambda k: isinstance(k, str) and re.match(r"[0-9a-f]{32}\Z", k) is not None)},
     "lease": {"cpu": _num, "ram": _num, "gpu": lambda v: isinstance(v, bool), "vram": _num, "est": _num,
               "guessed": _list(2, lambda k: k in ("cpu_cores", "ram_gb"))},
+    "place": {"key": lambda k: isinstance(k, str) and re.match(r"[0-9a-f]{32}\Z", k) is not None,
+              "agent": lambda v: isinstance(v, bool)},
+    "leave": {},
     "started": {"pid": _int(1, 1 << 31)},
     "finished": {"how": lambda v: v in ("done", "failed", "cancelled")},
 }
@@ -576,7 +597,9 @@ class Server(object):
         if self.dir is None:        # no folder right now: open() writes them all
             return
         c = self.clients[n]
-        r = {k: c.get(k) for k in ("n", "who", "ack", "error", "session_id", "job_id", "job", "learned", "outer", "lease_id") + LEASE}
+        r = {k: c.get(k) for k in ("n", "who", "ack", "error", "session_id", "job_id", "job", "learned", "outer", "lease_id",
+                                    "asked_at", "left") + LEASE}
+        r["can"] = CAN
         name = "%05x.json" % n
         try:
             self._remove("." + name)
@@ -785,7 +808,7 @@ class Server(object):
     def _do(self, c, m):
         """One message of client c. -> None or why not"""
         core, op, jid = self.core, m["op"], c.get("job_id")
-        if op in c["said"] and op != "lease":       # (once each: some of them make the coordinator look at many processes)
+        if op in c["said"] and op not in ("lease", "leave"):    # (once each: some of them make it look at many processes)
             return "not now"
         c["said"] = sorted(set(c["said"] + [op]))
         if op == "hello":
@@ -809,13 +832,20 @@ class Server(object):
             # Read, never taught: anyone can name the keys of any project's commands, and what a run "needs" is up to it.
             c["learned"] = core.learned_for(m["keys"])
             return None
+        if op == "place" and jid:       # (boxed: what it says about itself is not enough to get a kept place, see places.py)
+            c["place"] = {"key": m["key"], "agent": m["agent"], "boxed": True}
+            return None
+        if op == "leave" and c.get("lease_id"):
+            c["left"], why = self._try(core.leave_queue, c["lease_id"], {"place": c.get("place")})
+            return why
         if op == "lease" and jid and not c.get("child") and (not c.get("lease_id") or (
                 c.get("status") == "released" and self._token())):      # (taken back while it waited: the reaper)
             r, why = self._try(core.request_lease, {
                 "session_id": c["session_id"], "job_id": jid, "backend": "mac", "cpu_cores": m["cpu"], "ram_gb": m["ram"],
-                "gpu": m["gpu"], "vram_gb": m["vram"], "est_minutes": m["est"], "guessed": m["guessed"], "private": True})
+                "gpu": m["gpu"], "vram_gb": m["vram"], "est_minutes": m["est"], "guessed": m["guessed"], "private": True,
+                "place": c.get("place")})
             if not why:
-                c.update(lease_id=r["lease_id"], status=r["status"])
+                c.update(lease_id=r["lease_id"], status=r["status"], asked_at=r.get("asked_at"))
             return why
         if op == "started" and jid and not c.get("child"):
             return self._started(c, m["pid"])

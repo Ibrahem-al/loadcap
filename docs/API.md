@@ -167,6 +167,8 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
   ([Leases and admission](architecture.md#leases-and-admission)); the reply has the sizes after that.
   `alone` (also in `GET /leases`): null, or the GB expected to stay free next to a job that was
   [started below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom).
+  `place: {key, agent}` (optional, `loadcap run` sends it): if a [place is kept](architecture.md#places-that-are-kept)
+  for this command, the lease gets it, and the reply has `asked_at`, when it was first asked for.
 - `GET /leases` -> granted and queued leases. Queued ones also have `waiting_since` and `position`, and local
   ones `free: {ram_gb, cpu_cores}` (what a new lease could get now) and `held_by: [{job_id, label, since,
   cpu_cores, ram_gb}]` (the granted local leases, largest first).
@@ -176,6 +178,9 @@ behind), is held until you press Resume again (which sets `fresh_start` or `acce
   (`mac`) lease of that size would get if it were asked for now at normal priority. A dry run: nothing is
   stored, queued or logged, and the answer is not a reservation.
 - `DELETE /leases/{id}` -> release.
+- `POST /leases/{id}/leave {place?: {key, agent}}` -> give up waiting: `{status: "left", position, reason, kept_s}`. The lease
+  and its job have ended; `kept_s` is how long the place in the queue is kept (0: it is not). If the lease is not queued any
+  more, nothing changes and the answer is `{status: granted|released|refused, reason, cpu_cores, ram_gb, alone}`.
 
 Granted leases are announced in the session's `lease_changes`. Admission rules (RAM headroom, caps, the
 guard, the fan limit, cloud GPU quota) are described in
@@ -272,6 +277,7 @@ The macOS `sleepwatch` helper calls these; they can also be called to simulate s
   leases: [{id, session_id, job_id, backend, cpu_cores, ram_gb, gpu, vram_gb, est_minutes,
             status: granted|queued|released|refused, reason, created_at, granted_at, waiting_since}],
   queue: [queued leases in scheduling order, with position, priority, session_name, waiting_since],
+  places: [places kept for commands that gave up waiting: {id, label, asked_at, until, position, private} (local)],
   events: [last 200 events, newest first: {id, session_id, tab_id, job_id, msg, level, source, private,
            created_at}],
   flags: [open anomaly flags: {id, session_id, job_id, tab_id, rule, msg, private, created_at}],
