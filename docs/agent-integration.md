@@ -381,6 +381,44 @@ learned size and more than the plain default (`estimated from the command` in th
 same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the
 larger of the two is used.
 
+### Workers inside a command
+
+A lease does not stop a command from starting one worker per core of the machine. So with `--cpu N`, `loadcap run` also sets
+these variables for the command, to N (rounded down, at least 1):
+
+| Variable | What it limits | Not set when |
+|---|---|---|
+| [`CARGO_BUILD_JOBS`](https://doc.rust-lang.org/cargo/reference/config.html#buildjobs) | compiler processes of `cargo build`, `test`, `check`, ... (each `rustc` runs its own linker) | a Cargo config file for the current folder says `jobs` |
+| [`GOMAXPROCS`](https://pkg.go.dev/runtime#hdr-Environment_Variables) | [`go build` and `go test`](https://pkg.go.dev/cmd/go#hdr-Compile_packages_and_dependencies) (the default of `-p`), and the running threads of every Go program | the command has `-bench`: the number is part of a benchmark's name and result |
+| [`CMAKE_BUILD_PARALLEL_LEVEL`](https://cmake.org/cmake/help/latest/envvar/CMAKE_BUILD_PARALLEL_LEVEL.html) | `cmake --build DIR` | DIR was not configured for Ninja or Xcode: Make is serial unless told otherwise |
+| [`PYTEST_XDIST_AUTO_NUM_WORKERS`](https://pytest-xdist.readthedocs.io/en/stable/distribution.html) | `pytest -n auto` and `-n logical` | `PYTHON_CPU_COUNT` is set, which pytest-xdist reads as well |
+
+- **Yours go first.** A variable that is already set is left alone, and an option such as `cargo build -j 8` wins over it.
+- **Only with `--cpu`.** Without it nothing is limited: loadcap measures what the command uses to choose its next lease, and a
+  command held to a guess would always confirm the guess. The estimates the hook puts in (`--approx-cpu`) are guesses too.
+- **Not** when N is all the cores there are, nor when the command runs without a lease because the coordinator is down. A
+  `loadcap run` inside another keeps the limits of the outer one. A job that the coordinator relaunches has none.
+- **Switch it off:** `loadcap run --no-worker-limits ...` for one run, `export LOADCAP_WORKER_LIMITS=0` for all.
+- **It is a request, not a wall.** One worker can use several cores, `cargo test` still runs its test threads on every core
+  (add `-- --test-threads=N`), and other tools need their own option, for example `jest --maxWorkers=4`,
+  `vitest --maxWorkers=4` or `make -j4`. `loadcap cap` limits the CPU of any job.
+- **Learned sizes** of `cargo`, `go`, `cmake --build` and `pytest -n auto` are kept apart per limit, as for `-j N`. For a script
+  that calls them they are not: the first run without `--cpu` after limited ones may need more than was learned.
+
+Left out on purpose:
+
+| Variable | Why |
+|---|---|
+| `MAKEFLAGS=-jN` | Make is serial by default. This makes it parallel, and a makefile with a missing dependency then fails. `make -j` without a number ignores it. |
+| `VITEST_MAX_WORKERS` | It overrides `fileParallelism: false` and even `--maxWorkers=1` (seen in Vitest 5.1.2), so tests that must run one after another would run together. |
+| Jest, Playwright | They read no such variable; there is only `--maxWorkers` / `--workers` and the config file. |
+| [`RUST_TEST_THREADS`](https://doc.rust-lang.org/rustc/tests/index.html#--test-threads-num_threads) | Deprecated, and it would win over `RUST_TEST_THREADS = "1"` in the `[env]` table of a Cargo config. |
+| [`NEXTEST_TEST_THREADS`](https://nexte.st/docs/configuration/env-vars/) | It would win over `test-threads` in the project's nextest profile. |
+| [`CTEST_PARALLEL_LEVEL`](https://cmake.org/cmake/help/latest/envvar/CTEST_PARALLEL_LEVEL.html) | CTest is serial by default. |
+| `GOFLAGS=-p=N` | It replaces the flags stored with `go env -w`; `GOMAXPROCS` does the same job. |
+| [`PYTHON_CPU_COUNT`](https://docs.python.org/3/using/cmdline.html#envvar-PYTHON_CPU_COUNT), `OMP_NUM_THREADS`, `RAYON_NUM_THREADS` | They reach every program or library, not only build tools, and the number of threads can change numeric results. |
+| [`TURBO_CONCURRENCY`](https://turborepo.com/docs/reference/system-environment-variables) | It counts tasks, not cores. |
+
 ## What agents see while they wait
 
 While the machine is full, `loadcap run` prints one line to stderr at once, about every 30 seconds, and when the
@@ -419,7 +457,7 @@ loadcap run: the coordinator does not answer; trying again for up to a minute, t
 loadcap run: coordinator unavailable (no answer for a minute), running the command directly
 ```
 
-`-q` / `--quiet` suppresses these lines and the one about the size, except the last one.
+`-q` / `--quiet` suppresses these lines and the ones about the size and the workers, except the last one.
 
 ## MCP server
 

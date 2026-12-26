@@ -31,7 +31,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, process_id, run_nested, run_retry, run_sizes, run_wait, sandbox_queue, service
+from . import __version__, process_id, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue, service
 
 
 def base_url():
@@ -344,7 +344,8 @@ def cmd_run(args):
                 raise SystemExit(128 + signum)  # unwinds through `finally`: the queued job and lease are cleaned up
         for s in (signal.SIGTERM, signal.SIGHUP):
             signal.signal(s, on_signal)
-        about = run_sizes.job_fields(cmd, cwd)
+        workers = run_workers.Workers(args.cpu, cmd, cwd, off=args.no_worker_limits)
+        about = run_sizes.job_fields(cmd, cwd, workers.size_word())
         jr = open_job()
         sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
                                  {"cpu_cores": args.approx_cpu, "ram_gb": args.approx_ram}, about.get("size_name", ""))
@@ -378,7 +379,9 @@ def cmd_run(args):
 
         if not args.quiet and run_wait.alone(cur):
             print(run_wait.alone(cur), file=sys.stderr, flush=True)
-        env = dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url())
+        if workers.line() and not args.quiet:
+            print(workers.line(), file=sys.stderr, flush=True)
+        env = workers.apply(dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url()))
         usage = run_sizes.Usage()
         early = []              # from here on a signal is for the command
         signal.signal(signal.SIGINT, on_signal)
@@ -703,6 +706,9 @@ def build_parser():
     # estimates (the agents' hook): a size learned from earlier runs is better, and they are cut to fit
     r.add_argument("--approx-cpu", type=float, default=None, help=argparse.SUPPRESS)
     r.add_argument("--approx-ram", type=float, default=None, help=argparse.SUPPRESS)
+    r.add_argument("--no-worker-limits", action="store_true",
+                   help="don't tell cargo, go, cmake and pytest-xdist to start about --cpu workers "
+                        "(always off: LOADCAP_WORKER_LIMITS=0)")
     r.add_argument("--gpu", action="store_true", help="the command uses the GPU")
     r.add_argument("--vram", type=float, default=0.0, help="GPU memory in GB")
     r.add_argument("--est", type=float, default=10.0, help="expected minutes (default 10)")
