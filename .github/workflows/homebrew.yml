@@ -1,12 +1,13 @@
-# Installs the formula on real runners. Runs only when packaging/homebrew (or this file) changes.
+# Installs the formula on real runners, with loadcap built from this checkout. Runs only when something that can
+# break it changes. The published formula is tested in the tap, Ibrahem-al/homebrew-tap.
 name: Homebrew
 
 on:
   push:
     branches: [main]
-    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml"]
+    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml", "pyproject.toml", "loadcap/service.py", "loadcap/install.py"]
   pull_request:
-    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml"]
+    paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml", "pyproject.toml", "loadcap/service.py", "loadcap/install.py"]
   workflow_dispatch:
 
 permissions:
@@ -27,43 +28,43 @@ jobs:
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
-      TAP: packaging/homebrew/tap
     steps:
       - uses: actions/checkout@v4
-      - name: The tap's formula is the template filled in
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fill the template in for an sdist of this checkout
         run: |
-          url=$(sed -n 's/^  url "\(.*\)"/\1/p' "$TAP/Formula/loadcap.rb")
-          version=$(basename "$url" .tar.gz); version=${version#loadcap-}
-          sha=$(sed -n 's/^  sha256 "\(.*\)"/\1/p' "$TAP/Formula/loadcap.rb")
-          sed -e "s/__VERSION__/$version/g" -e "s/__SHA256__/$sha/" packaging/homebrew/loadcap.rb | diff - "$TAP/Formula/loadcap.rb"
-      - name: Set up Homebrew
+          python -m pip install build
+          python -m build --sdist
+          sdist=$(ls "$PWD"/dist/loadcap-*.tar.gz)
+          version=$(basename "$sdist" .tar.gz); version=${version#loadcap-}
+          sha=$(python -c 'import hashlib, sys; print(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest())' "$sdist")
+          mkdir formula
+          sed -e "s/__VERSION__/$version/g" -e "s/__SHA256__/$sha/" packaging/homebrew/loadcap.rb > formula/released.rb
+          sed -e "s|^  url \".*\"|  url \"file://$sdist\"|" formula/released.rb > formula/local.rb
+          grep -F "file://$sdist" formula/local.rb
+      - name: Set up Homebrew and a local tap
         run: |
           [ "$RUNNER_OS" != Linux ] || eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew update
-          dirname "$(command -v brew)" >> "$GITHUB_PATH"
-      - name: Create a local tap
-        run: |
           brew --version
+          dirname "$(command -v brew)" >> "$GITHUB_PATH"
           brew tap-new --no-git local/test
-          cp "$TAP/Formula/loadcap.rb" "$(brew --repository local/test)/Formula/"
+          cp formula/released.rb "$(brew --repository local/test)/Formula/loadcap.rb"
           brew trust local/test
       - run: brew style local/test
-      - name: Lint the tap's workflows
-        run: |
-          brew install actionlint shellcheck
-          cp -R "$TAP" "$RUNNER_TEMP/tap" && cd "$RUNNER_TEMP/tap"
-          git init -q    # actionlint resolves the reusable workflow from the repository root
-          actionlint
+      - run: cp formula/local.rb "$(brew --repository local/test)/Formula/loadcap.rb"
       - run: brew install --build-from-source --verbose local/test/loadcap
       - run: brew test --verbose local/test/loadcap
-      - run: brew audit --strict --online local/test/loadcap
       - name: loadcap init writes a service that survives brew upgrade (macOS)
         if: runner.os == 'macOS'
         run: |
           # init installs the service only for the default port and home; the runner is thrown away afterwards
           loadcap init
-          plist=$(ls "$HOME"/Library/LaunchAgents/*loadcap*.plist)
+          plist="$HOME/Library/LaunchAgents/dev.loadcap.coordinator.plist"
+          cat "$plist"
           grep -F "$(brew --prefix)/opt/loadcap/libexec/bin/python" "$plist"
-          sleep 5
+          if grep -F /Cellar/ "$plist"; then echo "a path in the service file ends with this version"; exit 1; fi
           loadcap status
           loadcap uninstall

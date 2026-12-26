@@ -11,6 +11,18 @@ def test_plist_is_valid_and_points_at_this_python(home):
     assert d["StandardOutPath"].endswith("coordinator.log")
 
 
+def test_service_file_survives_a_homebrew_upgrade(home, tmp_path, monkeypatch):
+    keg = tmp_path / "Cellar" / "loadcap" / "0.1.0" / "libexec" / "bin"
+    keg.mkdir(parents=True)
+    (keg / "python").write_text("")
+    monkeypatch.setattr(service.sys, "executable", str(keg / "python"))
+    assert str(keg / "python") in install.plist_text()              # no opt link: the path as it is
+    (tmp_path / "opt").mkdir()
+    (tmp_path / "opt" / "loadcap").symlink_to(tmp_path / "Cellar" / "loadcap" / "0.1.0")
+    for text in (install.plist_text(), install.unit_text()):
+        assert "Cellar" not in text and str(tmp_path / "opt/loadcap/libexec/bin/python") in text
+
+
 def test_unit_file_runs_the_server(home):
     text = install.unit_text()
     assert "ExecStart=" in text and "-m loadcap.server" in text and "KillMode=process" in text

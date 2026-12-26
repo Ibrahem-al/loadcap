@@ -70,10 +70,6 @@ class Loadcap < Formula
 
   def install
     virtualenv_install_with_resources
-    # The launchd agent / systemd unit that `loadcap init` writes records this interpreter. The opt path
-    # stays valid after `brew upgrade`; the versioned Cellar path does not.
-    inreplace [libexec/"bin/loadcap", libexec/"bin/loadcap-coordinator"],
-              libexec/"bin/python", opt_libexec/"bin/python"
   end
 
   def caveats

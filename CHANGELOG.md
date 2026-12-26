@@ -16,6 +16,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `client.py`: a process forked from a training job (a DataLoader worker, `multiprocessing`) could ignore a
   SIGTERM sent right after it started, leaving whoever sent it waiting. It now dies on the first one.
+- Installed with Homebrew on macOS, the background service pointed at the folder of one version and would have
+  stopped working after `brew upgrade`. It now uses the path that stays.
 
 ## [0.1.0] - 2026-12-13
 
