@@ -166,3 +166,11 @@ def test_a_guard_stop_that_a_restart_cut_short_is_withdrawn_when_memory_is_fine(
     ticks(sim, 5)
     j = sim.core.job(a.jid)
     assert a.running() and not j["exit_after_save"] and j["desired"] == "running"
+
+
+def test_a_job_that_cannot_answer_does_not_stay_resuming(sim):
+    a = _client(sim)                                    # `loadcap run`: nothing in it ever reports
+    sim.core.finish_sleep(sim.core.on_sleep())
+    sim.core.on_wake()
+    ticks(sim, 3)
+    assert sim.core.job(a.jid)["state"] == "running"

@@ -561,7 +561,9 @@ class JobsMixin(object):
             j = self._job_update(j, dict(base, state="running", reason=None, running_since=now()),
                                  "Resuming '%s' (unfrozen)%s" % (j["label"], why), source=src_)
             return self.control(j)
-        j = self._job_update(j, dict(base, state="running" if self.reporterless(j) else "resuming", reason=None,
+        # (nothing in a `loadcap run` command, or another plain group, would ever report that it runs again)
+        plain = not j.get("pid_self") and self._authority(j)[0] == "group"
+        j = self._job_update(j, dict(base, state="running" if plain or self.reporterless(j) else "resuming", reason=None,
                                      running_since=now()),
                              "Resuming '%s'%s" % (j["label"], why), source=src_)
         return self.control(j)
