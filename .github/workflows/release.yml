@@ -11,6 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       sdist_sha256: ${{ steps.sha.outputs.sdist_sha256 }}
     steps:
@@ -39,6 +40,7 @@ jobs:
   github-release:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -61,6 +63,7 @@ jobs:
     # bundle's release URL and sha256. Built without write or OIDC permissions: it runs an npm tool.
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -93,6 +96,7 @@ jobs:
     # The registry trusts this repository through GitHub OIDC: no secret and no account to set up.
     needs: [mcp-bundle, github-release]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write      # attach the bundle to the release
       id-token: write      # MCP Registry login (GitHub OIDC)
@@ -141,6 +145,7 @@ jobs:
     # A token wins when both are set.
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: pypi
     permissions:
       contents: read

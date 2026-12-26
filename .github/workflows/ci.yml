@@ -3,18 +3,42 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: ["site/**", "docs/**", "*.md"]     # no test reads these; pages.yml checks the site
   pull_request:
+    paths-ignore: ["site/**", "docs/**", "*.md"]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  tested:
+    # Merging a pull request that was up to date gives main exactly the files that just passed there: not tested again.
+    name: passed already?
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ github.event.head_commit.tree_id }}
+        run: |
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=success&per_page=100" \
+            --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\") | .html_url][0] // empty")" || run=""
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "${run:-No run with these files has passed yet.}" | tee -a "$GITHUB_STEP_SUMMARY"
+
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,7 +49,10 @@ jobs:
 
   test:
     name: test (${{ matrix.os }}, py${{ matrix.python }})
+    needs: tested
+    if: ${{ !cancelled() && !needs.tested.outputs.run }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -50,20 +77,31 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e '.[dev]'
       - name: Unit tests
-        run: python -m pytest -q
+        run: python -m pytest -q --durations=10
       - name: Regression suites (isolated instances, never port 7777)
         env:
           LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
-        run: python tests/run_all.py -j 3      # mostly waiting; one at a time takes about 15 minutes
+        run: python tests/run_all.py -j 5      # mostly waiting; one at a time takes about 15 minutes
+      - name: Compile sleepwatch and fanwatch      # here, not in a job of its own: only five Macs work at a time
+        if: ${{ !cancelled() && matrix.os == 'macos-latest' && matrix.python == '3.12' }}
+        run: |
+          mkdir -p build
+          swiftc -O -o build/sleepwatch loadcap/helpers/sleepwatch.swift
+          swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
+          file build/sleepwatch build/fanwatch
       - name: Upload suite logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 7
           name: suite-logs-${{ matrix.os }}-py${{ matrix.python }}
           path: ${{ runner.temp }}/loadcap-test-logs
 
   dashboard:
+    needs: tested
+    if: ${{ !cancelled() && !needs.tested.outputs.run }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -86,21 +124,13 @@ jobs:
         with:
           name: dashboard
           path: loadcap/dashboard
-
-  swift-helpers:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Compile sleepwatch and fanwatch
-        run: |
-          mkdir -p build
-          swiftc -O -o build/sleepwatch loadcap/helpers/sleepwatch.swift
-          swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
-          file build/sleepwatch build/fanwatch
+          retention-days: 1       # only for the next job
 
   wheel:
     needs: dashboard
+    if: ${{ !cancelled() && needs.dashboard.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
