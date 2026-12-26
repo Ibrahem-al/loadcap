@@ -14,6 +14,7 @@ dashboard. Nothing needs to be configured for normal use.
 | `LOADCAP_PORT` | `7777` | `core/config.py`, `service.py` | Port the coordinator listens on (always on `127.0.0.1`), and the port the CLI talks to. Another port needs another `LOADCAP_HOME` too: see [Another port](#another-port). |
 | `LOADCAP_DB` | `$LOADCAP_HOME/state.db` | `core/config.py` | Path of the SQLite database. |
 | `LOADCAP_URL` | `http://127.0.0.1:$LOADCAP_PORT` | `service.py`, `cli.py`, `client.py` | Coordinator URL for the CLI and the training client. If it points somewhere other than `http://127.0.0.1:<LOADCAP_PORT>`, `loadcap run` never starts a coordinator for it. `loadcap run` sets it for the command it runs. |
+| `LOADCAP_WORKER_LIMITS` | unset (on) | `run_workers.py` | `0`: `loadcap run --cpu N` does not tell the command's tools how many workers to start. The same for one run: `--no-worker-limits`. |
 | `LOADCAP_ISOLATED` | unset | `core/config.py` | `1` forces test-instance behaviour; `0` turns it off (a real second instance). Unset: an instance is isolated when the port is not 7777, `LOADCAP_DB` is set, or the home is not `~/.loadcap`. |
 | `LOADCAP_ALLOW_RELAY_TOKEN` | unset | `core/config.py` | `1` lets an isolated instance read the relay token. |
 | `LOADCAP_ALLOW_KAGGLE` | unset | `core/config.py` | `1` lets an isolated instance run the real `kaggle` CLI. |
@@ -86,6 +87,8 @@ Sandboxed commands then run directly, without a lease. (`config.json` is one JSO
 | `LOADCAP_SESSION_ID` | `loadcap run`, relaunches | The session the job belongs to. `loadcap run` also reads it: a `loadcap run` with it set joins that session instead of creating one. |
 | `LOADCAP_JOB_ID` | `loadcap run`, relaunches | The job. The training client attaches to it, and a `loadcap run` inside the job runs in its lease. |
 | `LOADCAP_URL` | `loadcap run`, relaunches | The coordinator URL. |
+| `CARGO_BUILD_JOBS`, `GOMAXPROCS`, `CMAKE_BUILD_PARALLEL_LEVEL`, `PYTEST_XDIST_AUTO_NUM_WORKERS` | `loadcap run --cpu N` | N, rounded down, at least 1. Only those you have not set, and not in every case: see [Workers inside a command](agent-integration.md#workers-inside-a-command). |
+| `LOADCAP_WORKERS_SET` | `loadcap run --cpu N` | Which of these loadcap set, so that a later job does not take them for yours. |
 
 ### Training client (`loadcap/client.py`)
 

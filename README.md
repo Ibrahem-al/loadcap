@@ -103,6 +103,10 @@ forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator c
 the command directly, so wrapping is safe in scripts and Makefiles. If it restarts, waiting commands keep their place; if
 it stays away, they run without it after about a minute.
 
+With `--cpu N`, loadcap also tells Cargo, Go, CMake (Ninja, Xcode) and `pytest -n auto` to start about N workers instead of
+one per core. Variables you set yourself stay as they are; `--no-worker-limits` switches it off
+([details](docs/agent-integration.md#workers-inside-a-command)).
+
 ![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
 <sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
 and a cap of 8 cores, so two run and three wait. Made with `scripts/demo_instance.py`.</sub>

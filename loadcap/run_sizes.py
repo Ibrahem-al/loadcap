@@ -110,7 +110,7 @@ def program(word):
     return "python" if re.match(r"python[\d.]*$", name) else "pytest" if name == "py.test" else name
 
 
-def _unwrap(argv):
+def unwrap(argv):
     """argv without the programs in front that only start another one."""
     for _ in range(8):
         while argv and ASSIGN.match(argv[0]):
@@ -141,7 +141,7 @@ def _unwrap(argv):
     return argv
 
 
-def _workers(words):
+def workers(words):
     """The options that set how many things run at once, spelled one way: they change what a test run needs."""
     out = []
     for i, w in enumerate(words):
@@ -159,7 +159,7 @@ def normalise(argv, root=""):
     The first keeps every word that says what is done: `npm run build` and `npm run dev`, or two builds with other
     options, are different commands. Only what is new in every run goes (commit ids, dates, temporary paths) and the
     project's own path. The second exists for test commands only."""
-    argv = _unwrap(list(argv))
+    argv = unwrap(list(argv))
     if not argv:
         return [], None
     words = [program(argv[0])] + argv[1:]
@@ -176,7 +176,7 @@ def normalise(argv, root=""):
         at = next((i for i, w in enumerate(exact) if i and w[0:1] != "-" and TEST_WORD.match(w)), None)
         if at and "--" not in exact[:at]:
             family = exact[:at + 1]
-    return exact, family + _workers(words[1:]) if family else None
+    return exact, family + workers(words[1:]) if family else None
 
 
 def project(cwd):
@@ -205,13 +205,16 @@ def project(cwd):
     return "%s\0%s" % (os.path.realpath(repo), os.path.relpath(cwd, top)), top
 
 
-def job_fields(cmd, cwd):
-    """What POST /jobs gets, so that the coordinator can measure this command and say what it learned before."""
+def job_fields(cmd, cwd, limited=None):
+    """What POST /jobs gets, so that the coordinator can measure this command and say what it learned before.
+    limited: run_workers.Workers.size_word(), a part of what the command is, like an option."""
     try:
         where, top = project(cwd)
         exact, family = normalise(cmd, top if len(top) > 1 else "")
         if not exact:
             return {}
+        if limited:
+            exact, family = exact + [limited], family and family + [limited]
         keys = [hashlib.sha256("\0".join([where, kind] + words).encode("utf-8", "surrogatepass")).hexdigest()[:32]
                 for kind, words in (("command", exact), ("tests", family)) if words]
         return {"size_keys": keys, "size_name": exact[0][:40]}
