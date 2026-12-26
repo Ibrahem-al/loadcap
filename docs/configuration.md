@@ -71,8 +71,8 @@ job's reason; `loadcap status` and the dashboard show that reason.
 
 | Variable | Set by | Meaning |
 |---|---|---|
-| `LOADCAP_SESSION_ID` | `loadcap run`, relaunches | The session the job belongs to. `loadcap run` also reads it: a nested `loadcap run` joins that session instead of creating one. |
-| `LOADCAP_JOB_ID` | `loadcap run`, relaunches | The job. The training client attaches to it. |
+| `LOADCAP_SESSION_ID` | `loadcap run`, relaunches | The session the job belongs to. `loadcap run` also reads it: a `loadcap run` with it set joins that session instead of creating one. |
+| `LOADCAP_JOB_ID` | `loadcap run`, relaunches | The job. The training client attaches to it, and a `loadcap run` inside the job runs in its lease. |
 | `LOADCAP_URL` | `loadcap run`, relaunches | The coordinator URL. |
 
 ### Training client (`loadcap/client.py`)

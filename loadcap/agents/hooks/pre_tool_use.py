@@ -581,8 +581,8 @@ def _insertion(cmd, cwd, path_changed, agent):
 
 def rewrite(command, cwd, agent, env=os.environ):
     """The command with its heavy parts behind `loadcap run`, or None to leave it alone."""
-    if env.get("LOADCAP_JOB_ID") or env.get("LOADCAP_HOOK", "").lower() in ("0", "off", "no", "false"):
-        return None                         # already inside a loadcap job, or switched off
+    if env.get("LOADCAP_HOOK", "").lower() in ("0", "off", "no", "false"):
+        return None                         # switched off (inside a loadcap job `loadcap run` knows itself what to do)
     cmds = parse(command)
     path_changed, found = False, []
     for c in cmds:

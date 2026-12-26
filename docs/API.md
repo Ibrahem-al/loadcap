@@ -109,7 +109,7 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
 `stopped`. See [architecture.md](architecture.md#the-job-state-machine) for the transitions.
 
 - `POST /jobs {session_id, tab_id?, backend: mac|colab|kaggle, label, resume_cmd?, checkpoint_dir?,
-  cwd?, needs_mac?, pid?, self_pid?, self_pgid?, total_steps?, source?, private?, size_keys?, size_name?}` ->
+  cwd?, needs_mac?, pid?, self_pid?, self_pgid?, total_steps?, source?, private?, size_keys?, size_name?, waiter?}` ->
   `{job_id, state, job_token?, learned?}`. Use `backend: mac` for any local job, also on Linux. Cloud jobs get a
   random `job_token` for the optional relay. `resume_cmd`, `checkpoint_dir`, `cwd`, `pid` and
   `job_token` are local only. `cwd` must be an absolute path; a relaunch runs `resume_cmd` there.
@@ -120,6 +120,8 @@ States: `running`, `pausing`, `paused`, `resuming`, `needs_relaunch`, `finished`
   `size_keys` (one or two hex hashes: the exact command, then its test family) and `size_name` (a program name)
   let the coordinator measure the job; `learned: {ram_gb, cpu_cores, runs, similar}` is what earlier runs with
   these keys used, left out when there are none. `similar`: from the second key.
+  `waiter: {pid, birth}` is the `loadcap run` process that waits to start the command (`birth`: `loadcap/process_id.py`);
+  when it has ended before the job has a pid, the job is finished and its lease released.
 - `GET /jobs` -> the jobs in the state (active ones, and finished ones from the last 7 days).
   `GET /jobs?state=&before=&limit=` pages through all jobs, newest first: `state` filters, `before` is a
   unix time (pass the last row's `ended_at` to get the next page), `limit` 1-200 (default 50).

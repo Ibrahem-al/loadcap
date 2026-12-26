@@ -64,7 +64,8 @@ def test_a_client_that_vanished_while_queued_does_not_keep_the_guard_tripped(sim
     a = _client(sim, cores=8, life=100)
     b = _client(sim, cores=8)
     assert status(sim, b) == "queued"
-    b.gone = True                                       # its `loadcap run` was killed: the command never started
+    b.gone, b.wrapper = True, None                      # its client has gone, and never said which process it was
+    sim.core.db.update("jobs", "id", b.jid, {"waiter_pid": None})
     ticks(sim, 90)                                      # (a has ended, and b's lease went with its session's heartbeats)
     assert status(sim, b) == "released"
     c = _client(sim, cores=8, life=5)
@@ -73,6 +74,24 @@ def test_a_client_that_vanished_while_queued_does_not_keep_the_guard_tripped(sim
     ticks(sim, 6)
     assert sim.core.guard["status"] != "tripped", sim.core.guard
     assert a.stage == c.stage == "over"
+
+
+@pytest.mark.parametrize("granted", [False, True])
+def test_a_loadcap_run_that_is_killed_before_its_command_starts_loses_its_place(sim, granted):
+    a = None if granted else _client(sim, cores=8)
+    b = Client(sim, "run", cores=8)                     # (not among sim.clients: it does nothing by itself)
+    c = _client(sim, cores=8)
+    assert status(sim, b) == ("granted" if granted else "queued") and status(sim, c) == "queued"
+    for _ in range(20):
+        sim.core.heartbeat(b.sid, {})                   # an agent's session: it lives on
+        ticks(sim, 1)
+    assert status(sim, b) != "released"                 # as long as the process is there, whatever it does
+    sim.w.wrappers.discard(b.wrapper)
+    for _ in range(10):
+        sim.core.heartbeat(b.sid, {})
+        ticks(sim, 1)
+    assert status(sim, b) == "released" and sim.core.job(b.jid)["state"] == "finished"
+    assert status(sim, c) == ("granted" if granted else "queued") and (a is None or status(sim, a) == "granted")
 
 
 @pytest.mark.parametrize("crash", [False, True])

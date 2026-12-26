@@ -57,6 +57,7 @@ class CoreBase(object):
         # silent only if both came after its last report and the newer one is recent.
         self._drain_seen = {}
         self._drains_ok = 0
+        self._waiters_gone = set()     # jobs whose `loadcap run` was found gone at the last look (_reap_waiters)
         self._learning = {}            # job id -> what its run has shown so far (learned.py)
         self._guess_head = (None, 0)   # (the queued lease with a guessed size that is looked at first, since when)
         self.rdb = db.reader()         # read-only connection for build_state / public_snapshot (worker thread)

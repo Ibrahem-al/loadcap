@@ -56,6 +56,7 @@ class World(object):
         self.t, self.mono = 1.8e9, 5000.0
         self.procs, self.free_pids, self.next_pid = {}, [], 1000
         self.sys_ram, self.swap, self.pressure, self.rpm = 4.0, 0.0, "normal", 1200
+        self.wrappers, self.n_wrappers = set(), 0           # the `loadcap run` processes (not in procs: nobody signals them), by number
         self.signals = []
         self.wild = []                  # signals that went to a process that is not a job's
 
@@ -283,6 +284,8 @@ def installed(w, relaunch):
              "proc_backgrounded": lambda pid: w.procs[pid].bg if pid in w.procs else None,
              "proc_footprint": lambda pid: int(w.procs[pid].ram * 1073741824) if pid in w.procs else None,
              "sysmon": type("S", (), {"sample": staticmethod(w.sample)}), "ALLOW_RELAUNCH": relaunch,
+             "waiter_known": lambda who: (who, 1.0) if who in w.wrappers else (None, None),
+             "waiter_gone": lambda pid, _born: pid not in w.wrappers,
              "new_id": lambda prefix: "%s_%06d" % (prefix, next(ids))}
     saved = [(m, k, vars(m)[k]) for m in core_mod._SUBMODULES + (core_mod,) for k in fakes if k in vars(m)]
     spawn = core_mod.Core._watchdog_spawn
@@ -309,7 +312,13 @@ class Client(object):
         self.gone, self.pid, self.lid, self.stage, self.proc = False, None, None, "queued", None
         c = sim.core
         self.sid = c.register_session({"name": kind, "priority": prio, "cwd": "/"})["session_id"]
-        self.jid = c.create_job({"session_id": self.sid, "backend": "mac", "label": kind, "cwd": "/", "resume_cmd": "x"})["job_id"]
+        self.wrapper = None
+        if kind == "run":
+            sim.w.n_wrappers += 1
+            self.wrapper = sim.w.n_wrappers
+            sim.w.wrappers.add(self.wrapper)
+        self.jid = c.create_job({"session_id": self.sid, "backend": "mac", "label": kind, "cwd": "/", "resume_cmd": "x",
+                                 "waiter": self.wrapper})["job_id"]
         r = c.request_lease({"session_id": self.sid, "job_id": self.jid, "cpu_cores": cores, "ram_gb": ram, "gpu": gpu,
                              "guessed": guessed})
         self.lid = r["lease_id"]
@@ -337,7 +346,7 @@ class Client(object):
             self.proc.ram = min(self.ram * 0.9, self.proc.ram + self.grow)
             if not self.paused:
                 self.life -= 1
-        if self.running() and self.life <= 0 and not self.proc.stopped and self.kind != "train":
+        if self.running() and self.life <= 0 and not self.proc.stopped and (self.kind != "train" or self.gone):
             for p in w.group(self.pid):             # the command ends by itself, with what it started
                 w.kill(p.pid)
         if self.gone:
@@ -497,6 +506,7 @@ class Sim(object):
             k = self.pick(x, live)
             if k:
                 k.gone = True
+                w.wrappers.discard(k.wrapper)
                 self.say("vanish", k.jid, k.stage)
         elif name in ("kill", "kill_leader", "other_stop"):
             k = self.pick(x, [k for k in self.clients if k.running()])
@@ -672,6 +682,12 @@ class Sim(object):
                            120, "%s is cancelled but stays frozen" % j["id"])
             self.bad_since(("dead", j["id"]), bool(j["pid"]) and not alive and not j["exited"], 60,
                            "%s has no process left and still counts as %s" % (j["id"], j["state"]))
+        # a `loadcap run` that was killed before it started its command has no place any more
+        for k in self.clients:
+            self.bad_since(("killed", k.jid), k.wrapper is not None and k.gone and k.stage == "queued" and c.db.one(
+                "SELECT 1 AS x FROM leases WHERE id=? AND status IN ('granted','queued')", (k.lid,)), 25,     # (it is looked for twice, and a restart begins again)
+                "%s has a lease although its loadcap run was killed" % k.jid)
+
         # the queue: with no local lease granted, no job's process there and room for the first one, it moves
         q = [r for r in c.queue() if r["backend"] == "mac"]
         st = c.settings()

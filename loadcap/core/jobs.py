@@ -3,6 +3,7 @@ import hashlib
 import os
 import secrets
 
+from ..process_id import is_gone as waiter_gone, known as waiter_known
 from .config import (CONFIRM_STOPPED, DETACHED_REASON, LINGER_FLAG_S, LOG, MAX_CWD, PAUSE_REASONS, PAUSING_FREEZE_S,
     PID_START_TOLERANCE_S, SILENT_S, ON_MAC, ALLOW_RELAUNCH, RELAUNCH_OFF)
 from .procs import (group_members, job_descendants, now, proc_started, proc_state)
@@ -36,6 +37,7 @@ class JobsMixin(object):
         if backend != "mac":
             token = secrets.token_urlsafe(24)
             th = hashlib.sha256(token.encode()).hexdigest()
+        waiter = waiter_known(b.get("waiter")) if backend == "mac" else (None, None)
         self.db.insert("jobs", {
             "id": jid, "session_id": sid, "tab_id": b.get("tab_id"), "backend": backend,
             "label": text(b.get("label") or jid, 200), "state": "running", "desired": "running",
@@ -43,7 +45,7 @@ class JobsMixin(object):
             "resume_cmd": b.get("resume_cmd"), "checkpoint_dir": b.get("checkpoint_dir"), "cwd": self.clean_cwd(b.get("cwd")),
             "pid": pid, "pid_started": started, "pid_self": is_self and not is_pgid,
             "launch_pgid": pid if is_pgid else None, "launch_started": started if is_pgid else None,
-            "job_token": token, "token_hash": th,
+            "job_token": token, "token_hash": th, "waiter_pid": waiter[0], "waiter_birth": waiter[1],
             "total_steps": int(fnum(b.get("total_steps"))) if fnum(b.get("total_steps")) else None,
             "step": 0, "compute_s": 0, "created_at": now(), "updated_at": now(), "running_since": now(),
             "last_progress_at": now(), "source": src(b.get("source")), "private": bool(b.get("private"))})
@@ -641,11 +643,27 @@ class JobsMixin(object):
         if kind == "group" and self._freeze_job(j, kind, pid, started):
             self._job_update(j, {}, "'%s' is paused, but its processes were running: frozen in place" % j["label"])
 
+    def _reap_waiters(self):
+        """A `loadcap run` that was killed (kill -9) before it had started its command: nobody will start it, so its job
+        ends and its lease goes to the next one. Only when that process has verifiably ended, and at two looks in a row:
+        what it said last ("started, pid 123") may still be on its way."""
+        gone = {j["id"] for j in self.db.q(
+            "SELECT id, waiter_pid, waiter_birth FROM jobs WHERE waiter_pid IS NOT NULL AND pid IS NULL AND state != 'finished' "
+            "AND COALESCE(exited,0)=0 AND COALESCE(relaunch_wait,0)=0") if waiter_gone(j["waiter_pid"], j["waiter_birth"])}
+        for jid in gone & self._waiters_gone:
+            j = self.job(jid)
+            self._job_update(j, {"state": "finished", "end_reason": "cancelled", "exited": 1, "exit_after_save": 0,
+                                 "stop_after_epoch": 0},
+                             "'%s' was dropped: its `loadcap run` was killed before the command started" % j["label"])
+            self.release_job_leases(jid, "its loadcap run was killed")
+        self._waiters_gone = gone
+
     def check_jobs(self):
         """Detect Mac job processes that died without saying so."""
         # The leader of a group this coordinator started is reaped here, once no member of the group is
         # left (see _group_state): not before, or its pid could be reused while the group lives.
         groups = {jid: self._group_state(jid) for jid in list(self.groups)}
+        self._reap_waiters()
         self._linger_tick()
         for j in self.active_jobs(cloud=False):
             if j["exited"] or j["state"] in ("needs_relaunch",):

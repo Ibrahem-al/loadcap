@@ -170,7 +170,8 @@ estimates, used until loadcap has measured the command itself, and kept within t
 
 ### What it leaves alone
 
-- Commands already behind `loadcap run`, and everything while the agent itself runs inside a loadcap job.
+- Commands already behind `loadcap run`. (When the agent itself runs inside a loadcap job its commands are wrapped as
+  usual, and `loadcap run` starts them in that job's lease without queueing.)
 - Commands it cannot parse with certainty: heredocs, subshells, `$(...)` with more than plain words, loops, `if`,
   functions, background jobs (`&`), extra file descriptors. Also two heavy commands in one pipeline, which could
   wait for each other for ever. `&&`, `||`, `;`, `|`, `>` and `2>&1` are handled.
@@ -300,7 +301,16 @@ loadcap run --cpu 6 --ram 8 --label "cargo build --release" -- cargo build --rel
 ```
 
 `loadcap run` keeps the command's exit code, so `set -e` scripts and CI-style chains behave as before.
-Nested calls join the session of the outer one through `LOADCAP_SESSION_ID`.
+
+A `loadcap run` inside a command that `loadcap run` started does not queue: the outer one holds its cores and memory until
+it ends, so an inner one that waited for more would wait for ever. It runs in the outer one's lease and says so:
+
+```
+loadcap run: already inside a loadcap job, running in its 4 cores and 8 GB (less than the 16 GB asked for)
+```
+
+That counts only for processes that really descend from the running job. A `tmux` server that was started inside a job and
+outlived it queues as usual, although it still has the job's `LOADCAP_JOB_ID`.
 
 Makefile, with a fallback for machines without loadcap:
 
