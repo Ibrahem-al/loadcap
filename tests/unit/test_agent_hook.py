@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import urllib.request
 
 import pytest
@@ -201,7 +202,7 @@ def test_lease_size_stays_within_the_machine_and_the_caps(monkeypatch):
     assert hook.lease_size(4, 4, dict(st, backends={"mac": False})) is None
 
 
-def serve_once(body, status="200 OK"):
+def serve_once(body, status="200 OK", after=0):
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     s.listen(1)
@@ -209,6 +210,7 @@ def serve_once(body, status="200 OK"):
     def run():
         c, _ = s.accept()
         c.recv(65536)
+        time.sleep(after)
         c.sendall(("HTTP/1.1 %s\r\nContent-Type: application/json\r\n\r\n%s" % (status, body)).encode())
         c.close()
         s.close()
@@ -237,6 +239,12 @@ def test_the_script_answers_in_each_agents_format(env):
     assert words[:3] == ["cd", "web", "&&"] and words[3].endswith("/bin/loadcap") and words[-3:] == ["--", "next", "build"]
     out = run_hook("codex", ev, LOADCAP_PORT=str(serve_once(json.dumps(SETTINGS))))["hookSpecificOutput"]
     assert out["permissionDecision"] == "allow" and out["updatedInput"]["command"].endswith("-- next build")
+
+
+def test_a_slow_answer_from_an_overloaded_machine_still_counts(env):
+    port = str(serve_once(json.dumps(SETTINGS), after=1.5))
+    out = run_hook("codex", event("next build", env), LOADCAP_PORT=port)
+    assert out and out["hookSpecificOutput"]["updatedInput"]["command"].endswith("-- next build")
 
 
 def test_claude_runs_that_cannot_prompt_are_left_alone():

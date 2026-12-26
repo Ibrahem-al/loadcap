@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The agent hook now waits up to 3 seconds for the coordinator instead of 1, so heavy commands still queue when the machine is overloaded and slow to answer.
+
 ## [0.4.0] - 2026-12-26
 
 **After upgrading, run `loadcap init` again.** This restarts the coordinator so the fixes take effect.
