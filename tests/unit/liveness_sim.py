@@ -71,8 +71,8 @@ class World(object):
         p = self.procs.pop(pid, None)
         if p:
             p.alive = False
-            if not any(q.pgid == pid for q in self.procs.values()):      # (a pid is not reused while it is a group id)
-                self.free_pids.append(pid)
+            # (a pid is not given out again while a group has it as its id)
+            self.free_pids += [n for n in {pid, p.pgid} if n not in self.procs and not self.group(n)]
 
     def group(self, pgid):
         return [p for p in self.procs.values() if p.pgid == pgid]

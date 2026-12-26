@@ -321,10 +321,24 @@ class JobsMixin(object):
                          private=bool((by or {}).get("private")) or self._private_owner(job_id=jid))
         self.release_job_leases(other, "job stopped")
 
+    @staticmethod
+    def _known_members(g):
+        """Is a process that was in the group when it got its SIGTERM (_signal_job notes them) still in it, by pid and
+        creation time? Then the group has had members ever since, and its id cannot have gone to another one: it is
+        still the job's group, also when its leader has exited on the SIGTERM."""
+        for pid, started in g.get("termed", ()):
+            try:
+                if started is not None and os.getpgid(pid) == g["pgid"] and proc_state(pid, started) == "alive":
+                    return True
+            except OSError:
+                continue
+        return False
+
     def _authority(self, j):
         """What the coordinator may signal for this job, as (kind, pid, start time). There are exactly
         two cases. ("group", pgid, leader's start time): a process group a coordinator created for the
-        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs). ("pid",
+        job in launch_mac_job, tracked since then or re-adopted on start (_adopt_running_jobs); once it has had
+        a SIGTERM also without its leader, while a member from that moment is left (_known_members). ("pid",
         pid, start time): a process that client.py reported as its own ("self_pid": true), and that is
         still the pid and creation time on record for the job. Anything else (a pid registered by hand
         or reported by a session, a process on record whose creation time no longer matches) is
@@ -339,7 +353,7 @@ class JobsMixin(object):
             except OSError:
                 moved = False
             if not moved:       # (client.py started somewhere else has taken the job over: then only that process)
-                if g["child"] is not None or proc_state(g["pgid"], g["started"]) == "alive":
+                if g["child"] is not None or proc_state(g["pgid"], g["started"]) == "alive" or self._known_members(g):
                     return ("group", g["pgid"], g["started"])
         return ("pid", me[0], me[1]) if me else (None, 0, None)
 

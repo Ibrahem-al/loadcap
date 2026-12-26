@@ -103,3 +103,25 @@ def test_cancel_reaches_a_training_client_that_was_frozen_while_it_did_not_answe
     sim.core.cancel(a.jid)
     ticks(sim, 60)
     assert sim.core.job(a.jid)["state"] == "finished" and not sim.w.group(a.pid)
+
+
+def test_stop_ends_a_worker_that_ignores_sigterm_after_its_leader_has_gone(sim):
+    a = _client(sim, kids=1)
+    worker = next(p for p in sim.w.group(a.pid) if p.pid != a.pid)
+    worker.stubborn = True
+    sim.core.request_stop(a.jid)
+    assert not a.proc.alive and worker.alive
+    ticks(sim, 25)                                      # SIGKILL is due 30 s after the SIGTERM
+    assert not worker.alive and sim.core.job(a.jid)["exited"] and not sim.core._stops
+
+
+def test_sigkill_never_goes_to_a_group_that_only_has_the_same_number(sim):
+    a = _client(sim, kids=1)
+    worker = next(p for p in sim.w.group(a.pid) if p.pid != a.pid)
+    worker.stubborn = True
+    sim.core.request_stop(a.jid)
+    sim.w.kill(worker.pid)
+    others = [sim.w.spawn(None, reuse=True) for _ in range(2)]      # all gone, and the numbers are given out again
+    assert sorted(others) == [a.pid, worker.pid]
+    ticks(sim, 25)
+    assert all(sim.w.procs[pid].alive for pid in others) and not sim.w.wild

@@ -296,7 +296,9 @@ The coordinator sends signals from exactly two functions.
 
 - `("group", pgid, start time)`: a process group this coordinator created for the job (a relaunch via
   `launch_mac_job`, or a `loadcap run` child that reported itself with `self_pid` and `self_pgid` and is
-  verifiably the leader of its own group), and has tracked since;
+  verifiably the leader of its own group), and has tracked since. Once the group has had its SIGTERM this
+  also holds without the leader, for as long as a process that was in the group at that moment (same pid
+  and creation time) is still in it: the SIGKILL then reaches a worker that ignored the SIGTERM;
 - `("pid", pid, start time)`: a pid the training client reported as its own (`self_pid: true`), still
   matching the pid and creation time on record.
 

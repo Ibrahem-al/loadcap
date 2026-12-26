@@ -470,9 +470,13 @@ class GuardMixin(object):
                 g = self.groups.get(jid)
                 if g is None or g["pgid"] != pid or (g["child"] is not None and g["child"].returncode is not None):
                     return False, "its process group is no longer tracked"
-                if proc_state(pid, started) == "alive" or (g["child"] is not None and psutil.Process(pid).status() == psutil.STATUS_ZOMBIE):
-                    left = group_members(pid)       # the leader is still alive (or our own unreaped child)
+                # the leader is still alive (or our own unreaped child), or it has gone on our SIGTERM and others stay
+                if proc_state(pid, started) == "alive" or self._known_members(g) or (
+                        g["child"] is not None and psutil.Process(pid).status() == psutil.STATUS_ZOMBIE):
+                    left = group_members(pid)
                     if left and os.getpid() not in left:
+                        if sig == signal.SIGTERM:
+                            g["termed"] = [(m, proc_started(m)) for m in left]
                         os.killpg(pid, sig)
                         if was_frozen and sig == signal.SIGTERM:
                             self._unfreeze_job(jid)     # SIGTERM then SIGCONT so the process runs its TERM handler
