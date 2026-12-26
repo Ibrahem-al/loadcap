@@ -108,6 +108,10 @@ def gpu_pct(max_age=6.0):
 psutil.cpu_percent(None)  # prime
 
 
+def ram_available_gb():
+    return round(psutil.virtual_memory().available / 1073741824.0, 2)
+
+
 def sample():
     vm = psutil.virtual_memory()
     try:

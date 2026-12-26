@@ -208,3 +208,21 @@ def test_a_worker_that_has_just_ended_does_not_switch_the_slowing_off(sim):
     sim.core._desc_scan_at = sim.w.t                    # (the list of a's workers is up to 5 s old)
     sim.core._throttle_sync(sim.w.t)
     assert sim.core._throttled[a.jid]["duty"] and sim.core._throttled[b.jid]["duty"]
+
+
+def test_memory_a_job_took_since_the_last_sample_is_not_counted_twice(sim):
+    a = _client(sim, ram=8.0, grow=0.0)
+    a.proc.ram = 7.5                                    # it loads its model right after the 2 s sample...
+    b = Client(sim, "run", ram=5.0)                     # ...and the next request comes before the next one
+    assert status(sim, b) == "queued"
+    sim.check_grants()
+
+
+def test_memory_a_job_gave_back_a_moment_ago_is_still_promised_to_it(sim):
+    a = _client(sim, ram=8.0, grow=0.0)
+    a.proc.ram = 7.5
+    b = _client(sim, ram=5.0)                           # does not fit; a was measured for it just now
+    a.proc.ram = 0.5
+    sim.tick()
+    assert status(sim, b) == "queued"
+    sim.check_grants()

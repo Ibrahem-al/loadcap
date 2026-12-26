@@ -187,6 +187,10 @@ class SchedulerMixin(object):
         self._rss[j["id"]] = (now(), gb)
         return gb
 
+    def _free_after(self, l, mine, inspect=True):
+        """Free RAM in GB with lease l granted too, once every granted lease `mine` uses all it asked for."""
+        return self.mac["ram_available_gb"] - sum(self._promised_gb(g, inspect) for g in mine) - (l["ram_gb"] or 0)
+
     def _can_grant(self, l, granted, caps=None):
         """caps: capacity reports to judge by, {backend: data or None}, instead of the stored ones (the
         public snapshot words a queued lease's reason from publishable inputs only; then no process is
@@ -222,8 +226,16 @@ class SchedulerMixin(object):
             if cores + (l["cpu_cores"] or 0) > self.mac["cores"]:
                 return False, "waiting for CPU cores (%g of %d in use)" % (cores, self.mac["cores"])
             # RAM that granted leases stand for and their jobs have not allocated yet
-            promised = sum(self._promised_gb(g, inspect=caps is None) for g in mine)
-            free_after = self.mac["ram_available_gb"] - promised - (l["ram_gb"] or 0)
+            free_after = self._free_after(l, mine, caps is None)
+            if free_after >= st["ram_headroom_gb"] and caps is None and mine:
+                # It would be granted: looked at once more with numbers of this moment. The sample is up to 2 s
+                # old and what the jobs use up to 5 s: memory a job took (or gave back) in between showed in one
+                # and not in the other, and was given to a second lease.
+                for g in mine:
+                    self._rss.pop(g["job_id"], None)
+                if self.ram_now is not None:
+                    self.mac = dict(self.mac, ram_available_gb=self.ram_now())
+                free_after = self._free_after(l, mine)
             if free_after < st["ram_headroom_gb"]:
                 return False, "would leave %.1f GB free, under the %g GB headroom" % (free_after, st["ram_headroom_gb"])
             if l["gpu"] and sum(1 for g in mine if g["gpu"]) >= int(st["mac_gpu_slots"]):

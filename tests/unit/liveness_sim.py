@@ -436,7 +436,7 @@ class Sim(object):
         c.db.x("UPDATE sessions SET last_heartbeat=? WHERE status='active'", (self.w.t,))
         c.on_startup()
         c.heat_live = True
-        c.peer_on, c.external_cap_path = False, None
+        c.peer_on, c.external_cap_path, c.ram_now = False, None, self.w.available
         self.loops = 0
 
     def down(self, crash):
