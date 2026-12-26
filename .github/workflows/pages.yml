@@ -8,16 +8,16 @@ on:
     branches: [main]
     paths: ["site/**", ".github/workflows/pages.yml"]
   pull_request:
-    # docs/ is here because the site links to files in it
-    paths: ["site/**", "docs/**", "scripts/check_site.py", "scripts/indexnow.py", ".github/workflows/pages.yml"]
+    # docs/ is here because the site links to files in it, README.md because the package is made with it (pip install, below)
+    paths: ["site/**", "docs/**", "README.md", "scripts/check_site.py", "scripts/indexnow.py", "tests/unit/test_indexnow.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: website-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: website-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -30,6 +30,10 @@ jobs:
           python-version: "3.12"
       - name: Links, titles and sitemap
         run: python scripts/check_site.py
+      - name: The test that reads site/      # ci.yml doesn't start for a change of only the site
+        run: |
+          pip install -e '.[dev]'
+          python -m pytest -q tests/unit/test_indexnow.py
       - name: Links to other sites
         if: github.event_name == 'pull_request'
         run: python scripts/check_site.py --external

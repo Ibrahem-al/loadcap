@@ -3,22 +3,27 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore: ["site/**", "docs/**", "*.md"]     # no test reads these; pages.yml checks the site
+    # The only test that reads one of these is tests/unit/test_indexnow.py (site/), and pages.yml runs it for them.
+    # The package needs README.md to be there, whatever it says.
+    paths-ignore: ["site/**", "docs/**", "*.md"]
   pull_request:
     paths-ignore: ["site/**", "docs/**", "*.md"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}      # on main every run is on its own
+  cancel-in-progress: true
 
 jobs:
   tested:
-    # Merging a pull request that was up to date gives main exactly the files that just passed there: not tested again.
+    # A push to main isn't tested again if a run has already passed with exactly these files, for example that of the pull request.
+    # The proof is an artifact that the last job, "passed", leaves only after every test job has really succeeded, named after
+    # the files it had checked out. No proof, or an error here: everything is tested. A start by hand and "Re-run all jobs" always test everything.
     name: passed already?
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -29,12 +34,13 @@ jobs:
       - id: look
         env:
           GH_TOKEN: ${{ github.token }}
-          TREE: ${{ github.event.head_commit.tree_id }}
+          PROOF: passed-ci-${{ github.event.head_commit.tree_id }}
         run: |
-          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=success&per_page=100" \
-            --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$TREE\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\") | .html_url][0] // empty")" || run=""
+          # only from this repository: anybody can make a run of a fork say anything
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$PROOF&per_page=100" \
+            --jq "[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID) | .workflow_run.id][0] // empty")" || run=""
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "${run:-No run with these files has passed yet.}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "${run:+Passed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/}${run:-No $PROOF: testing.}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   lint:
     runs-on: ubuntu-latest
@@ -124,7 +130,7 @@ jobs:
         with:
           name: dashboard
           path: loadcap/dashboard
-          retention-days: 1       # only for the next job
+          retention-days: 7       # for the next job, also when only that is started again
 
   wheel:
     needs: dashboard
@@ -160,3 +166,24 @@ jobs:
           /tmp/v/bin/loadcap run --cpu 1 --ram 0.5 -- python -c "print('ok')"
           /tmp/v/bin/loadcap status
           /tmp/v/bin/loadcap shutdown
+
+  passed:
+    # Every test job must be in "needs". After a skipped, failed or cancelled one there is no proof.
+    name: passed
+    needs: [lint, test, dashboard, wheel]
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: files
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"      # in a pull request: of its merge with main, which is what was tested
+          echo "$tree" > passed.txt
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: passed-ci-${{ steps.files.outputs.tree }}
+          path: passed.txt
+          retention-days: 7
+          overwrite: true      # when the run is started again
