@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding agents in git worktrees: ports, node_modules, disk</title>
+<meta name="description" content="A git worktree gives each coding agent its own files and nothing else. How to handle ports, .env files, node_modules, disk space, Docker and builds.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Coding agents in git worktrees: ports, node_modules, disk">
+<meta property="og:description" content="A git worktree gives each coding agent its own files and nothing else. How to handle ports, .env files, node_modules, disk space, Docker and builds.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A terminal: a dev server in a second git worktree stops because port 3000 is in use.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Run several coding agents in git worktrees",
+  "description": "A git worktree gives each coding agent its own files and nothing else. How to handle ports, .env files, node_modules, disk space, Docker and builds.",
+  "url": "https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/og.png",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Run several coding agents in git worktrees</h1>
+<div class="answer">
+<p>A worktree gives each agent its own files and its own branch. Everything else is still shared or missing: ports, <code>.env</code> files, installed packages, databases, memory. Give each worktree its own port and its own install, and do not let all of them build at once.</p>
+</div>
+
+<h2>What is separate and what is not</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Thing</th><th scope="col">In a new worktree</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><th scope="row">Tracked files, branch</th><td data-l="In a new worktree">Its own</td><td data-l="What to do">Nothing</td></tr>
+<tr><th scope="row"><a href="#env"><code>.env</code></a> and other ignored files</th><td data-l="In a new worktree">Missing</td><td data-l="What to do">Copy them</td></tr>
+<tr><th scope="row"><a href="#modules"><code>node_modules</code></a>, build output</th><td data-l="In a new worktree">Missing</td><td data-l="What to do">Install in each one</td></tr>
+<tr><th scope="row">Commits, branches, <code>git stash</code></th><td data-l="In a new worktree">Shared</td><td data-l="What to do">Commit instead of stashing</td></tr>
+<tr><th scope="row"><a href="#ports">Ports</a>, containers, databases</th><td data-l="In a new worktree">Shared</td><td data-l="What to do">One number or name for each</td></tr>
+<tr><th scope="row"><a href="#builds">CPU and memory</a></th><td data-l="In a new worktree">Shared</td><td data-l="What to do">Fewer workers, or take turns</td></tr>
+</tbody></table></div>
+
+<h2>Create them</h2>
+<p>One worktree for each task, next to the repository:</p>
+<div class="code"><pre tabindex="0"><code>git worktree add ../app-login -b login
+git worktree add ../app-search -b search
+git worktree list</code></pre></div>
+<p>Claude Code can do it for you. This makes the folder <code>.claude/worktrees/login</code> and a branch, and starts a session in it. <a href="https://code.claude.com/docs/en/worktrees">Its documentation</a> tells you to add <code>.claude/worktrees/</code> to <code>.gitignore</code>.</p>
+<div class="code"><pre tabindex="0"><code>claude --worktree login</code></pre></div>
+<p>Two things surprise people. Git refuses to open one branch in two worktrees: <code>fatal: 'main' is already used by worktree</code>. And the stash is shared, so an agent that runs <code>git stash pop</code> can take the changes of another one. Tell agents to make a temporary commit instead.</p>
+
+<h2 id="env">Copy the .env files</h2>
+<p>Git copies only tracked files, so ignored ones are missing. Claude Code and the <a href="https://learn.chatgpt.com/docs/environments/git-worktrees">ChatGPT desktop app</a>, for the Codex worktrees it manages, both read a file called <code>.worktreeinclude</code> in the repository. List there what to copy:</p>
+<div class="code"><pre tabindex="0"><code>.env
+.env.local</code></pre></div>
+<p>It has no effect on worktrees you make with <code>git worktree add</code>. For those, copy by hand: <code>cp .env ../app-login/</code>.</p>
+
+<h2 id="modules">Install packages in each one</h2>
+<p>Run the install in every worktree before the agent starts. If you forget it, the result depends on where the worktree is:</p>
+<ul>
+<li><strong>Next to the repository</strong>, imports fail with <code>Cannot find module</code>. That is easy to notice.</li>
+<li><strong>Inside the repository</strong>, as in <code>.claude/worktrees/</code>, Node <a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders">looks in the parent folders</a> and quietly uses the packages of your main checkout. An agent that changes a dependency then tests the wrong version.</li>
+</ul>
+<h3>What it costs on disk</h3>
+<p>We installed the same small Next.js 16 project twice and measured the extra space for the second copy:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">How</th><th scope="col">Second copy</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>npm install</code></th><td data-l="Second copy">359 MB</td></tr>
+<tr><th scope="row"><code>pnpm install</code></th><td data-l="Second copy">4 MB</td></tr>
+</tbody></table></div>
+<p>pnpm links files from one store instead of copying them, and it has <a href="https://pnpm.io/git-worktrees">a guide for worktrees</a>. If you stay with npm on a Mac, you can clone the folder. APFS shares the data until one side changes it, so the copy takes almost no space:</p>
+<div class="code"><pre tabindex="0"><code>cp -c -R node_modules ../app-login/
+cd ../app-login &amp;&amp; npm install</code></pre></div>
+<p>Do not use a symbolic link to one shared <code>node_modules</code>. An install in one worktree would change the packages of all the others.</p>
+
+<h2 id="ports">Give each worktree its own port</h2>
+<p>What happens when the port is taken depends on the tool:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Command</th><th scope="col">If the port is in use</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>next dev</code></th><td data-l="Port in use">Takes the next free one, 3001</td></tr>
+<tr><th scope="row"><code>next dev -p 3000</code>, or <code>PORT</code> set</th><td data-l="Port in use">Stops with <code>EADDRINUSE</code></td></tr>
+<tr><th scope="row"><code>vite</code></th><td data-l="Port in use">Takes the next free one, 5174</td></tr>
+<tr><th scope="row"><code>vite --strictPort</code></th><td data-l="Port in use">Stops with an error</td></tr>
+<tr><th scope="row">A plain Node server</th><td data-l="Port in use">Stops with <code>EADDRINUSE</code></td></tr>
+</tbody></table></div>
+<p>Moving to the next port looks helpful but is the more dangerous case. The agent opens <code>localhost:3000</code>, sees the app of <em>another</em> worktree, and reports that its change does not work. A fixed port for each worktree avoids that. This makes one from the folder name:</p>
+<div class="code"><pre tabindex="0"><code>n=$(printf %s "$PWD" | cksum | cut -d' ' -f1)
+export PORT=$((3000 + n % 1000))
+npx next dev</code></pre></div>
+<p>The same folder always gets the same number between 3000 and 3999. Two folders can end up with the same one, but then <code>next dev</code> stops with an error instead of moving. For Vite, use <code>npx vite --port $PORT --strictPort</code>. Next.js <a href="https://nextjs.org/docs/app/api-reference/cli/next">does not read <code>PORT</code> from <code>.env</code></a>, so set it in the shell.</p>
+<p>To see which worktree owns a port, ask for the process and then for its folder:</p>
+<div class="code"><pre tabindex="0"><code>lsof -nP -iTCP:3000 -sTCP:LISTEN
+lsof -a -d cwd -p 12345   # with the PID from the first command</code></pre></div>
+
+<h3>Docker Compose and databases</h3>
+<p>Compose names a project after <a href="https://docs.docker.com/compose/how-tos/project-name/">the folder of its file</a>. Worktrees with different folder names therefore get separate containers, but a fixed port still collides: <code>port is already allocated</code>. Make the port a variable in <code>compose.yml</code>:</p>
+<div class="code"><pre tabindex="0"><code>ports: ["${WEB_PORT:-8080}:80"]</code></pre></div>
+<div class="code"><pre tabindex="0"><code>WEB_PORT=8081 docker compose up -d</code></pre></div>
+<p>If the file is in a subfolder such as <code>docker/</code>, every worktree has the same project name, and they all act on the same containers. Set <code>COMPOSE_PROJECT_NAME</code> as well. And if tests write to a local database, give each worktree its own database name.</p>
+
+<h2 id="builds">Do not build everything at once</h2>
+<p>Every worktree has its own build output, so each agent starts from nothing and builds everything, often at the same moment. Each build assumes that it has the whole machine.</p>
+<ul>
+<li>Lower <a href="/loadcap/limit-test-and-build-workers/">the workers of each build and test run</a>.</li>
+<li>Let heavy commands take turns with a lock file. <a href="/loadcap/mac-slow-parallel-coding-agents/">Here is a script of two lines</a>.</li>
+<li>For Rust, one <code>CARGO_TARGET_DIR</code> for all worktrees saves disk space, and it makes builds take turns too: the second one prints <code>Blocking waiting for file lock on build directory</code>. The price is that branches overwrite each other’s program.</li>
+</ul>
+
+<h2>Clean up</h2>
+<p>Worktrees with their packages and build output add up. Remove them with Git, not with <code>rm</code>:</p>
+<div class="code"><pre tabindex="0"><code>git worktree remove ../app-login
+git branch -d login      # the branch stays until you delete it
+git worktree prune       # forgets folders that were deleted by hand</code></pre></div>
+<p><code>remove</code> refuses if there are changed or untracked files. Look at them first, because adding <code>--force</code> deletes them.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>It covers one row of the first table: CPU and memory. With <a href="/loadcap/">loadcap</a>, a build in any worktree waits until the cores and memory it asks for are free, and small jobs can still run side by side:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "login" -- npm run build</code></pre></div>
+<p>It does not create worktrees or manage ports, packages or databases. With two agents and light builds, a lower worker count is enough.</p>
+</section>
+<p class="meta">Commands checked on 25 December 2026 with Git 2.56, Next.js 16.5, Vite 8.4, pnpm 12.30 and Docker 29.4 on Ubuntu, and on macOS 27.2.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

@@ -68,8 +68,10 @@
 
 <h2>Totals for each program</h2>
 <p>Ten workers of 500 MB hide well in a list. This adds up all processes with the same name:</p>
-<div class="code"><pre tabindex="0"><code>ps -axo rss=,comm= | awk '{m=$1; $1=""; sub(/.*\//,""); s[$0]+=m; n[$0]++}
-  END {for (c in s) printf "%7.0f MB  %3d  %s\n", s[c]/1024, n[c], c}' | sort -rn | head</code></pre></div>
+<div class="code"><pre tabindex="0"><code>ps -axo rss=,comm= | awk '
+  {m=$1; $1=""; sub(/.*\//,""); s[$0]+=m; n[$0]++}
+  END {for (c in s) printf "%7.0f MB  %3d  %s\n", s[c]/1024, n[c], c}
+' | sort -rn | head</code></pre></div>
 <p>The columns are memory, number of processes, and name. Treat the total as a rough guide: <code>rss</code> counts shared memory once for each process and does not count compressed memory.</p>
 
 <h2>Why ps and Activity Monitor disagree</h2>

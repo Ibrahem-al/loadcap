@@ -9,7 +9,7 @@ on:
     paths: ["site/**", ".github/workflows/pages.yml"]
   pull_request:
     # docs/ is here because the site links to files in it
-    paths: ["site/**", "docs/**", "scripts/check_site.py", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/**", "scripts/check_site.py", "scripts/indexnow.py", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -44,9 +44,17 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+      - name: Which pages differ from the live site
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/indexnow.py changed | tee "$RUNNER_TEMP/changed.txt"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v5
+      - name: Tell search engines about the changed pages (IndexNow)
+        continue-on-error: true       # the site is already online; this must not fail the deploy
+        timeout-minutes: 3
+        run: python3 scripts/indexnow.py submit "$RUNNER_TEMP/changed.txt"
