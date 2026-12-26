@@ -1,0 +1,150 @@
+"""Turn the results of bench/oversubscribed.py into the tables and the chart of docs/benchmark.md.
+
+    python bench/oversubscribed_report.py bench/results/oversubscribed-20261226 --svg docs/assets/benchmark-oversubscribed.svg
+
+Prints Markdown: a summary (medians, with the lowest and highest run) and one row for every run.
+"""
+import argparse
+import glob
+import json
+import os
+from statistics import median
+
+SCENARIOS = [("grafana", "Grafana production build"), ("vscode", "VS Code type-check"),
+             ("synthetic-17gb", "Synthetic, just over the RAM"), ("synthetic-24gb", "Synthetic, far over the RAM")]
+MODES = [("at-once", "All at once"), ("loadcap", "loadcap, sizes declared"), ("loadcap-default", "loadcap, no sizes given")]
+
+
+def load(folder):
+    """{(scenario, mode): [(repetition, place in the order, result, file)]}"""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
+        with open(path) as f:
+            d = json.load(f)
+        for n, r in enumerate(d["results"]):
+            out.setdefault((d["scenario"], r["mode"]), []).append((d["repetition"], n, r, d))
+    return {k: sorted(v, key=lambda x: x[0]) for k, v in out.items()}
+
+
+def spread(values, digits=0):
+    v = sorted(values)
+    f = "%%.%df" % digits
+    lo, mid, hi = (f % x for x in (v[0], median(v), v[-1]))
+    return mid if lo == hi else "%s (%s-%s)" % (mid, lo, hi)
+
+
+def done_words(runs):
+    """Time until every job had succeeded; a run that never got there has no number, only the time it was given."""
+    ok = [r["wall_until_all_succeeded_s"] for _, _, r, _ in runs if r["wall_until_all_succeeded_s"] is not None]
+    missed = len(runs) - len(ok)
+    words = spread(ok) + " s" if ok else ""
+    return words + ("%snever in %d of %d runs" % ("; " if ok else "", missed, len(runs)) if missed else "")
+
+
+def tables(data):
+    print("| Workload | How | Runs | Jobs that failed the first time | Killed by the OOM killer | First batch over after "
+          "| Every job had succeeded after | Peak swap (GB) | Major page faults | Memory stall, full (s) |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for sc, title in SCENARIOS:
+        for mode, name in MODES:
+            runs = data.get((sc, mode))
+            if not runs:
+                continue
+            rs = [r for _, _, r, _ in runs]
+            print("| %s | %s | %d | %d of %d | %d | %s s | %s | %s | %s | %s |" % (
+                title, name, len(rs), sum(r["jobs_failed"] for r in rs), sum(r["jobs"] for r in rs),
+                sum(r["oom_kills"] for r in rs), spread([r["wall_s"] for r in rs]), done_words(runs),
+                spread([r["peak_swap_gb"] for r in rs], 1), spread([r["major_faults"] for r in rs]),
+                spread([r["psi_full_s"] for r in rs])))
+    print("\n| Workload | Rep. | Place | Mode | Batch (s) | OK | Failed | OOM kills | Timed out | All succeeded (s) | Restarts "
+          "| Peak RAM (GB) | Peak swap (GB) | Swapped out / in (GB) | Major faults | PSI some / full (s) | At once | CPU (core-s) |")
+    print("|" + "---|" * 18)
+    for sc, _ in SCENARIOS:
+        for mode in ["solo"] + [m for m, _ in MODES]:
+            for rep, n, r, _ in data.get((sc, mode), []):
+                done = r["wall_until_all_succeeded_s"]
+                print("| %s | %d | %d | %s | %.1f | %d | %d | %d | %d | %s | %d | %.1f | %.2f | %.1f / %.1f | %d | %.1f / %.1f | %d | %.0f |" % (
+                    sc, rep, n + 1, mode, r["wall_s"], r["jobs_ok"], r["jobs_failed"], r["oom_kills"], r["timed_out"],
+                    "never" if done is None else "%.1f" % done, len(r["retries"]), r["peak_ram_in_use_gb"], r["peak_swap_gb"],
+                    r["swapped_out_gb"], r["swapped_in_gb"], r["major_faults"], r["psi_some_s"], r["psi_full_s"],
+                    r["max_jobs_at_once"], r["cpu_busy_core_s"]))
+
+
+STYLE = """
+.bg{fill:#ffffff}.t{fill:#191919}.s{fill:#666666}.g{stroke:#e7e7e7}.b{stroke:#c2c2c2}
+.at-once{fill:#f47230;stroke:#f47230}.loadcap{fill:#257de0;stroke:#257de0}.loadcap-default{fill:#00b894;stroke:#00b894}
+.ring{fill:#ffffff}
+@media (prefers-color-scheme: dark){
+.bg{fill:#191919}.t{fill:#efefef}.s{fill:#9c9c9c}.g{stroke:#303030}.b{stroke:#474747}
+.at-once{fill:#e76624;stroke:#e76624}.loadcap{fill:#338ced;stroke:#338ced}.loadcap-default{fill:#00a888;stroke:#00a888}
+.ring{fill:#191919}}
+text{font:13px system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}.h{font-size:16px;font-weight:600}.w{font-weight:600}
+""".strip()
+
+
+def chart(data, title):
+    """One dot per run: seconds until every job of the batch had succeeded, failed jobs started again."""
+    limit = max(d["total_timeout_s"] for runs in data.values() for _, _, _, d in runs)
+    x0, x1, never, right, row = 190.0, 610.0, 645.0, 860, 24
+    out, y = [], 96
+    px = lambda v: x0 + (x1 - x0) * v / limit
+    groups = []
+    for sc, name in SCENARIOS:
+        rows = [(m, label, data[(sc, m)]) for m, label in MODES if (sc, m) in data]
+        if rows:
+            groups.append((name, rows))
+    height = 96 + sum(30 + row * len(r) + 12 for _, r in groups) + 62
+    ticks = range(0, int(limit) + 1, 120)
+    bottom = height - 62
+    for t in ticks:
+        out.append('<line class="%s" x1="%.1f" x2="%.1f" y1="84" y2="%d"/>' % ("b" if t == 0 else "g", px(t), px(t), bottom))
+        out.append('<text class="s" x="%.1f" y="%d" text-anchor="middle">%d s</text>' % (px(t), bottom + 18, t))
+    out.append('<text class="s" x="%.1f" y="76" text-anchor="middle">never</text>' % never)
+    out.append('<text class="s" x="%d" y="76" text-anchor="end">failed the first time</text>' % (right - 20))
+    for name, rows in groups:
+        n = rows[0][2][0][2]["jobs"]
+        out.append('<text class="t w" x="20" y="%d">%s, %d jobs</text>' % (y + 14, name, n))
+        y += 30
+        for mode, label, runs in rows:
+            cy = y + row / 2.0
+            out.append('<text class="s" x="20" y="%.1f">%s</text>' % (cy + 4, label))
+            seen = 0
+            for rep, _, r, _ in runs:
+                done, clean = r["wall_until_all_succeeded_s"], r["jobs_failed"] == 0
+                x = px(done) if done is not None else never - 15 + 10 * seen
+                seen += done is None
+                tip = "%s, %s, run %d: %s; %d of %d jobs failed the first time" % (
+                    name, label, rep, "never finished" if done is None else "%.0f s" % done, r["jobs_failed"], r["jobs"])
+                if done is None:
+                    mark = '<path class="%s" stroke-width="2.5" d="M%.1f %.1fl8 8m0 -8l-8 8"/>' % (mode, x - 4, cy - 4)
+                else:
+                    mark = '<circle class="ring" cx="%.1f" cy="%.1f" r="7"/><circle class="%s" cx="%.1f" cy="%.1f" r="4.5" stroke-width="2"%s/>' % (
+                        x, cy, mode, x, cy, "" if clean else ' style="fill:none"')
+                out.append("<g><title>%s</title>%s</g>" % (tip, mark))
+            out.append('<text class="t" x="%d" y="%.1f" text-anchor="end">%d of %d</text>' % (
+                right - 20, cy + 4, sum(r["jobs_failed"] for _, _, r, _ in runs), sum(r["jobs"] for _, _, r, _ in runs)))
+            y += row
+        y += 12
+    return '\n'.join([
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s">' % (right, height, title),
+        "<style>%s</style>" % STYLE, '<rect class="bg" width="100%" height="100%" rx="6"/>',
+        '<text class="t h" x="20" y="28">%s</text>' % title,
+        '<text class="s" x="20" y="50">Each mark is one run on a 4-core, 16 GB machine. Lower is better.</text>'] + out + [
+        '<text class="s" x="20" y="%d">Filled: every job succeeded the first time. Hollow: failed jobs were started again. '
+        'Cross: some job still had not succeeded.</text>' % (height - 16), "</svg>", ""])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("folder")
+    ap.add_argument("--svg", default="")
+    a = ap.parse_args()
+    data = load(a.folder)
+    tables(data)
+    if a.svg:
+        with open(a.svg, "w") as f:
+            f.write(chart(data, "Seconds until every job of the batch had succeeded"))
+
+
+if __name__ == "__main__":
+    main()

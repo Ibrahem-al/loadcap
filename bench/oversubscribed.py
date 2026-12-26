@@ -89,8 +89,14 @@ def reset_machine():
     """The same start for every run: empty page cache, empty swap."""
     os.sync()
     sudo("sh", "-c", "echo 3 > /proc/sys/vm/drop_caches").check_returncode()
-    sudo("swapoff", "-a").check_returncode()
-    sudo("swapon", "-a").check_returncode()
+    with open("/proc/swaps") as f:      # by name: `swapon -a` turns on only what fstab lists, and not every image lists it
+        swaps = [line.split()[0] for line in f.readlines()[1:]]
+    before = meminfo()["SwapTotal"]
+    for path in swaps:
+        sudo("swapoff", path).check_returncode()
+        sudo("swapon", path).check_returncode()
+    if meminfo()["SwapTotal"] != before:
+        sys.exit("the swap is not what it was before the reset")
     sudo("dmesg", "--clear")
     time.sleep(5)
 
@@ -258,7 +264,7 @@ def run_mode(sc, mode, a):
         "oom_kills": v1["oom_kill"] - v0["oom_kill"], "oom_killed_processes": killed,
         "timed_out": sum(j["timed_out"] for j in jobs),
         "wall_until_all_succeeded_s": all_done, "retries": retries, "still_failing_after_retries": left,
-        "ram_in_use_before_gb": round((m0["MemTotal"] - m0["MemAvailable"]) / GB, 2),
+        "swap_total_gb": round(m0["SwapTotal"] / GB, 2), "ram_in_use_before_gb": round((m0["MemTotal"] - m0["MemAvailable"]) / GB, 2),
         "peak_ram_in_use_gb": round(max(r[1] for r in rows), 2),
         "peak_swap_gb": round(max(r[2] for r in rows), 2),
         "swapped_out_gb": round((v1["pswpout"] - v0["pswpout"]) * 4096 / GB, 2),
