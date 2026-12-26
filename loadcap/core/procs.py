@@ -163,6 +163,9 @@ TIER3_EXCLUDE_BINS = {"git", "sqlite3", "npm", "pnpm", "yarn", "pip", "pip3", "u
 TIER3_SERVER_HINTS = ("mcp", "lsp", "language-server", "typescript-language-server", "pyright", "clangd",
                       "rust-analyzer", "gopls", "solargraph", "eslint_d")
 INTERACTIVE_SHELLS = {"zsh", "bash", "sh", "fish", "tcsh", "csh", "login"}
+# What reading another process can raise. On macOS, psutil's cmdline() (and name(), which uses it for long names)
+# now and then raises SystemError for a process that is just ending (giampaolo/psutil#3024).
+PROC_ERRORS = (psutil.Error, OSError, SystemError)
 
 
 def job_descendants(pid):
@@ -190,7 +193,7 @@ def _is_interactive_tty_child(p):
         sid = os.getsid(p.pid)
         leader = psutil.Process(sid).name().lstrip("-").lower()
         return leader in INTERACTIVE_SHELLS
-    except (psutil.Error, OSError):
+    except PROC_ERRORS:
         return True     # when unsure on a TTY process, treat as interactive (never SIGSTOP)
 
 
@@ -204,7 +207,7 @@ def _is_mcp_or_lsp(p, root_pids):
             name = (p.name() or "").lower()
             if name in ("node", "python", "python3", "uvx", "npx") and ("server" in cmd or "stdio" in cmd):
                 return True
-    except (psutil.Error, OSError):
+    except PROC_ERRORS:
         return True
     return False
 
@@ -217,21 +220,24 @@ def discover_agent_children(exclude_pids=(), exclude_pgids=()):
     ex_pids = set(exclude_pids) | {me, parent, 0, 1}
     ex_pgids = set(exclude_pgids) | {my_pg}
     roots = []
-    for p in psutil.process_iter(["pid", "name", "cmdline"]):
+    for p in psutil.process_iter():     # without attributes: an error in there would end the whole loop
         try:
-            name = (p.info.get("name") or "").lower()
-            cmd = p.info.get("cmdline") or []
-            base = os.path.basename(cmd[0]).lower() if cmd else ""
-            if name in AGENT_HARNESS_NAMES or base in AGENT_HARNESS_NAMES:
-                roots.append(p)
-        except (psutil.Error, OSError):
+            name = (p.name() or "").lower()
+        except PROC_ERRORS:
             continue
+        try:
+            cmd = p.cmdline() or []
+        except PROC_ERRORS:
+            cmd = []
+        base = os.path.basename(cmd[0]).lower() if cmd else ""
+        if name in AGENT_HARNESS_NAMES or base in AGENT_HARNESS_NAMES:
+            roots.append(p)
     root_pids = {r.pid for r in roots}
     found = {}
     for r in roots:
         try:
             kids = r.children(recursive=True)
-        except (psutil.Error, OSError):
+        except PROC_ERRORS:
             continue
         for c in kids:
             if c.pid in ex_pids or c.pid in root_pids or c.pid in found:
@@ -252,7 +258,7 @@ def discover_agent_children(exclude_pids=(), exclude_pgids=()):
                 st = proc_started(c.pid)
                 if st is not None:
                     found[c.pid] = (c, st)
-            except (psutil.Error, OSError):
+            except PROC_ERRORS:
                 continue
     return found
 
