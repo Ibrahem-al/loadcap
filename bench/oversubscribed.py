@@ -16,6 +16,7 @@ Method and limits: docs/benchmark.md.
 import argparse
 import ctypes
 import json
+import math
 import os
 import platform
 import re
@@ -155,7 +156,7 @@ class Probe(threading.Thread):
 
     def result(self):
         v = sorted(x[1] for x in self.rows)
-        return {"probes": len(v), "median_ms": round(1000 * v[len(v) // 2], 1), "p95_ms": round(1000 * v[int(0.95 * (len(v) - 1))], 1),
+        return {"probes": len(v), "median_ms": round(1000 * v[len(v) // 2], 1), "p95_ms": round(1000 * v[math.ceil(0.95 * len(v)) - 1], 1),
                 "worst_ms": round(1000 * v[-1], 1), "over_1s": sum(x > 1 for x in v),
                 "seconds_in_probes_over_1s": round(sum(x for x in v if x > 1), 1), "rows": self.rows}
 

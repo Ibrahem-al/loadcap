@@ -76,7 +76,7 @@ jobs:
   macos-trial:                  # one job of each candidate alone: sizes are chosen from this, before any comparison
     if: inputs.machine == 'macos-trial'
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -84,7 +84,7 @@ jobs:
           python-version: "3.12"
       - run: pip install .
       - run: |
-          sw_vers; sysctl hw.memsize hw.ncpu hw.model vm.swapusage vm.compressor_mode; vm_stat; df -h / /System/Volumes/VM; swift --version
+          sw_vers; sysctl hw.memsize hw.ncpu hw.model vm.swapusage; vm_stat; df -h / /System/Volumes/VM; swift --version
           top -l 1 -o mem -n 15 -stats pid,command,mem,cpu | tail -17
           ls -l /private/var/vm /System/Volumes/VM; sudo mdutil -s / || true
       - name: Synthetic
@@ -100,30 +100,14 @@ jobs:
           npm install -g yarn@1.22.22 --force
           (cd "$RUNNER_TEMP/excalidraw/job0" && time yarn install --frozen-lockfile > install.log 2>&1) || tail -30 "$RUNNER_TEMP/excalidraw/job0/install.log"
           python bench/oversubscribed.py --scenario macos-excalidraw --order solo --work "$RUNNER_TEMP/excalidraw" --yes-overload-this-machine --out out/trial-excalidraw.json
-      - name: swift-format
+      - name: Is a job of Grafana's size (3.7 GB alone) let in on an idle machine?
         if: ${{ !cancelled() }}
         run: |
-          mkdir -p "$RUNNER_TEMP/swift-format"
-          git clone -q --depth 1 -b 604.0.0 https://github.com/swiftlang/swift-format "$RUNNER_TEMP/swift-format/job0"
-          (cd "$RUNNER_TEMP/swift-format/job0" && time swift package resolve)
-          python bench/oversubscribed.py --scenario macos-swift-format --order solo --work "$RUNNER_TEMP/swift-format" --yes-overload-this-machine --out out/trial-swift-format.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: Grafana
-        if: ${{ !cancelled() }}
-        env:
-          NX_SKIP_NX_CACHE: "true"
-          NX_DAEMON: "false"
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-          CYPRESS_INSTALL_BINARY: "0"
-        run: |
-          mkdir -p "$RUNNER_TEMP/grafana"
-          git clone -q --depth 1 -b v13.4.1 https://github.com/grafana/grafana "$RUNNER_TEMP/grafana/job0"
-          npm install -g pnpm@12.26.0 --force
-          (cd "$RUNNER_TEMP/grafana/job0" && time pnpm install --frozen-lockfile > install.log 2>&1) || tail -30 "$RUNNER_TEMP/grafana/job0/install.log"
-          python bench/oversubscribed.py --scenario macos-grafana --order solo --work "$RUNNER_TEMP/grafana" --yes-overload-this-machine --out out/trial-grafana.json
-          du -sh "$RUNNER_TEMP"/*/job0; df -h /
+          sudo purge; sleep 5
+          export LOADCAP_HOME="$RUNNER_TEMP/lc" LOADCAP_PORT=7921
+          python -m loadcap.server > server.log 2>&1 & sleep 5
+          for ram in 2 2.5 3 3.5 4 5.5 6; do curl -s "http://127.0.0.1:7921/leases/check?cpu_cores=3&ram_gb=$ram"; echo " <- $ram GB"; done
+          python -m loadcap run --cpu 3 --ram 4 -- echo STARTED & sleep 75; curl -s http://127.0.0.1:7921/leases; kill %2 %1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
