@@ -352,12 +352,21 @@ class ThrottleMixin(object):
             else:
                 self.throttle_plan = None
 
-    def _continue(self, who):
+    def _frozen_now(self):
+        """[(kind, pid)] of everything that is stopped because its job is paused."""
+        return {key for fr in list(self._frozen.values())
+                for key in [(fr["kind"], fr["pid"])] + [("pid", cp) for cp, _cs in fr.get("extra", ())]}
+
+    def _continue(self, who, slice_end=False):
         """SIGCONT to those of `who` [(kind, pid)] that this coordinator has stopped and not continued
         yet, and to nothing else: a process somebody else stopped (a peer throttler, the user) stays
         as they left it. One stays outstanding until its SIGCONT has gone out or it has verifiably exited
-        (it is tried again with every tick, _continue_leftovers); the watchdog is told when it is done."""
+        (it is tried again with every tick, _continue_leftovers); the watchdog is told when it is done.
+        slice_end: not a job that was paused during the slice (it would run on, and count as frozen)."""
         with self._throttle_lock:
+            if slice_end:
+                paused = self._frozen_now()
+                who = [key for key in who if key not in paused]
             for key in who:
                 if key in self._stopped_now:
                     started = self._stopped_now[key]
@@ -381,10 +390,7 @@ class ThrottleMixin(object):
             inplan = {(k, p) for k, p, _s in plan[1]} if plan else set()
             if plan and len(plan) >= 4:
                 inplan |= {(k, p) for k, p, _s in plan[3]}
-            for fr in self._frozen.values():
-                inplan.add((fr["kind"], fr["pid"]))
-                for cp, _cs in fr.get("extra", ()):
-                    inplan.add(("pid", cp))
+            inplan |= self._frozen_now()
             left = [key for key in self._stopped_now if key not in inplan]
         if left:
             self._continue(left)
@@ -603,12 +609,12 @@ class ThrottleMixin(object):
                 t3_stop = HEAT_SLICE_S * (1.0 - t3_duty)
                 rem_stop = HEAT_SLICE_S * (t3_duty - duty)
                 sleep(t3_stop)
-                self._continue([(kind, pid) for kind, pid, _ in t3_targets])
+                self._continue([(kind, pid) for kind, pid, _ in t3_targets], slice_end=True)
                 sleep(rem_stop)
             else:
                 sleep(HEAT_SLICE_S * (1.0 - duty))
         finally:
-            self._continue([(kind, pid) for kind, pid, _ in all_targets])
+            self._continue([(kind, pid) for kind, pid, _ in all_targets], slice_end=True)
         sleep(HEAT_SLICE_S * duty)
         return True
 

@@ -197,6 +197,19 @@ def test_what_somebody_else_has_stopped_is_not_continued_by_pause_and_resume(sim
     assert a.proc.stopped == "other" and sim.core.job(a.jid)["state"] == "running"
 
 
+def test_a_job_paused_while_its_slice_has_it_stopped_stays_paused(sim):
+    a, b = _client(sim), _client(sim)
+    sim.core.update_settings({"cpu_cap_pct": 10})
+    ticks(sim, 5)
+    assert sim.core._throttled[a.jid]["duty"]
+    pauses = [a.jid]
+    sim.core.throttle_cycle(sleep=lambda _s: pauses and sim.core.request_pause(pauses.pop()))
+    assert sim.core.job(a.jid)["state"] == "paused"
+    assert a.proc.stopped == "us" and b.proc.stopped is None
+    sim.core.request_resume(a.jid)
+    assert a.proc.stopped is None
+
+
 def test_a_worker_that_has_just_ended_does_not_switch_the_slowing_off(sim):
     a = _client(sim, "train", kids=2)
     b = _client(sim)
