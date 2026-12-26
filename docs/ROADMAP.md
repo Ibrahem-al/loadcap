@@ -1,6 +1,6 @@
 # Roadmap
 
-loadcap 0.1 is early and macOS-first. This is the work planned after the first release, roughly grouped.
+loadcap 0.2 is early and macOS-first. This is the work planned next, roughly grouped.
 Nothing here has a date. Each item will be tracked as a GitHub issue; ones marked "good first issue" or
 "help wanted" there are a good place to start (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
@@ -21,8 +21,7 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 
 ## Integrations
 
-- Agent hooks that wrap heavy shell commands in `loadcap run` automatically, where agents support hooks.
-- An MCP server exposing loadcap's status and controls as tools.
+- The hook that wraps heavy commands (Codex CLI and Claude Code today) for other agents that support hooks.
 - A VS Code status bar extension.
 
 ## CLI and usability

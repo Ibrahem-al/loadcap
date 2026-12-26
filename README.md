@@ -5,6 +5,11 @@
 [![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
+**Website and guides:** https://ibrahem-al.github.io/loadcap/, with short answers on
+[slow Macs with parallel agents](https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/),
+[limiting the CPU of a build](https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/) and
+[limiting the memory of a process](https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/) on macOS.
+
 Five agents each decide to run `next build`, `cargo test` or a Playwright loop at the same moment. Each one
 is reasonable on its own; together they push the machine into swap, the fans hit full speed, and every
 build takes longer than if they had waited their turn. Nothing on a laptop decides whose turn it is.
@@ -14,9 +19,10 @@ loadcap is that referee. It is a small coordinator on `127.0.0.1` plus a CLI. Wr
 command in its own process group, where loadcap can slow it down, freeze it or stop it without touching
 anything else. A guard watches swap and memory pressure and stops the lowest-priority job before the
 machine starts swapping. A one-time setup adds a short rules block to your agents' instruction files so
-Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands.
+Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Codex and Claude Code, an
+optional hook does it even when the agent forgets.
 
-> **Status: early (v0.1.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
+> **Status: early (v0.2.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
 > the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling, fan readings and
 > background-priority throttling are macOS-only for now. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
@@ -37,8 +43,8 @@ loadcap init
 (Xcode Command Line Tools; skipped otherwise), installs a launchd user agent (macOS) or a systemd user
 unit (Linux) that keeps the coordinator running, and prints the agent rules with the command to install
 them. It took about 3 seconds on the machine it was developed on, including the Swift compile. A
-Homebrew formula is in [`packaging/homebrew`](packaging/homebrew/loadcap.rb) and will be published with
-the first release.
+Homebrew formula template is in [`packaging/homebrew`](packaging/homebrew/loadcap.rb), but loadcap is not
+in a Homebrew tap or on PyPI yet.
 
 From a clone:
 
@@ -94,7 +100,42 @@ build:
 	loadcap run --cpu 6 --ram 8 --label "make build" -- $(MAKE) real-build
 ```
 
-More, including the HTTP API for long-running jobs: [docs/agent-integration.md](docs/agent-integration.md).
+### A hook that wraps commands for the agent
+
+Rules are easy to forget in a long session. For Codex CLI and Claude Code, `--hooks` also adds a hook that puts
+`loadcap run` in front of heavy commands (`next build`, `cargo test`, `pytest -n 8`, ...) before they run:
+
+```bash
+loadcap agents install --codex --claude --hooks
+```
+
+If loadcap isn't running, commands run as they were. Three things to know: Codex asks you to trust the hook
+once; Codex's default sandbox blocks connections to this machine, so commands there run without a lease until
+you change [one setting](docs/agent-integration.md#codex-and-its-sandbox); and time spent in the queue counts
+toward the agent's own command timeout.
+
+The hook and the loadcap skill also come as a plugin (use one way or the other, and install loadcap first):
+
+```bash
+codex plugin marketplace add Ibrahem-al/loadcap && codex plugin add loadcap@loadcap
+```
+
+In Claude Code: `/plugin marketplace add Ibrahem-al/loadcap`, then `/plugin install loadcap@loadcap`.
+What it wraps and what it leaves alone:
+[docs/agent-integration.md](docs/agent-integration.md#the-hook-wrapping-heavy-commands-automatically).
+
+### An MCP server
+
+`loadcap mcp` is a stdio MCP server with tools to read the machine's load, ask whether a job would fit, list,
+pause, resume or stop jobs, and set the CPU cap:
+
+```bash
+codex mcp add loadcap -- loadcap mcp
+claude mcp add --scope user loadcap -- loadcap mcp
+```
+
+Gemini CLI, desktop apps and the details: [docs/agent-integration.md](docs/agent-integration.md#mcp-server).
+The HTTP API for long-running jobs is described there too.
 
 ## Features
 
@@ -152,7 +193,8 @@ agent / shell ──loadcap run──▶ coordinator (127.0.0.1:7777, SQLite in 
 - **The honest boundary.** loadcap governs jobs launched through it (`loadcap run`, or the HTTP API) or
   cooperating through its client. It does not throttle arbitrary apps (the one narrow exception, background
   priority for busy agent child processes while a cap is active, is in the FAQ). An agent that ignores its rules
-  is not stopped; the guard can still refuse it new leases and the dashboard shows the pressure.
+  is not stopped (the hook catches many such commands, not all); the guard can still refuse it new leases
+  and the dashboard shows the pressure.
 
 Details: [docs/architecture.md](docs/architecture.md). The invariants above are pinned by regression
 checks that run against isolated instances in CI; the classes of issue they cover are listed in
@@ -166,7 +208,7 @@ checks that run against isolated instances in CI; the classes of issue they cove
 | Protects against swap | no | no | no | yes, RAM admission plus a guard that stops jobs |
 | Caps total CPU use | no | no (only relative priority) | partly (background QoS) | yes, live CPU cap |
 | Pause / resume a running build | by hand (`kill -STOP`) | no | no | yes, per job, dashboard or CLI |
-| Agents do it on their own | no | only if told | only if told | yes, with the rules block |
+| Agents do it on their own | no | only if told | only if told | yes, with the rules block or the hook |
 | Needs | nothing | nothing | macOS | Python 3.9+, a background service |
 
 cgroups and systemd slices can enforce hard limits on Linux and are more precise for a single process
@@ -228,7 +270,8 @@ More: [docs/faq.md](docs/faq.md).
 ## Roadmap
 
 Linux fan and thermal backends, background priority and cgroup v2 on Linux, GPU monitoring off macOS,
-editor status-bar integrations, agent hooks that wrap heavy commands automatically, Windows. The list, with the issues that track it: [docs/ROADMAP.md](docs/ROADMAP.md).
+editor status-bar integrations, Windows. The list, with the issues that track it:
+[docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing
 

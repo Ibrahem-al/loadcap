@@ -6,7 +6,7 @@ on:
 
 permissions:
   contents: write      # create the GitHub release
-  id-token: write      # PyPI trusted publishing
+  id-token: write      # PyPI trusted publishing and the MCP Registry (each job below may narrow this)
 
 jobs:
   build:
@@ -45,21 +45,92 @@ jobs:
         with:
           name: dist
           path: dist
+      - name: Formula with the sha256 filled in   # the tap (Ibrahem-al/homebrew-tap) polls for this asset
+        run: |
+          sed -e "s/__VERSION__/${GITHUB_REF_NAME#v}/g" -e "s/__SHA256__/${{ needs.build.outputs.sdist_sha256 }}/" \
+            packaging/homebrew/loadcap.rb > loadcap.rb
       - name: Create the release with the wheel and sdist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* --title "loadcap ${GITHUB_REF_NAME}" \
+          gh release create "${GITHUB_REF_NAME}" dist/* loadcap.rb --title "loadcap ${GITHUB_REF_NAME}" \
             --notes "See CHANGELOG.md. sdist sha256: ${{ needs.build.outputs.sdist_sha256 }}" --verify-tag
-      - name: Formula with the sha256 filled in
+
+  mcp-bundle:
+    # The MCP server as a .mcpb bundle (standard library only, nothing compiled), and server.json with the
+    # bundle's release URL and sha256. Built without write or OIDC permissions: it runs an npm tool.
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Build and validate the bundle, fill in server.json
         run: |
-          sed -e "s/__VERSION__/${GITHUB_REF_NAME#v}/g" -e "s/__SHA256__/${{ needs.build.outputs.sdist_sha256 }}/" \
-            packaging/homebrew/loadcap.rb > loadcap.rb
-          cat loadcap.rb
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/npm" @anthropic-ai/mcpb@2.1.2
+          mcpb="$RUNNER_TEMP/npm/node_modules/.bin/mcpb"
+          bundle="mcp-out/loadcap-mcp-${GITHUB_REF_NAME#v}.mcpb"
+          mkdir mcp-out
+          python scripts/mcpb.py stage "$RUNNER_TEMP/bundle"
+          "$mcpb" validate "$RUNNER_TEMP/bundle/manifest.json"
+          "$mcpb" pack "$RUNNER_TEMP/bundle" "$bundle"
+          python scripts/mcpb.py server-json "$bundle"
+          cp server.json mcp-out/
       - uses: actions/upload-artifact@v4
         with:
-          name: homebrew-formula
-          path: loadcap.rb
+          name: mcp
+          path: mcp-out/
+
+  mcp-registry:
+    # Attaches the bundle to the release, then lists it in the MCP Registry as io.github.Ibrahem-al/loadcap.
+    # The registry trusts this repository through GitHub OIDC: no secret and no account to set up.
+    needs: [mcp-bundle, github-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write      # attach the bundle to the release
+      id-token: write      # MCP Registry login (GitHub OIDC)
+    env:
+      # to upgrade, take both from https://github.com/modelcontextprotocol/registry/releases (checksums.txt)
+      MCP_PUBLISHER_VERSION: v1.8.42
+      MCP_PUBLISHER_SHA256: f4d61a0bff64fb829bb9be5baaa09e9d1fa3f63ada3f25d2017ce3a4109ba694
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcp
+          path: mcp
+      - name: Get mcp-publisher and validate server.json
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --output publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  publisher.tar.gz" | sha256sum --check
+          tar xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate mcp/server.json
+      - name: Attach the bundle to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bundle=$(ls mcp/*.mcpb)
+          name=$(basename "$bundle")
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qxF "$name"; then
+            # never replaced: a listing in the registry pins the sha256 of the file that is there
+            gh release download "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" -p "$name" -D published
+            cmp "published/$name" "$bundle" || { echo "the release already has a different $name"; exit 1; }
+          else
+            gh release upload "$GITHUB_REF_NAME" "$bundle" -R "$GITHUB_REPOSITORY"
+          fi
+      - name: Publish to the MCP Registry
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing mcp/server.json
 
   pypi:
     # Publishes when the repository is set up for it, and is skipped (with a notice) otherwise:

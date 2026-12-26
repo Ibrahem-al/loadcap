@@ -106,3 +106,11 @@ def test_the_default_headroom_follows_the_machine_until_the_user_saves_one(tmp_p
     c.mac = dict(c.mac, ram_total_gb=8.0)
     assert c.settings()["ram_headroom_gb"] == 3
     assert Core(c.db).settings()["ram_headroom_gb"] == 3         # (stored: a restart keeps it)
+
+
+@pytest.mark.parametrize("var", ["CODEX_SANDBOX_NETWORK_DISABLED", "SANDBOX_RUNTIME"])
+def test_no_coordinator_is_started_from_inside_an_agent_sandbox(monkeypatch, var):
+    monkeypatch.setattr(cli.service, "healthy", lambda **_: False)
+    monkeypatch.setattr(cli.service, "start", lambda **_: pytest.fail("must not start one"))
+    monkeypatch.setenv(var, "1")
+    assert cli.ensure_up() is False

@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Checks and previews the website in site/ (standard library only).
+
+    python scripts/check_site.py              # links, anchors, titles, sitemap, shared header and footer
+    python scripts/check_site.py --external   # also asks every other site we link to whether the page is there
+    python scripts/check_site.py --serve      # preview at http://127.0.0.1:8090/loadcap/
+
+The pages are plain HTML and are edited by hand. The header and footer are repeated in every page; this
+script fails if one copy differs, or if a page is missing from sitemap.xml.
+"""
+import argparse
+import concurrent.futures
+import functools
+import http.server
+import json
+import re
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from html.parser import HTMLParser
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+SITE = REPO / "site"
+BASE = "/loadcap/"
+ORIGIN = "https://ibrahem-al.github.io"
+SOURCE = "https://github.com/Ibrahem-al/loadcap/blob/main/"
+
+
+class Page(HTMLParser):
+    def __init__(self, path):
+        super().__init__()
+        self.path, self.text = path, path.read_text(encoding="utf-8")
+        self.links, self.loads, self.ids, self.meta = [], [], [], {}
+        self.title, self.canonical, self.h1, self._in = "", None, 0, None
+        self.ld = ""
+        self.feed(self.text)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("id"):
+            self.ids.append(a["id"])
+        if tag == "a" and a.get("href"):
+            self.links.append(a["href"])
+        if a.get("src"):
+            self.loads.append(a["src"])
+        if tag == "link":
+            if a.get("rel") == "canonical":
+                self.canonical = a["href"]
+            else:
+                self.loads.append(a["href"])
+        if tag == "meta" and (a.get("name") or a.get("property")):
+            self.meta[a.get("name") or a.get("property")] = a.get("content", "")
+        self.h1 += tag == "h1"
+        if tag == "title" or a.get("type") == "application/ld+json":
+            self._in = "title" if tag == "title" else "ld"
+
+    def handle_endtag(self, tag):
+        if tag in ("title", "script"):
+            self._in = None
+
+    def handle_data(self, data):
+        if self._in == "title":
+            self.title += data
+        elif self._in == "ld":
+            self.ld += data
+
+
+def target(url_path):
+    """The file GitHub Pages serves for a path under /loadcap/, or None."""
+    if not url_path.startswith(BASE):
+        return None
+    f = SITE / urllib.parse.unquote(url_path[len(BASE):])
+    if url_path.endswith("/"):
+        f = f / "index.html"
+    return f if f.is_file() else None
+
+
+def check():
+    errors, external = [], set()
+    pages = {p: Page(p) for p in sorted(SITE.rglob("*.html"))}
+    shared, seen, urls = {}, {}, set()
+    for path, page in pages.items():
+        name = path.relative_to(SITE).as_posix()
+
+        def bad(msg, name=name):
+            errors.append("%s: %s" % (name, msg))
+
+        url = BASE + (name[: -len("index.html")] if name.endswith("index.html") else name)
+        for ref in page.links + page.loads:
+            ref = urllib.parse.urljoin(ORIGIN + url, ref)
+            bare, frag = urllib.parse.urldefrag(ref)
+            if bare.startswith(ORIGIN + "/"):
+                f = target(bare[len(ORIGIN):])
+                if not f:
+                    bad("broken link " + ref)
+                elif frag and frag not in pages[f].ids:
+                    bad("no such anchor " + ref)
+            elif bare.startswith(SOURCE):
+                if not (REPO / bare[len(SOURCE):]).exists():
+                    bad("not in this repository: " + ref)
+            else:
+                external.add(bare)
+        for ref in page.loads:
+            if not ref.startswith(BASE):
+                bad("loads something from another site: " + ref)
+        for part in ("header", "footer"):
+            m = re.search(r"<%s\b.*?</%s>" % (part, part), page.text, re.S)
+            if not m or m.group(0) != shared.setdefault(part, m.group(0)):
+                bad("its <%s> differs from the other pages" % part)
+        if page.h1 != 1:
+            bad("needs exactly one <h1>")
+        if len(page.ids) != len(set(page.ids)):
+            bad("has a duplicate id")
+        desc = page.meta.get("description", "")
+        if not 10 <= len(page.title) <= 65:
+            bad("title is %d characters (10-65)" % len(page.title))
+        if not 30 <= len(desc) <= 165:
+            bad("description is %d characters (30-165)" % len(desc))
+        for text in (page.title, desc):
+            if seen.setdefault(text, name) != name:
+                bad("same title or description as " + seen[text])
+        image = page.meta.get("og:image", "")
+        if not image.startswith(ORIGIN) or not target(image[len(ORIGIN):]):
+            bad("og:image is missing")
+        if name != "404.html":
+            urls.add(ORIGIN + url)
+            if page.canonical != ORIGIN + url:
+                bad("canonical should be " + ORIGIN + url)
+            try:
+                json.loads(page.ld)
+            except ValueError as e:
+                bad("structured data is not valid JSON: %s" % e)
+    listed = set(re.findall(r"<loc>(.*?)</loc>", (SITE / "sitemap.xml").read_text(encoding="utf-8")))
+    for u in sorted(urls ^ listed):
+        errors.append("sitemap.xml: %s %s" % ("is missing" if u in urls else "lists a page that does not exist:", u))
+    print("%d pages, %d links to other sites" % (len(pages), len(external)))
+    return errors, sorted(external)
+
+
+def ask(url):
+    """(url, problem, fatal). Only a clear "not there" is fatal: many sites refuse scripts or are briefly down."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (link check)"})
+    try:
+        with urllib.request.urlopen(req, timeout=20):
+            return url, None, False
+    except urllib.error.HTTPError as e:
+        return url, "HTTP %d" % e.code, e.code in (404, 410)
+    except Exception as e:
+        return url, str(e), False
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        path = urllib.parse.urlsplit(path).path
+        return super().translate_path(path[len(BASE) - 1:] if path.startswith(BASE) else "/not-under-loadcap")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--external", action="store_true")
+    ap.add_argument("--serve", action="store_true")
+    ap.add_argument("--port", type=int, default=8090)
+    args = ap.parse_args()
+    if args.serve:
+        print("http://127.0.0.1:%d%s" % (args.port, BASE))
+        http.server.ThreadingHTTPServer(("127.0.0.1", args.port), functools.partial(Handler, directory=str(SITE))).serve_forever()
+    errors, external = check()
+    if args.external:
+        with concurrent.futures.ThreadPoolExecutor(8) as pool:
+            for url, problem, fatal in pool.map(ask, external):
+                if fatal:
+                    errors.append("%s: %s" % (url, problem))
+                elif problem:
+                    print("could not check %s (%s)" % (url, problem))
+    for e in errors:
+        print("ERROR " + e)
+    print("%d problems" % len(errors) if errors else "ok")
+    sys.exit(bool(errors))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,12 @@
+{
+  "name": "loadcap",
+  "description": "loadcap: a local compute governor for parallel AI coding agents",
+  "owner": { "name": "the loadcap authors", "url": "https://github.com/Ibrahem-al/loadcap" },
+  "plugins": [
+    {
+      "name": "loadcap",
+      "source": "./loadcap/agents",
+      "description": "Runs heavy shell commands through loadcap, so parallel agents queue for CPU and RAM."
+    }
+  ]
+}

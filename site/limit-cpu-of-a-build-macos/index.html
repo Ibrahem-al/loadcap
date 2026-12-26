@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limit the CPU a build uses on macOS: nice, taskpolicy</title>
+<meta name="description" content="What nice, taskpolicy and cpulimit really do to a build on macOS, which one keeps the Mac responsive, and how to set a true ceiling on CPU use.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Limit the CPU a build uses on macOS: nice, taskpolicy">
+<meta property="og:description" content="What nice, taskpolicy and cpulimit really do to a build on macOS, which one keeps the Mac responsive, and how to set a true ceiling on CPU use.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Limit the CPU a build uses on macOS",
+  "description": "What nice, taskpolicy and cpulimit really do to a build on macOS, which one keeps the Mac responsive, and how to set a true ceiling on CPU use.",
+  "url": "https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Limit the CPU a build uses on macOS</h1>
+<div class="answer">
+<p>To keep the Mac responsive, start the build with <code>taskpolicy -b</code>. To use fewer cores, lower the build’s own job count, for example <code>make -j4</code>. macOS has no built-in command that holds a process to a percentage of the CPU.</p>
+</div>
+
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Command</th><th scope="col">What it does</th><th scope="col">A real ceiling?</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>make -j4</code></th><td data-l="Does">Starts at most four jobs</td><td data-l="Ceiling">Yes, if each job uses one core</td></tr>
+<tr><th scope="row"><code>taskpolicy -b</code></th><td data-l="Does">Runs it as background work</td><td data-l="Ceiling">No, but it stays out of your way</td></tr>
+<tr><th scope="row"><code>nice</code></th><td data-l="Does">Lets others go first when the CPU is busy</td><td data-l="Ceiling">No</td></tr>
+<tr><th scope="row"><code>cpulimit</code></th><td data-l="Does">Stops and continues it many times a second</td><td data-l="Ceiling">Yes, a percentage</td></tr>
+</tbody></table></div>
+
+<h2>taskpolicy: run it in the background</h2>
+<div class="code"><pre tabindex="0"><code>taskpolicy -b npm run build</code></pre></div>
+<p>The build and everything it starts get background priority. On Apple silicon, macOS keeps background work <a href="https://eclecticlight.co/2025/05/09/what-is-quality-of-service-and-how-does-it-matter/">on the slower group of cores</a>, so the faster ones stay free for you. Disk access gets lower priority too.</p>
+<p>The price is time. A short single-core test on an M5 Pro took 0.4 seconds normally. With <code>-b</code> it took 0.8 seconds while the machine was quiet, and up to 9.6 seconds while it was busy.</p>
+<p>It also works on something that is already running, and you can undo it:</p>
+<div class="code"><pre tabindex="0"><code>taskpolicy -b -p 12345   # to the background
+taskpolicy -B -p 12345   # and back</code></pre></div>
+<p>With <code>-p</code> you change that one process. Children it has already started keep their priority.</p>
+
+<h2>nice: let others go first</h2>
+<div class="code"><pre tabindex="0"><code>nice -n 10 npm run build
+renice -n 10 -p 12345</code></pre></div>
+<p>A higher nice value means lower priority. It matters only when programs compete for the CPU. On an idle machine a “nice” build still uses every core, and in the same test on a quiet machine <code>nice -n 20</code> made no measurable difference. Without root you can raise the value but not lower it again.</p>
+
+<h2>Use fewer cores</h2>
+<p>This is the simplest true limit, and it saves memory as well, because each parallel job needs its own.</p>
+<div class="code"><pre tabindex="0"><code>make -j4
+cargo build -j 4</code></pre></div>
+<p>Watch out for <code>make -j</code> without a number: it removes the limit completely. For test runners and Next.js, see <a href="/loadcap/limit-test-and-build-workers/">limit workers in each tool</a>.</p>
+
+<h2>cpulimit: hold it to a percentage</h2>
+<div class="code"><pre tabindex="0"><code>brew install cpulimit
+cpulimit -l 200 -i npm run build</code></pre></div>
+<p><code>-l</code> counts in percent of one core, so 200 means two cores. <code>-i</code> includes child processes, which matters for builds, since the parent mostly waits. It works by <a href="https://github.com/opsengine/cpulimit">sending stop and continue signals</a>. We checked these options in the source of version 0.2, but did not test how closely it follows short-lived compiler processes.</p>
+
+<h2>None of these save memory</h2>
+<p>A slowed-down build keeps the memory it has allocated, and holds it for longer. If the Mac is slow because it is swapping, lower priority will not fix it. <a href="/loadcap/see-what-is-using-memory-mac/">Check memory pressure first</a>.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>These tools act on one build. If several run at once, for example from coding agents, <a href="/loadcap/">loadcap</a> applies one limit to all the jobs started through it, and you can change it while they run:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm run build
+loadcap cap 50    # all loadcap jobs, near 50%
+loadcap cap off</code></pre></div>
+<p>Like <code>cpulimit</code>, it slows jobs with stop and continue signals. On macOS it can also move them to background priority with <code>taskpolicy</code>. For a single build, the commands above are enough.</p>
+</section>
+<p class="meta">Commands checked on macOS 27.2 with Apple silicon, 25 December 2026.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
