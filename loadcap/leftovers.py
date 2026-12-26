@@ -175,7 +175,7 @@ def _other_end_closed(link):
 
 
 def processes():
-    """{pid: Proc} of this user's processes (zombies left out), and whether pid 1 is a system's init."""
+    """{pid: Proc} of this user's processes (zombies left out)."""
     me, table = os.getuid(), {}
     for p in psutil.process_iter():
         try:
@@ -466,6 +466,13 @@ def _home(path):
     return "~" + path[len(home):] if path == home or path.startswith(home + "/") else path
 
 
+def _short(argv, folder):
+    """For one line on the screen: the program without its folder, and paths in its own folder from there."""
+    argv = kinds.words(argv)
+    argv = [os.path.basename(w) if i == 0 else w for i, w in enumerate(argv)]
+    return [w[len(folder) + 1:] if folder and folder != "/" and w.startswith(folder + "/") else w for w in argv]
+
+
 def _age(seconds):
     m = int(seconds // 60)
     return "%d min" % m if m < 60 else "%d h %d min" % (m // 60, m % 60) if m < 1440 else "%d d %d h" % (m // 1440, m % 1440 // 60)
@@ -488,7 +495,7 @@ def lines(item):
         head.append("port " + ", ".join(str(p) for p in r["ports"][:6]))
     if len(r["pids"]) > 1:
         head.append("%d processes" % len(r["pids"]))
-    text = r["command"]
+    text = command(_short(item.main.argv, r["folder"]))
     out = ["  " + "  ".join(head), "      " + (text if len(text) <= 150 else text[:147] + "...")]
     if r["folder"]:
         out.append("      in " + _home(r["folder"]))

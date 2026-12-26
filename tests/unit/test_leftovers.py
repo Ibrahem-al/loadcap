@@ -246,6 +246,13 @@ def run(monkeypatch, capsys, found, *argv, **kw):
     return rc, capsys.readouterr(), stopped
 
 
+def test_a_long_path_does_not_push_the_command_out_of_the_line():
+    long = "/Applications/" + "x" * 200
+    assert leftovers._short([long + "/Python", "-m", "http.server"], "/w") == ["Python", "-m", "http.server"]
+    assert leftovers._short(["node", "/w/app/node_modules/.bin/vite", "/w/apple"], "/w/app") == ["node", "node_modules/.bin/vite", "/w/apple"]
+    assert leftovers._short(["npm run dev"], None) == ["npm", "run", "dev"]
+
+
 @pytest.fixture
 def two():
     return [only(Fake(10, VITE)), only(Fake(20, VITE, env={}))]
