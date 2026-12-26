@@ -46,6 +46,58 @@ def test_the_rest_of_a_frozen_group_is_continued_when_its_job_has_ended(sim):
     assert [p.stopped for p in sim.w.group(a.pid)] == [None, None]
 
 
+@pytest.mark.parametrize("how", ["request_stop", "cancel"])
+def test_a_worker_left_frozen_without_its_leader_is_ended_by_stop_and_cancel(sim, how):
+    a = _client(sim, kids=1)
+    sim.core.request_pause(a.jid)
+    a.gone = True                                       # `loadcap run` and the main process are killed: nobody reports it
+    sim.w.kill(a.pid)
+    ticks(sim, 5)
+    assert [p.stopped for p in sim.w.group(a.pid)] == ["us"] and sim.core.job(a.jid)["state"] == "paused"
+    getattr(sim.core, how)(a.jid)
+    ticks(sim, 5)
+    assert not sim.w.group(a.pid) and not sim.core._frozen
+    assert (sim.core.job(a.jid)["state"], sim.core.job(a.jid)["exited"]) == \
+        ("paused" if how == "request_stop" else "finished", True)
+
+
+def test_a_frozen_process_that_stop_cannot_reach_runs_on(sim):
+    a = _client(sim, kids=1)
+    sim.core.request_pause(a.jid)
+    sim.core.groups[a.jid]["revoked"] = True            # nothing may be signalled for the job any more
+    sim.core.request_stop(a.jid)
+    assert [p.stopped for p in sim.w.group(a.pid)] == [None, None]
+
+
+def test_what_is_frozen_for_a_job_that_is_not_paused_any_more_runs_on(sim):
+    a = _client(sim, kids=1)
+    sim.core.request_pause(a.jid)
+    sim.core.db.update("jobs", "id", a.jid, {"state": "running", "desired": "running"})     # another process reports for it
+    ticks(sim, 1)
+    assert [p.stopped for p in sim.w.group(a.pid)] == [None, None] and not sim.core._frozen
+
+
+def test_a_pid_that_went_to_another_process_gets_no_sigcont(sim):
+    a = _client(sim, "train", stubborn=True, life=80)
+    sim.core.request_pause(a.jid)
+    ticks(sim, 60)
+    assert a.proc.stopped == "us"
+    sim.w.kill(a.pid)
+    assert sim.w.spawn(None, reuse=True) == a.pid
+    ticks(sim, 5)
+    assert not sim.w.wild and not sim.core._stopped_now
+
+
+def test_a_watchdog_that_died_while_a_job_is_frozen_is_replaced(sim):
+    a = _client(sim)
+    sim.core.request_pause(a.jid)
+    sim.core._wd.dead = True
+    ticks(sim, 1)
+    assert not sim.core._wd.dead
+    sim.down(crash=True)
+    assert a.proc.stopped is None
+
+
 def status(sim, client):
     return sim.core.db.one("SELECT status FROM leases WHERE id=?", (client.lid,))["status"]
 

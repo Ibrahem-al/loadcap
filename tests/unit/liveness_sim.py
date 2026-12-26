@@ -86,7 +86,7 @@ class World(object):
 
     def deliver(self, p, sig):
         self.signals.append((self.t, p.pid, int(sig), p.owner))
-        if p.owner is None and sig != signal.SIGCONT:
+        if p.owner is None:
             self.wild.append((p.pid, int(sig)))
         if sig == signal.SIGKILL:
             self.kill(p.pid)
@@ -357,7 +357,7 @@ class Client(object):
             return
         if self.proc is not None and self.proc.alive and not self.proc.stopped:
             self.proc.ram = min(self.ram * 0.9, self.proc.ram + self.grow)
-            if not self.paused:
+            if not self.paused or self.gone:        # (nobody is left in it who could hear of the Resume)
                 self.life -= 1
         if self.running() and self.life <= 0 and not self.proc.stopped and (self.kind != "train" or self.gone):
             for p in w.group(self.pid):             # the command ends by itself, with what it started
@@ -659,8 +659,11 @@ class Sim(object):
             used = sum(p.ram for p in self.w.procs.values() if p.owner == r["job_id"])
             promised += max(0.0, r["ram_gb"] - used)
         left = self.w.available() - promised
-        # (what a job without its lease still holds looks like another program's memory: half of it could be given back)
-        loose = sum(p.ram for p in self.w.procs.values() if p.owner and p.owner not in [r["job_id"] for r in rows])
+        # (what a job without its lease still holds looks like another program's memory: half of it could be given back.
+        # So does what an earlier run of the job left behind)
+        known = {g["pgid"] for g in c.groups.values()}
+        loose = sum(p.ram for p in self.w.procs.values() if p.owner and (
+            p.owner not in [r["job_id"] for r in rows] or p.pgid not in known))
         if left < st["ram_headroom_gb"] - 0.02 - (loose / 2 if self.w.macos else 0):
             if any(r["alone"] is not None for r in new):
                 return self.check_alone(rows, left, st)
@@ -675,7 +678,7 @@ class Sim(object):
         queued = {r["job_id"] for r in self.core.db.q("SELECT job_id FROM leases WHERE status='queued'")}
         # (what a job that is over left behind is a program like any other: nobody waits for its end. Nor for that of a
         # job without a pid whose session went quiet: the guard has given up on it)
-        queued |= {j["id"] for j in self.core.db.q("SELECT * FROM jobs") if j["state"] in ("finished", "needs_relaunch") or
+        queued |= {j["id"] for j in self.core.db.q("SELECT * FROM jobs") if j["state"] in ("finished", "needs_relaunch") or j["exited"] or
                    not (j["pid"] or self.core._coop_running(j))} | {rows[0]["job_id"]}
         others = [p.owner for p in self.w.procs.values() if p.owner and p.owner not in queued]
         if len(rows) > 1 or others or left < self.reserve(st) - 0.02 or self.w.pressure != "normal" or \
@@ -705,7 +708,9 @@ class Sim(object):
             ours = lead is not None and lead.started == j["pid_started"] and c._authority(j)[0] is not None
             is_group = ours and c._authority(j)[0] == "group"
             self.bad_since(("runs", j["id"]), is_group and j["state"] == "paused" and j["reason"] in ("user", "heat") and
-                           not j["exited"] and any(not p.stopped for p in alive if p.pgid == lead.pgid), 60, "%s is paused (%s) but runs on" % (j["id"], j["reason"]))
+                           not j["exited"] and any(not p.stopped for p in alive if p.pgid == lead.pgid),
+                           150 if j["exit_after_save"] else 60,         # (the guard has asked it to stop: that is followed up instead)
+                           "%s is paused (%s) but runs on" % (j["id"], j["reason"]))
             self.bad_since(("stop", j["id"]), ours and j["state"] == "pausing" and j["exit_after_save"] and
                            j["desired"] == "paused" and c.guard["status"] != "tripped",
                            120, "%s was asked to stop (%s) and nothing follows it up" % (j["id"], j["reason"]))
