@@ -229,22 +229,31 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 _opener = urllib.request.build_opener(_NoRedirect)
+_direct_opener = urllib.request.build_opener(_NoRedirect, urllib.request.ProxyHandler({}))
+
+
+def _on_this_machine(url):
+    host = urlsplit(url).hostname or ""
+    return host in ("localhost", "::1") or host.startswith("127.")
 
 
 def _http(method, url, payload=None, timeout=10, headers=None):
-    """Redirects are not followed (a 3xx raises): the relay gets the job token, which must not travel on."""
+    """Redirects are not followed (a 3xx raises): the relay gets the job token, which must not travel on.
+    The coordinator on this machine is never asked through a proxy, which could not reach it."""
+    local = _on_this_machine(url)
     data = None if payload is None else json.dumps(payload, default=str).encode()
     h = {"Content-Type": "application/json", "User-Agent": "loadcap-client"}
     if headers:
         h.update(headers)
     if _rq is not None:
-        r = _rq.request(method, url, data=data, timeout=timeout, headers=h, allow_redirects=False)
+        r = _rq.request(method, url, data=data, timeout=timeout, headers=h, allow_redirects=False,
+                        proxies={"http": None, "https": None, "all": None} if local else None)
         if 300 <= r.status_code < 400:
             raise _rq.HTTPError("%d redirect not followed" % r.status_code, response=r)
         r.raise_for_status()
         return r.json() if r.content else {}
     req = urllib.request.Request(url, data=data, method=method, headers=h)
-    with _opener.open(req, timeout=timeout) as r:
+    with (_direct_opener if local else _opener).open(req, timeout=timeout) as r:
         raw = r.read()
         return json.loads(raw) if raw else {}
 
