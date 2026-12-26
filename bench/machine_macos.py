@@ -87,10 +87,12 @@ def jetsam_reports():
 
 
 def kernel_kills(since):
-    """What the kernel logged about killing processes for memory. macOS has no counter for it."""
+    """What the kernel logged about killing processes for memory; macOS has no counter for it. Without the idle
+    daemons, which it stops as a matter of routine. (The results of 2026-12-26 have the first 60 lines with them.)"""
     try:
         text = sudo("log", "show", "--start", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since)), "--style", "compact",
-                    "--predicate", 'process == "kernel" AND (eventMessage CONTAINS "memorystatus: killing" OR '
+                    "--predicate", 'process == "kernel" AND NOT eventMessage CONTAINS "idle" AND '
+                    '(eventMessage CONTAINS "memorystatus: killing" OR '
                     'eventMessage CONTAINS[c] "swap space" OR eventMessage CONTAINS[c] "paging space")', timeout=60).stdout
     except subprocess.TimeoutExpired:
         return ["(log show took over 60 s)"]

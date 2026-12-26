@@ -16,6 +16,6 @@ Only results that were actually measured are committed; each file says when and 
 
 ## More jobs than the memory can hold
 
-`oversubscribed.py` measures the case loadcap is made for, on a throwaway Linux machine only: it runs the machine out
-of memory on purpose. `oversubscribed_report.py` turns its result files into the tables and the chart. Results, method
+`oversubscribed.py` measures the case loadcap is made for, on a throwaway Linux machine or a GitHub macOS runner only: it
+runs the machine out of memory on purpose. `machine_macos.py` is what it reads on macOS. `oversubscribed_report.py` turns its result files into the tables and the chart. Results, method
 and limits: [docs/benchmark.md](../docs/benchmark.md).

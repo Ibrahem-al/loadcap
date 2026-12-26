@@ -13,6 +13,9 @@ measures that case. The same jobs are started all at once, and then through `loa
   only count until the first batch is over, with one or two builds dead, all at once was faster than loadcap with
   declared sizes (156 s against 175 s).
 - **The synthetic jobs usually finished later through loadcap** (66 s against 47 s, and 71 s against 62 s).
+- **On a Mac with 7 GB** it is slowness, not kills: macOS killed no job, but started all at once, four Excalidraw
+  builds were not done after 5 minutes in any of four runs. Through loadcap they took 141-191 s.
+  [Details and limits](#on-a-mac).
 - The benchmark also **found a loadcap bug** that could leave a queue waiting forever. It is fixed, and the results
   from before the fix are [below](#before-the-fix).
 
@@ -62,9 +65,8 @@ with the fastest and slowest run in brackets. That commit is 0.1.0 plus later ch
 - The synthetic jobs are a bad case for loadcap by design. Each runs for 20 s by the clock, however little CPU
   it gets, so sharing the CPU costs "all at once" nothing. They also never read their memory again, so swapping it
   out is cheap. Real builds do neither.
-- It is one kind of machine, a cloud VM with little swap (3 GB). macOS compresses memory and grows its swap, so
-  there expect a slow machine more than killed jobs. That was not measured.
-- Nobody was using the machine. How it feels to work on it meanwhile was not measured either.
+- It is one kind of machine, a cloud VM with little swap (3 GB). macOS behaves differently: [see below](#on-a-mac).
+- Nobody was using the machine. How it feels to work on it meanwhile was not measured here.
 - Four runs are few, and the CPU model differed between machines. Compare the modes within one repetition, which
   always ran on the same machine.
 
@@ -113,6 +115,93 @@ settings and the coordinator's own event log are in each result file.
   [the first attempt](https://github.com/Ibrahem-al/loadcap/actions/runs/51866286616) it had not: six of the eight machines with real builds shut down during "all at
   once", most likely because systemd stops a whole service when one process in it is killed for memory. Those runs
   say nothing about the jobs, and are not used. (Of the other two, one reached the time limit and one left no log.)
+
+## On a Mac
+
+macOS does not kill a job quickly when memory runs out. It compresses memory first, then swaps. So the question is how
+slow the machine gets, and whether it can still be used. Four runs of everything on GitHub's standard `macos-26` runners
+(Apple M1, virtual, 3 cores, 7 GB of RAM), measured on 2026-12-26 at commit `5bbc21a`, which has the loadcap of 0.2.1
+([workflow run](https://github.com/Ibrahem-al/loadcap/actions/runs/51881415515),
+[raw results](../bench/results/oversubscribed-macos-20261226)).
+Medians, with the lowest and highest run in brackets.
+
+| Workload | How | Runs | Jobs not finished after the first batch | Every job had succeeded after | A tiny command took, median | ...slowest 5 % | ...worst | Memory pressure raised for | Peak compressed memory (GB held) | Decompressed (GB) | Swap growth (GB) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Excalidraw production build | One job alone | 4 | 0 of 4 | 34 (30-53) s | 34 (34-46) ms | 99 (50-130) ms | 105 (52-144) ms | 0 s | 0.9 (0.7-1.0) | 0.0 (0.0-0.1) | 0.0 |
+| Excalidraw production build | All at once | 4 | 16 of 16 | not within 300 s in 4 of 4 runs | 61 (59-68) ms | 518 (408-751) ms | 1050 (836-1590) ms | 191 (171-215) s | 8.7 (8.6-8.9) | 57.8 (35.9-59.4) | 0.5 (0.4-0.6) |
+| Excalidraw production build | loadcap, sizes declared | 4 | 0 of 16 | 163 (144-191) s | 39 (32-42) ms | 90 (78-95) ms | 174 (129-243) ms | 0 s | 1.5 (1.0-2.1) | 0.4 (0.1-0.8) | 0.0 |
+| Excalidraw production build | loadcap, no sizes given | 4 | 0 of 16 | 161 (141-171) s | 37 (32-39) ms | 95 (79-97) ms | 142 (115-375) ms | 0 s | 1.4 (1.1-1.9) | 0.3 (0.1-0.5) | 0.0 |
+| Synthetic | One job alone | 4 | 0 of 4 | 21 (19-23) s | 31 (25-34) ms | 50 (36-67) ms | 55 (36-87) ms | 0 s | 0.6 (0.4-0.8) | 0.0 | 0.0 |
+| Synthetic | All at once | 4 | 10 of 20 | 263 (228-299) s; not within 300 s in 2 of 4 runs | 222 (200-239) ms | 576 (470-747) ms | 1209 (1079-1980) ms | 269 (206-277) s | 8.8 (8.6-9.4) | 167.4 (96.9-174.4) | 0.7 (0.6-0.8) |
+| Synthetic | loadcap, sizes declared | 4 | 0 of 20 | 77 (50-104) s | 46 (39-68) ms | 122 (105-153) ms | 217 (108-301) ms | 0 s | 1.9 (1.2-3.2) | 0.3 (0.2-5.5) | 0.0 |
+| Synthetic | loadcap, no sizes given | 4 | 0 of 20 | 103 (100-165) s | 24 (23-44) ms | 65 (43-71) ms | 163 (86-279) ms | 0 s | 1.1 (0.5-2.0) | 0.2 (0.0-0.7) | 0.0 |
+
+- **Jobs not finished after the first batch**: every one of them was still running when the benchmark gave up on it after
+  300 s. macOS killed no job, and none failed by itself.
+- **A tiny command**: once a second, a shell lists a folder and reads a 1 MB file. This is how long that took.
+- **Memory pressure raised**: how long macOS itself reported "warn" or "critical". It was "critical" for at most 6 s in a run.
+- **Decompressed**: how much memory had to be unpacked again because a job needed it.
+
+**What this shows**
+
+- **All at once, the builds hardly got anywhere.** One build alone takes 30-53 s. Four at once were not done after 300 s
+  in any run, although they had used more CPU time by then (888-894 core-seconds) than all four need one after
+  another (382-534). The synthetic jobs were done after 228 and 299 s in two runs, and not after 300 s in the
+  other two. Through loadcap they took 50-165 s.
+- **In all 16 comparisons on the same machine, the jobs were done sooner through loadcap**, with and without
+  declared sizes. By how much is not known where "all at once" was given up on.
+- **The machine got sluggish, not unusable.** While everything ran at once, a tiny command took 1.5 to 10 times as long as
+  through loadcap in the median, and 0.8 to 2 s at worst. Through loadcap the worst was 0.4 s.
+- **It was the compressor, not the swap.** Swap grew by less than 1 GB, but 36-174 GB were unpacked again.
+
+**Where loadcap does badly on a small Mac**
+
+- **It may never start a job that would fit.** An idle runner has 3.8-5 GB of its 7 GB free, and loadcap
+  keeps 1.5 GB free. Grafana's build needs 3.7 GB and runs well alone here (68 s, no memory pressure). Declared as
+  `--ram 4`, it was still waiting after 75 s on an idle machine when the check ended ("would leave 0.4 GB free,
+  under the 1.5 GB headroom"), and nothing was running that could have made room. A lower `ram_headroom_gb` in the
+  settings lets such a job in. For the same reason Excalidraw's build, which needs 2.52 GB, was declared as 2.5 GB
+  and not rounded up to 3 GB as on Linux: 3 GB was not let in on an idle runner either.
+- **It can let in one job too many.** In three of the four runs with declared sizes, a third synthetic job of 1.5 GB was
+  started after 6-8 s, although only two fit next to the headroom. loadcap reads the free memory as macOS's "free" plus
+  "inactive" pages, and inactive pages can belong to a running job: with two jobs holding 3.0 GB, the
+  free memory had gone down by only 1.5-2.2 GB. In run 3 the first three jobs then took 47-52 s instead of 19 s, with more
+  unpacking of memory than in the other runs, and in run 4 62-68 s instead of 23 s. All finished.
+- loadcap ran **one build at a time**. A plain "one after another" loop should take as long or slightly less: loadcap needs
+  up to 3 s to start the next job.
+
+**What it does not show**
+
+- **Nothing about larger Macs.** 7 GB and 3 cores is less than any Mac sold today, and the jobs were chosen to need
+  far more than it has. With enough memory for all jobs, loadcap has nothing to gain here.
+- **"No sizes given" looks safer than it is.** The default is 2 cores, so on 3 cores only one job runs at a time,
+  whatever memory it needs. A Mac with 8 or more cores would let in several, as on [Linux](#what-this-shows-and-what-it-does-not).
+- **How apps feel.** There was no screen and no open browser or editor. A small command needs little memory; an app whose
+  memory was compressed or swapped out would be slower to come back. That was not measured.
+- The synthetic jobs read all of their memory all the time, which is the worst case for a compressor. Real programs
+  leave part of theirs alone.
+- Whether macOS killed any *other* process is not fully known: it stopped idle background services, and only the first 60 lines
+  of that log were kept.
+
+**How it was measured, where it differs from Linux**
+
+| Workload | Command | Jobs | One job alone | Together | Declared to loadcap |
+|---|---|---|---|---|---|
+| Excalidraw 0.18.1 production build | `yarn build` | 4 | 2.5 GB, 2.6 cores, 30-53 s | about 10 GB | `--cpu 3 --ram 2.5` |
+| Synthetic | `bench/workload.py --ram-gb 1.5 --fill half-random --passes 20` | 5 | 1.5 GB, 1 core, 19-23 s | 7.5 GB | `--cpu 1 --ram 1.5` |
+
+- Sizes come from [trial runs of one job alone](../bench/results/oversubscribed-macos-20261226/trial), and were fixed before the first
+  comparison. The two Linux builds were not used: VS Code's type-check needs more memory than the machine has, and Grafana's
+  is not let in (above). A debug build of swift-format was tried and dropped, at 173 s and 4.2 GB for one.
+- The synthetic job does a fixed amount of work here, and its memory can be compressed to about half. The Linux one is
+  almost all zeros, which macOS would compress to nothing.
+- One install of the project, then copied for each job (`cp -c`, separate files).
+- Before each run the file cache is emptied (`purge`). Swap cannot be emptied by hand: runs after "all at once" started with
+  0.2-0.5 GB of it still in use. The table below has it for each run.
+- The benchmark gives up on a batch after 300 s, and on a mode after 400 s. Jobs it had given up on were started again for the
+  100 s left, all at once again, and did not finish then either.
+- There is no memory stall counter (PSI) and no counter of kills on macOS. A job counts as killed if it ended by itself with an error;
+  none did.
 
 ## Before the fix
 
@@ -214,6 +303,46 @@ The [first complete run](https://github.com/Ibrahem-al/loadcap/actions/runs/5186
 | synthetic-24gb | 3 | 4 | loadcap-default | 70.4 | 6 | 0 | 0 | 0 | 70.4 | 0 | 9.4 | 0.00 | 0.0 / 0.0 | 254 | 0.0 / 0.0 | 2 | 254 |
 | synthetic-24gb | 4 | 2 | loadcap-default | 71.0 | 6 | 0 | 0 | 0 | 71.0 | 0 | 9.4 | 0.00 | 0.0 / 0.0 | 497 | 0.0 / 0.0 | 2 | 257 |
 
+### On a Mac
+
+"Swap before" is what an earlier run had left. Tiny command: before the jobs started, then median, slowest 5 % and worst
+while they ran.
+
+| Workload | Rep. | Place | Mode | Batch (s) | OK | Failed | Given up | Failed by themselves or killed | All succeeded (s) | Restarts | At once | Free before (GB) | Swap before / peak (GB) | Swapped out / in (GB) | Decompressed (GB) | Pressure warn / critical (s) | Tiny command idle / median / p95 / worst (ms) | Over 1 s | CPU (core-s) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| excalidraw | 1 | 1 | solo | 53.0 | 1 | 0 | 0 | 0 | 53.0 | 0 | 1 | 4.5 | 0.00 / 0.00 | 0.0 / 0.0 | 0.1 | 0 / 0 | 29 / 46 / 130 / 144 | 0 of 51 | 144 |
+| excalidraw | 2 | 1 | solo | 29.5 | 1 | 0 | 0 | 0 | 29.5 | 0 | 1 | 4.7 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 18 / 34 / 98 / 105 | 0 of 29 | 79 |
+| excalidraw | 3 | 1 | solo | 34.4 | 1 | 0 | 0 | 0 | 34.4 | 0 | 1 | 4.6 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 22 / 34 / 50 / 52 | 0 of 34 | 91 |
+| excalidraw | 4 | 1 | solo | 34.3 | 1 | 0 | 0 | 0 | 34.3 | 0 | 1 | 4.5 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 21 / 34 / 99 / 105 | 0 of 34 | 91 |
+| excalidraw | 1 | 2 | at-once | 302.5 | 0 | 4 | 4 | 0 | no | 1 | 4 | 4.6 | 0.00 / 0.62 | 0.9 / 0.4 | 35.9 | 215 / 0 | 34 / 68 / 751 / 1590 | 8 of 277 | 894 |
+| excalidraw | 2 | 4 | at-once | 301.6 | 0 | 4 | 4 | 0 | no | 1 | 4 | 4.8 | 0.00 / 0.36 | 0.4 / 0.1 | 56.9 | 171 / 0 | 18 / 59 / 408 / 836 | 0 of 275 | 888 |
+| excalidraw | 3 | 3 | at-once | 301.5 | 0 | 4 | 4 | 0 | no | 1 | 4 | 4.8 | 0.00 / 0.40 | 0.5 / 0.2 | 58.8 | 184 / 0 | 42 / 61 / 530 / 1012 | 1 of 272 | 890 |
+| excalidraw | 4 | 3 | at-once | 301.8 | 0 | 4 | 4 | 0 | no | 1 | 4 | 4.8 | 0.00 / 0.58 | 0.7 / 0.2 | 59.4 | 199 / 0 | 20 / 61 / 505 / 1088 | 1 of 274 | 894 |
+| excalidraw | 1 | 3 | loadcap | 190.9 | 4 | 0 | 0 | 0 | 190.9 | 0 | 1 | 5.2 | 0.25 / 0.25 | 0.0 / 0.1 | 0.6 | 0 / 0 | 34 / 40 / 87 / 243 | 0 of 175 | 534 |
+| excalidraw | 2 | 3 | loadcap | 155.0 | 4 | 0 | 0 | 0 | 155.0 | 0 | 1 | 4.8 | 0.00 / 0.00 | 0.0 / 0.0 | 0.1 | 0 / 0 | 25 / 38 / 92 / 133 | 0 of 142 | 436 |
+| excalidraw | 3 | 2 | loadcap | 143.6 | 4 | 0 | 0 | 0 | 143.6 | 0 | 1 | 4.5 | 0.00 / 0.00 | 0.0 / 0.0 | 0.2 | 0 / 0 | 31 / 32 / 78 / 129 | 0 of 134 | 382 |
+| excalidraw | 4 | 4 | loadcap | 170.3 | 4 | 0 | 0 | 0 | 170.3 | 0 | 1 | 5.2 | 0.28 / 0.27 | 0.0 / 0.1 | 0.8 | 0 / 0 | 30 / 42 / 95 / 216 | 0 of 157 | 489 |
+| excalidraw | 1 | 4 | loadcap-default | 171.4 | 4 | 0 | 0 | 0 | 171.4 | 0 | 1 | 5.1 | 0.20 / 0.20 | 0.0 / 0.0 | 0.4 | 0 / 0 | 23 / 39 / 94 / 154 | 0 of 158 | 489 |
+| excalidraw | 2 | 2 | loadcap-default | 166.5 | 4 | 0 | 0 | 0 | 166.5 | 0 | 1 | 4.7 | 0.00 / 0.00 | 0.0 / 0.0 | 0.3 | 0 / 0 | 30 / 38 / 97 / 375 | 0 of 153 | 458 |
+| excalidraw | 3 | 4 | loadcap-default | 141.4 | 4 | 0 | 0 | 0 | 141.4 | 0 | 1 | 5.3 | 0.28 / 0.28 | 0.0 / 0.1 | 0.5 | 0 / 0 | 29 / 32 / 79 / 115 | 0 of 131 | 402 |
+| excalidraw | 4 | 2 | loadcap-default | 154.6 | 4 | 0 | 0 | 0 | 154.6 | 0 | 1 | 4.6 | 0.00 / 0.00 | 0.0 / 0.0 | 0.1 | 0 / 0 | 15 / 37 / 96 / 130 | 0 of 143 | 424 |
+| synthetic | 1 | 1 | solo | 21.4 | 1 | 0 | 0 | 0 | 21.4 | 0 | 1 | 5.0 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 26 / 34 / 48 / 52 | 0 of 21 | 52 |
+| synthetic | 2 | 1 | solo | 20.8 | 1 | 0 | 0 | 0 | 20.8 | 0 | 1 | 5.0 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 28 / 30 / 52 / 58 | 0 of 20 | 49 |
+| synthetic | 3 | 1 | solo | 19.3 | 1 | 0 | 0 | 0 | 19.3 | 0 | 1 | 5.1 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 28 / 25 / 36 / 36 | 0 of 19 | 43 |
+| synthetic | 4 | 1 | solo | 23.0 | 1 | 0 | 0 | 0 | 23.0 | 0 | 1 | 4.6 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 30 / 32 / 67 / 87 | 0 of 23 | 54 |
+| synthetic | 1 | 2 | at-once | 300.6 | 0 | 5 | 5 | 0 | no | 1 | 5 | 4.8 | 0.00 / 0.64 | 1.9 / 1.3 | 161.0 | 274 / 3 | 23 / 239 / 474 / 1270 | 1 of 280 | 822 |
+| synthetic | 2 | 4 | at-once | 298.6 | 5 | 0 | 0 | 0 | 298.6 | 0 | 5 | 5.3 | 0.00 / 0.65 | 2.4 / 1.9 | 173.9 | 267 / 3 | 28 / 234 / 677 / 1079 | 3 of 271 | 847 |
+| synthetic | 3 | 3 | at-once | 228.2 | 5 | 0 | 0 | 0 | 228.2 | 0 | 5 | 5.0 | 0.00 / 0.66 | 2.3 / 1.6 | 174.4 | 202 / 4 | 16 / 209 / 470 / 1148 | 2 of 212 | 628 |
+| synthetic | 4 | 3 | at-once | 301.2 | 0 | 5 | 5 | 0 | no | 1 | 5 | 4.6 | 0.00 / 0.76 | 2.6 / 1.9 | 96.9 | 263 / 6 | 42 / 200 / 747 / 1980 | 8 of 274 | 873 |
+| synthetic | 1 | 3 | loadcap | 50.4 | 5 | 0 | 0 | 0 | 50.4 | 0 | 3 | 5.5 | 0.45 / 0.44 | 0.0 / 0.0 | 0.2 | 0 / 0 | 34 / 39 / 105 / 108 | 0 of 47 | 148 |
+| synthetic | 2 | 3 | loadcap | 74.3 | 5 | 0 | 0 | 0 | 74.3 | 0 | 2 | 4.7 | 0.00 / 0.00 | 0.0 / 0.0 | 0.3 | 0 / 0 | 14 / 39 / 114 / 301 | 0 of 72 | 201 |
+| synthetic | 3 | 2 | loadcap | 80.0 | 5 | 0 | 0 | 0 | 80.0 | 0 | 3 | 4.8 | 0.00 / 0.00 | 0.0 / 0.0 | 5.5 | 0 / 0 | 15 / 53 / 153 / 290 | 0 of 77 | 227 |
+| synthetic | 4 | 4 | loadcap | 104.2 | 5 | 0 | 0 | 0 | 104.2 | 0 | 3 | 5.5 | 0.43 / 0.43 | 0.0 / 0.1 | 0.3 | 0 / 0 | 55 / 68 / 129 / 145 | 0 of 97 | 311 |
+| synthetic | 1 | 4 | loadcap-default | 104.2 | 5 | 0 | 0 | 0 | 104.2 | 0 | 1 | 5.4 | 0.39 / 0.39 | 0.0 / 0.1 | 0.4 | 0 / 0 | 19 / 26 / 62 / 279 | 0 of 96 | 234 |
+| synthetic | 2 | 2 | loadcap-default | 101.8 | 5 | 0 | 0 | 0 | 101.8 | 0 | 1 | 4.8 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 16 / 23 / 68 / 88 | 0 of 99 | 245 |
+| synthetic | 3 | 4 | loadcap-default | 99.8 | 5 | 0 | 0 | 0 | 99.8 | 0 | 1 | 5.3 | 0.51 / 0.51 | 0.0 / 0.2 | 0.7 | 0 / 0 | 23 / 23 / 43 / 86 | 0 of 92 | 289 |
+| synthetic | 4 | 2 | loadcap-default | 164.9 | 5 | 0 | 0 | 0 | 164.9 | 0 | 1 | 4.6 | 0.00 / 0.00 | 0.0 / 0.0 | 0.0 | 0 / 0 | 21 / 44 / 71 / 238 | 0 of 158 | 429 |
+
 ### Before the fix
 
 | Workload | Rep. | Place | Mode | Batch (s) | OK | Failed | OOM kills | Timed out | All succeeded (s) | Restarts | Peak RAM (GB) | Peak swap (GB) | Swapped out / in (GB) | Major faults | PSI some / full (s) | At once | CPU (core-s) |
@@ -288,7 +417,8 @@ The [first complete run](https://github.com/Ibrahem-al/loadcap/actions/runs/5186
 **Do not run this on a machine you are using.** It makes the machine run out of memory on purpose.
 
 On GitHub: fork the repository and start "Benchmark (oversubscribed)" from the Actions tab
-([workflow](../.github/workflows/bench-oversubscribed.yml)). It takes about 15 minutes, and each job uploads its result file.
+([workflow](../.github/workflows/bench-oversubscribed.yml)). Choose the machine, `linux` (about 15 minutes) or `macos` (about 75, two at a time). Each job uploads its result file. On
+macOS the script refuses to overload anything but a GitHub runner.
 
 On a throwaway Linux machine with passwordless `sudo`:
 
