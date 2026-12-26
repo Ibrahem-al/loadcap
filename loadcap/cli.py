@@ -302,10 +302,23 @@ def cmd_run(args):
             return None
 
     try:
-        def _quit_waiting(signum, _frame):
-            raise SystemExit(128 + signum)      # unwinds through `finally`: the queued job and lease are cleaned up
+        early = None            # a list while the command is being started: the signals that arrive meanwhile
+
+        def on_signal(signum, _frame):
+            if proc is not None:
+                if proc.poll() is None:
+                    try:
+                        os.killpg(proc.pid, signum)
+                        if signum == signal.SIGTERM:
+                            os.killpg(proc.pid, signal.SIGCONT)
+                    except OSError:
+                        pass
+            elif early is not None:
+                early.append(signum)            # (quitting now would leave the command running without its lease)
+            else:
+                raise SystemExit(128 + signum)  # unwinds through `finally`: the queued job and lease are cleaned up
         for s in (signal.SIGTERM, signal.SIGHUP):
-            signal.signal(s, _quit_waiting)
+            signal.signal(s, on_signal)
         about = run_sizes.job_fields(cmd, cwd)
         jr = open_job()
         sizes = run_sizes.choose(args.cpu, args.ram, jr.get("learned"),
@@ -340,8 +353,12 @@ def cmd_run(args):
 
         env = dict(os.environ, LOADCAP_SESSION_ID=sid, LOADCAP_JOB_ID=jid, LOADCAP_URL=base_url())
         usage = run_sizes.Usage()
+        early = []              # from here on a signal is for the command
+        signal.signal(signal.SIGINT, on_signal)
         proc = subprocess.Popen(cmd, env=env, start_new_session=True)
         launched = True
+        for s in early:
+            on_signal(s, None)
         _keep_awake_while(os.getpid())
         # the child is its own process group: the coordinator may throttle / freeze / stop exactly that group
         try:
@@ -353,18 +370,6 @@ def cmd_run(args):
             })
         except Exception:
             pass
-
-        def forward(signum, _frame):
-            if proc and proc.poll() is None:
-                try:
-                    os.killpg(proc.pid, signum)
-                    if signum == signal.SIGTERM:
-                        os.killpg(proc.pid, signal.SIGCONT)
-                except OSError:
-                    pass
-
-        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            signal.signal(s, forward)
 
         rc = proc.wait()
         try:

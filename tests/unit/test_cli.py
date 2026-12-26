@@ -114,3 +114,37 @@ def test_no_coordinator_is_started_from_inside_an_agent_sandbox(monkeypatch, var
     monkeypatch.setattr(cli.service, "start", lambda **_: pytest.fail("must not start one"))
     monkeypatch.setenv(var, "1")
     assert cli.ensure_up() is False
+
+
+def test_a_signal_that_arrives_while_the_command_is_started_ends_the_command(monkeypatch):
+    """It used to end only `loadcap run`: the command ran on, with its cores and memory given back already."""
+    import os
+    import signal
+    import subprocess
+    replies = {"/sessions": {"session_id": "s_1"}, "/jobs": {"job_id": "j_1"}, "/leases": {"lease_id": "l_1", "status": "granted"}}
+    procs, calls, real = [], [], subprocess.Popen
+
+    def api(method, path, body=None, **kw):
+        calls.append((method, path, [p.poll() for p in procs]))
+        return replies.get(path, {})
+
+    def popen(*a, **kw):
+        procs.append(real(*a, **kw))
+        os.kill(os.getpid(), signal.SIGTERM)            # before cmd_run even knows the process
+        return procs[0]
+
+    handlers = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    monkeypatch.setattr(cli, "ensure_up", lambda: True)
+    monkeypatch.setattr(cli, "api", api)
+    monkeypatch.setattr(cli, "_keep_awake_while", lambda pid: None)
+    monkeypatch.setattr(cli.subprocess, "Popen", popen)
+    try:
+        assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "sleep", "60"])) == 143
+        assert ("DELETE", "/leases/l_1", [-signal.SIGTERM]) in calls        # given back once the command had ended
+    finally:
+        for s, h in handlers.items():
+            signal.signal(s, h)
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+            p.wait()
