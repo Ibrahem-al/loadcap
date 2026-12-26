@@ -22,9 +22,9 @@ machine starts swapping. A one-time setup adds a short rules block to your agent
 Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Codex and Claude Code, an
 optional hook does it even when the agent forgets.
 
-> **Status: early (v0.2.1), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
-> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling, fan readings and
-> background-priority throttling are macOS-only for now. Windows is not supported.
+> **Status: early (v0.3.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
+> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling and fan readings are
+> macOS-only for now, and background-priority throttling has no effect on Linux. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
 
 ![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
@@ -100,7 +100,8 @@ loadcap cancel <job_id>                    # end a job and drop it from the list
 If it says `queued`, there is not enough free RAM or CPU for what it asks: it starts by itself when there is, or now if you
 ask for less (`--ram`). `loadcap run` keeps the command's exit code (128 + the signal if it was killed, as in a shell),
 forwards Ctrl-C to it, and releases the lease when it ends. If the coordinator cannot be reached it says why and runs
-the command directly, so wrapping is safe in scripts and Makefiles.
+the command directly, so wrapping is safe in scripts and Makefiles. If it restarts, waiting commands keep their place; if
+it stays away, they run without it after about a minute.
 
 ![The loadcap dashboard with demo jobs](docs/assets/dashboard.png)
 <sub>The dashboard, with five clearly labelled demo jobs (each one a real `loadcap run` wrapping `sleep`)
@@ -139,8 +140,8 @@ loadcap agents install --codex --claude --hooks
 
 If loadcap isn't running, commands run as they were. Three things to know:
 
-- **Codex needs [one setting](docs/agent-integration.md#codex-and-its-sandbox).** Its default sandbox blocks connections
-  to this machine, so until you change that, commands there run without a lease.
+- **Codex's default sandbox works without any setting.** `loadcap run` queues there too, if the coordinator is already
+  running; the other `loadcap` commands need a terminal ([details](docs/agent-integration.md#codex-and-its-sandbox)).
 - Codex asks you to trust the hook once, when you next start it.
 - Time spent in the queue counts toward the agent's own command timeout.
 
@@ -261,8 +262,12 @@ were.
 The times include starting the killed jobs again. The real builds finished sooner through loadcap, the synthetic
 jobs usually later. With sizes declared, one real build ran at a time, so a plain loop over them should take about as
 long: what loadcap adds is that separate agents don't have to arrange that. Without sizes, two type-checks together
-came within 0.2 GB of running out, so give `--ram` for anything big. This was measured on cloud machines, not on a Mac.
+came within 0.2 GB of running out, so give `--ram` for anything big.
 [Method, every run and limits](docs/benchmark.md).
+
+**On a small Mac** (a cloud M1 with 3 cores and 7 GB) it is slowness, not kills: four Excalidraw builds started at once
+were not done after 5 minutes in any of four runs. Through loadcap 0.2.1 they took 2.4 to 3.2 minutes; a plain loop would do
+about as well. [Numbers and limits](docs/benchmark.md#on-a-mac), with two things loadcap still does badly there (#45, #46).
 
 **When the jobs would have fit anyway**, waiting only costs time. `bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
 the same jobs through `loadcap run` against an isolated instance, and records wall time, peak RAM in use,
@@ -314,7 +319,7 @@ More: [docs/faq.md](docs/faq.md).
 
 ## Roadmap
 
-Linux fan and thermal backends, background priority and cgroup v2 on Linux, GPU monitoring off macOS,
+Linux fan and thermal backends, cgroup v2 limits on Linux, GPU monitoring off macOS,
 editor status-bar integrations, Windows. The list, with the issues that track it:
 [docs/ROADMAP.md](docs/ROADMAP.md).
 
