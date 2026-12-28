@@ -395,3 +395,22 @@ def test_loadcap_run_takes_the_hooks_numbers_as_estimates(core, loadcap_run):
     keys = next(b for m, p, b in loadcap_run.api.log if p == "/jobs")["size_keys"]
     run(core, 6.0, cores=3.2, keys=keys)
     assert loadcap_run("--approx-cpu", "9", "--approx-ram", "3", "--", "true")[1] == (4.0, 7.5)
+
+
+def test_refusal_names_the_largest_size_that_fits(core):
+    core.mac.update(cores=18, ram_total_gb=64.0, ram_available_gb=60.0)
+    core.update_settings({"ram_headroom_gb": 8})
+    r = core.check_lease({"cpu_cores": 32, "ram_gb": 1})
+    assert r["status"] == "refused"
+    assert r["reason"].startswith("asks for more cores (32)") and "(18)" in r["reason"], r
+
+    r = core.check_lease({"cpu_cores": 1, "ram_gb": 60})
+    assert r["status"] == "refused" and "ask for at most 56 GB" in r["reason"], r
+    assert core.check_lease({"cpu_cores": 1, "ram_gb": 56})["status"] != "refused"
+
+    # Fractional RAM rounds down so the suggested ceiling is never refused.
+    core.mac.update(ram_total_gb=15.99, ram_available_gb=15.0)
+    core.update_settings({"ram_headroom_gb": 2.4})
+    r = core.check_lease({"cpu_cores": 1, "ram_gb": 14})
+    assert r["status"] == "refused" and "ask for at most 13.5 GB" in r["reason"], r
+    assert core.check_lease({"cpu_cores": 1, "ram_gb": 13.5})["status"] != "refused"

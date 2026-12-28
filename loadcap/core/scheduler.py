@@ -91,10 +91,15 @@ class SchedulerMixin(object):
             return None, False
         total = self.mac["ram_total_gb"]
         if row["ram_gb"] + st["ram_headroom_gb"] > total:
-            return ("needs %.1f GB + %g GB headroom but %s has %.0f GB"
-                    % (row["ram_gb"], st["ram_headroom_gb"], THE_MACHINE, total)), False
+            shown = math.floor(max(0.0, total - st["ram_headroom_gb"]) * 10) / 10.0
+            if shown > 0 and shown + st["ram_headroom_gb"] > total:
+                shown = round(shown - 0.1, 1)
+            tail = "; ask for at most %g GB" % shown if shown > 0 else ""
+            return ("needs %.1f GB + %g GB headroom but %s has %.0f GB%s"
+                    % (row["ram_gb"], st["ram_headroom_gb"], THE_MACHINE, total, tail)), False
         if row["cpu_cores"] > self.mac["cores"]:
-            return "asks for more cores than %s has" % THE_MACHINE, False
+            return ("asks for more cores (%g) than %s has (%g)"
+                    % (row["cpu_cores"], THE_MACHINE, self.mac["cores"])), False
         never = self._never_fits(row)
         return (never, True) if never else (None, False)
 

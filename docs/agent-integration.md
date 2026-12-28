@@ -545,7 +545,7 @@ loadcap run: queued for 1 min, number 1 in the queue (needs 6.0 GB, and other pr
 A request that can never be granted:
 
 ```
-loadcap run: lease refused: needs 60.0 GB + 8 GB headroom but the Mac has 64 GB
+loadcap run: lease refused: needs 60.0 GB + 8 GB headroom but the Mac has 64 GB; ask for at most 56 GB
 ```
 
 If the coordinator stops answering during the wait (a restart after an upgrade, for example), the wait goes on when it is

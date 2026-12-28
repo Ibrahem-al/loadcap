@@ -8,6 +8,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- When `loadcap run` or `would_fit` refuses a size that can never fit, the message now names the machine's core count or the largest RAM request that fits under headroom.
 - `loadcap sizes` and `loadcap run` show durations of at least 24 hours in days and hours.
 
 ### Added
