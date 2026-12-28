@@ -47,10 +47,13 @@ make lint PY=.venv/bin/python    # ruff
 
 ```bash
 .venv/bin/python tests/run_all.py --list          # the suites
-.venv/bin/python tests/run_all.py smoke e2e       # only these
+.venv/bin/python tests/run_all.py smoke e2e       # names containing smoke or e2e
 .venv/bin/python tests/run_all.py -j 5            # five suites at a time, as in CI on a Mac
 LOADCAP_TEST_LOGS=/tmp/loadcap-logs .venv/bin/python tests/run_all.py   # keep each suite's full output
 ```
+
+Each filter must match at least one suite name, even if that suite is skipped on your platform.
+An unknown filter exits with code 2 before any suite starts. Use `--list` to check the names.
 
 The full run takes a while and keeps several cores busy. If loadcap is installed on your machine, you
 can run it through loadcap like any other heavy command; the test runner clears the job variables a

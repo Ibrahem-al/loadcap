@@ -79,9 +79,13 @@ def main():
         for n in SUITES:
             print(n)
         return 0
+    unknown = [a for a in args if not any(a in name for name in SUITES)]
+    if unknown:
+        print("Unknown suite: %s. Use --list to see available suites." % ", ".join(unknown), file=sys.stderr)
+        return 2
     chosen = []
     for n, (argv, inst, linux, node) in SUITES.items():
-        if args and not any(a == n or a in n for a in args):
+        if args and not any(a in n for a in args):
             continue
         if not MAC and not linux:
             print("skip  %-20s (macOS only)" % n)
