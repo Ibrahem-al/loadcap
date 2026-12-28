@@ -9,6 +9,13 @@ def test_run_tells_a_size_that_was_not_given_from_one_that_was():
     assert a.cmd[-2:] == ["echo", "hi"]
 
 
+@pytest.mark.parametrize("option, value", [("--cpu", "-1"), ("--ram", "nan"),
+                                             ("--vram", "inf"), ("--est", "-inf")])
+def test_run_rejects_non_finite_or_negative_sizes_before_starting(monkeypatch, option, value):
+    monkeypatch.setattr(cli, "ensure_up", lambda: pytest.fail("the coordinator must not start"))
+    assert run_cli("run", option, value, "--", "echo", "not started") == 2
+
+
 def test_screen_command_is_gone():
     with pytest.raises(SystemExit):
         cli.build_parser().parse_args(["screen", "shot"])

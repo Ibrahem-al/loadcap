@@ -748,6 +748,21 @@ def _gigabytes(text):
     return gb
 
 
+def _non_negative_finite(option):
+    """Return an argparse type for a finite, non-negative resource value."""
+    def parse(text):
+        try:
+            value = float(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(
+                "expected a finite non-negative number for %s (got %s)" % (option, text))
+        if value < 0 or value != value or value == float("inf"):
+            raise argparse.ArgumentTypeError(
+                "expected a finite non-negative number for %s (got %s)" % (option, text))
+        return value
+    return parse
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="loadcap", description="A local compute governor for parallel AI coding "
                                 "agents and heavy dev builds.")
@@ -756,9 +771,9 @@ def build_parser():
     sub.required = True
 
     r = sub.add_parser("run", help="lease resources and run a command in its own process group")
-    r.add_argument("--cpu", type=float, default=None,
+    r.add_argument("--cpu", type=_non_negative_finite("--cpu"), default=None,
                    help="CPU cores the command needs (default: learned from its earlier runs, else 2)")
-    r.add_argument("--ram", type=float, default=None,
+    r.add_argument("--ram", type=_non_negative_finite("--ram"), default=None,
                    help="peak RAM in GB (default: learned from its earlier runs, else 2)")
     r.add_argument("--max-ram", type=_gigabytes, default=None, metavar="GB",
                    help="end the command and everything it started when they use more than this, with exit code %d "
@@ -771,8 +786,8 @@ def build_parser():
                         "(always off: LOADCAP_WORKER_LIMITS=0)")
     run_max_wait.add_options(r)
     r.add_argument("--gpu", action="store_true", help="the command uses the GPU")
-    r.add_argument("--vram", type=float, default=0.0, help="GPU memory in GB")
-    r.add_argument("--est", type=float, default=10.0, help="expected minutes (default 10)")
+    r.add_argument("--vram", type=_non_negative_finite("--vram"), default=0.0, help="GPU memory in GB")
+    r.add_argument("--est", type=_non_negative_finite("--est"), default=10.0, help="expected minutes (default 10)")
     r.add_argument("--priority", type=int, default=2, choices=(1, 2, 3),
                    help="1 = someone is waiting, 2 = normal, 3 = background")
     r.add_argument("--label", default="", help="what this is, shown on the dashboard")
