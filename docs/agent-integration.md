@@ -289,7 +289,34 @@ removes it after writing a backup.
 ## Other agents
 
 Any agent that reads an instruction file can use the same text: paste the output of
-`loadcap agents show` into it.
+`loadcap agents show` into it. For some agents, this is the file for every project:
+
+| Agent | File for every project |
+|---|---|
+| [opencode](https://opencode.ai/docs/rules/) | `~/.config/opencode/AGENTS.md` |
+| [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions) | `~/.copilot/copilot-instructions.md` |
+| [Zed's own agent](https://zed.dev/docs/ai/instructions) | `~/.config/zed/AGENTS.md` |
+
+For example, for GitHub Copilot CLI:
+
+```bash
+mkdir -p ~/.copilot
+loadcap agents show >> ~/.copilot/copilot-instructions.md
+```
+
+- **To update or remove the text,** edit the file by hand: replace or delete everything from `<!-- loadcap:begin -->` to
+  `<!-- loadcap:end -->`. `loadcap agents install` and `uninstall` don't know these files. Running the command above again adds
+  a second copy.
+- **opencode** reads `~/.claude/CLAUDE.md` when it has no global `AGENTS.md`, so after `loadcap agents install --claude` there is
+  nothing left to do. If you create an `AGENTS.md` for opencode, it stops reading your `CLAUDE.md`.
+- **There is no hook for these agents.** Only commands that the agent itself writes with `loadcap run` go through the queue.
+
+[Aider](https://aider.chat/docs/config/aider_conf.html) reads instruction files only when they are named with `read:`. More useful is
+its test command in `.aider.conf.yml`, so that the tests Aider starts wait in the queue:
+
+```yaml
+test-cmd: loadcap run -- pytest
+```
 
 ## Shell scripts, Makefiles and npm scripts
 
