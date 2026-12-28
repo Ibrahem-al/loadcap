@@ -52,8 +52,17 @@ def test_a_laptop_and_a_desktop(tree):
         "thermal": "fair",      # core 0 is 15 degrees below its limit; the disk and the board don't count
         "ok": True, "fans_known": 2}
     assert read(tree(DESKTOP)) == {
-        "fans": [{"rpm": 1180, "min": 600, "max": 0}, {"rpm": 845, "min": 0, "max": 0}, {"rpm": 0, "min": 0, "max": 3300}],
+        "fans": [{"rpm": 1180, "min": 0, "max": 0}, {"rpm": 845, "min": 0, "max": 0}, {"rpm": 0, "min": 0, "max": 3300}],
         "ok": True, "fans_known": 3}    # no thermal state: the chip reports no critical temperature
+
+
+@pytest.mark.parametrize("files, low, high", [({}, 0, 0), ({"fan1_max": "0"}, 0, 0), ({"fan1_max": "18750"}, 0, 18750),
+                                              ({"fan1_min": "1200", "fan1_max": "6800"}, 1200, 6800)])
+def test_a_minimum_counts_only_below_a_maximum(tree, files, low, high):
+    """On its own it is an alarm limit (it87, nct6775), and the core would refuse every fan limit under it."""
+    chip = {"name": "it8620", "fan1_input": "2636", "fan1_min": "18750"}
+    root = tree({"hwmon0": {**chip, **files}})
+    assert read(root) == {"fans": [{"rpm": 2636, "min": low, "max": high}], "ok": True, "fans_known": 1}
 
 
 @pytest.mark.parametrize("below, word", [(20.1, "nominal"), (20, "fair"), (10.1, "fair"), (10, "serious"), (0.1, "serious"),

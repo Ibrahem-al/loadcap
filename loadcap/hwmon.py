@@ -5,9 +5,10 @@
     {"ts":1764500000.1,"fans":[{"rpm":2400,"min":1200,"max":6800}],"thermal":"nominal","ok":true,"fans_known":1}
 
 Read only, and the standard library alone. ok is true only when every fan was read in this sample; a machine without
-fans prints "fans":[],"ok":true,"fans_known":0. A min or max that the driver doesn't report is 0. thermal comes from
-the CPU's own sensors and is left out when none of them reports a critical temperature. It exits when its parent (the
-coordinator) goes away, or when stdout is closed.
+fans prints "fans":[],"ok":true,"fans_known":0. A max that the driver doesn't report is 0, and so is a min without a max
+above it: on mainboard chips (it87, nct6775) that is an alarm limit. thermal comes from the CPU's own sensors and is left
+out when none of them reports a critical temperature. It exits when its parent (the coordinator) goes away, or when stdout
+is closed.
 """
 import argparse
 import errno
@@ -62,7 +63,8 @@ def _fans(chip):
         except ValueError:
             out.append(None)
             continue
-        out.append({"rpm": max(0, rpm), "min": max(0, _number(stem + "min") or 0), "max": max(0, _number(stem + "max") or 0)})
+        low, high = (max(0, _number(stem + end) or 0) for end in ("min", "max"))
+        out.append({"rpm": max(0, rpm), "min": low if low < high else 0, "max": high})
     return out
 
 
