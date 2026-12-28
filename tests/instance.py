@@ -9,9 +9,11 @@ From Python:
         requests.get(inst.url + "/health")
 
 A test instance never reads the relay token, never calls the kaggle CLI, never runs the sleep watcher or
-the fan monitor and never asks a peer throttler (see ISOLATED in loadcap/core/config.py).
+the fan monitor and never asks a peer throttler (see ISOLATED in loadcap/core/config.py). It does measure the
+real machine's memory, so its guard is set not to trip when other programs use that up (see CALM).
 """
 import argparse
+import json
 import os
 import shutil
 import socket
@@ -26,6 +28,10 @@ LIVE_PORT = 7777
 # variables a parent `loadcap run` sets for its child: inherited by a test, they would make the training
 # client attach to a job that does not exist on the test instance
 WRAPPER_VARS = ("LOADCAP_JOB_ID", "LOADCAP_SESSION_ID", "LOADCAP_URL")
+# With the usual limits, another program that takes memory on a busy machine trips the instance's guard, which then
+# stops the test's jobs: a test waiting for one to run on waits for nothing. A suite that needs a trip forces one
+# itself, by raising the headroom.
+CALM = {"ram_headroom_gb": 0, "swap_growth_mb": 1000000}
 
 
 def free_port():
@@ -82,13 +88,25 @@ class Instance(object):
                 break
             try:
                 with urllib.request.urlopen(self.url + "/health", timeout=1) as r:
-                    if r.read().decode().strip() == "ok":
-                        return self
+                    up = r.read().decode().strip() == "ok"
             except Exception:
-                time.sleep(0.2)
+                up = False
+            if up:
+                try:
+                    self._calm()
+                except Exception:
+                    self.stop()
+                    raise
+                return self
+            time.sleep(0.2)
         self.stop()
         with open(os.path.join(self.home, "coordinator.log")) as f:
             raise RuntimeError("test instance did not start:\n" + f.read()[-2000:])
+
+    def _calm(self):
+        r = urllib.request.Request(self.url + "/settings", method="PUT", data=json.dumps(CALM).encode(),
+                                   headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(r, timeout=10).close()
 
     def stop(self):
         if self.proc is not None and self.proc.poll() is None:

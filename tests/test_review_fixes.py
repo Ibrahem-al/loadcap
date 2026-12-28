@@ -8752,19 +8752,20 @@ def test_140_a_relaunch_with_no_declared_resources_waits_while_a_cap_is_set():
         for cap in ({"max_ram_gb": 16}, {"max_cpu_cores": 4}, {"mac_gpu_slots": 0}):
             c.update_settings(dict({"max_ram_gb": 0, "max_cpu_cores": 0, "mac_gpu_slots": 1}, **cap))
             jid, _ = _crashed_job(c, sid, "undeclared-%s" % sorted(cap)[0])
-            n0 = _adopt(c)
             c.request_resume(jid)
             j = c.job(jid)
             assert j["state"] == "resuming" and "declare its resources: POST /leases for this job first" in (j["reason"] or ""), \
                 (cap, j["state"], j["reason"])
-            assert not c.db.q("SELECT id FROM leases WHERE job_id=?", (jid,)) and _adopt(c) == n0, "a 0/0 lease under a cap"
+            assert not c.db.q("SELECT id FROM leases WHERE job_id=?", (jid,)) and _adopt(c) == 0, "a 0/0 lease under a cap"
             assert "declare its resources" not in snap_text(c)
             # declared: it goes ahead with that lease
-            n = _adopt(c)
             c.request_lease({"session_id": sid, "job_id": jid, "backend": "mac", "ram_gb": 2, "cpu_cores": 1})
             c.schedule()
-            assert _adopt(c) == n + 1 and c.job(jid)["state"] == "resuming", c.job(jid)["reason"]
+            started, j = _adopt(c), c.job(jid)
+            assert started == 1 and j["state"] == "resuming", (cap, started, j["state"], j["reason"])
             c.cancel(jid)
+            # (on a busy machine its process needs a moment to go: until then it would count in the next round)
+            _until(lambda: c.check_jobs() or not c.children, "the cancelled job's process to exit")
         # a job whose sizes were never kept on it, but whose last lease row is still there: those sizes
         c.update_settings({"max_ram_gb": 16, "max_cpu_cores": 0, "mac_gpu_slots": 1})
         jid, lid = _crashed_job(c, sid, "old-lease", lease={"ram_gb": 3, "cpu_cores": 2})

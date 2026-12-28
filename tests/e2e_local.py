@@ -59,6 +59,17 @@ def job(jid):
     return api("GET", "/jobs/" + jid)
 
 
+def situation():
+    """Every job and the guard as the coordinator sees them: what a wait that ran out needs to say."""
+    try:
+        g = api("GET", "/state")["guard"]
+        lines = ["%s: %s" % (j["label"], ", ".join("%s=%s" % (k, j.get(k)) for k in (
+            "state", "desired", "reason", "step", "exited", "pid"))) for j in api("GET", "/jobs")]
+        return "\n  ".join(lines + ["guard: %s (%s), %s GB free" % (g["status"], g["reason"] or "no reason", g["free_gb"])])
+    except Exception as e:  # noqa
+        return "the coordinator did not say: %r" % e
+
+
 def wait(pred, what, timeout=30):
     t0 = time.time()
     while time.time() - t0 < timeout:
@@ -66,7 +77,7 @@ def wait(pred, what, timeout=30):
         if v:
             return v
         time.sleep(0.25)
-    raise AssertionError("timeout waiting for " + what)
+    raise AssertionError("timeout waiting for %s\n  %s" % (what, situation()))
 
 
 def check(name, cond, detail=""):
