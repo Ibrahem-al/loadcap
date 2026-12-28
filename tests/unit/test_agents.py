@@ -1,5 +1,7 @@
 import os
 
+import pytest
+
 from loadcap import agents
 
 
@@ -94,8 +96,6 @@ def test_cursor_rule_is_written_into_the_project(home, tmp_path):
 
 
 def test_cursor_install_refuses_missing_folder_before_writing_anything(home, tmp_path):
-    import pytest
-
     missing = tmp_path / "shpo"
     with pytest.raises(OSError, match="folder not found"):
         agents.install(["codex"], say=lambda *_: None, cursor_dir=str(missing))
