@@ -166,9 +166,9 @@ machine has, or more than one of your caps (`max_cpu_cores`, `max_ram_gb`, `mac_
 On macOS, with the helpers installed, loadcap asks running local jobs to pause before sleep (training
 jobs save first, about 20 s are allowed) and resumes them on wake. Jobs you paused stay paused.
 
-### Is the API safe to expose on my network?
+### How do I see the dashboard of a computer I reach by SSH?
 
-No, and it does not try to be: it has no authentication and binds `127.0.0.1` only. It refuses requests
-with a foreign `Host` or `Origin` header and cross-site browser requests, so web pages cannot drive it,
-but any program running on your machine can. Do not put it behind a proxy that forwards outside traffic
-to it.
+Forward the port, with the same number on both sides:
+
+```sh
+ssh -N -L 7777:127.0.0.1:7777 you@server
