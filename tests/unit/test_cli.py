@@ -227,3 +227,24 @@ def test_init_does_not_offer_a_dashboard_that_is_not_there(home, monkeypatch, ca
     out, err = capsys.readouterr()
     assert "Dashboard:" not in out and "not finished" in err
     assert run_cli("init", "--hooks") == 2 and "--agents" in capsys.readouterr().err
+
+
+def test_status_shows_each_waiting_jobs_place_and_reason(monkeypatch, capsys):
+    state = {
+        "jobs": [
+            {"id": "j_run", "state": "running", "pid": 4242, "label": "build 1"},
+            {"id": "j_third", "state": "queued", "pid": None, "label": "build 3"},
+            {"id": "j_second", "state": "queued", "pid": None, "label": "build 2"},
+        ],
+        "leases": [{"job_id": "j_third", "status": "queued"}, {"job_id": "j_second", "status": "queued"}],
+        "queue": [
+            {"job_id": "j_second", "position": 1, "reason": "waiting for memory to free up"},
+            {"job_id": "j_third", "position": 2, "reason": "waiting for the jobs ahead of it"},
+        ],
+    }
+    monkeypatch.setattr(cli, "api", lambda method, path: state)
+    assert cli.cmd_status(None) == 0
+    lines = {line.split()[0]: line for line in capsys.readouterr().out.splitlines() if line.startswith("  j_")}
+    assert "build 1" in lines["j_run"] and "in the queue" not in lines["j_run"]
+    assert "build 2 [number 1 in the queue, waiting for memory to free up]" in lines["j_second"]
+    assert "build 3 [number 2 in the queue, waiting for the jobs ahead of it]" in lines["j_third"]

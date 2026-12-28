@@ -91,6 +91,7 @@ def cmd_status(_args):
                                                       "| " + heat["action"] if heat.get("action") else ""))
     active = [j for j in (st.get("jobs") or []) if j.get("state") != "finished"]
     waiting = {lease.get("job_id") for lease in (st.get("leases") or []) if lease.get("status") == "queued"}
+    queue = {row.get("job_id"): row for row in (st.get("queue") or []) if row.get("job_id")}
     if not active:
         print("Active jobs: none")
     else:
@@ -106,6 +107,12 @@ def cmd_status(_args):
                 extra.append("throttle L%s" % j["throttle"])
             if j.get("reason"):
                 extra.append(j["reason"])
+            row = queue.get(j["id"])
+            if row is not None:
+                if row.get("position"):
+                    extra.append("number %s in the queue" % row["position"])
+                if row.get("reason") and row["reason"] != "waiting":
+                    extra.append(row["reason"])
             tag = " [%s]" % ", ".join(extra) if extra else ""
             state = "queued" if j["id"] in waiting and not j.get("pid") else j["state"]
             pid = "-" if gone else str(j.get("pid") or "-")     # (an exited job's last pid may belong to someone else now)
