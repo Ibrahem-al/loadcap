@@ -1,6 +1,6 @@
 ---
 name: loadcap
-description: "Use before starting a heavy shell command on this computer (a build, a parallel test run, a render, an encode, data processing, or anything likely to take more than a minute, 2 CPU cores or 2 GB of RAM), and when the person asks what is running or waiting, or wants such jobs paused, stopped or slowed down. Starts the command with the command-line tool loadcap, which queues it while the computer is full. Needs loadcap installed."
+description: "Read this before running a build or a test suite in the shell (npm run build, npm test, vite build, cargo build, pytest, go test, docker build, xcodebuild), or a render, an encode or another heavy job. On this computer they are started through the queue of the command-line tool loadcap, so that they don't overload it together with other agents' jobs. Also for questions about what is running or waiting, and to pause, stop or slow down such jobs. Needs loadcap installed."
 ---
 
 # loadcap
