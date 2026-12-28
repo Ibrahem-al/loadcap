@@ -29,7 +29,7 @@ command itself is missing, run the command without it.
 when it uses more than 8 GB. Exit code 122 means exactly that; don't repeat the command unchanged, find what needs the memory.
 
 Controls: `loadcap status`, `loadcap pause|resume|stop|cancel <job_id>`, `loadcap cap <pct|off>` (live CPU cap),
-`loadcap fan quiet|balanced|full|<rpm>` (macOS). When the user asks to slow things down, use these; never
+`loadcap fan quiet|balanced|full|<rpm>`. When the user asks to slow things down, use these; never
 write a separate throttling script. Pass these rules to subagents that run heavy commands.
 
 ## 2. Long-running work you manage yourself (the HTTP API)

@@ -23,7 +23,7 @@ Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Code
 optional hook does it even when the agent forgets.
 
 > **Status: early (v0.4.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
-> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling and fan readings are
+> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling is
 > macOS-only for now, and background-priority throttling has no effect on Linux. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
 
@@ -92,7 +92,7 @@ loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build
 loadcap run -- pytest -n 4                 # no flags: what earlier runs needed, else 2 cores, 2 GB
 loadcap status                             # the machine, the caps, every job
 loadcap cap 50                             # live CPU cap for loadcap jobs: 50 % of the machine
-loadcap fan quiet                          # macOS: slow jobs down when the fans pass ~2000 RPM
+loadcap fan quiet                          # slow jobs down when the fans pass ~2000 RPM
 loadcap pause <job_id>   /   loadcap resume <job_id>   /   loadcap stop <job_id>
 loadcap cancel <job_id>                    # end a job and drop it from the list
 loadcap leftovers                          # dev servers, browsers, tests that ended agents left running
@@ -199,7 +199,7 @@ that are certainly left over; a "maybe" is ended only by its id. It needs no coo
 - **A hard memory limit per job.** `--max-ram 8` ends a runaway job before it takes the machine down, on macOS and Linux, also
   when the coordinator isn't running.
 - **Live CPU cap and fan limit.** `loadcap cap 40` keeps loadcap jobs near 40 % of the machine by running
-  them in shorter slices; `loadcap fan quiet|balanced|<rpm>` (macOS) slows jobs, then pauses the
+  them in shorter slices; `loadcap fan quiet|balanced|<rpm>` slows jobs, then pauses the
   lowest-priority one, while the fans are over your limit, and resumes when it is quiet.
 - **Sleep and wake (macOS).** A 70-line Swift helper hears "will sleep", lets training jobs checkpoint
   and pause, then lets the Mac sleep; jobs paused for sleep resume on wake.
@@ -331,7 +331,7 @@ Details in [docs/faq.md](docs/faq.md).
 **What happens if the coordinator crashes?** Jobs keep running. Anything it had frozen or slowed is
 continued by its watchdog. launchd/systemd restart it, and it re-adopts the jobs that still run.
 
-**Does it need the Swift helpers?** No. Without them there is no sleep/wake handling and no fan limit;
+**Does it need the Swift helpers?** No. Without them a Mac has no sleep/wake handling and no fan limit;
 everything else works.
 
 **Which port and folder?** `127.0.0.1:7777` and `~/.loadcap`. If 7777 is taken, change both together, in your shell
@@ -341,7 +341,7 @@ More: [docs/faq.md](docs/faq.md).
 
 ## Roadmap
 
-Linux fan and thermal backends, cgroup v2 limits on Linux, GPU monitoring off macOS,
+cgroup v2 limits on Linux, GPU monitoring off macOS,
 editor status-bar integrations, Windows. The list, with the issues that track it:
 [docs/ROADMAP.md](docs/ROADMAP.md).
 

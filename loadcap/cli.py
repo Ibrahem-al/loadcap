@@ -6,7 +6,7 @@
                                      process group, release the lease when it ends; keeps <cmd>'s exit code
   loadcap status                     the machine, the CPU cap, the fan limit and every active job
   loadcap cap <pct|off>              live CPU cap for jobs started through loadcap (10-95 %)
-  loadcap fan <quiet|balanced|full|RPM>   fan limit (macOS)
+  loadcap fan <quiet|balanced|full|RPM>   fan limit (needs fan readings)
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
   loadcap sizes [forget|off|on]      the sizes learned from earlier runs; forget them, or stop learning
   loadcap leftovers [--stop [ID ...]]  what coding agents left running (dev servers, browsers, tests), and end it
@@ -20,7 +20,6 @@ import argparse
 import http.client
 import json
 import os
-import platform
 import shlex
 import shutil
 import signal
@@ -155,8 +154,8 @@ def cmd_fan(args):
             raise UsageError("fan: expected quiet, balanced, full or a speed in RPM (got %r)" % args.value)
         res = api("PUT", "/settings", {"fan_limit": "custom", "fan_max_rpm": rpm})
         print("fan_limit = custom (%s RPM)" % res.get("fan_max_rpm"))
-    if platform.system() != "Darwin":
-        print("note: fan readings are only available on macOS; on this system the fan limit has no effect")
+    if not (api("GET", "/state").get("mac") or {}).get("fans"):
+        print("note: there are no fan readings now; without them the fan limit has no effect")
     return 0
 
 
@@ -811,7 +810,7 @@ def build_parser():
     c.add_argument("value")
     c.set_defaults(fn=cmd_cap)
 
-    f = sub.add_parser("fan", help="fan limit: quiet | balanced | full | RPM (macOS)")
+    f = sub.add_parser("fan", help="fan limit: quiet | balanced | full | RPM (needs fan readings)")
     f.add_argument("value")
     f.set_defaults(fn=cmd_fan)
 

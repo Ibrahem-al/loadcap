@@ -49,13 +49,25 @@ pause/resume/stop through process groups, CPU-cap slicing with SIGSTOP/SIGCONT, 
 the dashboard, the training client and a systemd user service. It has been developed and tested mostly
 on macOS, so expect rough edges on Linux.
 
+The fan limit works where the kernel shows fan speeds under `/sys/class/hwmon`. Many desktop boards need their driver
+loaded first (`sensors-detect` from lm-sensors finds it). The pump of a water cooler doesn't count as a fan if its label
+says pump. Without readings a fan limit has no effect, and `loadcap fan` says so.
+
+The thermal state comes from the CPU's own sensors, by how close one of them is to the critical temperature that it
+reports. Many AMD chips report none; there the thermal state is unknown.
+
+| Degrees below critical | Thermal state |
+|---|---|
+| more than 20 | `nominal` |
+| 20 or less | `fair` |
+| 10 or less | `serious` |
+| 0, or above it | `critical` |
+
 macOS-only parts are disabled on Linux:
 
 - **Sleep handling.** There is no sleep watcher, so jobs are not paused before suspend. A wake is still
   detected from the gap between the wall clock and the monotonic clock. `loadcap awake` uses
   `systemd-inhibit` instead of `caffeinate`.
-- **Fan limit.** There are no fan readings. Setting a fan limit has no effect (the CLI says so), and the
-  dashboard shows the limit as having no readings.
 - **Background priority.** `taskpolicy` does not exist, so throttle level 1 does nothing and Tier 3
   background priority does nothing. Slowing is done by the slices alone
   ([why](architecture.md#background-priority-on-linux)).

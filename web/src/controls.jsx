@@ -714,10 +714,10 @@ export function QueueNote({ job }) {
 const isNum = (x) => typeof x === 'number' && isFinite(x);
 const rpmText = (x) => `${Math.round(x).toLocaleString('en-US')} RPM`;
 const THERMAL = { nominal: ['ok', 'Normal'], fair: ['watch', 'Fair'], serious: ['bad', 'Serious'], critical: ['bad', 'Critical'] };
-// one Heat line leads ("Heat: over the fan limit · slowing level 2 of 5"); macOS's thermal state is its muted detail
+// one Heat line leads ("Heat: over the fan limit · slowing level 2 of 5"); the machine's thermal state is its muted detail
 const HEAT = { ok: ['ok', 'under the fan limit'], over: ['bad', 'over the fan limit'], cooling: ['watch', 'cooling down'], no_readings: ['watch', 'fan readings unavailable'] };
 
-// Fan speeds, macOS thermal state and the coordinator's heat status. Renders nothing when the
+// Fan speeds, thermal state and the coordinator's heat status. Renders nothing when the
 // coordinator sends none of it (older coordinator, or the fan monitor isn't running).
 function MacHeatInner() {
   const { state, now } = useApp();
@@ -741,10 +741,10 @@ function MacHeatInner() {
           {level > 0
             ? <p className="heat-line"><span className="heat-k">Heat:</span> <span className="pill pill-warning flag-warn heat-chip"><WarnIcon /><span className="heat-v">{hs[1]}<span className="heat-lvl"> · slowing level {level} of 5</span></span></span></p>
             : <p className={`heat-line tone-${hs[0]}`}><span className="heat-k">Heat:</span> <b className="heat-v">{hs[1]}</b></p>}
-          {th && <p className="heat-detail small muted">macOS thermal state: {th[1]}</p>}
+          {th && <p className="heat-detail small muted">Thermal state: {th[1]}</p>}
         </div>
       )}
-      {!heat && th && <p className="heat-detail small muted">macOS thermal state: {th[1]}</p>}
+      {!heat && th && <p className="heat-detail small muted">Thermal state: {th[1]}</p>}
       {fans.map((f, i) => {
         const max = isNum(f.max) && f.max > 0 ? f.max : null;
         return (

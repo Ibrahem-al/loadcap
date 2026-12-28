@@ -8,6 +8,7 @@ import logging
 import math
 import os
 import sqlite3
+import sys
 import threading
 import time
 import urllib.error
@@ -17,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import hwmon
 from . import own_command
 from . import sandbox_queue
 from . import sysmon
@@ -1224,18 +1226,28 @@ def heat_stop():
         LOG.exception("fan limit shutdown")
 
 
+def fan_monitor():
+    """The command of the fan monitor: the Swift helper on macOS, hwmon.py on Linux. None: nothing here can be read."""
+    if os.path.exists(FANWATCH):
+        return [FANWATCH]
+    if sys.platform.startswith("linux") and hwmon.present():
+        return [sys.executable, "-m", "loadcap.hwmon"]
+    return None
+
+
 async def loop_fanwatch():
-    """Run the fan monitor (fanwatch: one JSON line every 5 s, it exits when this process
+    """Run the fan monitor (one JSON line every 2 s, it exits when this process
     dies) and hand its lines to the core. The pipe is read by the event loop's own I/O, nothing blocks
     and nothing polls. If it dies it is started again, at most once a minute. A test instance does not
     start it (LOADCAP_ALLOW_FANWATCH=1 does)."""
     while True:
         t0 = time.monotonic()
-        if not core_mod.ALLOW_FANWATCH or not os.path.exists(FANWATCH):
+        command = await asyncio.to_thread(fan_monitor) if core_mod.ALLOW_FANWATCH else None
+        if command is None:
             await asyncio.sleep(FANWATCH_RESTART_S)
             continue
         try:
-            proc = await asyncio.create_subprocess_exec(FANWATCH, str(os.getpid()), "--interval", "2",
+            proc = await asyncio.create_subprocess_exec(*command, str(os.getpid()), "--interval", "2",
                                                         stdin=asyncio.subprocess.DEVNULL,
                                                         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
             while True:

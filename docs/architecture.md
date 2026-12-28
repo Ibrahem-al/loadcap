@@ -127,7 +127,7 @@ middleware and the background loops:
 | `loop_slow` | 5 s | hourly housekeeping, relay control pushes and drains (only if a relay is configured), Kaggle re-pushes |
 | `loop_relay` | 0.5 s | pushes changed cloud-job control documents to the relay (only if configured) |
 | `loop_sleepwatch` | - | runs the `sleepwatch` helper if it exists (macOS) |
-| `loop_fanwatch` | - | runs the `fanwatch` helper if it exists (macOS) and feeds its readings to the core |
+| `loop_fanwatch` | - | runs the fan monitor, the `fanwatch` helper (macOS) or `loadcap/hwmon.py` (Linux, if there is a sensor), and feeds its readings to the core |
 
 The fan limit's SIGSTOP/SIGCONT slices run in a separate thread (`_throttle_run`), so a busy event loop
 can never leave a job stopped mid-slice.
@@ -179,13 +179,17 @@ script (`npm run check:public`) fails if any control endpoint or local-only sett
 ### macOS helpers (`loadcap/helpers/*.swift`)
 
 Compiled by `loadcap install` into `~/.loadcap/bin`. Both exit when the coordinator exits. Without them
-(no `swiftc`, or Linux) the coordinator runs without sleep notifications and fan readings.
+(no `swiftc`) the coordinator runs without sleep notifications and fan readings.
 
 - `sleepwatch` registers for system power notifications. On "will sleep" it calls `POST /system/sleep`
   (which pauses Mac jobs and waits up to about 20 s for them to checkpoint), then allows sleep. On wake
   it calls `POST /system/wake`.
 - `fanwatch` reads fan speeds from the SMC (read-only, no root) and the thermal state, and prints one
   JSON line per interval (the coordinator starts it with `--interval 2`).
+
+On Linux nothing is compiled. `loadcap/hwmon.py` prints the lines of `fanwatch` from `/sys/class/hwmon`, read only and
+without root; [the FAQ](faq.md) has its table of thermal states. It skips a device that sleeps, such as a graphics card:
+its fan stands still, and a read could wake it. There is no sleep watcher.
 
 ### Training client (`loadcap/client.py`)
 
@@ -526,7 +530,7 @@ a process whose parent has exited *and* that has moved to a process group of its
 
 Two controllers set the level, and the stricter one wins (`_effective_throttle` in `core/fans.py`):
 
-- **Fan limit** (`fan_limit` setting; needs `fanwatch`, so macOS only). It does not control the fans; it
+- **Fan limit** (`fan_limit` setting; needs fan readings). It does not control the fans; it
   slows jobs so the fans stay under the limit. When the fastest fan has been over the limit for 6 s,
   jobs go straight to level 3 (50 % duty), then one level up every 12 s to level 5 (75/50/35/20 % duty
   for levels 2-5). After 60 s at level 5 still over the limit, the newest Mac job of the lowest-priority
