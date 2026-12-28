@@ -122,6 +122,7 @@ Those set how the kernel schedules processes you point them at. loadcap works on
 
 loadcap uses `taskpolicy` itself on macOS for background priority. cgroups v2 would be a better backend
 on Linux than signal slicing and is on the roadmap.
+
 ### It does not start, or `loadcap run` says "coordinator unavailable"
 
 `loadcap run` runs the command anyway, without a lease. `loadcap start` says what is wrong:
@@ -168,9 +169,10 @@ jobs save first, about 20 s are allowed) and resumes them on wake. Jobs you paus
 ### How do I see the dashboard of a computer I reach by SSH?
 
 Forward the port, with the same number on both sides:
-‘’’sh
+
+```sh
 ssh -N -L 7777:127.0.0.1:7777 you@server
-‘’’
+```
 
 Then open `http://127.0.0.1:7777` in the browser on your own computer. The first number is the port on
 your computer, the second the one on the server. They must be the same: loadcap only accepts requests
