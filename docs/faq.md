@@ -63,11 +63,11 @@ reports. Many AMD chips report none; there the thermal state is unknown.
 | 10 or less | `serious` |
 | 0, or above it | `critical` |
 
+Jobs are paused [before the machine sleeps](#what-happens-to-my-job-when-the-laptop-sleeps) where systemd-logind runs and `gdbus`
+(part of GLib) and `systemd-inhibit` are installed. `loadcap awake` uses `systemd-inhibit` instead of `caffeinate`.
+
 macOS-only parts are disabled on Linux:
 
-- **Sleep handling.** There is no sleep watcher, so jobs are not paused before suspend. A wake is still
-  detected from the gap between the wall clock and the monotonic clock. `loadcap awake` uses
-  `systemd-inhibit` instead of `caffeinate`.
 - **Background priority.** `taskpolicy` does not exist, so throttle level 1 does nothing and Tier 3
   background priority does nothing. Slowing is done by the slices alone
   ([why](architecture.md#background-priority-on-linux)).
@@ -163,8 +163,11 @@ machine has, or more than one of your caps (`max_cpu_cores`, `max_ram_gb`, `mac_
 
 ### What happens to my job when the laptop sleeps?
 
-On macOS, with the helpers installed, loadcap asks running local jobs to pause before sleep (training
+On macOS, with the helpers installed, and on Linux with systemd, loadcap asks running local jobs to pause before sleep (training
 jobs save first, about 20 s are allowed) and resumes them on wake. Jobs you paused stay paused.
+
+Linux gives them less time: logind lets the machine sleep after 5 s. If your jobs need longer to save, set
+`InhibitDelayMaxSec=25` under `[Login]` in `/etc/systemd/logind.conf.d/loadcap.conf` and restart the machine.
 
 ### Is the API safe to expose on my network?
 

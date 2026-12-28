@@ -247,7 +247,7 @@ once). See [relay.md](relay.md).
   confirm. `{ok, jobs: {job_id: state}}`.
 - `POST /system/wake` -> resumes jobs paused for sleep. `{ok, resumed}`.
 
-The macOS `sleepwatch` helper calls these; they can also be called to simulate sleep and wake.
+The sleep watcher calls these; they can also be called to simulate sleep and wake.
 
 ## State shape
 
