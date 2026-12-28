@@ -18,6 +18,7 @@ from . import run_wait, service
 
 EXIT = 122                      # `loadcap run`'s exit code when it ended the command for its memory (docs/agent-integration.md)
 KEY = "job_max_ram_gb"          # in config.json: the limit of every run that does not say --max-ram
+CONFIG_KEYS = (KEY, "allow_relaunch", "sandbox_queue")
 GB = 1024 ** 3
 START_S = 20.0                  # for the watcher to say that it can measure (a cold Python on a busy machine)
 
@@ -32,19 +33,28 @@ def config_path():
 
 def default():
     """The limit in config.json in GB, or None. Read here and not asked of the coordinator, which may be down."""
+    path = config_path()
     try:
-        with open(config_path(), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             text = f.read()
     except (OSError, ValueError):
         return None
     try:
-        gb = json.loads(text).get(KEY)
-    except (ValueError, AttributeError):
-        gb = "?" if '"%s"' % KEY in text else None
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        if '"%s"' % KEY in text:
+            raise ValueError('%s: not valid JSON (line %d, column %d: %s); "%s" was not read' % (
+                path, e.lineno, e.colno, e.msg, KEY))
+        return None
+    if not isinstance(data, dict):
+        return None
+    for name in sorted(k for k in data if k not in CONFIG_KEYS):
+        print('loadcap: %s: unknown setting "%s" (known: %s)' % (path, name, ", ".join(CONFIG_KEYS)), file=sys.stderr)
+    gb = data.get(KEY)
     if gb is None or gb is False or gb == 0:
         return None
     if isinstance(gb, bool) or not isinstance(gb, (int, float)) or not 0 < gb < math.inf:
-        raise ValueError('%s: "%s" must be a number of GB, or 0 for no limit' % (config_path(), KEY))
+        raise ValueError('%s: "%s" must be a number of GB, or 0 for no limit' % (path, KEY))
     return float(gb)
 
 

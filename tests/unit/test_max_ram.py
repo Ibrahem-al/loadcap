@@ -215,6 +215,33 @@ def test_a_default_that_makes_no_sense_is_said_and_not_ignored(config, text, cap
     assert e.value.code == 1 and "job_max_ram_gb" in capsys.readouterr().err
 
 
+def test_an_unknown_setting_is_warned_about_and_valid_keys_stay_quiet(config, capsys):
+    config.write_text('{"job_max_ram": 8}')
+    assert run_memory.default() is None
+    err = capsys.readouterr().err
+    lines = err.strip().splitlines()
+    assert len(lines) == 1
+    for part in (str(config), "job_max_ram", "job_max_ram_gb", "allow_relaunch", "sandbox_queue"):
+        assert part in lines[0]
+
+    config.write_text('{"job_max_ram_gb": 8, "allow_relaunch": true, "sandbox_queue": false}')
+    assert run_memory.default() == 8.0
+    assert capsys.readouterr().err == ""
+
+
+def test_broken_json_reports_location_and_ignores_files_without_the_key(config, capsys):
+    config.write_text('{"job_max_ram_gb": 8,}')
+    with pytest.raises(ValueError) as e:
+        run_memory.default()
+    msg = str(e.value)
+    assert str(config) in msg and "not valid JSON" in msg and "line 1" in msg and "column" in msg
+    assert "job_max_ram_gb" in msg
+
+    config.write_text('{"allow_relaunch": true,}')
+    assert run_memory.default() is None
+    assert capsys.readouterr().err == ""
+
+
 def test_bad_options_are_usage_errors(config, capsys):
     for argv in (["--ram", "9", "--max-ram", "8"], ["--max-ram", "-1"], ["--max-ram", "nan"], ["--max-ram", "8GB"]):
         with pytest.raises(SystemExit) as e:
