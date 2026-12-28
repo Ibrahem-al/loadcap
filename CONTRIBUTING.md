@@ -1,8 +1,25 @@
 # Contributing to loadcap
 
-Thanks for your interest. loadcap is early (0.1.x, macOS first, Linux core) and small enough that one
-person can read all of it. Bug reports, Linux and hardware testing, documentation fixes and focused pull
-requests are all welcome. [docs/ROADMAP.md](docs/ROADMAP.md) lists work that is wanted.
+Bug reports, hardware testing, documentation fixes and focused pull requests are all welcome.
+You don't need to have used loadcap before.
+
+## Your first pull request
+
+1. Pick an [open good first issue](https://github.com/Ibrahem-al/loadcap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+   Each one names the place in the code, what should happen and the test to run. If someone in the comments has
+   taken it, choose another.
+2. Leave a short comment that you are taking it, so nobody does it twice. You don't have to wait for an answer.
+   Please take one task at a time. If it doesn't work out, say so and it is free again.
+3. [Set up the project](#development-setup), make the change and add a test that fails without it.
+4. Run the tests named in the issue and `.venv/bin/python -m ruff check .`. You don't need the full suite: GitHub runs it
+   on your pull request. The first time, those checks wait until a maintainer has started them.
+5. If users will notice the change, add a line under `Unreleased` in `CHANGELOG.md` and end it with
+   `Thanks to @your-username (#123).` You are named in the release notes too.
+6. [Open the pull request](#commits-and-pull-requests) and link the issue.
+
+You can use a coding agent. Say so in the pull request, and check yourself that the change does what the issue asks.
+Have you run into a problem that isn't listed, or do you have an idea? [Open an issue](#filing-issues) first.
+Larger projects are in the [roadmap](docs/ROADMAP.md).
 
 ## Ground rules
 
@@ -19,48 +36,76 @@ requests are all welcome. [docs/ROADMAP.md](docs/ROADMAP.md) lists work that is 
 
 ## Development setup
 
+On Linux or macOS, start with Git and Python 3.9 or newer. You can run the Python unit tests
+without installing a service or building the dashboard. Run the examples from the repository
+root after cloning.
+
 ```bash
 git clone https://github.com/Ibrahem-al/loadcap
 cd loadcap
+git switch -c my-change
 python3 -m venv .venv && .venv/bin/pip install --upgrade pip   # pip >= 21.3 is needed for editable installs
 .venv/bin/pip install -e '.[dev]'
 ```
 
-Run the coordinator you are working on in the foreground, isolated from your real one:
+Try one small test first. You should see one passing test. Replace the path after `-q` with
+the test file or test from your issue.
+
+```bash
+.venv/bin/python -m pytest -q tests/unit/test_cli.py::test_version_flag
+```
+
+## Try the CLI by hand (optional)
+
+In one terminal start a temporary coordinator. Leave it running while you try the CLI.
 
 ```bash
 .venv/bin/python tests/instance.py --port 7801    # temporary home, prints its URL; Ctrl-C stops it
 ```
 
-Point the CLI at it with `LOADCAP_PORT=7801` and `LOADCAP_HOME=<the temporary home it printed>`.
+In a second terminal in the repository root, replace the sample path with the path after
+`home` in the first terminal's output. If 7801 is busy, choose another free port in both commands.
+
+```bash
+env -u LOADCAP_URL LOADCAP_PORT=7801 LOADCAP_HOME="/path/from/first/terminal" .venv/bin/loadcap status
+```
+
+You should see a `Machine:` line and the active jobs. Ctrl-C in the first terminal stops the
+coordinator and removes its temporary folder. The automated tests start their own instances.
 
 ## Tests and lint
 
+`make` picks up `.venv/bin/python` automatically when present, otherwise it uses `python3`.
+For the full Linux or macOS run, have Node.js on your PATH (CI uses Node 20). Without it,
+the runner skips `relay-compat` and can still report success.
+
 ```bash
-make test PY=.venv/bin/python    # pytest unit tests + every regression suite (tests/run_all.py)
-make lint PY=.venv/bin/python    # ruff
+make test   # pytest unit tests + every regression suite (tests/run_all.py)
+make lint   # ruff
 ```
 
-(`make` uses `python3` unless you pass `PY`, or activate the virtual environment first.)
+Without Make, run `.venv/bin/python -m pytest -q`, `.venv/bin/python tests/run_all.py` and
+`.venv/bin/python -m ruff check .`.
 
 `tests/run_all.py` runs each suite against its own isolated coordinator on a free port. Useful options:
 
 ```bash
 .venv/bin/python tests/run_all.py --list          # the suites
-.venv/bin/python tests/run_all.py smoke e2e       # names containing smoke or e2e
+.venv/bin/python tests/run_all.py smoke e2e       # names containing smoke or e2e: smoke, smoke-leak and e2e
 .venv/bin/python tests/run_all.py -j 5            # five suites at a time, as in CI on a Mac
-LOADCAP_TEST_LOGS=/tmp/loadcap-logs .venv/bin/python tests/run_all.py   # keep each suite's full output
+LOADCAP_TEST_LOGS=build/loadcap-logs .venv/bin/python tests/run_all.py   # keep each suite's full output
 ```
 
 Each filter must match at least one suite name, even if that suite is skipped on your platform.
 An unknown filter exits with code 2 before any suite starts. Use `--list` to check the names.
 
-The full run takes a while and keeps several cores busy. If loadcap is installed on your machine, you
-can run it through loadcap like any other heavy command; the test runner clears the job variables a
-parent `loadcap run` sets, so the tests never attach to your real coordinator:
+The full run can take several minutes. To queue it through loadcap itself, keep the temporary
+coordinator above running and use the same port and temporary home as for `status`. The test
+helpers clear the parent job and session IDs.
 
 ```bash
-loadcap run --cpu 4 --ram 4 --label "loadcap tests" -- make test PY=.venv/bin/python
+env -u LOADCAP_URL LOADCAP_PORT=7801 LOADCAP_HOME="/path/from/first/terminal" \
+  .venv/bin/loadcap run --cpu 3 --ram 4 --label "loadcap tests" -- make test
 ```
 
 Some suites exercise macOS process behaviour (background priority, the fan limit). Changes to
@@ -71,29 +116,48 @@ new safety-relevant behaviour too.
 
 ## Dashboard
 
+Use Node.js and npm. CI compares the generated dashboard with the committed files, so include
+changes under `loadcap/dashboard/` in your pull request.
+
 ```bash
-cd web && npm ci && npm run build      # builds into loadcap/dashboard (served by the coordinator)
+(cd web && npm ci && npm run build)
 ```
 
-For live development, run the coordinator with `LOADCAP_DEV=1` (it then also accepts the Vite dev
-server's origin) and start `npm run dev` in `web/`; it proxies API calls to
-`127.0.0.1:$LOADCAP_PORT` (default 7777, so set `LOADCAP_PORT` to your isolated instance's port).
-
-If you touch anything that may appear in the read-only public page, also run:
+For live development, stop the test instance first. `tests/instance.py` clears `LOADCAP_DEV`,
+so start the foreground server directly with a temporary home in one terminal.
 
 ```bash
-cd web && npm run build:public && npm run check:public
+(
+  unset LOADCAP_DB LOADCAP_URL
+  tmp=$(mktemp -d) || exit 1
+  trap 'rm -rf "$tmp"' EXIT
+  LOADCAP_HOME="$tmp" LOADCAP_PORT=7801 LOADCAP_DEV=1 .venv/bin/loadcap serve
+)
+```
+
+In a second terminal start Vite with the same coordinator port. Open `http://localhost:5173`.
+The coordinator accepts that development origin only when `LOADCAP_DEV=1`. Stop both with Ctrl-C.
+
+```bash
+(cd web && LOADCAP_PORT=7801 npm run dev -- --port 5173 --strictPort)
+```
+
+For changes to the read-only public page, build and check it too.
+
+```bash
+(cd web && npm run build:public && npm run check:public)
 ```
 
 `check:public` fails if a control endpoint or a local-only setting ends up in the public bundle.
 
 ## macOS helpers
 
-The Swift helpers in `loadcap/helpers/` are compiled by `loadcap install`. To compile them by hand:
+To check the Swift helpers on a Mac, compile them without installing a service.
 
 ```bash
-swiftc -O -o /tmp/sleepwatch loadcap/helpers/sleepwatch.swift
-swiftc -O -o /tmp/fanwatch loadcap/helpers/fanwatch.swift
+mkdir -p build
+swiftc -O -o build/sleepwatch loadcap/helpers/sleepwatch.swift
+swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
 ```
 
 `fanwatch` only reads SMC keys; keep it read-only.
@@ -112,11 +176,21 @@ swiftc -O -o /tmp/fanwatch loadcap/helpers/fanwatch.swift
 
 ## Commits and pull requests
 
+The clone above points at the main repository. To send your branch from your own fork,
+[fork loadcap](https://github.com/Ibrahem-al/loadcap/fork) and add the fork as a second remote.
+After committing, replace `YOUR-USERNAME` with your GitHub username in these commands.
+
+```bash
+git remote add fork https://github.com/YOUR-USERNAME/loadcap.git
+git push -u fork HEAD
+```
+
+Open a pull request from that branch to `Ibrahem-al/loadcap` on `main`. Link the issue.
+
 - Write commit messages in the imperative, sentence case, without a type prefix, for example
   `Test the relay-token isolation against the new token sources`. Explain the why in the body when it
   is not obvious.
-- Keep pull requests focused: one change, with its tests and documentation. Update `CHANGELOG.md` under
-  an `Unreleased` heading for user-visible changes.
+- Keep pull requests focused: one change, with its tests and documentation.
 - Fill in the pull request template, including how you tested (and on which OS).
 - By contributing you agree that your contribution is licensed under the Apache License 2.0, the
   project's license.
