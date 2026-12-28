@@ -750,27 +750,27 @@ def test_8_push_runs_off_the_slow_loop():
     old = c.kaggle_push
     jid = _released_kaggle(c)
     c.request_resume(jid)
-    done = []
+    done, begun, turn = [], threading.Event(), threading.Event()
 
     def slow(j, *gen):
-        time.sleep(0.6)
-        done.append(j)
+        begun.set()
+        done.append((j, turn.wait(10)))     # (False: the loop stood still for as long as the push took)
         return True, "ok"
 
     async def main():
-        t0 = time.time()
         a.kaggle_dispatch()                 # what the slow loop calls
-        took = time.time() - t0
-        await asyncio.sleep(0.05)
-        early = list(done)
-        await asyncio.sleep(0.9)
-        return took, early
+        end = time.time() + 20
+        while not begun.is_set() and time.time() < end:
+            await asyncio.sleep(0.01)
+        turn.set()
+        while (not done or jid in a._kaggle_running) and time.time() < end:
+            await asyncio.sleep(0.01)
     c.kaggle_push = slow
     try:
-        took, early = _run(main())
+        _run(main())
     finally:
         c.kaggle_push = old
-    assert took < 0.2 and not early and done == [jid], "the push blocked the slow loop (%.2fs, %s, %s)" % (took, early, done)
+    assert done == [(jid, True)], "the push blocked the slow loop (%s)" % done
     assert not c.pending_kaggle
 
 
@@ -1442,42 +1442,38 @@ def test_18_metric_series_are_incremental():
 
 
 def test_18_state_and_snapshot_are_built_off_the_event_loop():
+    """While the state is being built, the event loop has to get its turn. No stopwatch: on a busy machine one says nothing."""
     a = app_mod()
     old = (a.core.build_state, a.core.public_snapshot)
     real_state = old[0]()
+    begun, turn, had_its_turn = threading.Event(), threading.Event(), []
 
-    def slow_state():
-        time.sleep(0.5)
-        return real_state
+    def building(result):
+        begun.set()
+        had_its_turn.append(turn.wait(10))      # (only the event loop sets it: built on the loop itself, this runs out)
+        return result
 
-    def slow_snapshot(state=None):
-        time.sleep(0.5)
-        return {"ok": True}
+    async def while_it_is_built(make):
+        begun.clear()
+        turn.clear()
+        del had_its_turn[:]
 
-    async def lag_during(make):
-        worst, stop = [0.0], []
-
-        async def ticker():
-            while not stop:
-                t = time.monotonic()
+        async def the_others():
+            while not begun.is_set():
                 await asyncio.sleep(0.01)
-                worst[0] = max(worst[0], time.monotonic() - t - 0.01)
-        tk = asyncio.ensure_future(ticker())
-        await asyncio.sleep(0.02)
-        resp = await make()
-        stop.append(1)
-        await tk
-        return worst[0], resp
-    a.core.build_state, a.core.public_snapshot = slow_state, slow_snapshot
+            turn.set()
+        others = asyncio.ensure_future(the_others())
+        try:
+            return await make()
+        finally:
+            others.cancel()
+    a.core.build_state, a.core.public_snapshot = lambda: building(real_state), lambda state=None: building({"ok": True})
     try:
-        lag, resp = _run(lag_during(lambda: a.state()))
-        assert lag < 0.25, "GET /state blocked the event loop for %.2f s" % lag
-        assert json.loads(resp.body)["server"]["version"]
-        lag, resp = _run(lag_during(lambda: a.r_preview()))
-        assert lag < 0.25, "GET /publish/preview blocked the event loop for %.2f s" % lag
-        for route in (a.r_sessions_list, a.r_tabs_list, a.r_jobs_list):
-            lag, resp = _run(lag_during(lambda: route()))
-            assert lag < 0.25, "%s blocked the event loop for %.2f s" % (route.__name__, lag)
+        for route in (a.state, a.r_preview, a.r_sessions_list, a.r_tabs_list, a.r_jobs_list):
+            resp = _run(while_it_is_built(route))
+            assert had_its_turn and had_its_turn[0], "%s blocked the event loop" % route.__name__
+            if route is a.state:
+                assert json.loads(resp.body)["server"]["version"]
     finally:
         a.core.build_state, a.core.public_snapshot = old
 

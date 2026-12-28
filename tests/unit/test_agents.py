@@ -41,6 +41,48 @@ def test_uninstall_removes_only_the_block(home):
     assert not (home / ".claude" / "skills" / "loadcap").exists()
 
 
+def test_uninstall_with_only_begin_marker_keeps_file_and_explains(home):
+    p = home / ".codex" / "AGENTS.md"
+    p.parent.mkdir()
+    original = "%s\nold rules\n\nMY OWN NOTES\n" % agents.BEGIN
+    p.write_text(original)
+    out = []
+    agents.uninstall(["codex"], say=out.append)
+    assert p.read_text() == original
+    assert not [f for f in os.listdir(p.parent) if f.startswith("AGENTS.md.loadcap-backup-")]
+    assert any("nothing removed" in line and agents.END in line for line in out), out
+
+
+def test_install_then_uninstall_after_unclosed_begin_marker_keeps_user_notes(home):
+    p = home / ".codex" / "AGENTS.md"
+    p.parent.mkdir()
+    original = "%s\nold rules\n\nMY OWN NOTES\n" % agents.BEGIN
+    p.write_text(original)
+    agents.install(["codex"], say=lambda *_: None)
+    installed = p.read_text()
+    assert installed.count(agents.BEGIN) == 2 and installed.count(agents.END) == 1
+    assert "MY OWN NOTES" in installed
+    agents.uninstall(["codex"], say=lambda *_: None)
+    assert p.read_text() == original
+    backups = [f for f in os.listdir(p.parent) if f.startswith("AGENTS.md.loadcap-backup-")]
+    assert len(backups) == 2
+
+
+def test_end_before_begin_is_not_treated_as_a_complete_block(home):
+    p = home / ".codex" / "AGENTS.md"
+    p.parent.mkdir()
+    original = "%s\nMY OWN NOTES\n%s\n" % (agents.END, agents.BEGIN)
+    p.write_text(original)
+    out = []
+    agents.uninstall(["codex"], say=out.append)
+    assert p.read_text() == original
+    assert any("nothing removed" in line for line in out), out
+    agents.install(["codex"], say=lambda *_: None)
+    assert p.read_text().count(agents.BEGIN) == 2
+    agents.uninstall(["codex"], say=lambda *_: None)
+    assert p.read_text() == original
+
+
 def test_cursor_rule_is_written_into_the_project(home, tmp_path):
     proj = tmp_path / "proj"
     proj.mkdir()
