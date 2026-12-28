@@ -3,6 +3,7 @@
 import fcntl, json, os, shutil, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
+import client_time  # noqa
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN"): os.environ.pop(k, None)
 os.environ["LOADCAP_POLL_SECONDS"] = "1000"
 results = []
@@ -106,6 +107,7 @@ def cloud_ctl(relay, d):
     return lc.Controller(label="t", backend="colab", checkpoint_dir=d, relay_url=relay.url, job_token="T" * 32)
 
 real_sleep = time.sleep
+clock = client_time.of(lc)       # (the client's own sleep: a test replaces clock.sleep)
 def run(name, fn):
     d = tempfile.mkdtemp(prefix="loadcap-items-")
     try:
@@ -113,7 +115,7 @@ def run(name, fn):
     except BaseException as e:   # noqa
         check(name, False, "raised %r" % e)
     finally:
-        time.sleep = real_sleep
+        clock.sleep = real_sleep
         shutil.rmtree(d, ignore_errors=True)
 
 def t_interval(d):
@@ -186,7 +188,7 @@ run("many chunks", t_many_chunks)
 
 def t_terminal_retry(d):
     r = Relay(); c = cloud_ctl(r, d); c._stop.set()
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     r.script = [(500, None), (500, None)]
     c.finish({"step": 1})
     fin = [q for q in r.reqs if any(i.get("state") == "finished" for i in q)]
@@ -196,14 +198,14 @@ run("terminal retry", t_terminal_retry)
 
 def t_offline_no_retry(d):
     c = lc.Controller(label="o", checkpoint_dir=d, offline=True); c._stop.set()
-    waits = []; time.sleep = waits.append          # counted, not timed: a busy machine can take a while to write the files
+    waits = []; clock.sleep = waits.append          # counted, not timed: a busy machine can take a while to write the files
     c.finish({"step": 1})
     check("offline finish() does not wait on retries", not waits, "waits: %s" % waits)
 run("offline", t_offline_no_retry)
 
 def t_resume_before_release(d):
     r = Relay(); c = cloud_ctl(r, d); c._stop.set()
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     c.control = {"desired": "paused", "reason": "user", "keep_warm_minutes": 0}
     r.script = [(200, {"desired": "paused", "reason": "user", "keep_warm_minutes": 0})]
     r.default = (200, {"desired": "running", "keep_warm_minutes": 0})
@@ -219,7 +221,7 @@ run("resume before release", t_resume_before_release)
 def t_410(d):
     r = Relay(); r.default = (410, {"desired": "running", "state": "finished", "finished": True})
     r.get_control = {"desired": "running", "state": "finished", "finished": True}   # what the relay's GET says then
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     st = {"step": 0, "batch": 0, "epoch": 0}
     try:
         c = cloud_ctl(r, d); c._stop.set()

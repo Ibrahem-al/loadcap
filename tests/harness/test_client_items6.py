@@ -6,6 +6,7 @@ return a status to answer instead)."""
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time, types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
+import client_time  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
     lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
@@ -217,6 +218,7 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
+clock = client_time.of(lc)       # (the client's own sleep: a test replaces clock.sleep)
 _consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX", "COLAB_DRIVE", "_ismount")}
 real_mono = time.monotonic
 
@@ -236,8 +238,8 @@ def run(name, fn):
         check(name, False, "raised %r" % e)
     finally:
         _sig.alarm(0)
-        time.sleep = real_sleep
-        time.monotonic = real_mono
+        clock.sleep = real_sleep
+        clock.monotonic = real_mono
         sys.modules.pop("IPython", None)
         os.chdir(cwd)
         for k, v in _consts.items():
@@ -331,7 +333,7 @@ class Clock(object):
 
 def use_clock():
     clk = Clock()
-    time.monotonic, time.sleep = clk.mono, clk.sleep
+    clock.monotonic, clock.sleep = clk.mono, clk.sleep
     return clk
 
 
@@ -373,18 +375,18 @@ def t_relay_lost_doc(d):
     n = {"i": 0}
     def back():
         r.lost = False; r.control = {"desired": "running"}
-    time.sleep = counter_sleep(n, 60, back)
+    clock.sleep = counter_sleep(n, 60, back)
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("141: cloud: the relay answers 'unknown job' (JSON 404) for an existing job whose kept control says paused -> "
           "'unknown', not 'no hold': held until the relay has a control again", n["i"] >= 60 and (b.control or {}).get("desired") == "running",
           "sleeps %d" % n["i"])
     r.lost = True
     set_jobfile(d, control_at=time.time() - 700)
     n = {"i": 0}
-    time.sleep = counter_sleep(n, 60, back)
+    clock.sleep = counter_sleep(n, 60, back)
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("141: ...also when the kept control says running but is older than 10 min (needs an authoritative read)",
           n["i"] >= 60, "sleeps %d" % n["i"])
     r.stop()
@@ -402,32 +404,32 @@ def t_stale_running(d):
         r.get_script, r.script = [], []
     set_jobfile(d, control_at=time.time() - 700)
     down(); n = {"i": 0}
-    time.sleep = counter_sleep(n, 60, back)
+    clock.sleep = counter_sleep(n, 60, back)
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("141: cloud: kept control 'running' but 11 min old, relay unreachable -> held past the 2 min retry until the "
           "relay answers", n["i"] >= 60 and b._authoritative, "sleeps %d" % n["i"])
     set_jobfile(d, control_at=time.time() - 60, paused_seen=time.time() - 5)
     down(); n = {"i": 0}
-    time.sleep = counter_sleep(n, 60, back)
+    clock.sleep = counter_sleep(n, 60, back)
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("141: cloud: kept control 'running' but older than the last time the job was seen paused -> held until the "
           "relay answers", n["i"] >= 60, "sleeps %d" % n["i"])
     set_jobfile(d, control_at=time.time() - 60, paused_seen=None)
     down(); slept = []
-    time.sleep = lambda s: slept.append(s)
+    clock.sleep = lambda s: slept.append(s)
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("141: ...a recent kept 'running' (1 min old, no pause since) still trains after ~2 min of retries (with backoff)",
           110 <= sum(slept) <= 130 and not b._should_pause() and len(slept) < 24, "slept %s" % slept)
     back()
     slept = []
-    time.sleep = lambda s: slept.append(s)
+    clock.sleep = lambda s: slept.append(s)
     c = cloud(r, os.path.join(d, "new")); c._stop.set()
     r.lost = True
     c2 = cloud(r, os.path.join(d, "new2")); c2._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("141: a brand-new job is exempt (no job file: starts at once, also on a relay 404)", not slept and not c._should_pause()
           and not c2._should_pause(), "slept %s" % slept)
     r.stop()
@@ -445,9 +447,9 @@ def t_mac_replacement_hold(d):
     def resume():
         for j in co.jobs.values():
             j.update(desired="running", reason=None)
-    time.sleep = counter_sleep(n, 20, resume)
+    clock.sleep = counter_sleep(n, 20, resume)
     b = lc.Controller(label="rp", checkpoint_dir=d, url=co.url); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     pauses = [p for p, _ in co.posts(lambda p: p.endswith("/pause"))]
     check("141: Mac: a replacement registration after a reset carries the known hold (registered, paused at once) and "
           "holds until Resume", b.job_id and b.job_id != a.job_id and pauses[:1] == ["/jobs/%s/pause" % b.job_id] and n["i"] >= 20,
@@ -469,9 +471,9 @@ def t_mac_replacement_pause_fails(d):
         seen["desired"] = [j["desired"] for j in co.jobs.values()]
         for j in co.jobs.values():
             j.update(desired="running", reason=None)
-    time.sleep = counter_sleep(n, 20, resume)
+    clock.sleep = counter_sleep(n, 20, resume)
     b = lc.Controller(label="rf", checkpoint_dir=d, url=co.url); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     pauses = [p for p, _ in co.posts(lambda p: p.endswith("/pause"))]
     check("141: Mac: the replacement's /pause fails -> the process holds by itself and retries it until it lands; then "
           "it holds until Resume", len(pauses) >= 4 and seen.get("desired") == ["paused"] and n["i"] >= 20 and b._carry_hold is None,
@@ -516,11 +518,11 @@ def t_min_restore_floor(d):
     n = {"i": 0}
     def accept():
         r.control = {"desired": "running", "expected_step": 400, "min_restore_step": None, "accept_older": True}
-    time.sleep = counter_sleep(n, 30, accept)
+    clock.sleep = counter_sleep(n, 30, accept)
     b = cloud(r, d); b._stop.set()
     st2 = {"step": 0}
     ok = b.restore(st2)
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     rep = [it for it in r.posted() if "resumed_from_step" in it]
     check("143: restored step 50 below min_restore_step 300 -> held before the first step, resumed_from_step reported, "
           "until Resume (accept_older, floor null)", ok and b.step_n == 50 and n["i"] >= 30 and rep and rep[-1]["resumed_from_step"] == 50,
@@ -535,10 +537,10 @@ def t_min_restore_floor(d):
         n = {"i": 0}
         def drop(ctl=ctl):
             r.control = dict(ctl)
-        time.sleep = counter_sleep(n, 15, drop)
+        clock.sleep = counter_sleep(n, 15, drop)
         g = cloud(r, d); g._stop.set()
         okg = g.restore({"step": 0})
-        time.sleep = real_sleep
+        clock.sleep = real_sleep
         check("143: the hold clears when a fresh control's min_restore_step %s (no accept_older / fresh_start)" % label,
               okg and g.step_n == 50 and 15 <= n["i"] <= 17 and not g._should_pause(), "sleeps %d" % n["i"])
     def no_sleep(s):
@@ -546,11 +548,11 @@ def t_min_restore_floor(d):
     r.control = {"desired": "running", "min_restore_step": 40}
     c = cloud(r, d); c._stop.set()
     st3 = {"step": 0}
-    time.sleep = no_sleep
+    clock.sleep = no_sleep
     c.restore(st3); c.step(st3)
     r.control = {"desired": "running", "min_restore_step": 100000}
     c._poll_control(); c.step(st3)
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("143: at or above the floor it trains; a floor that rises later (with progress) never holds a running job",
           c.step_n == 52 and not c._should_pause(), "step %d" % c.step_n)
     r.control = {"desired": "running", "expected_step": 400, "min_restore_step": 300}
@@ -564,10 +566,10 @@ def t_min_restore_floor(d):
     def back():
         r.get_script, r.script = [], []
         accept()
-    time.sleep = counter_sleep(n, 60, back)
+    clock.sleep = counter_sleep(n, 60, back)
     f = cloud(r, d); f._stop.set()
     f.restore({"step": 0})
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("143: control unreadable: the kept control's min_restore_step holds the restore too (until a control says otherwise)",
           f.step_n == 50 and n["i"] >= 60, "step %d sleeps %d" % (f.step_n, n["i"]))
     r.stop()
@@ -581,12 +583,12 @@ def _pause_and_wait(r, c, st, resume_at=20):
     n = {"i": 0}
     def resume():
         r.control = {"desired": "running"}
-    time.sleep = counter_sleep(n, resume_at, resume)
+    clock.sleep = counter_sleep(n, resume_at, resume)
     try:
         c.step(st); out = "resumed"
     except SystemExit:
         out = "released"
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     return out
 
 

@@ -3,6 +3,7 @@ never :7777).     python test_client_items3.py <dir containing client.py>      (
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
+import client_time  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
     lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
@@ -178,6 +179,7 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
+clock = client_time.of(lc)       # (the client's own sleep: a test replaces clock.sleep)
 _consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "MAX_LOSS_S", "LONG_STEP_S", "COLAB_DRIVE", "_ismount")}
 
 def on_drive(path):
@@ -198,7 +200,7 @@ def run(name, fn):
     except BaseException as e:   # noqa
         check(name, False, "raised %r" % e)
     finally:
-        time.sleep = real_sleep
+        clock.sleep = real_sleep
         os.chdir(cwd)
         for k, v in _consts.items():
             if v is not None:
@@ -357,12 +359,12 @@ class Clock(object):
 
 
 def with_clock(fn):
-    clk = Clock(); real = time.monotonic
-    time.monotonic = clk
+    clk = Clock()
+    clock.monotonic = clk
     try:
         return fn(clk)
     finally:
-        time.monotonic = real
+        clock.monotonic = time.monotonic
 
 
 def t_long_steps(d):
@@ -435,7 +437,7 @@ run("checkpoint_if_due", t_checkpoint_if_due)
 def t_checkpoint_if_due_pause(d):
     co = Coord()
     c = lc.Controller(label="W", checkpoint_dir=d, url=co.url); c._stop.set()
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     st = {"step": 0}
     c.restore(st); c.step(st)
     c.control = {"desired": "paused", "exit_after_save": True, "reason": "guard"}
@@ -604,7 +606,7 @@ def t_paused_404(d):
             co.reset()                      # the coordinator restarts on a new database while the job is paused
         if polls["n"] > 8:
             raise KeyboardInterrupt("still paused (good)")
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     try:
         c._pause(st)
         why = "resumed"
@@ -626,7 +628,7 @@ def t_cloud_init_pause(d):
         n["i"] += 1
         if n["i"] >= 3:
             r.control = {"desired": "running", "keep_warm_minutes": 20}
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     c = cloud(r, d); c._stop.set()
     st = {"step": 0}
     c.restore(st)
@@ -636,7 +638,7 @@ def t_cloud_init_pause(d):
           "paused reports %d polls %d ckpts %s" % (len(paused), n["i"], c.checkpoints()))
     r.stop()
     r = Relay(); r.control = {"desired": "paused", "reason": "user", "keep_warm_minutes": 0}
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     on_drive(os.path.join(d, "b"))
     try:
         cloud(r, os.path.join(d, "b"))._stop.set()

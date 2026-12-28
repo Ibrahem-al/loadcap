@@ -3,6 +3,7 @@ network, never :7777).     python test_client_items4.py <dir containing client.p
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time, types
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
+import client_time  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
     lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
@@ -190,18 +191,7 @@ class Coord(Srv):
 
 real_sleep = time.sleep
 
-
-
-class ClientTime(object):
-    """`time` as client.py sees it. A test replaces clock.sleep: time.sleep itself is used by others too, for example by
-    subprocess, which waits for a program in steps of 0.001, 0.002, 0.004 s, ..."""
-    sleep = staticmethod(real_sleep)
-
-    def __getattr__(self, name):
-        return getattr(time, name)
-
-
-lc.time = clock = ClientTime()
+clock = client_time.of(lc)       # (the client's own sleep: a test replaces clock.sleep)
 _consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX")}
 
 

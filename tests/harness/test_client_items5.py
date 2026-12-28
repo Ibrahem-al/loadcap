@@ -5,6 +5,7 @@ The stubs are those of test_client_items4.py, plus: the relay's events list with
 import contextlib, hashlib, io, json, os, pickle, shutil, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, sys.argv[1]); import client as lc  # noqa
+import client_time  # noqa
 if os.environ.get("LOADCAP_NO_REQUESTS"):
     lc._rq = None
 for k in ("LOADCAP_CKPT_SECONDS", "LOADCAP_CKPT_MIN", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_TOKEN", "LOADCAP_JOB_ID",
@@ -209,6 +210,7 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
+clock = client_time.of(lc)       # (the client's own sleep: a test replaces clock.sleep)
 _consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX", "COLAB_DRIVE", "_ismount")}
 
 def on_drive(path):
@@ -235,7 +237,7 @@ def run(name, fn):
         check(name, False, "raised %r" % e)
     finally:
         _sig.alarm(0)
-        time.sleep = real_sleep
+        clock.sleep = real_sleep
         os.chdir(cwd)
         for k, v in _consts.items():
             if v is not None:
@@ -417,7 +419,7 @@ run("two writers", t_two_writers)
 
 def t_exit_releases_owner(d):
     r = Relay(); r.control = {"desired": "paused", "reason": "user", "keep_warm_minutes": 0}
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     on_drive(d)
     try:
         c = cloud(r, d); c._stop.set(); out = "returned"
@@ -447,9 +449,9 @@ def t_persisted_control_mac(d):
         if n["i"] == 60:
             co.down = False
             co.jobs[a.job_id].update(desired="running", reason=None)
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     b = lc.Controller(label="p", checkpoint_dir=d, url=co.url); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("113: Mac: relaunched while the coordinator is down and the last control said paused -> held (retrying) until "
           "a newer control (Resume) arrives", n["i"] >= 60 and b.job_id == a.job_id and (b.control or {}).get("desired") == "running",
           "sleeps %d" % n["i"])
@@ -463,24 +465,24 @@ def t_persisted_running_mac(d):
     a.restore({"step": 0}); a._poll_control()
     co.down = True
     slept = []
-    time.sleep = lambda s: slept.append(s)
+    clock.sleep = lambda s: slept.append(s)
     b = lc.Controller(label="pr", checkpoint_dir=d, url=co.url); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("113: Mac: an existing job whose last control said running retries the read for ~2 min, then trains (warning)",
           110 <= sum(slept) <= 130, "slept %.0f" % sum(slept))
     slept.clear()
-    time.sleep = lambda s: slept.append(s)
+    clock.sleep = lambda s: slept.append(s)
     c = lc.Controller(label="new", checkpoint_dir=os.path.join(d, "n"), url=co.url); c._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("113: a brand-new job (no job file, no LOADCAP_JOB_ID) starts at once while the coordinator is down", sum(slept) == 0, "slept %s" % slept)
     os.environ["LOADCAP_OFFLINE"] = "1"
     try:
-        time.sleep = lambda s: (_ for _ in ()).throw(AssertionError("held"))
+        clock.sleep = lambda s: (_ for _ in ()).throw(AssertionError("held"))
         o = lc.Controller(label="pr", checkpoint_dir=d, url=co.url); o._stop.set(); ok = True
     except AssertionError:
         ok = False
     finally:
-        os.environ.pop("LOADCAP_OFFLINE", None); time.sleep = real_sleep
+        os.environ.pop("LOADCAP_OFFLINE", None); clock.sleep = real_sleep
     check("113: offline mode never waits or holds", ok)
     co.stop()
 run("persisted running mac", t_persisted_running_mac)
@@ -500,9 +502,9 @@ def t_persisted_cloud(d):
         if n["i"] == 80:
             r.get_script, r.script = [], []
             r.control = {"desired": "running"}
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("113: cloud: relaunched while the relay is unreachable and the last control said paused -> held past the 2 min "
           "retry, until the relay answers again (running)", n["i"] >= 80, "sleeps %d" % n["i"])
     r.stop()
@@ -511,7 +513,7 @@ run("persisted cloud", t_persisted_cloud)
 
 def t_hold_pending(d):
     r = Relay()
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     a = cloud(r, d); a._stop.set()
     st = {"step": 0}
     a.restore(st); a.step(st); a.save(st)
@@ -523,7 +525,7 @@ def t_hold_pending(d):
             n["i"] += 1
             if n["i"] > 3:
                 raise KeyboardInterrupt()
-        time.sleep = stop_after
+        clock.sleep = stop_after
         a.step(st)
     except KeyboardInterrupt:
         pass
@@ -535,9 +537,9 @@ def t_hold_pending(d):
         if n["i"] == 70:
             r.get_script, r.script = [], []
             r.control = {"desired": "running"}
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     b = cloud(r, d); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("113: relaunched with a hold pending (desired running, Mac asleep) and the relay unreachable -> held until a control arrives",
           n["i"] >= 70, "sleeps %d" % n["i"])
     r.stop()
@@ -546,7 +548,7 @@ run("hold pending", t_hold_pending)
 
 def t_restore_pending_no_ckpt(d):
     r = Relay(); r.control = {"desired": "running", "expected_step": 500}
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     a = cloud(r, d); a._stop.set()
     a._poll_control()
     for f in os.listdir(d):
@@ -559,15 +561,15 @@ def t_restore_pending_no_ckpt(d):
         if n["i"] == 60:
             r.get_script, r.script = [], []
             r.control = {"desired": "running", "expected_step": 500, "fresh_start": True}
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     b = cloud(r, d); b._stop.set()
     ok = b.restore({"step": 0})
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("113: restore() with the relay unreachable: nothing found and the persisted expected_step > 0 -> held until fresh_start",
           ok is False and n["i"] >= 60, "sleeps %d" % n["i"])
     r.stop()
     r = Relay(); r.get_script = [500] * 10000; r.script = [500] * 10000
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     c = cloud(r, os.path.join(d, "x")); c._stop.set()
     c.restore({"step": 0})
     check("113: ...without any control yet, the missing-checkpoint decision stays pending (not cleared)", c._no_ckpt is True)
@@ -575,7 +577,7 @@ def t_restore_pending_no_ckpt(d):
     r.control = {"desired": "running", "expected_step": 300}
     c._poll_control()
     check("113: ...and the first control that arrives decides it (expected_step 300 -> held)", c._should_pause() is True)
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     r.stop()
 run("restore pending no ckpt", t_restore_pending_no_ckpt)
 
@@ -585,7 +587,7 @@ def t_new_job_down_never_held(d):
     c = lc.Controller(label="nd", checkpoint_dir=d, url=co.url); c._stop.set()
     def no_sleep(s):
         raise AssertionError("held (slept %s)" % s)
-    time.sleep = no_sleep
+    clock.sleep = no_sleep
     st = {"step": 0}
     c.restore(st)
     for _ in range(4):
@@ -650,9 +652,9 @@ def t_finish_flushes(d):
         n["i"] += 1
         if n["i"] == 3:
             r.met_room = None
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     c.finish(st)
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     order = [("m" if it.get("kind") == "metrics" else it.get("state")) for it in r.stored]
     fin = order.index("finished") if "finished" in order else -1
     steps = sorted(m["step"] for m in r.stored_metrics())
@@ -668,15 +670,15 @@ def t_finish_flushes(d):
     slept = []
     # item 146 made the 2 min deadline monotonic (wall time, requests included): a fake clock that the patched
     # sleep advances, so the test still runs in no real time
-    real_m, clock = time.monotonic, [time.monotonic()]
-    time.monotonic = lambda: clock[0]
+    at = [time.monotonic()]
+    clock.monotonic = lambda: at[0]
     def fake_sleep(s):
-        slept.append(s); clock[0] += s
-    time.sleep = fake_sleep
+        slept.append(s); at[0] += s
+    clock.sleep = fake_sleep
     try:
         c.finish(st)
     finally:
-        time.sleep, time.monotonic = real_sleep, real_m
+        clock.sleep, clock.monotonic = real_sleep, time.monotonic
     ev = [it for it in r.stored if it.get("kind") == "event" and "not delivered" in it.get("msg", "")]
     check("115: relay full for 2 min: finish() gives up after ~2 min, reports 'N metrics not delivered' and leaves the spool",
           110 <= sum(slept) <= 130 and ev and "50 metrics not delivered" in ev[0]["msg"] and os.path.exists(c._spool.path)
@@ -700,12 +702,12 @@ def t_stop_after_epoch_flushes(d):
         n["i"] += 1
         if n["i"] == 2:
             r.met_room = None
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     try:
         c.epoch_end(st)
     except SystemExit:
         pass
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("115: stop-after-epoch also delivers pending metrics before 'finished'", len(r.stored_metrics()) == 20, "%d" % len(r.stored_metrics()))
     r.stop()
 run("stop after epoch flushes", t_stop_after_epoch_flushes)
@@ -733,9 +735,9 @@ def t_events_full(d):
     check("117: once there is room they are delivered once, and the events spool is removed", sent == ["ev-1", "ev-2"] and not os.path.exists(epath), "%s" % sent)
     r.evt_room = 0
     slept = []
-    time.sleep = lambda s: slept.append(s)
+    clock.sleep = lambda s: slept.append(s)
     res = c2._deliver(lambda: c2._send(state="finished", extra={"end_reason": "done"}))
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("117: a refused terminal state item is not taken as delivered (_deliver retries it)", res is None and len(slept) == 2, "%s %s" % (res, slept))
     r.stop()
 run("events full", t_events_full)
@@ -772,12 +774,12 @@ def t_kaggle_never_released(d):
             n["i"] += 1
             if n["i"] == 50:
                 r.control = {"desired": "running", "keep_warm_minutes": None}
-        time.sleep = fake_sleep
+        clock.sleep = fake_sleep
         try:
             c.step(st); out = "resumed"
         except SystemExit:
             out = "released"
-        time.sleep = real_sleep
+        clock.sleep = real_sleep
         rel = [it for it in r.posted() if it.get("released")]
         check("119: Kaggle (%s): a paused job is never released for keep-warm (keep_warm 0 or null): it waits for Resume"
               % ("env KAGGLE_KERNEL_RUN_TYPE" if env else "backend='kaggle'"), out == "resumed" and not rel and n["i"] >= 50, out)
@@ -790,7 +792,7 @@ def t_kaggle_never_released(d):
     c.restore(st); c.step(st)
     r.control = {"desired": "paused", "reason": "user", "keep_warm_minutes": 0}
     c._poll_control()
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     try:
         c.step(st); out = "resumed"
     except SystemExit:
