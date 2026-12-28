@@ -106,7 +106,7 @@ def tool_would_fit(args):
 def tool_list_jobs(_args):
     st = api("GET", "/state")
     sessions = {s["id"]: s.get("name") for s in st.get("sessions") or []}
-    waiting = {q.get("job_id"): q.get("reason") for q in st.get("queue") or []}
+    waiting = {q.get("job_id"): q for q in st.get("queue") or []}
     jobs = []
     for j in st.get("jobs") or []:
         if j.get("state") == "finished":
@@ -114,7 +114,11 @@ def tool_list_jobs(_args):
         row = _pick(j, "id", "label", "state", "reason", "backend", "step", "total_steps", "throttle", "frozen", "exited")
         row["session"] = sessions.get(j.get("session_id"))
         if j.get("id") in waiting:
-            row["waiting_for_resources"] = waiting[j["id"]]
+            queued = waiting[j["id"]]
+            row["waiting_for_resources"] = queued.get("reason")
+            position = queued.get("position")
+            if type(position) is int and position > 0:
+                row["queue_position"] = position
         jobs.append(row)
     return {"jobs": jobs}
 
@@ -164,7 +168,7 @@ TOOLS = [
            "ram_gb": {"type": "number", "minimum": 0, "description": "Peak RAM in GB"}}, read_only=True),
     _tool("list_jobs", "List active jobs",
           "Every job loadcap knows that has not finished: id, label, state, session and why it waits or is paused. "
-          "Changes nothing.", tool_list_jobs, read_only=True),
+          "Waiting jobs also have queue_position when known. Changes nothing.", tool_list_jobs, read_only=True),
     _tool("pause_job", "Pause a job",
           "Pause a job until it is resumed. This interrupts work that someone may be waiting for. A local command "
           "is frozen in place and keeps its memory; a training or cloud job is asked to save and pause.",

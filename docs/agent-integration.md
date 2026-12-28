@@ -586,7 +586,7 @@ talks only to the coordinator's local HTTP API.
 |---|---|
 | `status` | machine load, memory guard, CPU cap, fan limit and job counts |
 | `would_fit` (`cores`, `ram_gb`) | whether a local job of that size would start now, queue or be refused; reserves nothing |
-| `list_jobs` | the unfinished jobs: id, label, state, session, why one waits |
+| `list_jobs` | the unfinished jobs: id, label, state, session, why one waits and its `queue_position` when known |
 | `pause_job` (`job_id`) | pause a job |
 | `resume_job` (`job_id`) | resume a job |
 | `stop_job` (`job_id`) | **destructive**: end the job's process; unsaved work is lost |

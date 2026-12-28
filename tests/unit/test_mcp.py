@@ -139,6 +139,57 @@ def test_handshake_and_tool_list(session):
     assert tools["would_fit"]["inputSchema"]["required"] == ["cores", "ram_gb"]
 
 
+def test_list_jobs_reports_only_known_positions_by_job_id(monkeypatch):
+    from loadcap import mcp_server
+
+    state = {
+        "sessions": [{"id": "s_1", "name": "tests"}],
+        "jobs": [{"id": "j_run", "state": "running", "label": "running", "session_id": "s_1"},
+                 {"id": "j_first", "state": "queued", "label": "first"},
+                 {"id": "j_second", "state": "queued", "label": "second"},
+                 {"id": "j_unknown", "state": "queued", "label": "unknown"},
+                 {"id": "j_null", "state": "queued", "label": "null"},
+                 {"id": "j_finished", "state": "finished"}],
+        "queue": [{"job_id": "j_second", "position": 2, "reason": "waiting", "resume_cmd": "do not expose"},
+                  {"job_id": "j_unknown", "reason": "waiting"},
+                  {"job_id": "j_first", "position": 1, "reason": "CPU cores"},
+                  {"job_id": "j_null", "position": None, "reason": "waiting"}],
+    }
+    calls = []
+
+    def api(method, path):
+        calls.append((method, path))
+        return state
+
+    monkeypatch.setattr(mcp_server, "api", api)
+    reply = mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "list_jobs"}})
+    result = reply["result"]
+    assert not result["isError"]
+    response = json.loads(result["content"][0]["text"])
+    listed = {job["id"]: job for job in response["jobs"]}
+    assert list(listed) == ["j_run", "j_first", "j_second", "j_unknown", "j_null"]
+    assert listed["j_run"]["session"] == "tests"
+    assert "waiting_for_resources" not in listed["j_run"]
+    assert listed["j_first"]["waiting_for_resources"] == "CPU cores"
+    assert listed["j_second"]["waiting_for_resources"] == "waiting"
+    assert listed["j_first"]["queue_position"] == 1 and listed["j_second"]["queue_position"] == 2
+    for job_id in ("j_run", "j_unknown", "j_null"):
+        assert "queue_position" not in listed[job_id]
+    for job_id in ("j_unknown", "j_null"):
+        assert listed[job_id]["waiting_for_resources"] == "waiting"
+    assert "resume_cmd" not in json.dumps(response) and "do not expose" not in json.dumps(response)
+    assert calls == [("GET", "/state")]
+
+
+def test_list_jobs_description_mentions_queue_position():
+    from loadcap import mcp_server
+
+    reply = mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    tool = next(t for t in reply["result"]["tools"] if t["name"] == "list_jobs")
+    assert "queue_position" in tool["description"]
+    assert tool["annotations"]["readOnlyHint"]
+
+
 def test_an_unknown_protocol_version_gets_one_the_server_has(session):
     assert session.initialize("1999-01-01")["protocolVersion"] == "2025-11-25"
 

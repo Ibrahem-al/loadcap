@@ -7,5 +7,6 @@
   "repository": "https://github.com/Ibrahem-al/loadcap",
   "license": "Apache-2.0",
   "keywords": ["builds", "cpu", "memory", "scheduler", "parallel-agents"],
-  "skills": ["./skill/"]
+  "skills": ["./skill/"],
+  "network": { "hosts": ["127.0.0.1"] }
 }

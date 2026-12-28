@@ -163,6 +163,26 @@ def run_cli(*argv):
     return e.value.code
 
 
+@pytest.mark.parametrize("options", [(), ("--minutes", "5")])
+def test_awake_rejects_a_missing_command_after_separator(monkeypatch, capsys, options):
+    calls = []
+    monkeypatch.setattr(cli, "keep_awake", lambda minutes: calls.append(("awake", minutes)))
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: calls.append(("popen", a)))
+    assert run_cli("awake", *options, "--") == 2
+    assert "loadcap awake: missing command after --" in capsys.readouterr().err
+    assert calls == []
+
+
+@pytest.mark.parametrize("options,minutes", [((), 60), (("--minutes", "5"), 5)])
+def test_awake_without_a_command_keeps_the_requested_hold(monkeypatch, capsys, options, minutes):
+    calls = []
+    monkeypatch.setattr(cli, "keep_awake", calls.append)
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: pytest.fail("unexpected subprocess"))
+    assert run_cli("awake", *options) == 0
+    assert calls == [minutes]
+    assert "kept awake for %g min" % minutes in capsys.readouterr().out
+
+
 def test_run_still_runs_the_command_when_the_data_folder_is_unusable(tmp_path, monkeypatch, capfd):
     (tmp_path / "file").write_text("")
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path / "file" / "lc"))
