@@ -173,12 +173,13 @@ def test_directory_plugin_holds_only_what_claudes_directory_takes():
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     top = os.path.join(root, "packaging", "claude-directory")
     files = sorted(os.path.relpath(os.path.join(d, f), top).replace(os.sep, "/") for d, _, fs in os.walk(top) for f in fs)
-    assert files == [".claude-plugin/icon.png", ".claude-plugin/plugin.json", "README.md", "skills/loadcap/SKILL.md",
-                     "skills/setup/SKILL.md"]
+    texts = ["README.md", "skills/loadcap/SKILL.md", "skills/setup/SKILL.md"]
+    assert files == sorted([".claude-plugin/plugin.json", "icon.png"] + texts)
     with open(os.path.join(top, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
         manifest = json.load(f)
     assert manifest["name"] == "loadcap" and manifest["version"] == __version__
     assert not {"hooks", "mcpServers", "commands", "network"} & set(manifest)
-    for name in files[2:]:
+    assert os.path.isfile(os.path.join(top, manifest["icon"])) and manifest["privacyPolicyUrl"].endswith("/README.md#privacy")
+    for name in texts:
         with open(os.path.join(top, name), encoding="utf-8") as f:
             assert not re.search(r"(?m)!`|^#!", f.read()), name         # a shell line that Claude Code would run by itself
