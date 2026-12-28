@@ -574,6 +574,8 @@ def cmd_awake(args):
     cmd = args.cmd
     if cmd and cmd[0] == "--":
         cmd = cmd[1:]
+        if not cmd:
+            raise UsageError("awake: missing command after --")
     if cmd:
         p = subprocess.Popen(cmd)
         argv = _inhibitor(pid=p.pid)
