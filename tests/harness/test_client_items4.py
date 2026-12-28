@@ -189,6 +189,19 @@ class Coord(Srv):
 
 
 real_sleep = time.sleep
+
+
+
+class ClientTime(object):
+    """`time` as client.py sees it. A test replaces clock.sleep: time.sleep itself is used by others too, for example by
+    subprocess, which waits for a program in steps of 0.001, 0.002, 0.004 s, ..."""
+    sleep = staticmethod(real_sleep)
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+
+lc.time = clock = ClientTime()
 _consts = {k: getattr(lc, k, None) for k in ("KAGGLE_WORKING", "KAGGLE_INPUT", "SPOOL_MAX")}
 
 
@@ -201,7 +214,7 @@ def run(name, fn):
     except BaseException as e:   # noqa
         check(name, False, "raised %r" % e)
     finally:
-        time.sleep = real_sleep
+        clock.sleep = real_sleep
         os.chdir(cwd)
         for k, v in _consts.items():
             if v is not None:
@@ -463,9 +476,9 @@ def t_mac_hold_at_init(d):
         n["i"] += 1
         if n["i"] >= 3:
             co.jobs[a.job_id].update(desired="running", reason=None)
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     b = lc.Controller(label="h", checkpoint_dir=d, url=co.url); b._stop.set()
-    time.sleep = real_sleep
+    clock.sleep = real_sleep
     check("85: Mac: a relaunched helper attaching to a paused job holds in init until Resume (no step, no save)",
           n["i"] >= 3 and not b.checkpoints() and b.job_id == a.job_id, "polls %d ckpts %s" % (n["i"], b.checkpoints()))
     co.stop()
@@ -479,7 +492,7 @@ def t_cloud_first_read(d):
         slept.append(s)
         if len(slept) > 6:
             r.control = {"desired": "running"}
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     c = cloud(r, d); c._stop.set()
     gets = [x for x in r.reqs if x[0] == "GET"]
     check("85: cloud: a failed first control read is retried (then the user's pause found in it is held)",
@@ -487,7 +500,7 @@ def t_cloud_first_read(d):
     r.stop()
     r = Relay(); r.get_script = [500] * 1000
     slept = []
-    time.sleep = lambda s: slept.append(s)
+    clock.sleep = lambda s: slept.append(s)
     c = cloud(r, os.path.join(d, "b")); c._stop.set()
     warned = [e for e in c._events if e.get("level") == "warn" and "control" in e.get("msg", "")]
     check("85: ...for up to 2 minutes, then it proceeds with a warning event",
@@ -507,7 +520,7 @@ def t_no_checkpoint_hold(d):
             r.control = {"desired": "running", "expected_step": 500}       # lag: not fresh_start yet
         if n["i"] == 6:
             r.control = {"desired": "running", "expected_step": 500, "fresh_start": True}
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     c = cloud(r, d); c._stop.set()
     ok = c.restore({"step": 0})
     first = r.posted("progress")[:1]
@@ -515,11 +528,11 @@ def t_no_checkpoint_hold(d):
           ok is False and first and first[0].get("resumed_from_step") == 0 and n["i"] >= 6, "polls %d first %s" % (n["i"], first))
     r.stop()
     r = Relay(); r.control = {"desired": "running", "expected_step": 500}
-    time.sleep = lambda s: None
+    clock.sleep = lambda s: None
     c = cloud(r, os.path.join(d, "x")); c._stop.set()
     def cancel_soon(s):
         r.control = {"desired": "running", "expected_step": 500, "cancel": True}
-    time.sleep = cancel_soon
+    clock.sleep = cancel_soon
     try:
         c.restore({}); out = "returned"
     except SystemExit:
@@ -532,7 +545,7 @@ def t_no_checkpoint_hold(d):
         n["i"] += 1
         if n["i"] >= 3:
             co.extra = {"expected_step": 300, "fresh_start": True}
-    time.sleep = fresh_later
+    clock.sleep = fresh_later
     m = lc.Controller(label="mh", checkpoint_dir=os.path.join(d, "m"), url=co.url); m._stop.set()
     ok = m.restore({})
     reps = [b for p, b in co.posts(lambda p: p.endswith("/progress"))]
@@ -552,7 +565,7 @@ def t_fresh_job_never_held(d):
     c = lc.Controller(label="fj", checkpoint_dir=d, url=co.url); c._stop.set()
     def no_sleep(s):
         raise AssertionError("held (slept %s)" % s)
-    time.sleep = no_sleep
+    clock.sleep = no_sleep
     st = {"step": 0}
     c.restore(st)
     for _ in range(5):
@@ -697,7 +710,7 @@ def t_paused_reregister(d):
             co.jobs.clear(); co.register_fail = 3         # coordinator reset; the first registrations fail
         if polls["n"] > 40:
             raise KeyboardInterrupt("still paused (good)")
-    time.sleep = fake_sleep
+    clock.sleep = fake_sleep
     try:
         c._pause(st); why = "resumed"
     except KeyboardInterrupt:
