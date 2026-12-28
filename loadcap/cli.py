@@ -775,16 +775,43 @@ def cmd_init(args):
 
 
 # ----------------------------------------------------------------------------------------------- main
+_MEMORY_UNITS = (("gb", 1.0), ("mb", 1.0 / 1024), ("g", 1.0), ("m", 1.0 / 1024))
+_MEMORY_OPTIONS = ("--ram", "--vram")
+
+
+def _parse_memory_gb(text):
+    raw = text.strip().lower()
+    scale = 1.0
+    for suffix, factor in _MEMORY_UNITS:
+        if raw.endswith(suffix):
+            raw = raw[:-len(suffix)].strip()
+            scale = factor
+            break
+    value = float(raw) * scale
+    if not 0 <= value < float("inf"):
+        raise ValueError("not finite non-negative")
+    return value
+
+
 def _gigabytes(text):
-    gb = float(text)
-    if not 0 <= gb < float("inf"):
-        raise argparse.ArgumentTypeError("expected a number of GB, or 0 for no limit (got %s)" % text)
-    return gb
+    try:
+        return _parse_memory_gb(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            "expected a number of GB, for example 4 or 512M, or 0 for no limit (got %s)" % text)
 
 
 def _non_negative_finite(option):
     """Return an argparse type for a finite, non-negative resource value."""
+    is_memory = option in _MEMORY_OPTIONS
+
     def parse(text):
+        if is_memory:
+            try:
+                return _parse_memory_gb(text)
+            except ValueError:
+                raise argparse.ArgumentTypeError(
+                    "expected a number of GB for %s, for example 4 or 512M (got %s)" % (option, text))
         try:
             value = float(text)
         except ValueError:

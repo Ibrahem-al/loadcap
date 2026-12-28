@@ -244,7 +244,7 @@ def test_broken_json_reports_location_and_ignores_files_without_the_key(config, 
 
 
 def test_bad_options_are_usage_errors(config, capsys):
-    for argv in (["--ram", "9", "--max-ram", "8"], ["--max-ram", "-1"], ["--max-ram", "nan"], ["--max-ram", "8GB"]):
+    for argv in (["--ram", "9", "--max-ram", "8"], ["--max-ram", "-1"], ["--max-ram", "nan"], ["--max-ram", "8TB"]):
         with pytest.raises(SystemExit) as e:
             cli.main(["run"] + argv + ["--", "true"])
         assert e.value.code == 2 and "max-ram" in capsys.readouterr().err

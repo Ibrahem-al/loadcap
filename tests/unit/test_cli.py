@@ -370,3 +370,30 @@ def test_status_json_without_an_answer_is_not_an_empty_queue(answer, monkeypatch
     code, out = status_json(capsys)
     assert code == 1 and out.pop("error")
     assert out == {"schema": 1, "snapshot_status": "unavailable", "observed_at": None, "age_seconds": None}
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("4", 4.0), ("4G", 4.0), ("4g", 4.0), ("4GB", 4.0), ("4gb", 4.0),
+    ("512M", 0.5), ("512m", 0.5), ("512MB", 0.5), ("512mb", 0.5),
+    ("0", 0.0), ("0GB", 0.0),
+])
+def test_memory_flags_accept_gb_and_mb_units(text, expected):
+    args = cli.build_parser().parse_args(["run", "--ram", text, "--vram", text, "--max-ram", text, "--", "x"])
+    assert args.ram == expected and args.vram == expected and args.max_ram == expected
+
+
+@pytest.mark.parametrize("flag", ["--ram", "--vram", "--max-ram"])
+@pytest.mark.parametrize("bad", ["4TB", "lots", "-1", "-1GB", "nan", "inf"])
+def test_memory_flags_reject_invalid_values(flag, bad, capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.build_parser().parse_args(["run", flag, bad, "--", "x"])
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert "GB" in err and "512M" in err and "_gigabytes" not in err
+
+
+@pytest.mark.parametrize("flag", ["--cpu", "--est"])
+def test_non_memory_flags_still_reject_units(flag):
+    with pytest.raises(SystemExit) as e:
+        cli.build_parser().parse_args(["run", flag, "4GB", "--", "x"])
+    assert e.value.code == 2
