@@ -386,7 +386,7 @@ def test_memory_flags_accept_gb_and_mb_units(text, expected):
 @pytest.mark.parametrize("bad", ["4TB", "lots", "-1", "-1GB", "nan", "inf"])
 def test_memory_flags_reject_invalid_values(flag, bad, capsys):
     with pytest.raises(SystemExit) as e:
-        cli.build_parser().parse_args(["run", flag, bad, "--", "x"])
+        cli.build_parser().parse_args(["run", "%s=%s" % (flag, bad), "--", "x"])     # "--ram -1GB": argparse takes -1GB for an option
     assert e.value.code == 2
     err = capsys.readouterr().err
     assert "GB" in err and "512M" in err and "_gigabytes" not in err
