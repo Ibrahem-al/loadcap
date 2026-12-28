@@ -26,6 +26,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap status` keeps each job on one line even when its label or reason contains line breaks or tabs.
 - `loadcap run` now rejects negative, NaN and infinite values for `--cpu`, `--ram`, `--vram` and `--est` before starting a coordinator or command.
 - `loadcap uninstall --purge` now reports incomplete data folder removal and exits with status 1 if files remain.
+- `loadcap awake -m` now rejects 0, negative, NaN and infinite minutes. `-m 0` kept a Mac awake until the process was ended by hand, and so did times under a second, which are now rounded up to one second.
 - `loadcap awake --` now reports a missing command instead of silently starting a timed keep-awake session.
 - `tests/run_all.py` reports unknown suite names and exits with code 2 instead of silently skipping them.
 - The agent hook now waits up to 3 seconds for the coordinator instead of 1, so heavy commands still queue when the machine is overloaded and slow to answer.

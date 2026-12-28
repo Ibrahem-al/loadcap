@@ -532,7 +532,7 @@ def keep_awake(minutes):
     old = st.get("pid")
     if old and _pid_is(old, st.get("cmd", "caffeinate")) and float(st.get("until", 0)) >= until - 5:
         return st
-    argv = _inhibitor(seconds=minutes * 60)
+    argv = _inhibitor(seconds=max(1, minutes * 60))    # caffeinate takes 0 seconds as "no limit"
     if argv is None:
         raise RuntimeError("no way to keep this machine awake (needs caffeinate or systemd-inhibit)")
     p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -765,6 +765,16 @@ def _non_negative_finite(option):
     return parse
 
 
+def _minutes(text):
+    try:
+        minutes = float(text)
+    except ValueError:
+        minutes = 0.0
+    if not 0 < minutes < float("inf"):
+        raise argparse.ArgumentTypeError("expected a number of minutes above 0 (got %s)" % text)
+    return minutes
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="loadcap", description="A local compute governor for parallel AI coding "
                                 "agents and heavy dev builds.")
@@ -834,7 +844,7 @@ def build_parser():
     lo.set_defaults(fn=cmd_leftovers)
 
     aw = sub.add_parser("awake", help="keep the machine from idle-sleeping")
-    aw.add_argument("--minutes", "-m", type=float, default=60.0, help="how long (default 60)")
+    aw.add_argument("--minutes", "-m", type=_minutes, default=60.0, help="how long (default 60)")
     aw.add_argument("--off", action="store_true", help="release the hold now")
     aw.add_argument("--status", action="store_true", help="show minutes left")
     aw.add_argument("cmd", nargs=argparse.REMAINDER, help="optional: -- <command> keeps awake while it runs")

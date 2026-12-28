@@ -183,6 +183,26 @@ def test_awake_without_a_command_keeps_the_requested_hold(monkeypatch, capsys, o
     assert "kept awake for %g min" % minutes in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("minutes", ["0", "-0", "-5", "nan", "inf", "-inf", "1e400", "soon"])
+@pytest.mark.parametrize("command", [(), ("--", "true")])
+def test_awake_rejects_minutes_that_are_not_a_positive_number(monkeypatch, capsys, minutes, command):
+    monkeypatch.setattr(cli, "keep_awake", lambda minutes: pytest.fail("a hold was started"))
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: pytest.fail("unexpected subprocess"))
+    assert run_cli("awake", "--minutes=" + minutes, *command) == 2
+    err = capsys.readouterr().err
+    assert "--minutes" in err and minutes in err
+
+
+@pytest.mark.parametrize("minutes,seconds", [("0.01", 1), ("0.5", 30), ("30", 1800)])
+def test_awake_holds_for_at_least_one_second(tmp_path, monkeypatch, minutes, seconds):
+    """0 seconds is "no limit" for caffeinate, so a very short time must not be rounded down to it."""
+    asked = []
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(tmp_path / "awake.json"))
+    monkeypatch.setattr(cli, "_inhibitor", lambda seconds=None, pid=None: asked.append(int(seconds)) or ["true"])
+    assert run_cli("awake", "-m", minutes) == 0
+    assert asked == [seconds]
+
+
 def test_run_still_runs_the_command_when_the_data_folder_is_unusable(tmp_path, monkeypatch, capfd):
     (tmp_path / "file").write_text("")
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path / "file" / "lc"))
