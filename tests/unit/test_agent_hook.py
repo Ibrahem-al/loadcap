@@ -319,3 +319,57 @@ def test_estimates_are_marked_only_for_the_loadcap_the_coordinator_names(env, tm
     assert options() == plain               # an older coordinator
     monkeypatch.setenv("PYTHONPATH", "/some/older/clone")
     assert options(approx_command=own) == plain
+
+
+@pytest.mark.parametrize("command, want", [
+    ("nice -10 cargo build", ("cargo build", hook.ALL, 4)),
+    ("nice -n 10 cargo build", ("cargo build", hook.ALL, 4)),
+    ("nice -n10 cargo build", ("cargo build", hook.ALL, 4)),
+    ("nice --adjustment=10 cargo build", ("cargo build", hook.ALL, 4)),
+    ("env -u CI cargo build", ("cargo build", hook.ALL, 4)),
+    ("env --unset=CI FOO=1 cargo build", ("cargo build", hook.ALL, 4)),
+    ("env -i -u CI cargo build", ("cargo build", hook.ALL, 4)),
+    ("caffeinate -i cargo build", ("cargo build", hook.ALL, 4)),
+    ("caffeinate -di cargo build", ("cargo build", hook.ALL, 4)),
+    ("caffeinate -i -t 60 cargo build", ("cargo build", hook.ALL, 4)),
+    ("cross-env NODE_ENV=production webpack", ("webpack", 4, 4)),
+    ("npx cross-env NODE_ENV=production webpack", ("webpack", 4, 4)),
+    ("npx -y cross-env@7 NODE_ENV=production webpack", ("webpack", 4, 4)),
+])
+def test_heavy_unwraps_cross_env_caffeinate_env_options_and_nice_shorthand(command, want):
+    assert hook.heavy(command.split(), None) == want
+
+
+@pytest.mark.parametrize("command", [
+    "env",
+    "env -i",
+    "env -u CI",
+    "env CI=1",
+    "env -Z cargo build",
+    "env --unset-extra cargo build",
+    "env -C /tmp cargo build",
+    "caffeinate",
+    "caffeinate -t 60",
+    "caffeinate -z cargo build",
+    "caffeinate -iz cargo build",
+    "nice -10",
+    "nice -x cargo build",
+    "cross-env NODE_ENV=production",
+    "cross-env -x NODE_ENV=production webpack",
+    "sudo make -j8",
+])
+def test_heavy_leaves_unknown_options_and_bare_wrappers_alone(command):
+    assert hook.heavy(command.split(), None) is None
+
+
+def test_package_scripts_with_cross_env_are_queued(env):
+    (env / "web").mkdir()
+    (env / "web" / "package.json").write_text(json.dumps({"scripts": {
+        "build": "cross-env NODE_ENV=production webpack",
+        "build-npx": "npx cross-env NODE_ENV=production next build",
+        "dev": "cross-env NODE_ENV=development next dev",
+    }}))
+    web = env / "web"
+    assert wrapped("npm run build", web) == "<npm run build>npm run build"
+    assert wrapped("npm run build-npx", web) == "<npm run build-npx>npm run build-npx"
+    assert wrapped("npm run dev", web) is None

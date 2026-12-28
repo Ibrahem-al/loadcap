@@ -162,7 +162,7 @@ file as it was (plus any changes made since), and a backup is written first. The
 | Python | `pytest -n` with more than 1 worker, also as `python -m pytest` |
 | Other | `docker` / `podman` `build`, `buildx build` / `bake`, `compose build`; `ffmpeg -i`; `HandBrakeCLI -i`; `blender -b` |
 
-It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `nice`, `nohup` and `timeout`,
+It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `cross-env`, `nice`, `nohup`, `caffeinate` and `timeout`,
 and reads `package.json` to see what `npm run build`, `yarn build` or `npm test` start. Forms with `--help`,
 `--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. The cores and RAM it asks for are rough
 estimates, used until loadcap has measured the command itself, and kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N

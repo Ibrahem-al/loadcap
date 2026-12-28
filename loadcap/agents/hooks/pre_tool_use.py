@@ -309,8 +309,14 @@ HEAVY = {
 # Wrappers and runners looked through to find the program that does the work.
 # name -> (options without a value, options with one)
 RUNNERS = {
-    "nohup": ((), ()), "nice": ((), ("-n",)), "stdbuf": ((), ("-o", "-e", "-i")),
-    "npx": (("-y", "--yes", "--no", "--no-install", "-q", "--quiet", "--"), ()), "bunx": (("--bun",), ()), "pnpx": ((), ()),
+    "nohup": ((), ()),
+    "nice": (("--",), ("-n", "--adjustment")),
+    "stdbuf": ((), ("-o", "-e", "-i")),
+    "caffeinate": (("-d", "-i", "-m", "-s", "-u", "--"), ("-t",)),
+    "env": (("-i", "--ignore-environment", "-", "--"), ("-u", "--unset")),
+    "npx": (("-y", "--yes", "--no", "--no-install", "-q", "--quiet", "--"), ()),
+    "bunx": (("--bun",), ()),
+    "pnpx": ((), ()),
     "timeout": (("--foreground", "--preserve-status", "-v", "--verbose"), ("-k", "-s", "--kill-after", "--signal")),
 }
 RUNNERS["gtimeout"] = RUNNERS["timeout"]
@@ -322,12 +328,20 @@ PM_EXEC = {"npm": ("exec", "x"), "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"
 def _skip_options(argv, spec):
     """argv without its leading options, or [] when one of them is not in spec."""
     flags, valued = spec
+    short_flags = {f[1] for f in flags if len(f) == 2 and f[0] == "-" and f != "--"}
     i = 0
     while i < len(argv) and argv[i][:1] == "-":
-        if argv[i] in flags or (argv[i].startswith(tuple(valued)) and argv[i] not in valued and valued):
+        a = argv[i]
+        if a == "--" and "--" in flags:
+            return argv[i + 1:]
+        if a in flags:
             i += 1
-        elif argv[i] in valued:
+        elif a in valued:
             i += 2
+        elif any(a.startswith(v + "=") if v.startswith("--") else a.startswith(v) for v in valued):
+            i += 1
+        elif len(a) > 2 and a[1] != "-" and short_flags and all(c in short_flags for c in a[1:]):
+            i += 1
         else:
             return []
     return argv[i:]
@@ -339,11 +353,17 @@ def unwrap(argv):
         if not argv:
             return argv
         prog, rest = os.path.basename(argv[0]), argv[1:]
-        if prog in RUNNERS:
+        name = re.sub(r"(?<=.)@.*$", "", prog)
+        if prog == "nice" and rest and re.match(r"--?[0-9]+$", rest[0]):
+            argv = rest[1:]
+        elif prog in RUNNERS:
             argv = _skip_options(rest, RUNNERS[prog])
             if prog in ("timeout", "gtimeout"):
                 argv = argv[1:]             # the duration
-        elif prog == "env":
+            elif prog == "env":
+                while argv and ASSIGN.match(argv[0]):
+                    argv = argv[1:]
+        elif name == "cross-env":
             while rest and ASSIGN.match(rest[0]):
                 rest = rest[1:]
             argv = rest
