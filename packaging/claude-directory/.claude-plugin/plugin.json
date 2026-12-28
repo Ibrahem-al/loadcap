@@ -7,7 +7,7 @@
   "homepage": "https://github.com/Ibrahem-al/loadcap",
   "repository": "https://github.com/Ibrahem-al/loadcap",
   "license": "Apache-2.0",
-  "icon": "./icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/Ibrahem-al/loadcap/blob/main/packaging/claude-directory/README.md",
   "supportUrl": "https://github.com/Ibrahem-al/loadcap/issues",
   "privacyPolicyUrl": "https://github.com/Ibrahem-al/loadcap/blob/main/packaging/claude-directory/README.md#privacy",
