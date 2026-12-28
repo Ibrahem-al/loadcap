@@ -24,6 +24,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `loadcap agents install` and `uninstall` now only replace or remove a complete marker block, leaving user notes intact when a marker is missing.
 - The agent hook now looks through `cross-env` (including via `npx` and `package.json` scripts), `caffeinate`, `env` options such as `-u`/`-i`, and `nice -N` shorthand.
 - `loadcap status` keeps each job on one line even when its label or reason contains line breaks or tabs.
 - `loadcap run` now rejects negative, NaN and infinite values for `--cpu`, `--ram`, `--vram` and `--est` before starting a coordinator or command.

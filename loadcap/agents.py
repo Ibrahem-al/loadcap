@@ -30,7 +30,10 @@ TARGETS = {
     "gemini": (".gemini", None, "GEMINI.md"),
 }
 CURSOR_RULE = os.path.join(".cursor", "rules", "loadcap.mdc")
-_BLOCK_RE = re.compile(r"\n*" + re.escape(BEGIN) + r".*?" + re.escape(END) + r"\n?", re.S)
+_BLOCK_RE = re.compile(
+    r"\n*" + re.escape(BEGIN) + r"(?:(?!" + re.escape(BEGIN) + r").)*?" + re.escape(END) + r"\n?",
+    re.S,
+)
 
 
 def _packaged(path):
@@ -100,8 +103,9 @@ def install_block(path, say=print, label=""):
     """Add or update the rules block in one file. -> 'added' | 'updated' | 'unchanged'."""
     old = _read(path)
     new_block = block()
-    if old is not None and BEGIN in old and END in old:
-        new = _BLOCK_RE.sub("\n\n" + new_block, old, count=1).lstrip("\n")
+    m = _BLOCK_RE.search(old) if old is not None else None
+    if m is not None:
+        new = (old[:m.start()] + "\n\n" + new_block + old[m.end():]).lstrip("\n")
         if new == old:
             say("%s: %s already has the current loadcap rules (unchanged)" % (label, path))
             return "unchanged"
@@ -119,10 +123,20 @@ def install_block(path, say=print, label=""):
 
 def remove_block(path, say=print, label=""):
     old = _read(path)
-    if old is None or BEGIN not in old:
+    if old is None or (BEGIN not in old and END not in old):
         say("%s: no loadcap rules in %s (nothing to remove)" % (label, path))
         return "absent"
-    new = _BLOCK_RE.sub("\n", old, count=1)
+    m = _BLOCK_RE.search(old)
+    if m is None:
+        if BEGIN in old and END not in old:
+            why = "has %s without %s" % (BEGIN, END)
+        elif END in old and BEGIN not in old:
+            why = "has %s without %s" % (END, BEGIN)
+        else:
+            why = "has no complete loadcap rules block"
+        say("%s: %s %s (nothing removed)" % (label, path, why))
+        return "incomplete"
+    new = old[:m.start()] + "\n" + old[m.end():]
     new = new.strip("\n") + "\n" if new.strip() else ""
     _backup(path, say)
     _write(path, new)
