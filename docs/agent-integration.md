@@ -605,6 +605,35 @@ loadcap run: start the coordinator with `loadcap start`, or leave out --strict t
 The exit code is **69**. It is still started when it is needed, and one that goes away during the wait still has about a
 minute to come back.
 
+### The queue for other tools: `loadcap status --json`
+
+For a status bar, a phone or a chat bot. One JSON object with the current jobs, their place in the queue and what they wait for:
+
+```json
+{
+  "schema": 1,
+  "snapshot_status": "fresh",
+  "observed_at": "2026-12-28T14:05:00Z",
+  "age_seconds": 0,
+  "counts": {"running": 2, "queued": 1},
+  "jobs": [
+    {"id": "j_169f8fa61c49", "label": "next build", "state": "queued", "position": 1,
+     "reason": "waiting for CPU cores (16 of 18 in use)"}
+  ]
+}
+```
+
+(Only one of the three jobs is shown here.)
+
+- `counts` has the number of jobs per state. `running` and `queued` are always there. Other states appear when a job has them, such as `paused`.
+- `position` and `reason` are `null` when there is none.
+- **Without an answer from the coordinator** `snapshot_status` is `"unavailable"`, `error` says why, and the exit code is 1. There
+  are no `counts` and no `jobs` then: don't show that as an empty queue.
+- New fields can be added. `schema` changes only when an old field changes its meaning.
+
+A label can contain part of a command. Think about that before you send it to another machine. For the whole state there is
+[`GET /state`](API.md).
+
 ## MCP server
 
 `loadcap mcp` is a stdio [Model Context Protocol](https://modelcontextprotocol.io) server, so an agent can

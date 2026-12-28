@@ -4,7 +4,7 @@
   loadcap run [--cpu N] [--ram G] [--max-ram G] [--gpu] [--label TEXT] -- <cmd...>
                                      lease CPU/RAM (waits while the machine is full), run <cmd> in its own
                                      process group, release the lease when it ends; keeps <cmd>'s exit code
-  loadcap status                     the machine, the CPU cap, the fan limit and every active job
+  loadcap status [--json]            the machine, the CPU cap, the fan limit and every active job
   loadcap cap <pct|off>              live CPU cap for jobs started through loadcap (10-95 %)
   loadcap fan <quiet|balanced|full|RPM>   fan limit (needs fan readings)
   loadcap pause|resume|stop|cancel <job_id> [--json]   control one job (cancel: end it and drop it from the list)
@@ -71,7 +71,44 @@ def ensure_up():
 
 
 # --------------------------------------------------------------------------------------------- status
-def cmd_status(_args):
+def _active_jobs(st):
+    """-> [(job, its state in a word, its place in the queue, what it waits for)] from GET /state."""
+    waiting = {lease.get("job_id") for lease in (st.get("leases") or []) if lease.get("status") == "queued"}
+    queue = {row.get("job_id"): row for row in (st.get("queue") or []) if row.get("job_id")}
+    out = []
+    for j in st.get("jobs") or []:
+        if j.get("state") != "finished":
+            row = queue.get(j["id"]) or {}
+            reason = row.get("reason") if row.get("reason") != "waiting" else None
+            out.append((j, "queued" if j["id"] in waiting and not j.get("pid") else j["state"], row.get("position") or None,
+                        run_wait.plain(reason, 200) if reason else None))
+    return out
+
+
+def status_json():
+    """`loadcap status --json`, for tools that show the queue (docs/agent-integration.md). Without an answer there are no
+    counts and no jobs: nobody may take that for an empty queue."""
+    try:
+        st = api("GET", "/state")
+        if not isinstance(st, dict) or not isinstance(st.get("jobs"), list):
+            raise ValueError("what answers at %s is not loadcap" % base_url())
+    except (OSError, http.client.HTTPException, ValueError) as e:       # (ValueError: no JSON)
+        print(json.dumps({"schema": 1, "snapshot_status": "unavailable", "observed_at": None, "age_seconds": None,
+                          "error": connection_error_text(e)}, indent=2))
+        return 1
+    counts, jobs = {"running": 0, "queued": 0}, []
+    for j, state, position, reason in _active_jobs(st):
+        counts[state] = counts.get(state, 0) + 1
+        jobs.append({"id": j["id"], "label": run_wait.plain(j["label"], 200), "state": state, "position": position,
+                     "reason": reason or (run_wait.plain(j["reason"], 200) if j.get("reason") else None)})
+    print(json.dumps({"schema": 1, "snapshot_status": "fresh", "observed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                      "age_seconds": 0, "counts": counts, "jobs": jobs}, indent=2))
+    return 0
+
+
+def cmd_status(args):
+    if getattr(args, "json", False):
+        return status_json()
     st = api("GET", "/state")
     mac = st.get("mac") or {}
     heat = st.get("heat") or {}
@@ -88,14 +125,12 @@ def cmd_status(_args):
     print("Fan limit: %s | status=%s | level=%s %s" % (heat.get("limit_rpm") or "full", heat.get("status"),
                                                       heat.get("level", 0),
                                                       "| " + heat["action"] if heat.get("action") else ""))
-    active = [j for j in (st.get("jobs") or []) if j.get("state") != "finished"]
-    waiting = {lease.get("job_id") for lease in (st.get("leases") or []) if lease.get("status") == "queued"}
-    queue = {row.get("job_id"): row for row in (st.get("queue") or []) if row.get("job_id")}
+    active = _active_jobs(st)
     if not active:
         print("Active jobs: none")
     else:
         print("Active jobs (%d):" % len(active))
-        for j in active:
+        for j, state, position, reason in active:
             extra = []
             gone = bool(j.get("exited"))
             if gone:
@@ -106,14 +141,11 @@ def cmd_status(_args):
                 extra.append("throttle L%s" % j["throttle"])
             if j.get("reason"):
                 extra.append(run_wait.plain(j["reason"], 200))
-            row = queue.get(j["id"])
-            if row is not None:
-                if row.get("position"):
-                    extra.append("number %s in the queue" % row["position"])
-                if row.get("reason") and row["reason"] != "waiting":
-                    extra.append(run_wait.plain(row["reason"], 200))
+            if position:
+                extra.append("number %s in the queue" % position)
+            if reason:
+                extra.append(reason)
             tag = " [%s]" % ", ".join(extra) if extra else ""
-            state = "queued" if j["id"] in waiting and not j.get("pid") else j["state"]
             pid = "-" if gone else str(j.get("pid") or "-")     # (an exited job's last pid may belong to someone else now)
             label = run_wait.plain(j["label"], 200)
             print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], state, pid, label, tag))
@@ -811,6 +843,7 @@ def build_parser():
     r.set_defaults(fn=cmd_run)
 
     s = sub.add_parser("status", help="machine, caps and active jobs")
+    s.add_argument("--json", action="store_true", help="print the jobs and their places in the queue as JSON, for other tools")
     s.set_defaults(fn=cmd_status)
 
     sz = sub.add_parser("sizes", help="sizes learned from earlier runs: show or forget them, switch learning off or on")

@@ -1,3 +1,8 @@
+import json
+import socket
+import time
+import urllib.error
+
 import pytest
 
 from loadcap import cli, external_cap
@@ -313,3 +318,55 @@ def test_status_keeps_each_job_on_one_line(monkeypatch, capsys):
     assert rows[0].endswith("build step two [a b]")
     assert rows[1].endswith(long_label + " [number 1 in the queue, waiting for CPU]")
     assert state["jobs"][0]["label"] == "build\nstep two"
+
+
+def status_json(capsys):
+    code = cli.cmd_status(cli.build_parser().parse_args(["status", "--json"]))
+    return code, json.loads(capsys.readouterr().out)
+
+
+def test_status_json_has_each_jobs_place_and_reason(monkeypatch, capsys):
+    state = {
+        "jobs": [
+            {"id": "j_run", "state": "running", "pid": 4242, "label": "build\n1"},
+            {"id": "j_second", "state": "starting", "pid": None, "label": "build 2"},
+            {"id": "j_new", "state": "queued", "pid": None, "label": "build 3"},
+            {"id": "j_paused", "state": "paused", "pid": 77, "label": "tests", "reason": "user"},
+            {"id": "j_done", "state": "finished", "pid": None, "label": "lint"},
+        ],
+        "leases": [{"job_id": "j_second", "status": "queued"}, {"job_id": "j_new", "status": "queued"}],
+        "queue": [{"job_id": "j_second", "position": 1, "reason": "waiting for CPU cores\t(16 of 18 in use)"},
+                  {"job_id": "j_new", "position": 2, "reason": "waiting"}],
+    }
+    monkeypatch.setattr(cli, "api", lambda method, path: state)
+    monkeypatch.setattr(cli.time, "gmtime", lambda: time.struct_time((2026, 12, 28, 14, 5, 0, 0, 362, 0)))
+    assert status_json(capsys) == (0, {
+        "schema": 1, "snapshot_status": "fresh", "observed_at": "2026-12-28T14:05:00Z", "age_seconds": 0,
+        "counts": {"running": 1, "queued": 2, "paused": 1},
+        "jobs": [
+            {"id": "j_run", "label": "build 1", "state": "running", "position": None, "reason": None},
+            {"id": "j_second", "label": "build 2", "state": "queued", "position": 1,
+             "reason": "waiting for CPU cores (16 of 18 in use)"},
+            {"id": "j_new", "label": "build 3", "state": "queued", "position": 2, "reason": None},
+            {"id": "j_paused", "label": "tests", "state": "paused", "position": None, "reason": "user"},
+        ]})
+
+
+def test_status_json_of_an_empty_queue(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "api", lambda method, path: {"jobs": [], "leases": [], "queue": []})
+    code, out = status_json(capsys)
+    assert code == 0 and out["snapshot_status"] == "fresh"
+    assert out["counts"] == {"running": 0, "queued": 0} and out["jobs"] == []
+
+
+@pytest.mark.parametrize("answer", [urllib.error.URLError("refused"), ConnectionResetError("reset"), socket.timeout("timed out"),
+                                    json.JSONDecodeError("no JSON", "<html>", 0), {"hello": "I am another program"}, []])
+def test_status_json_without_an_answer_is_not_an_empty_queue(answer, monkeypatch, capsys):
+    def api(method, path):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(cli, "api", api)
+    code, out = status_json(capsys)
+    assert code == 1 and out.pop("error")
+    assert out == {"schema": 1, "snapshot_status": "unavailable", "observed_at": None, "age_seconds": None}
