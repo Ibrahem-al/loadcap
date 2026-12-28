@@ -193,7 +193,7 @@ In the loadcap home (`~/.loadcap`, or `LOADCAP_HOME`):
 |---|---|
 | `state.db` (with `state.db-wal`, `state.db-shm`) | SQLite database in WAL mode: sessions, jobs, leases, events, metrics, settings and the rest. |
 | `logs/coordinator.log` | Coordinator log, under the launchd agent, the systemd user unit (`StandardOutput=append:`) or when started detached by `loadcap start` / `loadcap run`. `journalctl --user -u loadcap` shows only the unit's start and stop. |
-| `logs/sleepwatch.log` | Output of the macOS sleep watcher. |
+| `logs/sleepwatch.log` | Output of the sleep watcher. |
 | `logs/job_<job_id>.log` | Output of a job the coordinator relaunched from its `resume_cmd`. |
 | `run/coordinator.pid` | Pid of a coordinator started without a service. |
 | `run/start.lock/` | Short-lived lock while a coordinator is being started without a service. |

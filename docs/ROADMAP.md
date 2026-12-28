@@ -10,7 +10,6 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
   priority (throttle level 1) on Linux depends on it too:
   [what else was tried](architecture.md#background-priority-on-linux).
 - GPU utilisation for NVIDIA and AMD GPUs.
-- Pausing jobs before suspend through systemd-logind.
 
 ## More platforms and deployment targets
 

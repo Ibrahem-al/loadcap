@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from . import hwmon
 from . import own_command
 from . import sandbox_queue
+from . import sleepwatch
 from . import sysmon
 from . import core as core_mod
 from .core import Core, ApiError, BASE, LOG_DIR, PORT, DB_PATH, ISOLATED, now
@@ -1134,17 +1135,27 @@ def kaggle_dispatch():
         asyncio.ensure_future(kaggle_repush(jid))
 
 
+def sleep_watcher():
+    """The command of the sleep watcher: the Swift helper on macOS, sleepwatch.py on Linux. None: sleep can't be watched here."""
+    if os.path.exists(SLEEPWATCH):
+        return [SLEEPWATCH]
+    if sys.platform.startswith("linux") and sleepwatch.present():
+        return [sys.executable, "-m", "loadcap.sleepwatch"]
+    return None
+
+
 async def loop_sleepwatch():
-    """Run the Swift power watcher; it calls /system/sleep and /system/wake itself."""
+    """Run the sleep watcher; it calls /system/sleep and /system/wake itself."""
     while True:
+        command = sleep_watcher()
         # a test instance never runs it: it would pause jobs whenever the machine sleeps
-        if not os.path.exists(SLEEPWATCH) or os.environ.get("LOADCAP_NO_SLEEPWATCH") or ISOLATED:
+        if command is None or os.environ.get("LOADCAP_NO_SLEEPWATCH") or ISOLATED:
             await asyncio.sleep(60)
             continue
         try:
             os.makedirs(LOG_DIR, exist_ok=True)
             with open(os.path.join(LOG_DIR, "sleepwatch.log"), "ab") as log:    # (the child keeps its own copy)
-                proc = await asyncio.create_subprocess_exec(SLEEPWATCH, str(os.getpid()), str(PORT),
+                proc = await asyncio.create_subprocess_exec(*command, str(os.getpid()), str(PORT),
                                                             stdout=log, stderr=asyncio.subprocess.STDOUT)
             await proc.wait()
         except Exception:

@@ -23,8 +23,8 @@ Codex, Claude Code, Gemini CLI or Cursor wrap their own heavy commands. For Code
 optional hook does it even when the agent forgets.
 
 > **Status: early (v0.4.0), macOS-first.** The core (leases, queue, `loadcap run`, signal-based throttling,
-> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Sleep/wake handling is
-> macOS-only for now, and background-priority throttling has no effect on Linux. Windows is not supported.
+> the RAM/swap guard, the CLI and the dashboard) also runs on Linux. Background-priority
+> throttling has no effect on Linux. Windows is not supported.
 > See [docs/faq.md](docs/faq.md) and the [roadmap](docs/ROADMAP.md).
 
 ![A terminal session: a capped job queues until the first one ends](docs/assets/demo.svg)
@@ -201,8 +201,8 @@ that are certainly left over; a "maybe" is ended only by its id. It needs no coo
 - **Live CPU cap and fan limit.** `loadcap cap 40` keeps loadcap jobs near 40 % of the machine by running
   them in shorter slices; `loadcap fan quiet|balanced|<rpm>` slows jobs, then pauses the
   lowest-priority one, while the fans are over your limit, and resumes when it is quiet.
-- **Sleep and wake (macOS).** A 70-line Swift helper hears "will sleep", lets training jobs checkpoint
-  and pause, then lets the Mac sleep; jobs paused for sleep resume on wake.
+- **Sleep and wake.** A small helper hears "will sleep" (Swift on macOS, systemd-logind on Linux), lets training jobs
+  checkpoint and pause, then lets the machine sleep; jobs paused for sleep resume on wake.
 - **Training client.** `loadcap/client.py` (standard library only) checkpoints by compute time (at most
   15 minutes of work at risk), restores exact state including RNG and data order, and honours pause, stop
   and cancel. Works on the Mac, and on Colab and Kaggle through an optional self-hosted relay.

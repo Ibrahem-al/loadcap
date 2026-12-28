@@ -126,7 +126,7 @@ middleware and the background loops:
 | `loop_broadcast` | 0.25 s | sends a fresh `state` event to connected dashboards when something changed |
 | `loop_slow` | 5 s | hourly housekeeping, relay control pushes and drains (only if a relay is configured), Kaggle re-pushes |
 | `loop_relay` | 0.5 s | pushes changed cloud-job control documents to the relay (only if configured) |
-| `loop_sleepwatch` | - | runs the `sleepwatch` helper if it exists (macOS) |
+| `loop_sleepwatch` | - | runs the sleep watcher, the `sleepwatch` helper (macOS) or `loadcap/sleepwatch.py` (Linux, with systemd-logind) |
 | `loop_fanwatch` | - | runs the fan monitor, the `fanwatch` helper (macOS) or `loadcap/hwmon.py` (Linux, if there is a sensor), and feeds its readings to the core |
 
 The fan limit's SIGSTOP/SIGCONT slices run in a separate thread (`_throttle_run`), so a busy event loop
@@ -187,9 +187,10 @@ Compiled by `loadcap install` into `~/.loadcap/bin`. Both exit when the coordina
 - `fanwatch` reads fan speeds from the SMC (read-only, no root) and the thermal state, and prints one
   JSON line per interval (the coordinator starts it with `--interval 2`).
 
-On Linux nothing is compiled. `loadcap/hwmon.py` prints the lines of `fanwatch` from `/sys/class/hwmon`, read only and
+On Linux nothing is compiled. `loadcap/sleepwatch.py` does what `sleepwatch` does, through systemd-logind: `gdbus monitor` tells it
+of `PrepareForSleep`, and `systemd-inhibit` holds a `delay` lock until `POST /system/sleep` has answered. `loadcap/hwmon.py` prints the lines of `fanwatch` from `/sys/class/hwmon`, read only and
 without root; [the FAQ](faq.md) has its table of thermal states. It skips a device that sleeps, such as a graphics card:
-its fan stands still, and a read could wake it. There is no sleep watcher.
+its fan stands still, and a read could wake it.
 
 ### Training client (`loadcap/client.py`)
 
@@ -612,15 +613,16 @@ paused (by you or for the fan limit) is frozen again within seconds of the next 
 
 ## Sleep and wake
 
-On macOS, `sleepwatch` calls `POST /system/sleep` before sleep. The coordinator releases all throttling,
+The sleep watcher calls `POST /system/sleep` before sleep. The coordinator releases all throttling,
 asks running Mac jobs to pause with reason `sleep` (and cloud jobs too if `pause_cloud_on_sleep` is set),
 and waits up to about 20 s for jobs with a process to confirm. On wake (`POST /system/wake`, or a gap of
 more than 20 s between the wall clock and the monotonic clock seen by the fast loop, or 60 s after a
 missed wake notification) it resumes what sleep paused. Jobs you paused stay paused. The fan limit's
 timers and the guard's deadlines start again after a wake.
 
-On Linux there is no sleep watcher: jobs are not paused before suspend, but a wake is still detected
-from the clock gap.
+On Linux, logind waits no longer than its `InhibitDelayMaxSec`, 5 s by default. A job that has not saved by then
+sleeps with the machine and goes on after the wake. Without a sleep watcher jobs are not paused before sleep, but a wake is
+still detected from the clock gap.
 
 ## Data storage
 
