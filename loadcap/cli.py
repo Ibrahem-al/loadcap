@@ -106,17 +106,18 @@ def cmd_status(_args):
             if j.get("throttle"):
                 extra.append("throttle L%s" % j["throttle"])
             if j.get("reason"):
-                extra.append(j["reason"])
+                extra.append(run_wait.plain(j["reason"], 200))
             row = queue.get(j["id"])
             if row is not None:
                 if row.get("position"):
                     extra.append("number %s in the queue" % row["position"])
                 if row.get("reason") and row["reason"] != "waiting":
-                    extra.append(row["reason"])
+                    extra.append(run_wait.plain(row["reason"], 200))
             tag = " [%s]" % ", ".join(extra) if extra else ""
             state = "queued" if j["id"] in waiting and not j.get("pid") else j["state"]
             pid = "-" if gone else str(j.get("pid") or "-")     # (an exited job's last pid may belong to someone else now)
-            print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], state, pid, j["label"], tag))
+            label = run_wait.plain(j["label"], 200)
+            print("  %s  %-14s  pid=%-6s  %s%s" % (j["id"], state, pid, label, tag))
     queued = [lease for lease in (st.get("leases") or []) if lease.get("status") == "queued"]
     if queued:
         print("Queued leases: %d" % len(queued))

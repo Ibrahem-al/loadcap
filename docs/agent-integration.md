@@ -39,7 +39,7 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
   `loadcap cap 30` / `loadcap cap off` or `loadcap fan quiet|balanced|full`. Do not write your own
   throttling script.
-- `loadcap status` shows the machine and every job; `loadcap pause|resume|stop|cancel <job_id>` controls one.
+- `loadcap status` shows the machine and one line per active job. It displays line breaks and tabs in labels and reasons as spaces. Use `loadcap pause|resume|stop|cancel <job_id>` to control a job.
 - When you start subagents that may run builds, tests, browsers or training, pass these rules on.
 - If the coordinator cannot start, `loadcap run` runs the command directly; carry on. If the `loadcap`
   command itself is missing (command not found), run the command without it.

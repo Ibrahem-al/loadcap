@@ -22,6 +22,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `loadcap status` keeps each job on one line even when its label or reason contains line breaks or tabs.
 - `loadcap run` now rejects negative, NaN and infinite values for `--cpu`, `--ram`, `--vram` and `--est` before starting a coordinator or command.
 - `loadcap uninstall --purge` now reports incomplete data folder removal and exits with status 1 if files remain.
 - `loadcap awake --` now reports a missing command instead of silently starting a timed keep-awake session.

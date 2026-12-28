@@ -275,3 +275,21 @@ def test_status_shows_each_waiting_jobs_place_and_reason(monkeypatch, capsys):
     assert "build 1" in lines["j_run"] and "in the queue" not in lines["j_run"]
     assert "build 2 [number 1 in the queue, waiting for memory to free up]" in lines["j_second"]
     assert "build 3 [number 2 in the queue, waiting for the jobs ahead of it]" in lines["j_third"]
+
+
+def test_status_keeps_each_job_on_one_line(monkeypatch, capsys):
+    long_label = "x" * 200
+    state = {
+        "jobs": [
+            {"id": "j_run", "state": "running", "pid": 123, "label": "build\nstep two", "reason": "a\tb"},
+            {"id": "j_wait", "state": "queued", "pid": None, "label": long_label},
+        ],
+        "queue": [{"job_id": "j_wait", "position": 1, "reason": "waiting\r\nfor CPU"}],
+    }
+    monkeypatch.setattr(cli, "api", lambda method, path: state)
+    assert cli.cmd_status(None) == 0
+    rows = capsys.readouterr().out.split("Active jobs (2):\n")[1].splitlines()
+    assert len(rows) == 2
+    assert rows[0].endswith("build step two [a b]")
+    assert rows[1].endswith(long_label + " [number 1 in the queue, waiting for CPU]")
+    assert state["jobs"][0]["label"] == "build\nstep two"
