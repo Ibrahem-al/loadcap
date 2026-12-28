@@ -408,6 +408,12 @@ def test_refusal_names_the_largest_size_that_fits(core):
     assert r["status"] == "refused" and "ask for at most 56 GB" in r["reason"], r
     assert core.check_lease({"cpu_cores": 1, "ram_gb": 56})["status"] != "refused"
 
+    core.update_settings({"max_ram_gb": 20})            # (your own cap is lower)
+    r = core.check_lease({"cpu_cores": 1, "ram_gb": 60})
+    assert r["status"] == "refused" and "ask for at most 20 GB" in r["reason"], r
+    assert core.check_lease({"cpu_cores": 1, "ram_gb": 20})["status"] != "refused"
+    core.update_settings({"max_ram_gb": 0})
+
     # Fractional RAM rounds down so the suggested ceiling is never refused.
     core.mac.update(ram_total_gb=15.99, ram_available_gb=15.0)
     core.update_settings({"ram_headroom_gb": 2.4})
