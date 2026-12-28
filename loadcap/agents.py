@@ -177,13 +177,18 @@ def cursor_rule_text():
 
 
 def install(names, say=print, skill=True, cursor_dir=None):
+    cursor_root = None
+    if cursor_dir:
+        cursor_root = os.path.abspath(cursor_dir)
+        if not os.path.isdir(cursor_root):
+            raise OSError("cursor: folder not found: %s" % cursor_root)
     for n in names:
         install_block(target_path(n), say, label=n)
         if n == "claude" and skill:
             install_skill(say)
         _note_other_folder(n, say)
-    if cursor_dir:
-        path = os.path.join(os.path.abspath(cursor_dir), CURSOR_RULE)
+    if cursor_root:
+        path = os.path.join(cursor_root, CURSOR_RULE)
         old = _read(path)
         text = cursor_rule_text()
         if old == text:
@@ -210,6 +215,8 @@ def uninstall(names, say=print, cursor_dir=None):
             _backup(path, say)
             os.remove(path)
             say("cursor: removed %s" % path)
+        else:
+            say("cursor: no loadcap rules in %s (nothing to remove)" % path)
 
 
 def detected():

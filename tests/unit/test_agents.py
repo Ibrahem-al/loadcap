@@ -93,6 +93,24 @@ def test_cursor_rule_is_written_into_the_project(home, tmp_path):
     assert not rule.exists()
 
 
+def test_cursor_install_refuses_missing_folder_before_writing_anything(home, tmp_path):
+    import pytest
+
+    missing = tmp_path / "shpo"
+    with pytest.raises(OSError, match="folder not found"):
+        agents.install(["codex"], say=lambda *_: None, cursor_dir=str(missing))
+    assert not missing.exists()
+    assert not (home / ".codex" / "AGENTS.md").exists()
+
+
+def test_cursor_uninstall_reports_when_nothing_to_remove(home, tmp_path):
+    missing = tmp_path / "shpo"
+    out = []
+    agents.uninstall([], say=out.append, cursor_dir=str(missing))
+    expected = str(missing / ".cursor" / "rules" / "loadcap.mdc")
+    assert any("no loadcap rules" in line and "nothing to remove" in line and expected in line for line in out), out
+
+
 def test_detected_lists_agents_with_a_config_folder(home):
     assert agents.detected() == []
     (home / ".codex").mkdir()
