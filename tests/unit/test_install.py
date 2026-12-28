@@ -133,6 +133,83 @@ def test_uninstall_of_another_instance_leaves_the_service(home, monkeypatch):
     assert os.path.exists(path)
 
 
+@pytest.mark.parametrize("remaining", ["directory", "dangling-link", "absent", None])
+def test_purge_reports_whether_data_folder_was_removed(tmp_path, monkeypatch, remaining):
+    data = tmp_path / "loadcap-home"
+    monkeypatch.setenv("LOADCAP_HOME", str(data))
+    monkeypatch.setenv("LOADCAP_PORT", "7809")
+    monkeypatch.setattr(service, "stop", lambda **_: None)
+    if remaining == "dangling-link":
+        data.symlink_to(tmp_path / "missing")
+    elif remaining != "absent":
+        data.mkdir()
+        (data / "history.db").touch()
+    if remaining == "directory":
+        monkeypatch.setattr(install.shutil, "rmtree", lambda *a, **k: None)
+
+    messages = []
+    removed = remaining in (None, "absent")
+    assert install.uninstall(say=messages.append, purge=True) is removed
+    if not removed:
+        assert os.path.lexists(data)
+        assert "could not remove all of %s" % data in messages[0]
+        assert "removed %s" % data not in messages
+    else:
+        assert not data.exists()
+        assert "removed %s" % data in messages
+    assert any("loadcap agents uninstall --all" in message for message in messages)
+
+
+def test_purge_reports_error_if_removal_cannot_be_verified(tmp_path, monkeypatch):
+    data = tmp_path / "loadcap-home"
+    data.mkdir()
+    monkeypatch.setenv("LOADCAP_HOME", str(data))
+    monkeypatch.setenv("LOADCAP_PORT", "7809")
+    monkeypatch.setattr(service, "stop", lambda **_: None)
+    monkeypatch.setattr(install.shutil, "rmtree", lambda *a, **k: None)
+    lstat = os.lstat
+
+    def inaccessible(path, *args, **kwargs):
+        if str(path) == str(data):
+            raise PermissionError(str(path))
+        return lstat(path, *args, **kwargs)
+
+    messages = []
+    with monkeypatch.context() as m:
+        m.setattr(install.os, "lstat", inaccessible)
+        assert install.uninstall(say=messages.append, purge=True) is False
+    assert messages[0] == "could not verify removal of %s" % data
+    assert any("loadcap agents uninstall --all" in message for message in messages)
+
+
+@pytest.mark.parametrize("purge,incomplete,expected", [
+    (False, False, 0), (True, False, 0), (True, True, 1),
+])
+def test_uninstall_cli_exit_status(tmp_path, monkeypatch, capsys, purge, incomplete, expected):
+    from loadcap import cli
+
+    data = tmp_path / "loadcap-home"
+    data.mkdir()
+    monkeypatch.setenv("LOADCAP_HOME", str(data))
+    monkeypatch.setenv("LOADCAP_PORT", "7809")
+    monkeypatch.setattr(service, "stop", lambda **_: None)
+    if incomplete:
+        monkeypatch.setattr(install.shutil, "rmtree", lambda *a, **k: None)
+    args = ["uninstall", "--purge"] if purge else ["uninstall"]
+    with pytest.raises(SystemExit) as exited:
+        cli.main(args)
+    assert exited.value.code == expected
+    assert data.exists() is (not purge or incomplete)
+    output = capsys.readouterr().out
+    assert "loadcap agents uninstall --all" in output
+    if not purge:
+        assert "kept %s" % data in output
+    elif incomplete:
+        assert "could not remove all of %s" % data in output
+    else:
+        assert "removed %s" % data in output
+
+
 def test_the_swiftc_stub_is_not_run(home, monkeypatch):
     """Without the Command Line Tools, /usr/bin/swiftc opens a dialog instead of compiling."""
     monkeypatch.setattr(install.platform, "system", lambda: "Darwin")

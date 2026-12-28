@@ -239,11 +239,22 @@ def uninstall(say=print, purge=False):
             subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True, timeout=20)
         say("removed %s" % service.unit_path())
     service.stop(quiet=True)
+    ok = True
     if purge:
-        shutil.rmtree(service.home(), ignore_errors=True)
-        say("removed %s" % service.home())
+        path = service.home()
+        shutil.rmtree(path, ignore_errors=True)
+        try:
+            os.lstat(path)                   # unlike exists(), also detects a dangling symlink
+        except (FileNotFoundError, NotADirectoryError):
+            say("removed %s" % path)
+        except OSError:
+            say("could not verify removal of %s" % path)
+            ok = False
+        else:
+            say("could not remove all of %s" % path)
+            ok = False
     else:
         say("kept %s (job history and settings); `loadcap uninstall --purge` removes it" % service.home())
     say("left:     agent rules and hooks, if you added them: `loadcap agents uninstall --all`, before you remove "
         "the loadcap package itself")
-    return True
+    return ok
