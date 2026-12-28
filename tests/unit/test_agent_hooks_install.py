@@ -166,3 +166,19 @@ def test_plugin_files_agree_with_the_package():
     for name, agent in (("hooks.json", "claude"), ("codex.json", "codex")):
         cmd = load("loadcap", "agents", "hooks", name)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
         assert re.search(r"/hooks/pre_tool_use\.py\" %s 2>/dev/null \|\| exit 0$" % agent, cmd)
+
+
+def test_directory_plugin_holds_only_what_claudes_directory_takes():
+    """The one listed in Claude's plugin directory: there, only verified organizations may ship hooks or scripts."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    top = os.path.join(root, "packaging", "claude-directory")
+    files = sorted(os.path.relpath(os.path.join(d, f), top).replace(os.sep, "/") for d, _, fs in os.walk(top) for f in fs)
+    assert files == [".claude-plugin/icon.png", ".claude-plugin/plugin.json", "README.md", "skills/loadcap/SKILL.md",
+                     "skills/setup/SKILL.md"]
+    with open(os.path.join(top, ".claude-plugin", "plugin.json"), encoding="utf-8") as f:
+        manifest = json.load(f)
+    assert manifest["name"] == "loadcap" and manifest["version"] == __version__
+    assert not {"hooks", "mcpServers", "commands", "network"} & set(manifest)
+    for name in files[2:]:
+        with open(os.path.join(top, name), encoding="utf-8") as f:
+            assert not re.search(r"(?m)!`|^#!", f.read()), name         # a shell line that Claude Code would run by itself
