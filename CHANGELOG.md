@@ -24,6 +24,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `loadcap run` says when `config.json` has a setting it doesn't know, such as `job_max_ram` instead of `job_max_ram_gb`, and where the JSON is broken. A misspelled memory limit used to be no limit at all. Thanks to @lechu776 (#112).
 - The agent hook now looks through `cross-env` (including via `npx` and `package.json` scripts), `caffeinate`, `env` options such as `-u`/`-i`, and `nice -N` shorthand.
 - `loadcap status` keeps each job on one line even when its label or reason contains line breaks or tabs.
 - `loadcap run` now rejects negative, NaN and infinite values for `--cpu`, `--ram`, `--vram` and `--est` before starting a coordinator or command.

@@ -207,7 +207,8 @@ def test_the_default_limit_comes_from_config_json(config):
     assert inner.gb is None                             # the run around it has it
 
 
-@pytest.mark.parametrize("text", ['{"job_max_ram_gb": "8GB"}', '{"job_max_ram_gb": -1}', '{"job_max_ram_gb": true}', '{"job_max_ram_gb": 8,}'])
+@pytest.mark.parametrize("text", ['{"job_max_ram_gb": "8GB"}', '{"job_max_ram_gb": -1}', '{"job_max_ram_gb": true}', '{"job_max_ram_gb": 8,}',
+                                  '[{"job_max_ram_gb": 8}]'])
 def test_a_default_that_makes_no_sense_is_said_and_not_ignored(config, text, capsys):
     config.write_text(text)
     with pytest.raises(SystemExit) as e:

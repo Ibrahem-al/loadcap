@@ -47,7 +47,7 @@ def default():
                 path, e.lineno, e.colno, e.msg, KEY))
         return None
     if not isinstance(data, dict):
-        return None
+        data = {KEY: "?"} if '"%s"' % KEY in text else {}       # (such as a list around it: said below, and not ignored)
     for name in sorted(k for k in data if k not in CONFIG_KEYS):
         print('loadcap: %s: unknown setting "%s" (known: %s)' % (path, name, ", ".join(CONFIG_KEYS)), file=sys.stderr)
     gb = data.get(KEY)
