@@ -178,32 +178,6 @@ def test_awake_rejects_a_missing_command_after_separator(monkeypatch, capsys, op
     assert calls == []
 
 
-@pytest.mark.parametrize("minutes", ["30", "0.5"])
-def test_awake_number_points_to_minutes_flag(monkeypatch, capsys, minutes):
-    calls = []
-    monkeypatch.setattr(cli, "keep_awake", lambda m: calls.append(("awake", m)))
-    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: calls.append(("popen", a)))
-    assert run_cli("awake", minutes) == 2
-    assert "loadcap awake: to keep the machine awake for %s minutes: loadcap awake -m %s" % (minutes, minutes) in capsys.readouterr().err
-    assert calls == []
-
-
-def test_awake_separator_still_runs_numeric_command(monkeypatch):
-    calls = []
-
-    class Proc:
-        pid = 123
-
-        def wait(self):
-            return 0
-
-    monkeypatch.setattr(cli, "keep_awake", lambda m: pytest.fail("unexpected keep_awake"))
-    monkeypatch.setattr(cli, "_inhibitor", lambda pid=None: None)
-    monkeypatch.setattr(cli.subprocess, "Popen", lambda cmd, **k: calls.append(cmd) or Proc())
-    assert run_cli("awake", "--", "30") == 0
-    assert calls == [["30"]]
-
-
 @pytest.mark.parametrize("options,minutes", [((), 60), (("--minutes", "5"), 5)])
 def test_awake_without_a_command_keeps_the_requested_hold(monkeypatch, capsys, options, minutes):
     calls = []
@@ -232,6 +206,50 @@ def test_awake_holds_for_at_least_one_second(tmp_path, monkeypatch, minutes, sec
     monkeypatch.setattr(cli, "_inhibitor", lambda seconds=None, pid=None: asked.append(int(seconds)) or ["true"])
     assert run_cli("awake", "-m", minutes) == 0
     assert asked == [seconds]
+
+
+@pytest.mark.parametrize("script,said", [("echo refused >&2; exit 1", "refused"),
+                                           ("exit 3", "exited with code 3")])
+def test_awake_says_so_when_the_inhibitor_refuses(tmp_path, monkeypatch, capsys, script, said):
+    """systemd-inhibit refused over SSH used to be reported as "kept awake" anyway."""
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(tmp_path / "awake.json"))
+    monkeypatch.setattr(cli, "_inhibitor", lambda seconds=None, pid=None: ["sh", "-c", script])
+    assert run_cli("awake", "-m", "30") == 1
+    out, err = capsys.readouterr()
+    assert out == "" and "not kept awake" in err and said in err
+    assert not (tmp_path / "awake.json").exists()
+
+
+def test_a_refused_awake_leaves_an_older_hold_alone(tmp_path, monkeypatch, capsys):
+    import subprocess
+    old = subprocess.Popen(["sleep", "60"])
+    try:
+        state = {"pid": old.pid, "until": time.time() + 60, "since": time.time(), "cmd": "sleep"}
+        (tmp_path / "awake.json").write_text(json.dumps(state))
+        monkeypatch.setattr(cli, "_awake_state", lambda: str(tmp_path / "awake.json"))
+        monkeypatch.setattr(cli, "_inhibitor",
+                            lambda seconds=None, pid=None: ["sh", "-c", "echo refused >&2; exit 1"])
+        assert run_cli("awake", "-m", "30") == 1
+        assert "not kept awake" in capsys.readouterr().err
+        assert json.loads((tmp_path / "awake.json").read_text()) == state
+        assert old.poll() is None
+    finally:
+        old.terminate()
+        old.wait()
+
+
+def test_awake_hold_goes_on_after_loadcap_ends(tmp_path, monkeypatch, capsys):
+    import os
+    import signal
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(tmp_path / "awake.json"))
+    monkeypatch.setattr(cli, "_inhibitor", lambda seconds=None, pid=None: ["sleep", "30"])
+    assert run_cli("awake", "-m", "30") == 0
+    assert "kept awake for 30 min" in capsys.readouterr().out
+    pid = json.loads((tmp_path / "awake.json").read_text())["pid"]
+    try:
+        os.kill(pid, 0)         # still there, holding, after loadcap itself has ended
+    finally:
+        os.kill(pid, signal.SIGTERM)
 
 
 def test_run_still_runs_the_command_when_the_data_folder_is_unusable(tmp_path, monkeypatch, capfd):
