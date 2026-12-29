@@ -206,6 +206,10 @@ def test_a_headless_browser_is_certain_and_one_with_a_window_is_not():
 
 @pytest.mark.parametrize("line, kind", [
     ("npm run dev", "dev server"), ("pnpm dev:web", "dev server"), ("npm run build", None), ("npm test", None),
+    ("rspack dev", "dev server"), ("rspack serve", "dev server"), ("rspack build", None),
+    ("rsbuild dev", "dev server"), ("rsbuild preview", "dev server"), ("rsbuild build", None),
+    ("docusaurus start", "dev server"), ("docusaurus serve", "dev server"), ("docusaurus build", None),
+    ("gunicorn app:app", "dev server"), ("python -m gunicorn app:app", "dev server"),
     ("node /a/node_modules/next/dist/bin/next dev", "dev server"), ("next-server (v16.0.1)", "dev server"),
     ("node /a/node_modules/vite/bin/vite.js build", None), ("python3 -m http.server 80", "dev server"),
     ("python manage.py runserver", "dev server"), ("python manage.py migrate", None), ("uv run uvicorn app:app", "dev server"),

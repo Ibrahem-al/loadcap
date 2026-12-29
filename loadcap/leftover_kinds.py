@@ -10,12 +10,13 @@ DEV, WATCH, BROWSER, TEST, TEST_WATCH, TYPES, MCP = (
 
 INTERPRETERS = {"node", "python", "Python", "bun", "deno", "ruby", "php", "tsx", "ts-node"}
 SERVERS = {"vite", "next-server", "webpack-dev-server", "live-server", "http-server", "browser-sync", "uvicorn", "hypercorn",
-           "react-scripts", "start-storybook", "metro", "http.server"}
+           "react-scripts", "start-storybook", "metro", "http.server", "gunicorn"}
 # program -> the words of which one must follow
 SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",), "astro": ("dev", "preview"), "ng": ("serve",),
                    "remix": ("dev",), "gatsby": ("develop",), "vue-cli-service": ("serve",), "webpack": ("serve",),
                    "storybook": ("dev",), "expo": ("start",), "react-native": ("start",), "wrangler": ("dev",),
                    "hugo": ("server", "serve"), "jekyll": ("serve",), "mkdocs": ("serve",), "flask": ("run",),
+                   "rspack": ("dev", "serve"), "rsbuild": ("dev", "preview"), "docusaurus": ("start", "serve"),
                    "rails": ("server", "s"), "manage.py": ("runserver",), "fastapi": ("dev", "run"), "php": ("-S",)}
 BUILDERS = {"webpack", "rollup", "esbuild", "tailwindcss", "tsup", "parcel", "sass"}
 TESTS = {"vitest", "jest", "mocha", "ava", "karma", "pytest", "cypress"}
