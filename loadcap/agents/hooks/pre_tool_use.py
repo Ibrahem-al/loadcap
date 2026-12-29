@@ -267,6 +267,23 @@ def _cmake(prog, args):
     return args[:1] == ["--build"] and ("cmake --build", ALL, 4)
 
 
+def _ctest(prog, args):
+    n = _count(args, "-j", "--parallel")
+    if n is None or (n != ALL and n <= 2) or any(a == "-N" or a == "--show-only" or a.startswith("--show-only=") for a in args):
+        return None
+    return "ctest -j", n, 4 if n == ALL else max(2, n * 0.5)
+
+
+def _meson(prog, args):
+    if not _sub(args, "compile"):
+        return None
+    n = _count(_after(args, "compile"), "-j", "--jobs")
+    if n is not None and n != ALL and n <= 2:
+        return None
+    n = ALL if n is None else n
+    return "meson compile", n, 4 if n == ALL else max(2, n * 0.5)
+
+
 def _pytest(prog, args):
     n = _count(args, "-n", "--numprocesses")
     if n is None or (n != ALL and n <= 1):
@@ -304,6 +321,7 @@ HEAVY = {
     "pytest": _pytest, "py.test": _pytest,
     "docker": _docker, "podman": _docker, "docker-compose": _subcommand(("build",), 4, 4),
     "ffmpeg": _ffmpeg, "HandBrakeCLI": _ffmpeg, "blender": _blender,
+    "ctest": _ctest, "meson": _meson,
 }
 
 # Wrappers and runners looked through to find the program that does the work.

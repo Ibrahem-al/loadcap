@@ -373,3 +373,46 @@ def test_package_scripts_with_cross_env_are_queued(env):
     assert wrapped("npm run build", web) == "<npm run build>npm run build"
     assert wrapped("npm run build-npx", web) == "<npm run build-npx>npm run build-npx"
     assert wrapped("npm run dev", web) is None
+
+
+@pytest.mark.parametrize("command, want", [
+    ("ctest -j8", ("ctest -j", 8, 4)),
+    ("ctest -j 6", ("ctest -j", 6, 3)),
+    ("ctest --test-dir build --parallel 8", ("ctest -j", 8, 4)),
+    ("ctest --parallel=4", ("ctest -j", 4, 2)),
+    ("ctest -j", ("ctest -j", hook.ALL, 4)),
+    ("ctest -j --output-on-failure", ("ctest -j", hook.ALL, 4)),
+    ("ctest --parallel", ("ctest -j", hook.ALL, 4)),
+    ("meson compile", ("meson compile", hook.ALL, 4)),
+    ("meson compile -C build", ("meson compile", hook.ALL, 4)),
+    ("meson compile -C build -j 6", ("meson compile", 6, 3)),
+    ("meson compile -C build -j6", ("meson compile", 6, 3)),
+    ("meson compile --jobs 6", ("meson compile", 6, 3)),
+    ("meson compile --jobs=8", ("meson compile", 8, 4)),
+    ("meson compile -j", ("meson compile", hook.ALL, 4)),
+])
+def test_heavy_queues_ctest_and_meson_compile(command, want):
+    assert hook.heavy(command.split(), None) == want
+
+
+@pytest.mark.parametrize("command", [
+    "ctest",
+    "ctest --test-dir build",
+    "ctest -j1",
+    "ctest -j 2",
+    "ctest --parallel 2",
+    "ctest -N -j8",
+    "ctest -j8 --show-only",
+    "ctest --show-only=json-v1 -j8",
+    "meson setup build",
+    "meson setup compile",
+    "meson configure build",
+    "meson test -C build",
+    "meson compile -j 1",
+    "meson compile -j2",
+    "meson compile --jobs 2",
+    "meson compile --jobs=1",
+    "meson compile --help",
+])
+def test_heavy_leaves_light_ctest_and_other_meson_commands_alone(command):
+    assert hook.heavy(command.split(), None) is None

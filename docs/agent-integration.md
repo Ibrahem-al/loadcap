@@ -158,7 +158,7 @@ file as it was (plus any changes made since), and a backup is written first. The
 | JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
 | Rust, Go, Swift, Apple | `cargo build`, `test`, `bench`, `check`, `clippy`, `doc`, `install`, `nextest run`; `go build` / `test` with `...`; `swift build` / `test`; `xcodebuild` builds and tests |
 | JVM, .NET, Flutter | `gradle` / `gradlew` tasks named assemble, build, bundle, check, compile, connected, install, lint, package, test; `mvn` compile to deploy; `dotnet build` / `test` / `publish`; `flutter build` / `test` |
-| C, C++ | `make -j` (more than 2 jobs), `ninja`, `cmake --build`, `bazel build` / `test` |
+| C, C++ | `make -j` (more than 2 jobs), `ninja`, `cmake --build`, `ctest -j` (more than 2 workers), `meson compile`, `bazel build` / `test` |
 | Python | `pytest -n` with more than 1 worker, also as `python -m pytest` |
 | Other | `docker` / `podman` `build`, `buildx build` / `bake`, `compose build`; `ffmpeg -i`; `HandBrakeCLI -i`; `blender -b` |
 
