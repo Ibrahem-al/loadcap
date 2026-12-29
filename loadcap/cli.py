@@ -26,6 +26,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
@@ -567,8 +568,35 @@ def keep_awake(minutes):
     argv = _inhibitor(seconds=max(1, minutes * 60))    # caffeinate takes 0 seconds as "no limit"
     if argv is None:
         raise RuntimeError("no way to keep this machine awake (needs caffeinate or systemd-inhibit)")
-    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         start_new_session=True)
+    # systemd-inhibit can be refused (over SSH it wants an administrator's password by default) and then
+    # ends at once with an error: look for half a second, so that is said instead of "kept awake". Its
+    # error output goes to an unnamed temporary file, not a pipe: a holder that stays keeps that file
+    # descriptor after loadcap ends, so a later message cannot block it or end it with SIGPIPE. An exit
+    # code of 0 is no error: a very short hold may simply be over already. Nothing is written and an
+    # older holder is not ended until the new one is known to have started.
+    err = tempfile.TemporaryFile()
+    try:
+        try:
+            p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err,
+                                 start_new_session=True)
+        except OSError as e:
+            raise RuntimeError("the machine is not kept awake: %s" % e)
+        try:
+            rc = p.wait(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            rc = None
+        except KeyboardInterrupt:
+            p.terminate()       # no hold is recorded for it, so none is left running unnamed
+            raise
+        if rc:
+            err.seek(0)
+            detail = err.read(8192).decode("utf-8", "replace").strip()
+            if not detail:
+                detail = ("%s was ended by signal %d" % (os.path.basename(argv[0]), -rc) if rc < 0
+                          else "%s exited with code %d" % (os.path.basename(argv[0]), rc))
+            raise RuntimeError("the machine is not kept awake: %s" % detail)
+    finally:
+        err.close()
     st = {"pid": p.pid, "until": until, "since": time.time(), "cmd": os.path.basename(argv[0])}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w") as f:
@@ -604,20 +632,10 @@ def awake_release():
 
 def cmd_awake(args):
     cmd = args.cmd
-    has_sep = bool(cmd and cmd[0] == "--")
-    if has_sep:
+    if cmd and cmd[0] == "--":
         cmd = cmd[1:]
         if not cmd:
             raise UsageError("awake: missing command after --")
-    elif len(cmd) == 1:
-        try:
-            minutes = float(cmd[0])
-        except ValueError:
-            minutes = 0.0
-        if 0 < minutes < float("inf"):
-            raise UsageError(
-                "awake: to keep the machine awake for %s minutes: loadcap awake -m %s" % (cmd[0], cmd[0])
-            )
     if cmd:
         p = subprocess.Popen(cmd)
         argv = _inhibitor(pid=p.pid)
