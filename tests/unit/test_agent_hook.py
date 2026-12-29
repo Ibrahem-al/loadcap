@@ -416,3 +416,36 @@ def test_heavy_queues_ctest_and_meson_compile(command, want):
 ])
 def test_heavy_leaves_light_ctest_and_other_meson_commands_alone(command):
     assert hook.heavy(command.split(), None) is None
+
+
+def test_package_scripts_with_run_p_run_s_and_npm_run_all(env):
+    (env / "vue").mkdir()
+    (env / "vue" / "package.json").write_text(json.dumps({"scripts": {
+        "build": 'run-p type-check "build-only {@}" --',
+        "build-only": "vite build",
+        "type-check": "vue-tsc --build",
+        "build:site": "vite build",
+        "build:native": "cargo build",
+        "build:nested:app": "next build",
+        "all-glob": "run-p build:*",
+        "all-deep": "run-s build:**",
+        "seq": "run-s --continue-on-error type-check build-only",
+        "all-cli": "npm-run-all --parallel --max-parallel 2 type-check build-only",
+        "with-missing": "run-p does-not-exist build-only",
+        "dev": "run-p type-check serve",
+        "serve": "vite",
+        "only-missing": "run-s does-not-exist",
+        "loop": "run-p loop",
+    }}))
+    vue = env / "vue"
+    assert wrapped("npm run build", vue) == "<npm run build>npm run build"
+    assert wrapped("npm run seq", vue) == "<npm run seq>npm run seq"
+    assert wrapped("npm run all-cli", vue) == "<npm run all-cli>npm run all-cli"
+    assert wrapped("npm run with-missing", vue) == "<npm run with-missing>npm run with-missing"
+    assert hook.heavy("npm run build".split(), str(vue)) == ("npm run build", 4, 4)
+    assert hook.heavy("npm run all-glob".split(), str(vue)) == ("npm run all-glob", hook.ALL, 4)
+    assert hook.heavy("npm run all-deep".split(), str(vue)) == ("npm run all-deep", hook.ALL, 4)
+    assert hook.heavy(["run-p", "type-check", "build-only {@}", "--"], str(vue)) == ("run-p", 4, 4)
+    assert hook.heavy("npx run-p build:*".split(), str(vue)) == ("run-p", hook.ALL, 4)
+    for c in ("npm run dev", "npm run only-missing", "npm run loop"):
+        assert wrapped(c, vue) is None, c

@@ -341,6 +341,7 @@ RUNNERS["gtimeout"] = RUNNERS["timeout"]
 UV_RUN = (("--frozen", "--locked", "--no-sync", "--isolated", "--all-extras", "--all-groups", "--dev", "--no-dev", "--"),
           ("--with", "--extra", "--group", "-p", "--python", "--package"))
 PM_EXEC = {"npm": ("exec", "x"), "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "bun": ("x",)}
+NPM_RUN_ALL = {"run-p", "run-s", "npm-run-all"}
 
 
 def _skip_options(argv, spec):
@@ -402,6 +403,64 @@ def unwrap(argv):
     return argv
 
 
+def _find_scripts(cwd):
+    d = cwd
+    while not os.path.isfile(os.path.join(d, "package.json")):
+        if os.path.dirname(d) == d:
+            return None, {}
+        d = os.path.dirname(d)
+    with open(os.path.join(d, "package.json"), encoding="utf-8") as f:
+        return d, json.load(f).get("scripts") or {}
+
+
+def _eval_script(script, d, depth):
+    hits = []
+    for c in parse(script):
+        words = [w.text for w in c.words]
+        while words and ASSIGN.match(words[0]):
+            words = words[1:]
+        hit = heavy(words, d, depth + 1)
+        if hit:
+            hits.append(hit)
+    return hits
+
+
+def _combine(label, hits):
+    if not hits:
+        return None
+    return (label, ALL if any(h[1] == ALL for h in hits) else max(h[1] for h in hits), max(h[2] for h in hits))
+
+
+def _match_scripts(pattern, scripts):
+    if "*" not in pattern:
+        return [pattern] if pattern in scripts else []
+    rx = ".*".join("[^:]*".join(re.escape(p) for p in part.split("*")) for part in pattern.split("**"))
+    return [name for name in scripts if re.fullmatch(rx, name)]
+
+
+def _npm_run_all(prog, args, cwd, depth):
+    """`run-p`, `run-s`, `npm-run-all`: is any package.json script they name heavy?"""
+    if cwd is None or depth > 3:
+        return None
+    d, scripts = _find_scripts(cwd)
+    if not scripts:
+        return None
+    i, seen, hits = 0, set(), []
+    while i < len(args):
+        a = args[i]
+        if a in ("--npm-path", "--max-parallel"):
+            i += 2
+            continue
+        i += 1
+        if a[:1] == "-" or not a.strip():
+            continue
+        for name in _match_scripts(a.split()[0], scripts):
+            if name not in seen:
+                seen.add(name)
+                hits.extend(_eval_script(scripts[name], d, depth))
+    return _combine(prog, hits)
+
+
 def _package_script(argv, cwd, depth):
     """`npm run build`, `yarn build`, `npm test`: is the package.json script behind it heavy?"""
     prog, args = os.path.basename(argv[0]), argv[1:]
@@ -420,29 +479,11 @@ def _package_script(argv, cwd, depth):
     own = extra[:extra.index("--")] if "--" in extra else (extra if prog in ("npm", "pnpm") else [])
     if any(a[:1] == "-" and a not in ("-s", "--silent", "--if-present") for a in own):
         return None                         # (--workspace, --filter, --prefix: another package.json)
-    d = cwd
-    while not os.path.isfile(os.path.join(d, "package.json")):
-        if os.path.dirname(d) == d:
-            break
-        d = os.path.dirname(d)
-    script = None
-    if os.path.isfile(os.path.join(d, "package.json")):
-        with open(os.path.join(d, "package.json"), encoding="utf-8") as f:
-            script = (json.load(f).get("scripts") or {}).get(name)
+    d, scripts = _find_scripts(cwd)
+    script = scripts.get(name)
     if not script:
         return None if ran else heavy(args, cwd, depth + 1)       # `yarn next build`: a program, not a script
-    hits = []
-    for c in parse(script):
-        words = [w.text for w in c.words]
-        while words and ASSIGN.match(words[0]):
-            words = words[1:]
-        hit = heavy(words, d, depth + 1)
-        if hit:
-            hits.append(hit)
-    if not hits:
-        return None
-    return ("%s %s%s" % (prog, "run " if ran else "", name),
-            ALL if any(h[1] == ALL for h in hits) else max(h[1] for h in hits), max(h[2] for h in hits))
+    return _combine("%s %s%s" % (prog, "run " if ran else "", name), _eval_script(script, d, depth))
 
 
 def heavy(argv, cwd, depth=0):
@@ -456,6 +497,8 @@ def heavy(argv, cwd, depth=0):
         return None
     if prog in PM_EXEC:
         return _package_script(argv, cwd, depth)
+    if prog in NPM_RUN_ALL:
+        return _npm_run_all(prog, mine, cwd, depth)
     rule = HEAVY.get(prog)
     return (rule(prog, mine) or None) if rule else None
 

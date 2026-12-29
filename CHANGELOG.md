@@ -13,6 +13,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The agent hook now looks into `run-p`, `run-s` and `npm-run-all` to check the `package.json` scripts they run (including glob patterns like `build:*`).
 - The agent hook now queues `ctest -j` / `--parallel` (more than 2 workers) and `meson compile`.
 - `loadcap leftovers` recognizes Rspack, Rsbuild, Docusaurus and Gunicorn dev servers. Thanks to @polatoglucem (#74).
 - `--ram`, `--vram` and `--max-ram` accept a unit: `4GB`, `4G`, `512MB` or `512M`, in capital or small letters. A number alone still means GB. Thanks to @Leonidas328 (#115).
