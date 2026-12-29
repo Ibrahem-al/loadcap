@@ -178,6 +178,32 @@ def test_awake_rejects_a_missing_command_after_separator(monkeypatch, capsys, op
     assert calls == []
 
 
+@pytest.mark.parametrize("minutes", ["30", "0.5"])
+def test_awake_number_points_to_minutes_flag(monkeypatch, capsys, minutes):
+    calls = []
+    monkeypatch.setattr(cli, "keep_awake", lambda m: calls.append(("awake", m)))
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda *a, **k: calls.append(("popen", a)))
+    assert run_cli("awake", minutes) == 2
+    assert "loadcap awake: to keep the machine awake for %s minutes: loadcap awake -m %s" % (minutes, minutes) in capsys.readouterr().err
+    assert calls == []
+
+
+def test_awake_separator_still_runs_numeric_command(monkeypatch):
+    calls = []
+
+    class Proc:
+        pid = 123
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(cli, "keep_awake", lambda m: pytest.fail("unexpected keep_awake"))
+    monkeypatch.setattr(cli, "_inhibitor", lambda pid=None: None)
+    monkeypatch.setattr(cli.subprocess, "Popen", lambda cmd, **k: calls.append(cmd) or Proc())
+    assert run_cli("awake", "--", "30") == 0
+    assert calls == [["30"]]
+
+
 @pytest.mark.parametrize("options,minutes", [((), 60), (("--minutes", "5"), 5)])
 def test_awake_without_a_command_keeps_the_requested_hold(monkeypatch, capsys, options, minutes):
     calls = []

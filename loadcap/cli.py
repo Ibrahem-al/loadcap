@@ -604,10 +604,20 @@ def awake_release():
 
 def cmd_awake(args):
     cmd = args.cmd
-    if cmd and cmd[0] == "--":
+    has_sep = bool(cmd and cmd[0] == "--")
+    if has_sep:
         cmd = cmd[1:]
         if not cmd:
             raise UsageError("awake: missing command after --")
+    elif len(cmd) == 1:
+        try:
+            minutes = float(cmd[0])
+        except ValueError:
+            minutes = 0.0
+        if 0 < minutes < float("inf"):
+            raise UsageError(
+                "awake: to keep the machine awake for %s minutes: loadcap awake -m %s" % (cmd[0], cmd[0])
+            )
     if cmd:
         p = subprocess.Popen(cmd)
         argv = _inhibitor(pid=p.pid)
