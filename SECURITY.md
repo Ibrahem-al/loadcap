@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.4.x | yes |
-| 0.3.x and older | no, please upgrade |
+| 0.5.x | yes |
+| 0.4.x and older | no, please upgrade |
 
 ## Reporting a vulnerability
 
@@ -30,7 +30,9 @@ Useful context before you report:
   what size was learned for a command, say which of its own child processes runs it, and end it, and nothing else. A way to do more is in scope: signal or slow
   a process that is not the caller's own child or a descendant of it, act on another job, change a setting or a learned
   size, make the
-  coordinator run, open or write something of the caller's choice, or stall it. (Asking for a lot and holding it for
+  coordinator run, open or write something of the caller's choice, or stall it. `loadcap status` in there reads one
+  small file with the labels, states, places and reasons of the current jobs; a way to get more out of that file is in
+  scope too. (Asking for a lot and holding it for
   long is not: that is what a queue is for.) `"sandbox_queue": false` in `LOADCAP_HOME/config.json` turns it off. The
   threat model is in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md#the-sandbox-queue).
 - It must not be possible for a **web page or a remote host** to drive the API. The coordinator checks

@@ -1,16 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://ibrahem-al.github.io/loadcap/</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/see-what-is-using-memory-mac/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/</loc><lastmod>2026-12-25</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/exit-code-137-killed/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/exit-code-137-killed/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/javascript-heap-out-of-memory/</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://ibrahem-al.github.io/loadcap/pytest-xdist-worker-crashed/</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/</loc><lastmod>2026-12-26</lastmod></url>
-  <url><loc>https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/</loc><lastmod>2026-12-26</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/coding-agent-left-processes-running/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/codex-subagents-memory-mac/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/codex-worktrees-cargo-target/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/codex-exit-code-137/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/build-queue-for-coding-agents/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/xcodebuild-parallel-agents/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/limit-memory-cpu-linux-command/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/build-tools-use-fewer-cores/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/fork-resource-temporarily-unavailable/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://ibrahem-al.github.io/loadcap/gradle-daemon-disappeared/</loc><lastmod>2026-12-28</lastmod></url>
 </urlset>

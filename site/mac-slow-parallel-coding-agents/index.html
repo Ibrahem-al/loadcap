@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -67,7 +67,7 @@
 
 <h2>If the agent itself is large</h2>
 <ul>
-<li><strong>Restart it and pick up where you were.</strong> For Claude Code, quit and run <code>claude --continue</code>. For Codex, quit and run <code>codex resume</code>.</li>
+<li><strong>Restart it and pick up where you were.</strong> For Claude Code, quit and run <code>claude --continue</code>. For Codex, quit and run <code>codex resume</code>. If helpers and subagents pile up, see <a href="/loadcap/codex-subagents-memory-mac/">what fills the memory in Codex</a>.</li>
 <li><strong>In Claude Code, run <code>/compact</code></strong> now and then, and start <code>claude --safe-mode</code> once to see whether a plugin, MCP server or hook is the cause. Anthropic’s <a href="https://code.claude.com/docs/en/troubleshooting">troubleshooting page</a> covers this, including <code>/heapdump</code> for a bug report.</li>
 <li><strong>Close sessions you are not using.</strong> Each one keeps its own process, and often its own MCP servers.</li>
 </ul>
@@ -81,6 +81,8 @@
 export CARGO_BUILD_JOBS=3</code></pre></div>
 <p>For Playwright, Next.js, Vitest and Jest, <a href="/loadcap/limit-test-and-build-workers/">set a worker count in the tool</a>. If <code>cargo test</code> still starts too much work, <a href="/loadcap/cargo-build-directory-lock/#linker">check which stage is running</a>.</p>
 
+<p>If the Mac is busy but not short of memory, you can also <a href="/loadcap/limit-cpu-of-a-build-macos/">move a build to the background</a>.</p>
+
 <h3>Start fewer subagents</h3>
 <p>For Claude Code, set an environment variable before you start it. For Codex, edit <code>~/.codex/config.toml</code>.</p>
 <div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3</code></pre></div>
@@ -91,8 +93,9 @@ max_concurrent_threads_per_session = 3</code></pre></div>
 <h3 id="lock">Run one heavy command at a time</h3>
 <p>macOS 27 includes <code>lockf</code>, which runs a command while holding a lock file. A second command with the same lock waits for the first. Save this as <code>heavy</code> somewhere on your <code>PATH</code> and make it executable:</p>
 <div class="code"><pre tabindex="0"><code>#!/bin/sh
-exec lockf -k "$HOME/.heavy.lock" "$@"</code></pre></div>
-<p>Now <code>heavy npm run build</code> in one session waits for <code>heavy cargo test</code> in another, and the exit code is passed through. On Linux, use <code>flock</code> in place of <code>lockf -k</code>. Do not call <code>heavy</code> from inside a command already started with it: the inner one waits for ever.</p>
+exec lockf -k "/tmp/heavy-$(id -u).lock" "$@"</code></pre></div>
+<p>Now <code>heavy npm run build</code> in one session waits for <code>heavy cargo test</code> in another, and the exit code is passed through. On Linux, use <code>flock</code> in place of <code>lockf -k</code>. The lock file is in <code>/tmp</code> because Codex’s default sandbox does not let commands write to your home folder. Do not call <code>heavy</code> from inside a command already started with it: the inner one waits for ever.</p>
+<p>If two builds fit, <a href="/loadcap/build-queue-for-coding-agents/">compare eight ways to queue builds</a>, including which ones work inside Codex.</p>
 
 <h3>Tell the agents</h3>
 <p>Agents only do this if their instructions say so. Add a line to <code>~/.claude/CLAUDE.md</code> for Claude Code and <code>~/.codex/AGENTS.md</code> for Codex:</p>
@@ -106,7 +109,7 @@ Pass this rule to subagents.</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "build" -- npm run build</code></pre></div>
 <p>It also adds the rule to your agents’ instructions for you, and stops the least important job if memory still runs short. It does nothing about an agent process that has grown too large.</p>
 </section>
-<p class="meta">Commands checked on macOS 27.2 with Apple silicon, 25 December 2026.</p>
+<p class="meta">Commands checked on macOS 27.2 with Apple silicon, 25 December 2026. Lock script checked again in Codex’s sandbox on 28 December.</p>
 </article></main>
 <footer class="foot"><div class="wrap">
   <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
@@ -116,6 +119,7 @@ Pass this rule to subagents.</code></pre></div>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

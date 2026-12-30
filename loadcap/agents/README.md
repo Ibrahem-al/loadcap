@@ -6,22 +6,26 @@ once. One that doesn't is queued and says what it is waiting for.
 
 ## Install
 
-The plugin needs the free command-line tool [loadcap](https://github.com/Ibrahem-al/loadcap) on macOS or Linux. Install
-it first, with Homebrew or with pipx:
+The plugin needs the free command-line tool [loadcap](https://github.com/Ibrahem-al/loadcap) on macOS or Linux. If you have
+the plugin already, type `/loadcap:setup` in Claude Code or `$loadcap:setup` in Codex: the agent looks what is there, tells you which
+line to run, starts loadcap if you say yes, and shows that the queue works. Or do it without the agent, with one of the first three
+lines (`brew` is for macOS) and then the last, which starts the coordinator, now and at login:
 
 ```bash
-brew install ibrahem-al/tap/loadcap        # macOS
+brew install ibrahem-al/tap/loadcap
 pipx install git+https://github.com/Ibrahem-al/loadcap
-loadcap init                               # starts the coordinator, now and at login
+uv tool install git+https://github.com/Ibrahem-al/loadcap
+loadcap init
 ```
 
-Then add the plugin. In Claude Code:
+To add the plugin in Claude Code, in a shell:
 
 ```bash
-/plugin install loadcap --marketplace Ibrahem-al/loadcap
+claude plugin marketplace add Ibrahem-al/loadcap
+claude plugin install loadcap@loadcap
 ```
 
-For Codex, in a shell:
+For Codex:
 
 ```bash
 codex plugin marketplace add Ibrahem-al/loadcap
@@ -29,7 +33,7 @@ codex plugin add loadcap@loadcap
 ```
 
 Codex asks you to review the hook at its next start. Trust it there or in `/hooks`. Without loadcap, or while its
-coordinator is stopped, the plugin does nothing and your commands run as usual.
+coordinator is stopped, your commands run as usual.
 
 ## Three things to try
 
@@ -43,7 +47,14 @@ coordinator is stopped, the plugin does nothing and your commands run as usual.
 - **One hook** before shell commands, `hooks/pre_tool_use.py`. It uses only Python's standard library. It looks at the
   command, and at `package.json` when the command is a script such as `npm run build`. It puts `loadcap run` in front of
   commands it knows to be heavy, such as `cargo build`, `next build`, `pytest -n 8` or `docker build`. Everything else stays as it is.
-- **One skill** that explains to the agent when and how to use `loadcap run`.
+- **One hint** from the same hook while loadcap is not installed: when a heavy command runs, one line tells you about the setup.
+  You see it once per session and three times in all, and it isn't sent to the model. For each hint the hook puts an empty file in the
+  plugin's own data folder.
+- **Two skills.** `loadcap` explains to the agent when and how to use `loadcap run`. `setup` runs only when you type it. It
+  shows you one of the install lines above, which gets loadcap from GitHub and the Python packages it needs from PyPI, and
+  leaves running it to you. After your yes it runs `loadcap init`, then `loadcap doctor`.
+
+Gemini CLI has its own package of the same hook: `gemini-extension.json` and `hooks/` in the root of the repository.
 
 The hook never blocks a command and never approves one. Claude Code shows you the changed command in its permission
 prompt. If one of your own permission rules names a command, the hook leaves that command alone. It reads those rules from the
@@ -56,7 +67,8 @@ telemetry. loadcap keeps its list of jobs in `~/.loadcap` on your computer.
 
 ## Turn it off, get help
 
-- For one command: `LOADCAP_HOOK=off cargo build`. For good: `/plugin uninstall loadcap@loadcap`.
+- For one command: `LOADCAP_HOOK=off cargo build`. For a session, hint included: start the agent with `LOADCAP_HOOK=off`. For
+  good: `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap` in a shell. loadcap itself stays installed.
 - A build doesn't wait? Run `loadcap status`. The hook does nothing while the coordinator is stopped, and
   `loadcap start` starts it.
 - [What the hook recognises and what it leaves alone](https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md)

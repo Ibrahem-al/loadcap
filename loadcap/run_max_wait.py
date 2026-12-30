@@ -8,15 +8,17 @@ import hashlib
 import json
 import math
 import os
-import shlex
 import sys
 import time
 import urllib.error
 
-from . import run_retry, run_wait
+from . import run_retry, run_wait, system
 
 EX_GAVE_UP = 75         # sysexits.h EX_TEMPFAIL: try again later
-EX_NO_QUEUE = 69        # sysexits.h EX_UNAVAILABLE
+EX_NO_QUEUE = 69        # sysexits.h EX_UNAVAILABLE (also for a --max-ram that can't be held)
+# why such a job did not run, for the history
+GAVE_UP = "gave up waiting (--max-wait)"
+NOT_WITHOUT = "loadcap did not answer, so it was not started (--strict)"
 GRACE_S = 5.0           # a coordinator that is just restarting gets this much longer, so that it can keep the place
 # what the agents set for their commands, one per conversation
 AGENT_IDS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID")
@@ -54,6 +56,7 @@ class Limit(object):
         self.wait, self.strict = args.max_wait, args.strict
         self.cmd, self.session = cmd, args.session or os.environ.get("LOADCAP_SESSION_ID")
         self.end = time.monotonic() + self.wait if self.wait else None
+        self.reason = None          # GAVE_UP once it has
 
     def left(self):
         return math.inf if self.end is None else self.end - time.monotonic()
@@ -86,12 +89,13 @@ class Limit(object):
         return r
 
     def _give_up(self, r):
+        self.reason = GAVE_UP
         why = "it was number %d in the queue" % r["position"] if r.get("position") else ""
         if r.get("reason") and r["reason"] != "waiting":
             why += "%s%s" % (": " if why else "", run_wait.plain(r["reason"], 200))
         say("gave up after waiting %g s (--max-wait)%s" % (self.wait, "; " + why if why else ""))
         say("the command was NOT started; this is not a failure of the command")
-        again = shlex.join(["loadcap"] + sys.argv[1:])
+        again = system.command_line(["loadcap"] + sys.argv[1:])
         again = ": " + again if len(again) <= 300 and again.isprintable() else ""
         if r.get("kept_s"):
             say("its place in the queue is kept for %s. Do something else meanwhile, then run the same command again from the "

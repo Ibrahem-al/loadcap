@@ -14,7 +14,7 @@ quiet = {"say": lambda *_: None}
 
 @pytest.fixture(autouse=True)
 def _env(home, monkeypatch):
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME"):
         monkeypatch.delenv(k, raising=False)
 
 
@@ -97,7 +97,8 @@ def test_a_file_it_does_not_understand_is_not_touched(home, text, capsys):
     assert p.read_text() == text and not backups(p)
     with pytest.raises(SystemExit) as e:
         cli.main(["agents", "install", "--claude", "--hooks"])
-    assert e.value.code == 1 and "hook not changed" in capsys.readouterr().err
+    assert e.value.code == 1 and "none of their files was changed: %s" % p in capsys.readouterr().err
+    assert os.listdir(p.parent) == ["settings.json"]        # (no rules or skill either: that would be half a setup)
 
 
 def test_symlinks_and_permissions_are_kept(home):
@@ -133,6 +134,17 @@ def test_the_installed_command_exits_0_when_loadcap_is_gone(home, monkeypatch, t
                 assert p.returncode == 0 and not p.stdout
 
 
+@pytest.mark.parametrize("shell", ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash"])
+def test_text_behind_the_claude_command_never_runs(home, tmp_path, shell):
+    """Cursor runs Claude Code's hooks too and can hand over the event as a heredoc behind the command."""
+    if not os.path.exists(shell):
+        pytest.skip("no " + shell)
+    event = json.dumps({"tool_name": "Shell", "tool_input": {"command": "echo $(touch ran)"}})
+    cmd = agent_hooks.hook_command("claude", 0) + " <<'EOF'\n" + event + "\nEOF"
+    p = subprocess.run([shell, "-c", cmd], input=b"", stdout=subprocess.PIPE, cwd=str(tmp_path))
+    assert p.returncode == 0 and not p.stdout and not (tmp_path / "ran").exists()
+
+
 def test_cli_hooks_flag(home, capsys):
     def run(*a):
         with pytest.raises(SystemExit) as e:
@@ -143,7 +155,7 @@ def test_cli_hooks_flag(home, capsys):
     run("install", "--codex")
     assert md.exists() and not codex.exists()               # only with --hooks
     out = run("install", "--all", "--hooks")
-    assert codex.exists() and claude.exists() and "/hooks" in out and "gemini: loadcap has no hook" in out
+    assert codex.exists() and claude.exists() and "/hooks" in out and "gemini extensions install" in out
     run("uninstall", "--codex", "--hooks")
     assert not codex.exists() and claude.exists() and agents_block(md)
     run("uninstall", "--codex", "--claude")
@@ -165,7 +177,66 @@ def test_plugin_files_agree_with_the_package():
     assert load(".agents", "plugins", "marketplace.json")["plugins"][0]["source"]["path"] == "./loadcap/agents"
     for name, agent in (("hooks.json", "claude"), ("codex.json", "codex")):
         cmd = load("loadcap", "agents", "hooks", name)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        assert re.search(r"/hooks/pre_tool_use\.py\" %s 2>/dev/null \|\| exit 0$" % agent, cmd)
+        assert cmd == '/bin/sh "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh" pre_tool_use.py %s 2>/dev/null || exit 0' % agent
+    # (the line above is for sh; in PowerShell it would be an error at every command of the agent)
+    assert load("loadcap", "agents", "hooks", "codex.json")["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"] == "exit 0"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the plugin's line is for sh")
+@pytest.mark.parametrize("system_python", [True, False])
+def test_the_plugins_hook_starts_no_python_of_the_project(tmp_path, home, system_python):
+    """The agent runs hooks outside its sandbox, and a command inside it can write to the project's .venv/bin."""
+    hooks = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "loadcap", "agents", "hooks")
+    script = os.path.join(hooks, "run.sh")
+    if not system_python:           # (as on NixOS: only what is in PATH)
+        script = str(tmp_path / "run.sh")
+        with open(os.path.join(hooks, "run.sh")) as f:
+            text = f.read()
+        assert text.count("/opt/homebrew/bin /usr/local/bin /usr/bin;") == 1
+        (tmp_path / "run.sh").write_text(text.replace("/opt/homebrew/bin /usr/local/bin /usr/bin;", "/none;"))
+        (tmp_path / "pre_tool_use.py").write_text("print('the real one')")
+    project = home / "project"
+    (project / ".venv" / "bin").mkdir(parents=True)
+    planted = project / ".venv" / "bin" / "python3"
+    planted.write_text("#!/bin/sh\ntouch %s\n" % (home / "planted-ran"))
+    planted.chmod(0o755)
+    with open(os.path.join(hooks, "hooks.json")) as f:
+        line = json.load(f)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    line = line.replace("${CLAUDE_PLUGIN_ROOT}/hooks/run.sh", script)
+    r = subprocess.run(["sh", "-c", line], cwd=str(project), input=b'{"tool_name": "Bash", "tool_input": {"command": "ls"}}', stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, env={"HOME": str(home), "PATH": ".venv/bin:%s:/usr/bin:/bin" % planted.parent})
+    assert (r.returncode, r.stderr) == (0, b"") and not (home / "planted-ran").exists()
+    assert r.stdout == (b"" if system_python else b"the real one\n")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the plugin's line is for sh")
+def test_the_plugins_hook_in_a_folder_of_a_project_and_in_the_home_folder(tmp_path, home):
+    """The project is the Git repository around the current folder. When it is the home folder, pyenv and conda in there still count."""
+    hooks = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "loadcap", "agents", "hooks")
+    with open(os.path.join(hooks, "run.sh")) as f:
+        text = f.read()
+    text = text.replace("/opt/homebrew/bin /usr/local/bin /usr/bin;", "/none;")
+    temporary = "/tmp/* | /var/tmp/* | /private/tmp/* | /private/var/tmp/* | /private/var/folders/* | /dev/shm/*"
+    assert text.count(temporary) == 1       # (this test is in one)
+    text = text.replace(temporary, "/none/*")
+    (tmp_path / "run.sh").write_text(text)
+    (tmp_path / "pre_tool_use.py").write_text("")
+    inside, outside = home / "w" / "project" / ".venv" / "bin", home / "miniconda3" / "bin"
+    for d in (inside, outside):
+        d.mkdir(parents=True)
+        (d / "python3").write_text("#!/bin/sh\necho %s\n" % d.parent.name)
+        (d / "python3").chmod(0o755)
+    (home / "w" / "project" / ".git").mkdir()
+    (home / "w" / "project" / "web").mkdir()
+    (tmp_path / "t").mkdir()
+
+    def started(cwd):
+        return subprocess.run(["/bin/sh", str(tmp_path / "run.sh"), "pre_tool_use.py", "claude"], cwd=str(cwd), stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, env={"HOME": str(home), "PATH": "%s:%s" % (inside, outside), "TMPDIR": str(tmp_path / "t")},
+                              universal_newlines=True).stdout.strip()
+    assert started(home / "w" / "project" / "web") == started(home / "w" / "project") == "miniconda3"
+    (home / ".git").mkdir()                 # (dotfiles)
+    assert started(home / "w" / "project" / "web") == "miniconda3" and started(home) == "miniconda3"
 
 
 def test_directory_plugin_holds_only_what_claudes_directory_takes():
@@ -183,3 +254,11 @@ def test_directory_plugin_holds_only_what_claudes_directory_takes():
     for name in texts:
         with open(os.path.join(top, name), encoding="utf-8") as f:
             assert not re.search(r"(?m)!`|^#!", f.read()), name         # a shell line that Claude Code would run by itself
+
+
+def test_codex_users_are_told_that_the_coordinator_has_to_run(home, capsys):
+    from loadcap import cli
+    with pytest.raises(SystemExit) as e:
+        cli.main(["agents", "install", "--codex", "--hooks"])
+    out = capsys.readouterr().out
+    assert e.value.code == 0 and "trust it" in out and "only while the coordinator runs: loadcap start" in out

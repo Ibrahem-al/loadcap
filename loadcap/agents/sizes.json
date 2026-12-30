@@ -1,0 +1,30 @@
+{
+  "about": "What well-known commands usually need: [CPU cores, RAM in GB]. Read by loadcap/usual_sizes.py and by the agents' hook (hooks/pre_tool_use.py). 'all' cores: the tool starts work on every core, so half of the machine is asked for, at least 4. A number of workers in the command counts more.",
+  "sizes": {
+    "next build": [4, 6],
+    "vite build": [4, 4],
+    "nuxt build": [4, 4], "nuxt generate": [4, 4], "nuxi build": [4, 4], "nuxi generate": [4, 4],
+    "astro build": [4, 4], "gatsby build": [4, 4], "ng build": [4, 4], "webpack": [4, 4],
+    "npm run build": [4, 4],
+    "yarn build": [4, 4], "yarn run build": [4, 4],
+    "pnpm build": [4, 4], "pnpm run build": [4, 4],
+    "turbo build": ["all", 4], "turbo test": ["all", 4], "turbo run build": ["all", 4], "turbo run test": ["all", 4],
+    "nx build": ["all", 4], "nx test": ["all", 4], "nx run-many": ["all", 4], "nx affected": ["all", 4],
+    "playwright test": [4, 4], "cypress run": [4, 4],
+    "cargo build": ["all", 8],
+    "cargo test": ["all", 4], "cargo nextest": ["all", 4], "cargo bench": ["all", 4], "cargo check": ["all", 4],
+    "cargo clippy": ["all", 4], "cargo doc": ["all", 4], "cargo install": ["all", 4],
+    "go build": ["all", 4], "go test": ["all", 4],
+    "swift build": ["all", 4], "swift test": ["all", 4], "xcodebuild": ["all", 8],
+    "gradle": ["all", 6], "gradlew": ["all", 6], "mvn": [4, 4], "mvnw": [4, 4],
+    "dotnet build": [4, 4], "dotnet test": [4, 4], "dotnet publish": [4, 4],
+    "flutter build": [4, 4], "flutter test": [4, 4],
+    "make": [4, 4], "gmake": [4, 4], "ninja": ["all", 4], "cmake": ["all", 4],
+    "bazel build": ["all", 4], "bazel test": ["all", 4], "bazelisk build": ["all", 4], "bazelisk test": ["all", 4],
+    "pytest": [4, 4],
+    "docker build": [4, 4], "docker buildx build": [4, 4], "docker buildx bake": [4, 4], "docker compose build": [4, 4],
+    "docker image build": [4, 4], "docker builder build": [4, 4], "docker-compose build": [4, 4],
+    "podman build": [4, 4], "podman buildx build": [4, 4], "podman compose build": [4, 4], "podman image build": [4, 4], "podman builder build": [4, 4],
+    "ffmpeg": [4, 4], "HandBrakeCLI": [4, 4], "blender": ["all", 4]
+  }
+}

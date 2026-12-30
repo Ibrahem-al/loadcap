@@ -4385,3 +4385,10 @@ nav.chipnav .secnav-scroll, nav.chipnav .jump-scroll { position: relative; min-w
 .settings .switch-row.switch-col { flex-direction: column; flex-wrap: nowrap; gap: 8px; margin-top: 10px; }
 .mac-heat .cpu-cap-live { margin: 6px 0 4px; }
 .mac-heat .cpu-cap-live .small { margin: 2px 0 0; }
+
+/* Header between the phone layout and a wide window: the counts and pills get a row of their own instead of sliding under the buttons */
+@media (min-width: 721px) and (max-width: 1399px) {
+  header.top .top-row { flex-wrap: wrap; row-gap: 0; }
+  header.top .top-row > .top-actions { margin-left: auto; }
+  header.top .top-kpi { order: 9; flex: 1 0 100%; flex-wrap: wrap; padding-bottom: 6px; }
+}

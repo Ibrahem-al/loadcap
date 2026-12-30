@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-25",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -85,7 +85,7 @@ unlimited</code></pre>
 <p>Linux can enforce a hard limit. With Docker on a Mac:</p>
 <div class="code"><pre tabindex="0"><code>docker run --rm -m 4g -v "$PWD":/app -w /app node:24 npm run build</code></pre></div>
 <p>If the container goes over 4 GB, the kernel ends a process inside it (<a href="/loadcap/exit-code-137-killed/">exit code 137</a>) and your Mac is left alone. The virtual machine behind Docker has its own memory setting, which must be larger than this. Dependencies with native code have to be installed for Linux. See <a href="https://docs.docker.com/engine/containers/resource_constraints/">Docker’s documentation</a>.</p>
-<p>On a Linux machine with systemd you do not need a container:</p>
+<p>On a Linux machine with systemd <a href="/loadcap/limit-memory-cpu-linux-command/">you do not need a container</a>:</p>
 <div class="code"><pre tabindex="0"><code>systemd-run --user --scope -p MemoryMax=4G npm run build</code></pre></div>
 
 <h2>Find out how much it needs</h2>
@@ -94,9 +94,9 @@ unlimited</code></pre>
 
 <section class="with">
 <h2>Where loadcap fits</h2>
-<p><a href="/loadcap/">loadcap</a> does not put a hard memory limit on a process either. It works one step earlier: you say how much a job needs, and the job does not start until that much is free.</p>
-<div class="code"><pre tabindex="0"><code>loadcap run --ram 6 -- npm run build</code></pre></div>
-<p>If memory runs short anyway, it asks the newest low-priority job to stop, and ends it if it does not. That helps when several jobs together are too much. It cannot make one job fit that needs more memory than your Mac has.</p>
+<p><a href="/loadcap/">loadcap</a> is a queue for heavy commands. You say how much memory a job needs, and it does not start until that much is free. With <code>--max-ram</code> it also ends a job that takes too much:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --ram 6 --max-ram 8 -- npm run build</code></pre></div>
+<p>macOS does not hold this limit; a small process measures the build and everything it started many times a second. A build that fills memory fast gets a little past 8 GB before it is ended (<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#a-hard-memory-limit">how far, measured</a>). loadcap cannot make a job fit that needs more memory than your Mac has.</p>
 </section>
 <p class="meta">Commands checked on macOS 27.2 with Apple silicon, 25 December 2026.</p>
 </article></main>
@@ -108,6 +108,7 @@ unlimited</code></pre>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

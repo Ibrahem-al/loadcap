@@ -11,10 +11,11 @@ import urllib.request
 
 import pytest
 
-from loadcap import cli, core, process_id, run_max_wait, sandbox_queue, service
+from loadcap import cli, core, process_id, run_endings, run_max_wait, sandbox_queue, service
 from loadcap.core import Core
 from loadcap.db import DB
-from test_run_retry import Instance, http_error, run, runs, world  # noqa: F401 (fixtures)
+from test_run_retry import http_error, run, runs, world  # noqa: F401 (fixtures)
+from instance import Instance
 from test_sandbox_queue import world as boxes  # noqa: F401
 
 KEPT = "its place in the queue is kept for 10 min"
@@ -41,7 +42,7 @@ def test_it_gives_up_and_says_what_to_do(world, run, monkeypatch):
     assert "gave up after waiting 90 s (--max-wait); it was number 1 in the queue: waiting for CPU cores (8 of 8 in use)" in r[2]
     assert KEPT in r[2] and r[2].rstrip().endswith("from the same folder: loadcap run --max-wait 90 -- npm test")
     j, = world.mine()
-    assert (j["state"], j["end_reason"], j["reason"], j["exited"]) == ("finished", "cancelled", "gave up waiting", True)
+    assert (j["state"], j["end_reason"], j["reason"], j["exited"]) == ("finished", "cancelled", "gave up waiting (--max-wait)", True)
     assert world.core.queue() == [] and world.mine("leases")[-1]["status"] == "released"
     assert world.core.db.one("SELECT status FROM sessions WHERE id=?", (j["session_id"],))["status"] == "ended"
 
@@ -260,6 +261,19 @@ def test_strict_when_the_coordinator_goes_away(world, run):
     assert (rc, ran) == (69, 0) and "then loadcap gives up (--strict)" in err and "directly" not in err
 
 
+@pytest.mark.parametrize("options,end,reason", [
+    (("--strict",), "cancelled", run_max_wait.NOT_WITHOUT),
+    (("--max-wait", "9"), "cancelled", run_max_wait.GAVE_UP),
+    ((), "failed", None)])
+def test_what_is_recorded_when_the_coordinator_stays_away(world, run, monkeypatch, options, end, reason):
+    """A command that was not started has not failed, and the history says why it did not run."""
+    left = []
+    monkeypatch.setattr(run_endings, "leave", lambda jid, body, *_: left.append((body["end_reason"], body.get("reason"))))
+    world.at = [(3, world.down)]
+    run(*options)
+    assert left == [(end, reason)]
+
+
 # --------------------------------------------------------------------------------------------- the option, the lists
 def test_the_value(monkeypatch, capsys):
     def value(*argv):
@@ -345,3 +359,16 @@ def test_with_a_running_coordinator(tmp_path):
         r = go("run", "--cpu", "1", "--ram", "0", "--", "echo", "ran")
         assert (r.returncode, r.stdout) == (0, "ran\n") and "took its place in the queue back" in r.stderr
         assert "Kept places" not in go("status").stdout
+
+
+def test_a_slow_job_reply_does_not_start_a_command_past_its_deadline(world, run):
+    world.free()
+    create = world.core.create_job
+
+    def slow_reply(body):
+        reply = create(body)
+        world.sleep(7)  # longer than the deadline and the five seconds allowed for a restart
+        return reply
+
+    world.core.create_job = slow_reply
+    assert gave_up(run("--max-wait", "1"))

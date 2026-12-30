@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from loadcap import cli, run_sizes, run_workers
+from loadcap import cli, run_sizes, run_workers, system
 from loadcap.run_workers import SET, Workers
 
 ALWAYS = {"CARGO_BUILD_JOBS", "GOMAXPROCS", "PYTEST_XDIST_AUTO_NUM_WORKERS"}
@@ -109,7 +109,7 @@ def run(monkeypatch, capfd):
     monkeypatch.setattr(cli, "ensure_up", lambda: True)
     monkeypatch.setattr(cli, "_keep_awake_while", lambda pid: None)
     monkeypatch.setattr(cli, "_box", None)
-    handlers = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)}
+    handlers = {s: signal.getsignal(s) for s in system.END_SIGNALS}
 
     def f(*options):
         assert cli.cmd_run(cli.build_parser().parse_args(["run"] + list(options) + ["--"] + SHOW)) == 0

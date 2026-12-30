@@ -11,10 +11,12 @@ You don't need to have used loadcap before.
 2. Leave a short comment that you are taking it, so nobody does it twice. You don't have to wait for an answer.
    Please take one task at a time. If it doesn't work out, say so and it is free again.
 3. [Set up the project](#development-setup), make the change and add a test that fails without it.
+   Only a text in `docs/` or the README? Then you need no setup and no test: use the pencil button of the file on GitHub.
 4. Run the tests named in the issue and `.venv/bin/python -m ruff check .`. You don't need the full suite: GitHub runs it
    on your pull request. The first time, those checks wait until a maintainer has started them.
 5. If users will notice the change, add a line under `Unreleased` in `CHANGELOG.md` and end it with
-   `Thanks to @your-username (#123).` You are named in the release notes too.
+   `Thanks to @your-username (#123).` The number is that of your pull request: add it once it is open, or leave it to us.
+   You are named in the release notes too.
 6. [Open the pull request](#commits-and-pull-requests) and link the issue.
 
 You can use a coding agent. Say so in the pull request, and check yourself that the change does what the issue asks.
@@ -36,17 +38,19 @@ Larger projects are in the [roadmap](docs/ROADMAP.md).
 
 ## Development setup
 
-On Linux or macOS, start with Git and Python 3.9 or newer. You can run the Python unit tests
-without installing a service or building the dashboard. Run the examples from the repository
-root after cloning.
+You need Git and Python 3.9 or newer, and about 100 MB. Nothing is installed outside the folder: no service, no dashboard
+build. On Linux or macOS, paste this:
 
 ```bash
 git clone https://github.com/Ibrahem-al/loadcap
 cd loadcap
 git switch -c my-change
-python3 -m venv .venv && .venv/bin/pip install --upgrade pip   # pip >= 21.3 is needed for editable installs
+python3 -m venv .venv && .venv/bin/pip install --upgrade pip
 .venv/bin/pip install -e '.[dev]'
 ```
+
+- Debian or Ubuntu: if `python3 -m venv` fails, `sudo apt install python3-venv` and run the line again.
+- A Mac without Apple's command line tools offers to install them at the first `git` or `python3`. Their Python is new enough.
 
 Try one small test first. You should see one passing test. Replace the path after `-q` with
 the test file or test from your issue.
@@ -55,13 +59,31 @@ the test file or test from your issue.
 .venv/bin/python -m pytest -q tests/unit/test_cli.py::test_version_flag
 ```
 
+On Windows (experimental), use PowerShell. If `py` is not found, write `python` instead.
+
+```powershell
+git clone https://github.com/Ibrahem-al/loadcap
+cd loadcap
+git switch -c my-change
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install -e '.[dev]'
+.venv\Scripts\python.exe -m pytest -q tests/unit/test_cli.py::test_version_flag
+```
+
+Use `.venv\Scripts\python.exe` in place of `.venv/bin/python` for the other Python commands. Some tests don't run on
+Windows, for example all of `test_agent_hook.py`. If pytest says `skipped`, it has checked nothing: add `-rs` to see why, and say
+so in the pull request, or pick another task.
+
 ## Try the CLI by hand (optional)
 
 In one terminal start a temporary coordinator. Leave it running while you try the CLI.
 
 ```bash
-.venv/bin/python tests/instance.py --port 7801    # temporary home, prints its URL; Ctrl-C stops it
+.venv/bin/python tests/instance.py --port 7801
 ```
+
+It has a temporary home and prints its URL. Ctrl-C stops it.
 
 In a second terminal in the repository root, replace the sample path with the path after
 `home` in the first terminal's output. If 7801 is busy, choose another free port in both commands.
@@ -76,25 +98,27 @@ coordinator and removes its temporary folder. The automated tests start their ow
 ## Tests and lint
 
 `make` picks up `.venv/bin/python` automatically when present, otherwise it uses `python3`.
-For the full Linux or macOS run, have Node.js on your PATH (CI uses Node 20). Without it,
+For the full Linux or macOS run, have Node.js on your PATH (CI uses Node 24). Without it,
 the runner skips `relay-compat` and can still report success.
 
 ```bash
-make test   # pytest unit tests + every regression suite (tests/run_all.py)
-make lint   # ruff
+make test
+make lint
 ```
 
+`make test` runs the pytest unit tests and every regression suite (`tests/run_all.py`), `make lint` runs ruff.
+
 Without Make, run `.venv/bin/python -m pytest -q`, `.venv/bin/python tests/run_all.py` and
-`.venv/bin/python -m ruff check .`.
+`.venv/bin/python -m ruff check .`. Windows runs the applicable unit tests and the smoke suite.
 
 `tests/run_all.py` runs each suite against its own isolated coordinator on a free port. Useful options:
 
-```bash
-.venv/bin/python tests/run_all.py --list          # the suites
-.venv/bin/python tests/run_all.py smoke e2e       # names containing smoke or e2e: smoke, smoke-leak and e2e
-.venv/bin/python tests/run_all.py -j 5            # five suites at a time, as in CI on a Mac
-LOADCAP_TEST_LOGS=build/loadcap-logs .venv/bin/python tests/run_all.py   # keep each suite's full output
-```
+| Command | What it does |
+|---|---|
+| `.venv/bin/python tests/run_all.py --list` | lists the suites |
+| `.venv/bin/python tests/run_all.py smoke e2e` | runs those with smoke or e2e in the name: smoke, smoke-leak and e2e |
+| `.venv/bin/python tests/run_all.py -j 5` | five suites at a time, as in CI on a Mac |
+| `LOADCAP_TEST_LOGS=build/loadcap-logs .venv/bin/python tests/run_all.py` | keeps each suite's full output |
 
 Each filter must match at least one suite name, even if that suite is skipped on your platform.
 An unknown filter exits with code 2 before any suite starts. Use `--list` to check the names.

@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build queues for coding agents on macOS and Linux</title>
+<meta name="description" content="Compare eight ways to queue builds across terminals. See which return a failed test’s exit code, survive a hangup or work inside the Codex sandbox on a Mac.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/build-queue-for-coding-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/build-queue-for-coding-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Build queues for coding agents on macOS and Linux">
+<meta property="og:description" content="Compare eight ways to queue builds across terminals. See which return a failed test’s exit code, survive a hangup or work inside the Codex sandbox on a Mac.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Which build queue should coding agents share?",
+  "description": "Compare eight ways to queue builds across terminals. See which return a failed test’s exit code, survive a hangup or work inside the Codex sandbox on a Mac.",
+  "url": "https://ibrahem-al.github.io/loadcap/build-queue-for-coding-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Which build queue should coding agents share?</h1>
+<div class="answer">
+<p><strong>One build at a time?</strong> Use a lock file. For two similar builds from different terminals, use GNU <code>sem</code>. If you want to close the terminal and come back later, use Task Spooler or Pueue.</p>
+<p>If a link step takes ten times the memory of a test, counting jobs can let two linkers start together. Choose Robosled for a memory budget, or loadcap, our own tool, to reserve cores as well.</p>
+</div>
+
+<h2>Three builds, room for two</h2>
+<p>We ran three short commands that logged their start and end around a sleep. With a single lock they ran one by one. With each of the other seven tools, two overlapped and the third waited. Then we ran a command that exited with <code>7</code>, as a failed test might.</p>
+<p>The last column shows whether the queue worked in the <a href="#sandbox">Codex workspace sandbox on a Mac</a>. “Move state” means the queue needed a writable folder inside the workspace.</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Tool</th><th scope="col">What limits starts</th><th scope="col">Shell saw</th><th scope="col">Codex</th></tr></thead>
+<tbody>
+<tr><th scope="row">lockf</th><td data-l="What limits starts">One lock</td><td data-l="Shell saw">7</td><td data-l="Codex">Yes</td></tr>
+<tr><th scope="row">GNU sem</th><td data-l="What limits starts">Two slots</td><td data-l="Shell saw">7</td><td data-l="Codex">Move state</td></tr>
+<tr><th scope="row">GNU Make</th><td data-l="What limits starts">Two slots in one build</td><td data-l="Shell saw">2</td><td data-l="Codex">Yes</td></tr>
+<tr><th scope="row">Task Spooler</th><td data-l="What limits starts">Two slots</td><td data-l="Shell saw">0, then 7 on wait</td><td data-l="Codex">Socket denied</td></tr>
+<tr><th scope="row">Pueue</th><td data-l="What limits starts">Two slots</td><td data-l="Shell saw">0, even on wait</td><td data-l="Codex">Socket denied</td></tr>
+<tr><th scope="row">agent-slots</th><td data-l="What limits starts">Two slots, optional load and memory rules</td><td data-l="Shell saw">7</td><td data-l="Codex">Move state</td></tr>
+<tr><th scope="row">Robosled</th><td data-l="What limits starts">Available memory</td><td data-l="Shell saw">7</td><td data-l="Codex">Move state</td></tr>
+<tr><th scope="row">loadcap</th><td data-l="What limits starts">Cores and memory</td><td data-l="Shell saw">7</td><td data-l="Codex">Yes</td></tr>
+</tbody></table></div>
+<p><strong>If the terminal goes away.</strong> We simulated a hangup with <code>SIGHUP</code> to the third command’s process group. Only Task Spooler and Pueue still ran the job. In both cases we had submitted it and were waiting for the result. Make had one process group for the whole build, so the hangup also stopped both running recipes.</p>
+<p><strong>If a build dies.</strong> In a separate run we sent <code>SIGKILL</code> to the first running job itself. Every queue let another job start except Make, which treated the kill as a build failure. We left the wrappers and queue servers running.</p>
+
+<h2>What to run in each terminal</h2>
+<p>Our stand-in was <code>./job a</code>. Use <code>b</code> and <code>c</code> for the other two invocations, or replace the whole command with your build. To repeat the first test, save this as <code>job</code> and run <code>chmod +x job</code>.</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+echo "$1 $$ start" &gt;&gt;events
+sleep "${2:-2}"
+echo "$1 $$ end" &gt;&gt;events
+exit "${3:-0}"</code></pre></div>
+<p>Read <code>events</code> for the order. Use <code>./job fail 0 7</code> for the exit test. The release dates below are the latest we found on 28 December 2026. We tested on macOS. Linux support is from the linked projects.</p>
+
+<h3>One at a time with lockf or flock</h3>
+<div class="code"><pre tabindex="0"><code>lockf -k build.lock ./job a</code></pre></div>
+<p>Use the <code>lockf</code> that ships with macOS 27 if even two builds are too many. All terminals must name the same file. A relative path works in one folder. Across worktrees use <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">one shared path</a>. On Linux the equivalent is <a href="https://man7.org/linux/man-pages/man1/flock.1.html"><code>flock build.lock ./job a</code></a> (<a href="https://mirrors.kernel.org/pub/linux/utils/util-linux/v2.42/">util-linux 2.42.4, September 2026</a>).</p>
+
+<h3>Two at a time with GNU sem</h3>
+<div class="code"><pre tabindex="0"><code>sem --fg --id builds -j 2 ./job a</code></pre></div>
+<p>Give every terminal the same <code>--id</code> and count. Keep <code>--fg</code> so the agent waits and gets the result. No queue server is needed. <a href="https://www.gnu.org/software/parallel/">GNU Parallel</a> includes <code>sem</code> (<a href="https://ftp.gnu.org/gnu/parallel/">20261122, November 2026</a>).</p>
+
+<h3>One build tree with GNU Make</h3>
+<div class="code"><pre tabindex="0"><code>make -j2</code></pre></div>
+<p>We gave <code>all</code> three prerequisites, each running <code>./job $@</code>. We also tried recursive makes. The <a href="https://www.gnu.org/software/make/manual/html_node/Job-Slots.html">jobserver</a> shares slots down the build tree. Use it if you can put all the work under one parent. Two agents starting independent top-level makes each get their own allowance. We ran Apple’s GNU Make 3.81 (<a href="https://ftp.gnu.org/gnu/make/">upstream 4.4.1, February 2023</a>).</p>
+
+<h3>Leave a job with Task Spooler</h3>
+<div class="code"><pre tabindex="0"><code>ts -S 2
+id=$(ts ./job a) &amp;&amp; ts -w "$id"</code></pre></div>
+<p>Set the count once. Save the job number and you can wait in another terminal. Pick this if a script needs the exit code later. We built <a href="https://viric.name/soft/ts/">Task Spooler 1.0.4, June 2025</a>, with <code>make GLIBCFLAGS= CFLAGS=-std=gnu11</code> on the Mac.</p>
+
+<h3>Inspect a queue with Pueue</h3>
+<div class="code"><pre tabindex="0"><code>pueue parallel 2
+id=$(pueue add -p ./job a) &amp;&amp; pueue wait -q "$id"
+pueue status</code></pre></div>
+<p>Start <code>pueued</code> separately and set the count once. Choose <a href="https://github.com/Nukesor/pueue/releases/tag/v4.0.5">Pueue 4.0.5, November 2026</a>, if you want to see and manage the queue. For the failing command, <code>status</code> showed <code>Failed (7)</code> even though <code>wait</code> succeeded. An agent that checks only the shell result misses the failure.</p>
+
+<h3>Share devices with agent-slots</h3>
+<div class="code"><pre tabindex="0"><code>slots run build -- ./job a</code></pre></div>
+<p>We used a token pool named <code>build</code> with capacity 2. Choose <a href="https://github.com/staterijndael/agent-slots">agent-slots</a> if you also need to hand out particular simulator IDs. Its configuration can reduce capacity as load rises or free memory falls. We tested fixed capacity only. We found no tagged release and ran <a href="https://github.com/staterijndael/agent-slots/commit/1232e3a617c386fc192eb9645a0bc6c2f53ea981">1232e3a from November 2026</a>.</p>
+
+<h3>Wait for memory with Robosled</h3>
+<div class="code"><pre tabindex="0"><code>robosled run --strict --restart=no --mem 4500M -- ./job a</code></pre></div>
+<p>Robosled reported about 11 GiB available. Two requests of 4500 MiB fit. The third waited. The sleepers used very little real memory, so size the request for your real build. <a href="https://github.com/robosled/robosled">Robosled</a> also offers to stop and retry work under memory pressure. Consider that option for tests you can safely repeat. We disabled retries (<a href="https://github.com/robosled/robosled/releases/tag/v1.2.0">1.2.0, December 2026</a>).</p>
+
+<section class="with">
+<h3>Reserve cores and memory with loadcap</h3>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 1 --ram 0.1 -- ./job a</code></pre></div>
+<p>We started <a href="/loadcap/">loadcap</a> outside Codex and set <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md"><code>max_cpu_cores</code></a> to 2. The third command waited for a core despite plenty of free memory. A reservation does not set the build’s worker count. <a href="/loadcap/limit-test-and-build-workers/">Set that in the build tool</a>. For identical jobs, <code>sem</code> saves you running a coordinator. We tested a development checkout of <a href="https://github.com/Ibrahem-al/loadcap/releases/tag/v0.5.0">0.5.0, December 2026</a>.</p>
+</section>
+
+<h2 id="sandbox">What changes inside Codex?</h2>
+<p>We kept the home folder outside the project and ran commands with the normal workspace permissions:</p>
+<div class="code"><pre tabindex="0"><code>codex sandbox -c 'sandbox_mode="workspace-write"' -- make -j2</code></pre></div>
+<p>Both queue servers were running, but Codex denied connections to their sockets. The lock in the working folder worked. So did Make and loadcap.</p>
+<p>Three tools needed a writable place for their files. With state under the home folder, <code>sem</code> had not started the job after ten seconds, agent-slots could not open its lock, and Robosled with <code>--strict</code> returned 75. <strong>Without that flag Robosled ran the job outside the budget</strong> and printed a warning.</p>
+<p>We repeated the test with <code>PARALLEL_HOME</code>, <code>SLOTS_HOME</code> or <code>ROBOSLED_STATE_DIR</code> pointing to a separate writable folder in the test workspace. All three then queued the jobs. Put the pool configuration in the new agent-slots folder too. If every worktree uses its own folder, each gets a separate queue.</p>
+<p class="meta">Tested 28 December 2026 on macOS 27.2.1 with Codex CLI 0.180.0. We used the sandbox command alone, without an agent session. AI helped run the tests and write this guide.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

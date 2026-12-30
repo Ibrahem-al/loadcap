@@ -4,22 +4,23 @@ loadcap only governs work that goes through it. Coding agents use it when their 
 to run heavy commands with `loadcap run`. `loadcap agents` adds a short rules block to the instruction
 files of the agents you choose. It is opt-in: nothing is written unless you run it.
 
-For Codex CLI and Claude Code there is also a [hook](#the-hook-wrapping-heavy-commands-automatically) that
-wraps heavy commands by itself, whether or not the agent remembered the rules.
+The optional [hook](#the-hook-wrapping-heavy-commands-automatically) for Codex CLI, Claude Code and Gemini CLI
+wraps commands it recognizes. Start the coordinator in a terminal with `loadcap start` before trying
+the hook. Use `loadcap init` if you want it to start at login. The hook does not work on Windows yet.
 
 | Agent | Rules block | Hook that wraps commands | Plugin |
 |---|---|---|---|
-| Codex CLI | yes | yes, after you trust it once; works in its default sandbox ([details](#codex-and-its-sandbox)) | yes |
+| [Codex CLI](codex.md) | yes | yes, after you trust it once; works in its default sandbox ([details](#codex-and-its-sandbox)) | yes |
 | Claude Code | yes, and a skill | yes | yes |
-| Gemini CLI | yes | not yet (it has a `BeforeTool` hook that could do the same) | no |
+| Gemini CLI | yes | yes, in the extension ([details](#gemini-clis-extension)) | yes, called an extension |
 | Cursor | yes, per project | no | no |
 
 ## The rules block
 
-The text lives in `loadcap/agents/rules.md`. `loadcap agents show` prints it between its markers, exactly
-as it is written into instruction files:
+Run `loadcap agents show` to see the block from `loadcap/agents/rules.md` with its markers.
+With the default port it looks like this:
 
-```markdown
+````markdown
 <!-- loadcap:begin -->
 ## Heavy commands go through loadcap
 
@@ -28,23 +29,26 @@ jobs share the machine; loadcap hands out CPU/RAM so they don't push it into swa
 
 - Run any command likely to use more than 2 CPU cores, more than 2 GB of RAM, a GPU, or more than a
   minute through it: builds (`next build`, `vite build`, `cargo build`, `xcodebuild`, `gradle`), test
-  suites, Playwright or browser loops, renders, `ffmpeg`, data processing, training.
+  suites (`vitest`, `jest` and `pytest` too), `tsc`, Playwright or browser loops, renders, `ffmpeg`, data processing, training.
   ```bash
-  loadcap run --cpu <cores> --ram <gb> --label "<what this is>" -- <command...>
+  loadcap run --cpu <cores> --approx-ram <gb> --label "<what this is>" -- <command...>
   ```
-  Without `--cpu`/`--ram`, `loadcap run -- <command>` leases what the command used in its earlier runs in
-  this project, or 2 cores and 2 GB when it has none. Estimate high rather than low.
+  `--approx-ram` is your guess for the first run: later runs use what the command needed before, and loadcap cuts a guess to
+  what can fit. Use `--ram` only for a number the user gave you: it is fixed, and a command that asks for more memory than
+  other programs leave free waits until somebody closes them. Without both options loadcap chooses the size itself.
   It waits while the machine is full, runs the command in its own process group, keeps its exit code,
   and releases the lease when the command ends.
 - If the user asks to slow things down ("keep CPU under 30%", "quiet fans"), use
   `loadcap cap 30` / `loadcap cap off` or `loadcap fan quiet|balanced|full`. Do not write your own
   throttling script.
-- `loadcap status` shows the machine and one line per active job. It displays line breaks and tabs in labels and reasons as spaces. Use `loadcap pause|resume|stop|cancel <job_id>` to control a job.
+- While `loadcap run` says "queued", your command hasn't started. Leave it running and wait. If it exits with code 75, it gave
+  up waiting and never ran: run the same command from the same folder again to keep its place in the queue.
+- `loadcap status` shows the machine and the jobs that run or wait; `loadcap pause|resume|stop|cancel <job_id>` controls one.
 - When you start subagents that may run builds, tests, browsers or training, pass these rules on.
 - If the coordinator cannot start, `loadcap run` runs the command directly; carry on. If the `loadcap`
   command itself is missing (command not found), run the command without it.
 <!-- loadcap:end -->
-```
+````
 
 ## What `loadcap agents` changes
 
@@ -61,10 +65,11 @@ loadcap agents show
 | `--gemini` | `~/.gemini/GEMINI.md` (Gemini CLI global context) |
 | `--cursor DIR` | `DIR/.cursor/rules/loadcap.mdc` (a Cursor project rule) |
 | `--all` | `--codex`, `--claude` and `--gemini` |
-| `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json` |
+| `--hooks` | with `--codex`: `~/.codex/hooks.json`; with `--claude`: `~/.claude/settings.json`. Gemini CLI's hook comes with [its extension](#gemini-clis-extension) |
 
 When `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set, everything goes to that folder instead of `~/.codex` or `~/.claude`, as
-the agents themselves do. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
+the agents themselves do. `GEMINI_CLI_HOME` moves the folder that `.gemini` is in. A Claude skill or Cursor rule named loadcap that is a
+link stays as it is, on install and on uninstall. (loadcap 0.2.1 and older put only the hook there; the command tells you if rules are left in the
 other folder.) The rules and the skill name the coordinator's address as it is in this shell (`LOADCAP_PORT`).
 
 How it edits files (`loadcap/agents.py`):
@@ -87,20 +92,43 @@ home path is shortened to `~`):
 
 ```
 $ loadcap agents install --codex
-codex: added the loadcap rules block in ~/.codex/AGENTS.md (23 lines between the markers)
+codex: added the loadcap rules block in ~/.codex/AGENTS.md (26 lines between the markers)
   backup:  ~/.codex/AGENTS.md.loadcap-backup-20261213-004113
 Agents read these files when a session starts: open a new session.
+To undo it: loadcap agents uninstall --codex
 $ loadcap agents install --codex
 codex: ~/.codex/AGENTS.md already has the current loadcap rules (unchanged)
 Agents read these files when a session starts: open a new session.
+To undo it: loadcap agents uninstall --codex
 $ loadcap agents install
 pick at least one: --codex --claude --gemini --cursor DIR, or --all
 detected on this machine: codex, claude
+for those: loadcap agents install --codex --claude
 ```
 
-`loadcap init` installs the service and then either installs the rules for the agents you name
-(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook) or prints the command to add
-them.
+`loadcap init` sets up the login service with the default port and data folder. It can also install rules
+(`loadcap init --agents codex,claude`, or `--agents all`; add `--hooks` for the hook).
+
+Without `--agents`, in a terminal, it asks once whether to set up the agents it finds, with hooks for Codex and Claude Code:
+
+```
+loadcap can also set up Codex and Claude Code, so that heavy commands go through the queue: a short block of rules, and a hook that queues the commands an agent forgets.
+This changes or creates (a file that is there is backed up first):
+  rules  ~/.codex/AGENTS.md
+  hook   ~/.codex/hooks.json
+  rules  ~/.claude/CLAUDE.md
+  skill  ~/.claude/skills/loadcap/SKILL.md
+  hook   ~/.claude/settings.json
+To undo it: loadcap agents uninstall --codex --claude
+Set up Codex and Claude Code too? [y/N]
+```
+
+Press Enter to leave the agent files alone. It asks only about agents whose folder exists and that have nothing of loadcap yet
+(no rules, hook or plugin). An agent that can't be set up completely is left out, with the reason: its settings file is broken, for
+example, or you have a skill of your own named `loadcap`. It does not ask when input or output is not a terminal, in the background of a
+shell, when `CI` is true, when a coding agent runs the command, when something has been typed or pasted before the question, or with
+`--no-load`. In a script that people start from a
+terminal, use `loadcap init </dev/null`.
 
 ## The hook: wrapping heavy commands automatically
 
@@ -109,15 +137,15 @@ the command. The loadcap hook puts `loadcap run` in front of heavy commands:
 
 ```
 cd web && next build 2>&1 | tail -20
-cd web && /Users/you/.local/bin/loadcap run -q --approx-cpu 4 --approx-ram 4 --label 'next build' -- next build 2>&1 | tail -20
+cd web && /Users/you/.local/bin/loadcap run -q --approx-cpu 4 --approx-ram 6 --label 'next build' -- next build 2>&1 | tail -20
 ```
 
-Only that prefix is inserted; the rest of the text is not re-quoted or moved. (`-q` hides the "queued" line
-where the output is redirected or piped.) The numbers are estimates: once the command has run, the size
-[learned from its earlier runs](#sizes-learned-from-earlier-runs) is used instead. An older `loadcap` does not know the
-`--approx` options, so the hook writes them only for the `loadcap` command that belongs to the running coordinator's own
-installation, and plain `--cpu 4 --ram 4` for any other (also when `PYTHONPATH` is set, or the coordinator was started from
-a clone with `python -m`). Those are taken as given, like your own. After an upgrade, restart the coordinator to get them.
+The hook keeps the command and its redirections in place. It adds `-q` for pipes and redirects to hide queue updates.
+The `--approx` flags let [learned sizes](#sizes-learned-from-earlier-runs) replace the estimates.
+
+Older versions cannot read those flags. The hook uses them only when the coordinator identifies the executable as its
+own and `PYTHONPATH` is unset. Otherwise (including a coordinator started with `python -m` from a clone), it writes
+`--cpu` and `--ram`, with less memory on small machines. These are fixed requests. Restart the coordinator after an upgrade.
 
 ### Install it
 
@@ -125,11 +153,13 @@ One step with loadcap installed, rules and hook together:
 
 ```bash
 loadcap agents install --codex --claude --hooks
-loadcap agents uninstall --codex --claude --hooks    # only the hook; without --hooks: rules and hook
 ```
 
-Or as a plugin, which contains the hook and the loadcap skill (loadcap itself must still be installed). In a
-shell for Codex:
+To remove only the hook, run `loadcap agents uninstall --codex --claude --hooks`. Without `--hooks` it removes rules and hook.
+
+Or as a plugin, which contains the hook and the loadcap skill. loadcap itself must still be installed: `/loadcap:setup` in
+Claude Code, or `$loadcap:setup` in Codex, shows the line to run, then starts loadcap if you say yes. Until then the plugin's hook says so
+when a heavy command runs, to you and not to the model: once per session, three times in all. In a shell for Codex:
 
 ```bash
 codex plugin marketplace add Ibrahem-al/loadcap
@@ -143,6 +173,18 @@ claude plugin marketplace add Ibrahem-al/loadcap
 claude plugin install loadcap@loadcap
 ```
 
+For Gemini CLI the extension is the only way to get the hook (since 0.5.0):
+
+```bash
+gemini extensions install https://github.com/Ibrahem-al/loadcap
+```
+
+To remove the plugin, run `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap`. `codex plugin marketplace
+remove loadcap` and `claude plugin marketplace remove loadcap` forget the source too. loadcap itself stays installed.
+
+For the instructions alone, in one project, run `npx skills add Ibrahem-al/loadcap --skill loadcap -a codex` in its root. This adds the
+skill and a `skills-lock.json`, but neither the hook nor the `loadcap` command. `npx skills remove loadcap -a codex` removes it.
+
 Use one of the two ways, not both. **Codex skips a new hook until you trust it:** at its next start it
 says "Hooks need review"; choose to trust it there, or later in `/hooks`. It asks again when an update changes
 the hook. Claude Code uses the hook in new sessions.
@@ -151,22 +193,75 @@ the hook. Claude Code uses the hook in new sessions.
 file as it was (plus any changes made since), and a backup is written first. The hook's command ends in the marker
 `# loadcap:hook:N`. A file that is not valid JSON is left alone, with a message.
 
+### Check that it works
+
+`loadcap doctor` looks at everything and tries it:
+
+```
+$ loadcap doctor
+ok     coordinator  loadcap runs in the background (version 0.5.0, http://127.0.0.1:7777)
+ok     login        loadcap's login service is installed and active
+ok     helpers      the helpers for sleep and fan speed are installed
+TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose to trust the hook, then run `loadcap doctor` again
+ok     Claude Code  ready: its instructions have loadcap's rules, and the hook that queues heavy commands works
+Two tiny jobs. The first asks for every core, so the second has to wait for it:
+  $ loadcap run --strict --cpu 18 --ram 0.1 --label 'test job 1' -- sleep 2
+  $ loadcap run --strict --cpu 1 --ram 0.1 --label 'test job 2' --max-wait 20 -- echo 'the second job runs'
+    loadcap run: queued, number 1 in the queue (waiting for CPU cores (18 of 18 in use)); needs 1 core and 0.1 GB, free for jobs: 0 cores and 10.9 GB; held by 'test job 1' (running 0 s)
+    the second job runs
+ok     queue        works: the second job waited 2 s, until the first had ended
+Agent sessions that are already open don't know about new rules and hooks: start a new one.
+1 thing left to do: see TO DO above.
+```
+
+`loadcap doctor --quick` leaves out the two test jobs, for scripts and bug reports. `loadcap init` ends with the lines about the queue
+and the agents unless you pass `--no-load`.
+
+- **States.** `ok`: it works. `note`: it is optional, or loadcap can't tell. `TO DO`: something you have set up does not work.
+  The exit code is 1 when there is a `TO DO`, else 0. `loadcap init` does not fail because of it.
+- **It changes no settings** and does not start the coordinator. While that is down, hooks and queue are not tried. If it
+  stops during the test, the test jobs end with it, and you get a `TO DO`.
+- **Relay.** If you have set one up, its address has to be https, and only you may be able to read its token. A token in
+  `LOADCAP_RELAY_TOKEN` is a `note`: doctor sees this shell's variables, not the coordinator's.
+- **Queue.** The two jobs start only when no other loadcap job runs or waits; otherwise it says so and leaves the machine
+  alone. If the second job can't start within 20 seconds (memory ran short, or a cap was lowered just then), it gives up and
+  you get a `note` with the reason. It also notices an older coordinator that still runs after an upgrade.
+- **Hook.** It starts the command in the agent's settings the way the agent does, with a heavy command, and looks whether
+  `loadcap run` is put in front. The heavy command itself is not run. A hook that you have set to run for other tools only is a
+  `TO DO`; loadcap does not change it.
+- **Trust.** Whether you have trusted the hook is in Codex's `config.toml`, as a hash of the hook. loadcap reads it and
+  never writes it: trusting is up to you. How the hash is made is internal to Codex (checked with Codex CLI 0.180.0). If
+  the hash there is another one, loadcap can't tell whether the hook has changed or Codex makes it differently now. It says
+  that it can't confirm the trust, as `TO DO`, and `/hooks` in Codex has the answer.
+- **What it can't see:** settings of a single project, managed settings, variables that only the agent has, and whether a
+  session that is already open has loaded the hook. It does not test hooks from [plugins or the Gemini extension](#install-it).
+
 ### What counts as heavy
+
+The command form matters. With a `build` script that runs `vite build` in `frontend/package.json`,
+the hook can wrap `cd frontend && npm run build` but skips `npm --prefix frontend run build`.
+It doesn't know `vitest`, `jest`, `tsc` or `pytest` without `-n`, also not behind `npm test`.
+For commands the hook misses, ask the agent to add `loadcap run` explicitly.
+
+```bash
+loadcap run --cpu 4 --ram 4 -- npm --prefix frontend run build
+```
 
 | Tools | Commands |
 |---|---|
-| JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
+| JavaScript | `next`, `vite`, `nuxt`, `astro`, `gatsby`, `ng` with `build`; `nuxt generate`; `webpack`; `turbo` / `nx` with `build` or `test`, `nx run-many` / `affected`; `playwright test`; `cypress run` |
 | Rust, Go, Swift, Apple | `cargo build`, `test`, `bench`, `check`, `clippy`, `doc`, `install`, `nextest run`; `go build` / `test` with `...`; `swift build` / `test`; `xcodebuild` builds and tests |
-| JVM, .NET, Flutter | `gradle` / `gradlew` tasks named assemble, build, bundle, check, compile, connected, install, lint, package, test; `mvn` compile to deploy; `dotnet build` / `test` / `publish`; `flutter build` / `test` |
+| JVM, .NET, Flutter | `gradle` / `gradlew` tasks starting with assemble, build, bundle, check, compile, connected, install, lint, package or test; `mvn` / `mvnw` compile, test, package, verify, install or deploy; `dotnet build` / `test` / `publish`; `flutter build` / `test` |
 | C, C++ | `make -j` (more than 2 jobs), `ninja`, `cmake --build`, `ctest -j` (more than 2 workers), `meson compile`, `bazel build` / `test` |
 | Python | `pytest -n` with more than 1 worker, also as `python -m pytest` |
 | Other | `docker` / `podman` `build`, `buildx build` / `bake`, `compose build`; `ffmpeg -i`; `HandBrakeCLI -i`; `blender -b` |
 
-It looks through `npx`, `bunx`, `pnpm exec`, `yarn`, `uv run`, `poetry run`, `env`, `cross-env`, `nice`, `nohup`, `caffeinate` and `timeout`,
+It looks through `npx`, `bunx`, `pnpx`, `npm exec`, `pnpm exec` / `dlx`, `yarn`, `uv run`, `poetry run`, `pipenv run`, `pdm run`, `rye run`,
+`env`, `cross-env`, `nice`, `nohup`, `stdbuf`, `caffeinate` and `timeout`,
 and reads `package.json` to see what `npm run build`, `yarn build`, `npm test`, `run-p`, `run-s` or `npm-run-all` start. Forms with `--help`,
-`--version`, `--watch`, `--list`, `--dry-run` or `--ui` are not wrapped. The cores and RAM it asks for are rough
-estimates, used until loadcap has measured the command itself, and kept within the machine and your caps. For a better estimate, let the agent write `loadcap run --cpu N
---ram G` itself: the hook leaves such commands alone.
+`--version`, `--watch`, `--list`, `--collect-only`, `--dry-run`, `--debug` or `--ui` are not wrapped,
+and neither is a package script that also starts a server (`next build && next start`): it would keep its place until the server ends. It asks for the [usual size](#usual-sizes) of the command,
+used until loadcap has measured the command itself.
 
 ### What it leaves alone
 
@@ -176,9 +271,17 @@ estimates, used until loadcap has measured the command itself, and kept within t
   functions, background jobs (`&`), extra file descriptors. Also two heavy commands in one pipeline, which could
   wait for each other for ever. `&&`, `||`, `;`, `|`, `>` and `2>&1` are handled.
 - Programs that are not on the `PATH` (an alias or a shell function).
-- Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex. In
-  the new form a deny rule would no longer match, and an allow rule would no longer apply. To have such a command
-  wrapped in Claude Code, write the rule for the wrapped form: `Bash(*loadcap run * -- cargo build *)`.
+- Commands named in your own permission rules: `permissions` in Claude Code's settings, `*.rules` files in Codex,
+  `run_shell_command(...)` in Gemini CLI's settings and the rules in its `policies` folders. Those of
+  the project that the session is in count wherever a `cd` leads, and a rule for `npx` also counts for `timeout 300 npx next build`. So does one for a whole line, `Bash(cd web && cargo build)`.
+  Rules of an administrator count too when they are in a file; the hook doesn't see those of a device management profile. In
+  the new form a deny rule would no longer match, and an allow rule would no longer apply. "Yes, and don't ask again" in Claude
+  Code writes such a rule into `.claude/settings.local.json` of the project: from then on that command is not queued. To have it
+  queued, **replace** the rule `Bash(cargo build:*)` with `Bash(loadcap run -- cargo build *)`. With both, it stays out. The new rule counts
+  only when the agent itself writes `loadcap run -- cargo build` without options, so tell it to, for example in `CLAUDE.md`. For the longer line that the hook
+  writes, Claude Code asks you.
+  Never allow a rule with a `*` before the `--`, such as `Bash(loadcap run *)` or `Bash(*loadcap run * -- cargo build *)`: any other command can stand in
+  its place. Earlier versions of this page suggested the second one. If you added it, replace it.
 - Everything when loadcap is not installed, when its coordinator does not answer within 3 seconds, or when
   `LOADCAP_HOOK=off` is set (also for one command: `LOADCAP_HOOK=off cargo build`).
 
@@ -193,10 +296,36 @@ command, and it runs only for commands the agent starts as a shell command.
   prompts again in its wrapped form, and a disallowed one no longer matches its rule.
 - **Codex** applies its approvals and sandbox to the wrapped command. (Its hook format requires the answer `allow` for a
   changed command; that does not skip an approval.)
-- Time spent waiting for a lease counts towards the agent's own command timeout (2 minutes by default in Claude
-  Code), so on a busy machine a command can reach it before it starts. What happens then, and what `--max-wait` can do
-  about it: [Giving up after a while](#giving-up-after-a-while---max-wait). The hook does not set a limit itself;
+- Waiting for a lease counts towards the [agent’s timeout](#giving-up-after-a-while---max-wait). The hook sets no limit;
   `LOADCAP_MAX_WAIT` in the agent's environment applies to the commands it wraps too.
+
+### Gemini CLI's extension
+
+The [extension](https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/index.md) holds the rules, the hook and
+the [MCP server](#mcp-server). It needs `python3`, and works on macOS and Linux.
+
+- **Installing.** Review the MCP server, context file and hook warning before you confirm. Gemini CLI may also ask
+  you to trust the workspace. Restart it afterwards.
+  `gemini extensions update loadcap` checks for a new version; `gemini extensions uninstall loadcap` removes it.
+- **Without loadcap** commands run as they are, and each session starts with one line that says how to install it.
+- **The rules only once.** `loadcap agents install --gemini` adds nothing when the extension is there. If the rules were in
+  `~/.gemini/GEMINI.md` before, each session says so: `loadcap agents uninstall --gemini` takes them out.
+- **Approvals.** Gemini CLI asks about the wrapped command as about any other; the hook approves nothing. "Allow for this
+  session" on a wrapped command allows *everything* that is run through `loadcap` until the session ends, because Gemini CLI
+  goes by the first word. A command allowed for the session in its own form asks again when it is wrapped.
+- **After a change to a build file** (`package.json`, `Makefile`, `Cargo.toml`, ...) Gemini CLI asks before the next `npm`,
+  `make`, `cargo` and so on, even in YOLO mode. It would not recognise them behind `loadcap run`, so the hook leaves such
+  commands alone until a build command succeeds. If it cannot read the session record, it leaves them alone too. When the
+  agent itself writes `loadcap run -- npm run build`, as the rules tell it to, Gemini CLI does not ask.
+- **Rules given as flags.** When Gemini CLI was started with `--allowed-tools` or `--policy`, the hook wraps nothing: with
+  `gemini -p` a command that is allowed there would be refused in its new form.
+- **Policy files in other places.** When a `settings.json` names files in `policyPaths` or `adminPolicyPaths`, the hook wraps nothing either:
+  it doesn't read those files, and a rule that denies a command would no longer match.
+- **Waiting.** Gemini CLI ends a command that prints nothing for 5 minutes (`tools.shell.inactivityTimeout`). `loadcap run`
+  prints a line about every 30 seconds while it waits, unless you use `-q`. The hook adds `-q` for redirects and pipes.
+- **Don't edit the installed copy**: Gemini CLI switches off an extension whose files have changed.
+
+Checked with Gemini CLI 0.74.1 on macOS, with its built-in canned answers instead of a model.
 
 ### Codex and its sandbox
 
@@ -209,9 +338,14 @@ there. It works in Codex's `read-only` mode too. Checked with Codex CLI 0.180.0 
 
 What is different inside the sandbox:
 
-- Only `loadcap run` works this way. `loadcap status`, `cap`, `pause` and the rest, and the training client, need the
-  network connection and do not get through.
-- The coordinator must be running already: a sandboxed command cannot start it. `loadcap init` installs it as a service.
+- `loadcap status` gives a short view: the running and waiting jobs with their label, state, place in the queue and
+  what they wait for. Its first line says how old it is, usually less than 20 seconds. Of a private job it says only
+  that there is one. A job started without `--label` shows a well-known command's name, such as `cargo build`, or "a
+  job without a label". If the coordinator is not running, or the view is more than a minute old, it says so, shows no
+  jobs and exits with 1.
+- Nothing else works this way: `loadcap cap`, `pause` and the rest, and the training client, need the network
+  connection and do not get through.
+- The coordinator must already be running. Run `loadcap start` in a regular terminal first, or install the service with `loadcap init`.
   After an upgrade from 0.2.1 or older, restart it once: `loadcap shutdown`, `loadcap start`.
 - If the coordinator does not answer, or the sandbox may not read `~/.loadcap`, `loadcap run` prints `coordinator
   unavailable (<why>), running the command directly` and runs the command without a lease, as everywhere. That is also
@@ -220,6 +354,9 @@ What is different inside the sandbox:
   earlier runs outside it have taught, and teaches nothing itself. (It could name any project's commands and make itself
   look as big or as small as it likes.) If all your runs are sandboxed, there is nothing to learn from: give `--cpu` and
   `--ram`, or let the hook estimate them.
+- The sandbox may not write to the loadcap home, so a command that ends while the coordinator is away can leave no word
+  about how. The history then says "Result unknown" and that you should check the output. The job is over: Resume does not
+  run it again.
 - Such a job is private: it is on your own dashboard and never in the snapshot that Publish sends out.
 - The coordinator does not get the command line or the folder of such a job, so it never relaunches one.
 
@@ -232,14 +369,7 @@ not been tested on Linux or in a Claude Code session.
 
 ## Codex CLI
 
-Codex CLI reads global instructions from `~/.codex/AGENTS.md` and project instructions from an
-`AGENTS.md` in the repository.
-
-Global, for every project on this machine:
-
-```bash
-loadcap agents install --codex
-```
+For global instructions, the hook or the plugin, see [Using loadcap with Codex CLI](codex.md).
 
 For one repository only (for example a shared repository where every contributor runs loadcap), append
 the block to the repository's `AGENTS.md`. `loadcap agents` does not edit repository files itself;
@@ -271,8 +401,8 @@ records. Use `--no-skill` if you only want the rules block.
 loadcap agents install --gemini
 ```
 
-This adds the block to `~/.gemini/GEMINI.md`. Gemini CLI has a `BeforeTool` hook that can change a command, but loadcap
-has no hook for it yet.
+This adds only the rules to `~/.gemini/GEMINI.md`. For automatic wrapping through `BeforeTool`, install
+[the extension](#gemini-clis-extension) instead. It includes the rules and MCP server.
 
 ## Cursor
 
@@ -329,7 +459,7 @@ Shell:
 loadcap run --cpu 6 --ram 8 --label "cargo build --release" -- cargo build --release
 ```
 
-`loadcap run` keeps the command's exit code, so `set -e` scripts and CI-style chains behave as before.
+`loadcap run` keeps the command's [exit code](#how-a-run-can-end), so `set -e` scripts and CI-style chains behave as before.
 
 A `loadcap run` inside a command that `loadcap run` started does not queue: the outer one holds its cores and memory until
 it ends, so an inner one that waited for more would wait for ever. It runs in the outer one's lease and says so:
@@ -361,21 +491,24 @@ npm scripts:
   "scripts": {
     "build": "next build",
     "build:governed": "loadcap run --cpu 4 --ram 6 --label 'next build' -- next build",
+    "test": "vitest run",
     "test:e2e": "loadcap run --cpu 4 --ram 4 --label 'playwright' -- playwright test"
   }
 }
 ```
 
-Choosing sizes: `--cpu` is the number of cores the command will keep busy and `--ram` its peak memory
-in GB. Estimate high rather than low, because admission compares
-the request with free RAM minus the headroom (15 % of total RAM, 1.5 to 8 GB, by default). A lease that can never fit (more RAM than
-the machine has after the headroom, more cores than it has, or more than one of your caps) is refused
-and `loadcap run` exits with status 1.
+Estimate busy cores with `--cpu` and peak memory in GB with `--ram`. A command can exceed either
+estimate. The queue compares the request with free RAM minus headroom (15% of total RAM, bounded
+between 1.5 and 8 GB by default). A request above the machine’s core count, total RAM minus headroom
+or a configured cap is refused. `loadcap run` exits with status 1.
+
+`--priority 1` means someone is waiting, `2` is normal and `3` is background work; 1 goes first. `--gpu` says that the command
+uses the GPU, `--vram` how many GB of its memory, and `--est` how many minutes you expect it to take.
 
 ### Sizes learned from earlier runs
 
 Leave out `--cpu` or `--ram` and loadcap fills it in: from the command's earlier runs in this project if there
-are any, else from the hook's estimate, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
+are any, else from the hook's estimate, else the [usual size](#usual-sizes) of a well-known command, else 2 cores and 2 GB. An explicit flag always wins, each on its own. One line on stderr says what was
 chosen (not with `-q`):
 
 ```
@@ -388,7 +521,7 @@ loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)
   seen: the Docker daemon, a Gradle daemon, processes that move to a process group of their own. Give `--ram` for
   those. A learned size is never below 2 cores and 2 GB.
 - **Which runs count.** The largest of the last 8 counts. A run that failed, was cancelled, paused, slowed or
-  stopped by the guard, or took under 10 seconds can only raise the size, and only for the next 8 full runs.
+  stopped by the guard, took under 10 seconds or had fewer than two samples can only raise the size for the next 8 full runs.
 - **What is the same command.** The program and its arguments in the same project folder; all worktrees of a Git
   repository count as one project. Commit ids, dates and temporary paths are ignored, and so are wrappers such as
   `npx` or `python -m`. `npm run build` and `npm run dev` are different commands. A test command with a filter
@@ -400,17 +533,37 @@ loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)
   numbers. It is never in the public snapshot or sent to the relay. Entries go after 60 days without a run; at most 1000 are kept.
 
 ```bash
-loadcap sizes            # what was learned
-loadcap sizes forget     # forget all of it
-loadcap sizes off        # stop learning and using it (on: start again)
+loadcap sizes
+loadcap sizes forget
+loadcap sizes off
 ```
 
+The first shows what was learned, the second forgets all of it, and the third stops learning and using it (`loadcap sizes on` starts again).
 `loadcap sizes` shows the last run in days and hours once 24 hours have passed (for example, `21 d 0 h ago`).
 
-The [hook](#the-hook-wrapping-heavy-commands-automatically) estimates sizes from the command. An estimate counts less than a
-learned size and more than the plain default (`estimated from the command` in the line above), and it is cut to fit in the
-same way. For programs that work through a daemon (`docker`, `podman`, `gradle`, `mvnd`, `bazel`, `buck2`, `dotnet`, `flutter`) the
-larger of the two is used.
+For tools that hand work to a daemon (`docker`, `podman`, `gradle`, `gradlew`, `mvnd`, `bazel`, `bazelisk`, `buck2`, `dotnet`,
+`flutter`), loadcap takes the larger of the learned size and the estimate for each resource.
+
+### Usual sizes
+
+Until a command has been measured, `loadcap run` and the [hook](#the-hook-wrapping-heavy-commands-automatically) start from the same
+table (`loadcap/agents/sizes.json`):
+
+| Command | Cores | GB |
+|---|---|---|
+| `cargo build`, `xcodebuild` | half of the machine's | 8 |
+| `gradle`, `gradlew` | half | 6 |
+| `next build` | 4 | 6 |
+| `cargo test`, `check`, `clippy`, `bench`, `doc`, `install`, `nextest`; `go build`, `go test`; `swift build`, `swift test`; `ninja`, `cmake`, `bazel build`, `bazel test`; `turbo` and `nx` with `build` or `test`; `blender` | half | 4 |
+| `vite build` and other web bundlers, `npm run build`, `yarn build`, `pnpm build`, `playwright test`, `cypress run`, `pytest`, `make`, `mvn`, `dotnet`, `flutter`, `docker build`, `ffmpeg` | 4 | 4 |
+
+"Half" is for tools that start work on every core. It is at least 4 cores, as for a [learned size](#sizes-learned-from-earlier-runs).
+`pytest -n auto` and a bare `make -j` count as such too. A number of workers in the command itself sets the cores: `pytest -n 6`, `make -j8`,
+`cargo build -j 2`, with at least half a GB for each. Launchers such as `npx`, `uv run` and `python -m` are looked through. The hook also looks
+into `package.json`, so `npm run build` gets the size of what it starts.
+
+loadcap cuts these estimates to fit the machine and your caps. Explicit requests and the fallback of 2 cores and 2 GB
+for unknown commands do not shrink to fit the machine.
 
 ### A hard memory limit
 
@@ -420,8 +573,7 @@ larger of the two is used.
 loadcap run --max-ram 8 -- npm test
 ```
 
-When the command and everything it started use more than 8 GB together, all of it is ended at once, `loadcap run` exits with
-code **122**, and it says why (also with `-q`):
+When loadcap detects that the job has gone over 8 GB, it ends the job, exits with **122** and says why (also with `-q`):
 
 ```
 loadcap run: memory limit: 'npm' used 8.04 GB, more than the 8 GB it may use (--max-ram), so it was ended with all its processes (exit code 122)
@@ -430,27 +582,27 @@ loadcap run: memory limit: 'npm' used 8.04 GB, more than the 8 GB it may use (--
   or allow more with --max-ram if the command really needs it.
 ```
 
-The job is then `finished` / `failed`, with the limit as its reason. Nothing starts it again. Within the limit nothing changes: same
-output, terminal, signals and exit code. (A command can return 122 by itself; the message makes the difference.)
+Nothing starts it again. Within the limit nothing changes: same output, terminal, signals and exit code.
 
 | | What it does | When memory runs out |
 |---|---|---|
 | `--ram 6` | reserves 6 GB: the command waits until there is room | nothing by itself |
-| `--max-ram 8` | a limit for this one job, wherever it runs | ends this job, within milliseconds |
-| [the guard](architecture.md#the-swapram-guard) | watches the whole machine every 1-2 s | asks the newest job of the lowest priority to stop, which can take more than a minute; it needs the coordinator |
+| `--max-ram 8` | a limit for this one job, wherever it runs | ends this job when the excess is detected |
+| [the guard](architecture.md#the-swapram-guard) | watches the whole machine every 1-2 s | asks one job to stop, first one that uses far more than it asked for; this can take more than a minute; it needs the coordinator |
 | `max_ram_gb` (a [cap](configuration.md#settings)) | how much all leases together may reserve | nothing by itself |
 
 - **It is off unless you ask for it.** For a limit on every run that doesn't say `--max-ram`, put `"job_max_ram_gb": 8` in
   `~/.loadcap/config.json` ([configuration](configuration.md#a-memory-limit-for-every-run-job_max_ram_gb)). `--max-ram 0` means no limit for that run.
-- **With `--ram`:** an explicit `--ram` above `--max-ram` is refused (exit code 2). A size loadcap chose itself is cut to the limit. A run ended
-  at its limit teaches the [learned sizes](#sizes-learned-from-earlier-runs) nothing.
+- **With `--ram`:** `--ram 10` raises an 8 GB default limit to 10 GB for this run. With an explicit `--max-ram 8`,
+  the same request is refused (exit code 2). An automatic reservation is cut to the limit.
+  A job ended at its limit teaches the [learned sizes](#sizes-learned-from-earlier-runs) nothing.
 - **It doesn't need the coordinator.** It also holds when the command runs directly, in Codex's sandbox (checked on macOS), and when `loadcap run`
   itself is stopped or killed.
 - **Pause, stop, Resume, nesting.** A paused job keeps its memory and its limit. A job that Resume starts again gets the same limit. A `loadcap
   run --max-ram` inside another has its own limit, and also counts for the outer one. The default counts only once, for the outer one.
 - **There is no polite request first.** A process that adds gigabytes per second would use the time to fill the machine. So the command
   can't clean up: temporary files and lock files stay.
-- **If the limit can't be held** (the processes can't be measured), a run with `--max-ram` is refused with exit code 1. With only the
+- **If the limit can't be held** (the processes can't be measured), a run with `--max-ram` is refused with exit code 69. With only the
   default from `config.json`, it says so and runs without a limit.
 
 **How exact it is.** On Linux with a systemd user session the kernel holds the limit: the job never gets past it. Everywhere else a small
@@ -521,7 +673,7 @@ Left out on purpose:
 ## What agents see while they wait
 
 While the machine is full, `loadcap run` prints one line to stderr at once, about every 30 seconds, and when the
-reason, its place in the queue or the job that holds the machine changes:
+reason, its place in the queue or the first job holding it up changes (at most once every 5 seconds):
 
 ```
 loadcap run: queued for 1 min, number 1 in the queue (would leave 3.6 GB free, under the 8 GB headroom); needs 2 cores and 25 GB, free for jobs: 16 cores and 20.6 GB; held by 'next build' (running 3 min)
@@ -529,8 +681,8 @@ loadcap run: queued for 1 min, number 1 in the queue (would leave 3.6 GB free, u
 
 "Free for jobs" is what is left after the headroom and after the memory promised to running jobs.
 
-When no loadcap job is running and a command fits in the free memory, but not next to the headroom, it starts after about
-30 seconds all the same, and nothing else is started next to it:
+A command first in the queue can [start alone below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom)
+after 30 seconds. It still needs a small reserve, normal memory pressure and no other local loadcap job running:
 
 ```
 loadcap run: runs below the RAM headroom, as no other loadcap job is running: about 0.4 GB will stay free, and nothing else is started next to it until there is more
@@ -556,7 +708,7 @@ loadcap run: the coordinator does not answer; trying again for up to a minute, t
 loadcap run: coordinator unavailable (no answer for a minute), running the command directly
 ```
 
-`-q` / `--quiet` suppresses these lines and the ones about the size and the workers, except the last one.
+`-q` / `--quiet` hides size, worker and queue updates. You still see refusals and the warning when a command runs directly.
 
 ### Giving up after a while: `--max-wait`
 
@@ -564,7 +716,7 @@ loadcap run: coordinator unavailable (no answer for a minute), running the comma
 `loadcap run` was called, and exits with **75**:
 
 ```
-loadcap run: gave up after waiting 90 s (--max-wait); it was number 2 in the queue: waiting for the jobs ahead of it
+loadcap run: gave up after waiting 90 s (--max-wait); it was number 2 in the queue
 loadcap run: the command was NOT started; this is not a failure of the command
 loadcap run: its place in the queue is kept for 10 min. Do something else meanwhile, then run the same command again from the same folder: loadcap run --max-wait 90 -- npm test
 ```
@@ -579,11 +731,9 @@ loadcap run: its place in the queue is kept for 10 min. Do something else meanwh
   Subagents of one session count as one agent. So do several agents that run inside one process and set none of these.
 - **When it can't be kept** (the coordinator does not answer at that moment, or is older than this option), the message says
   so. A coordinator that is just restarting gets 5 seconds more.
-- **Exit code 75** can also come from the command itself; the lines above are printed only when it was not started, also with
-  `-q`. In a pipeline (`loadcap run ... | tail`) the shell reports the last command's exit code, and after `;` it goes on.
+- **In scripts.** The lines above are printed also with `-q`. In a pipeline (`loadcap run ... | tail`) the shell reports the last command's exit code, and after `;` it goes on.
 - For all commands: `export LOADCAP_MAX_WAIT=90`. `--max-wait 0` lifts the limit for one of them.
-- Below about 40 seconds, a command that could only [start below the headroom](architecture.md#a-job-that-fits-only-without-the-headroom)
-  never does: it has to be first in the queue for 30 seconds in one go.
+- Allow at least 40 seconds if the command may need to start below the headroom. Its 30 seconds start only once it is first and all the conditions hold.
 
 Which value fits, by what the agent does with a command that takes long:
 
@@ -602,8 +752,31 @@ loadcap run: coordinator unavailable (no answer for a minute); the command was N
 loadcap run: start the coordinator with `loadcap start`, or leave out --strict to run the command without a lease
 ```
 
-The exit code is **69**. It is still started when it is needed, and one that goes away during the wait still has about a
-minute to come back.
+The coordinator is still started when it is needed, and one that goes away during the wait still has about a minute to come back.
+
+## How a run can end
+
+`loadcap run` returns the command's own exit code. The codes in bold come from loadcap, always with a message on stderr. The
+last column is what the dashboard's history shows, and the `end_reason` and `reason` in the [API](API.md).
+
+| What happened | Exit code | History |
+|---|---|---|
+| The command ended by itself | its own | Done, or Failed when the code is not 0 |
+| A signal ended it: Ctrl-C, `kill`, the system when memory ran out | 128 plus the signal: 130, 143, 137 | Failed |
+| It could not be started | 127 (not found) or 126 | Failed to start, with the reason |
+| It went over its [memory limit](#a-hard-memory-limit) | **122** | Failed, “ended at its memory limit” |
+| You cancelled it | 143, or **1** when it was still waiting | Cancelled |
+| You stopped it (`loadcap stop`) | 143, or **1** when it was still waiting | Paused. After the process exits, start it again yourself unless [relaunch](configuration.md#relaunch-allow_relaunch) is enabled |
+| [The guard](architecture.md#the-swapram-guard) stopped it because memory ran short | 143 | Failed. In the API the `reason` is `guard` |
+| It [gave up waiting](#giving-up-after-a-while---max-wait) and never ran | **75** | Cancelled, “gave up waiting (--max-wait)” |
+| You left the queue with Ctrl-C, so it never ran | 130 | Cancelled |
+| The request can never fit, so it never ran | **1** | Refused, with the reason |
+| `--max-ram` can't be held here, so it never ran | **69** | Failed to start, with the reason |
+| No coordinator, and [`--strict`](#never-without-the-queue---strict), so it never ran | **69** | nothing, or Cancelled if it was already in the queue |
+| It runs without the queue, because the coordinator does not answer | its own | Running, “outside the queue”: loadcap can't pause or stop it. “Result unknown” at its end if its `loadcap run` was killed |
+| The coordinator was away when it ended | its own | the same, once the coordinator is back; “Result unknown” from [a sandbox](#codex-and-its-sandbox) |
+
+A command can return 1, 69, 75 or 122 by itself. The message on stderr makes the difference.
 
 ### The queue for other tools: `loadcap status --json`
 
@@ -629,6 +802,10 @@ For a status bar, a phone or a chat bot. One JSON object with the current jobs, 
 - `position` and `reason` are `null` when there is none.
 - **Without an answer from the coordinator** `snapshot_status` is `"unavailable"`, `error` says why, and the exit code is 1. There
   are no `counts` and no `jobs` then: don't show that as an empty queue.
+- **Inside an agent's sandbox** that blocks 127.0.0.1, the answer comes from a [small file](#codex-and-its-sandbox) that the
+  coordinator writes. `observed_at` says when, `id` is `null`, and `not_shown` counts omitted jobs, such as private ones.
+  It is absent when none are omitted. If the file is older than a minute, `snapshot_status` is `"stale"`: `observed_at` and `age_seconds` are there, but
+  no `counts` and no `jobs`, and the exit code is 1.
 - New fields can be added. `schema` changes only when an old field changes its meaning.
 
 A label can contain part of a command. Think about that before you send it to another machine. For the whole state there is
@@ -688,6 +865,8 @@ claude mcp get loadcap
 ([Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)).
 
 ### Gemini CLI
+
+[The extension](#gemini-clis-extension) brings the server along. Without it:
 
 ```bash
 gemini mcp add --scope user loadcap loadcap mcp

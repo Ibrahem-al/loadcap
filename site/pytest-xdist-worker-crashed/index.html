@@ -95,7 +95,7 @@ pytest -n 2 --max-worker-restart=0</code></pre></div>
 <h2>Where loadcap fits</h2>
 <p>If several test runs fit alone but together use too much memory, <a href="/loadcap/">loadcap</a> can make a run wait for room. Estimate memory for the controller and all its workers together. The 4 GB here is an example.</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- pytest -n 2</code></pre></div>
-<p>It cannot share a fixture between workers, fix a crash or enforce a memory ceiling on a test. If one smaller run solves it, keep the lower worker count.</p>
+<p>It cannot share a fixture between workers or fix a crash. With <code>--max-ram 6</code> it ends the whole run when that uses more than 6 GB, but it cannot limit a single test. If one smaller run solves it, keep the lower worker count.</p>
 </section>
 <p class="meta">Commands checked with pytest 8.4.2 and pytest-xdist 3.8.0 on macOS 27.2.1, 26 December 2026.</p>
 </article></main>
@@ -107,6 +107,7 @@ pytest -n 2 --max-worker-restart=0</code></pre></div>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

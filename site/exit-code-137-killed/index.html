@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exit code 137 or SIGKILL in builds and tests</title>
+<title>Exit code 137 (“Killed”): why your build or test died</title>
 <meta name="description" content="Check whether a build or test worker was killed for memory on Linux, in Docker, in GitHub Actions or on macOS. Find the cause before raising a limit.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/exit-code-137-killed/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/exit-code-137-killed/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
-<meta property="og:title" content="Exit code 137 or SIGKILL in builds and tests">
+<meta property="og:title" content="Exit code 137 (“Killed”): why your build or test died">
 <meta property="og:description" content="Check whether a build or test worker was killed for memory on Linux, in Docker, in GitHub Actions or on macOS. Find the cause before raising a limit.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/exit-code-137-killed/og.png">
 <meta property="og:image:width" content="1200">
@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/exit-code-137-killed/",
   "image": "https://ibrahem-al.github.io/loadcap/exit-code-137-killed/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -70,7 +70,7 @@
 </tbody></table></div>
 <p>Python’s <code>subprocess</code> shows the same event as return code <code>-9</code>.</p>
 
-<p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>.</p>
+<p>If only a worker dies, the test runner may print its own error and exit with a different code. See <a href="/loadcap/pytest-xdist-worker-crashed/">“node down” in pytest-xdist</a>, <a href="/loadcap/jest-vitest-worker-memory/">SIGKILL in Jest</a> or <a href="/loadcap/go-test-parallel-packages/#killed">“signal: killed” in Go</a>. Gradle says that its <a href="/loadcap/gradle-daemon-disappeared/">build daemon disappeared</a>. If a coding agent ran the command, see <a href="/loadcap/codex-exit-code-137/">exit code 137 in Codex</a>.</p>
 
 <h2>On Linux: ask the kernel</h2>
 <div class="code"><pre tabindex="0"><code>sudo dmesg -T | grep -i 'killed process'
@@ -144,6 +144,7 @@ sudo swapon /swapfile</code></pre></div>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

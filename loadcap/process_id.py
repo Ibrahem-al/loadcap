@@ -35,10 +35,11 @@ def is_gone(pid, born):
     return now_born is not None and abs(now_born - born) > 0.001
 
 
-def myself():
-    """{pid, birth} of this process, for the coordinator, or None."""
-    born = birth(os.getpid())
-    return None if born is None else {"pid": os.getpid(), "birth": born}
+def myself(pid=None):
+    """{pid, birth} of this process, or of another one, for the coordinator. None: it can't be told."""
+    pid = pid or os.getpid()
+    born = birth(pid)
+    return None if born is None else {"pid": pid, "birth": born}
 
 
 def known(who):

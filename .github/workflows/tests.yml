@@ -1,0 +1,178 @@
+name: Tests
+
+# One half of the matrix; ci.yml says which half runs when, and starts it.
+on:
+  workflow_call:
+    inputs:
+      half:
+        description: first or second
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# What takes long is divided among several computers, and nothing here waits for another job. No job may have continue-on-error (see ci.yml).
+
+jobs:
+  test:
+    name: test (${{ matrix.computer.os }}, py${{ matrix.computer.python }}, ${{ matrix.part }})
+    runs-on: ${{ matrix.computer.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        computer:
+          - os: macos-latest
+            python: ${{ inputs.half == 'first' && '3.9' || '3.12' }}
+          - os: ${{ inputs.half == 'first' && 'ubuntu-latest' || 'ubuntu-24.04' }}
+            python: ${{ inputs.half == 'first' && '3.12' || '3.9' }}
+        part: [unit tests, the rest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/python
+        with:
+          python-version: ${{ matrix.computer.python }}
+      - run: node --version      # the image's own; without one, run_all.py would leave relay-compat out
+      - name: Unit tests or regression suites (isolated instances, never port 7777)
+        # Both mostly wait, so more run at once than there are cores. "unit tests" is all of them but two files, "the rest" the suites and those
+        # two: test_liveness.py needs no real time, only a processor, so it takes what the suites leave of it; test_max_ram.py counts the memory
+        # of many processes, so it comes after them. A unit test that hangs is ended after two minutes, and the log says where it was.
+        env:
+          PART: ${{ matrix.part }}
+          SWIFT: ${{ inputs.half == 'first' && matrix.computer.os == 'macos-latest' && matrix.part == 'unit tests' }}
+          LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
+        run: |
+          failed=""; liveness=tests/unit/test_liveness.py; memory=tests/unit/test_max_ram.py
+          units() { nice -n $1 python -m pytest -q --durations=40 -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true "${@:2}" || failed="$failed unit tests,"; }
+          compile() {      # beside the tests, with what they leave of the processor: only five Macs work at a time
+            mkdir -p build
+            for helper in sleepwatch fanwatch; do nice -n 10 swiftc -O -o build/$helper loadcap/helpers/$helper.swift || return 1; done
+            file build/sleepwatch build/fanwatch
+          }
+          if [ "$PART" = "unit tests" ]; then
+            if [ "$SWIFT" = true ]; then compile > "$RUNNER_TEMP/swift.txt" 2>&1 & swift=$!; fi
+            units 0 -n 5 --ignore=$liveness --ignore=$memory
+            if [ "$SWIFT" = true ]; then
+              wait $swift || failed="$failed Swift helpers,"
+              cat "$RUNNER_TEMP/swift.txt"
+            fi
+          else
+            python tests/run_all.py -j 5 > "$RUNNER_TEMP/suites.txt" 2>&1 & suites=$!
+            units 10 $liveness
+            wait $suites || failed="$failed regression suites,"
+            cat "$RUNNER_TEMP/suites.txt"
+            units 0 -n 4 $memory
+          fi
+          if [ -n "$failed" ]; then echo "::error::Failed:${failed%,}"; exit 1; fi
+      - name: Upload suite logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 7
+          name: suite-logs-${{ matrix.computer.os }}-py${{ matrix.computer.python }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/loadcap-test-logs
+      - name: Say which files this run tests (ci.yml explains it)
+        if: runner.os == 'Linux' && matrix.part == 'the rest'
+        id: files
+        env:
+          NAME: ${{ inputs.half == 'first' && 'ci-first' || 'ci-all' }}      # the second half runs only beside the first or after it has passed
+        run: |
+          echo "name=$NAME-$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "It counts only if this whole run has passed." > tested.txt
+      - uses: actions/upload-artifact@v4
+        if: steps.files.outputs.name
+        with:
+          name: ${{ steps.files.outputs.name }}
+          path: tested.txt
+          retention-days: 7
+          overwrite: true      # when the run is started again
+
+  windows:
+    # test_windows.py measures CPU shares and changes a startup entry, so it has computers for itself and runs one test at a time
+    # on each: parts.py divides it by the seconds that its tests took.
+    name: windows (experimental, py${{ inputs.half == 'first' && '3.12' || '3.9' }}, ${{ matrix.part }})
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [test_windows.py 1/3, test_windows.py 2/3, test_windows.py 3/3, the rest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/python
+        with:
+          python-version: ${{ inputs.half == 'first' && '3.12' || '3.9' }}
+      - name: Unit tests (-rs names what is skipped on Windows, and why)
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            "test_windows.py "*) which=(tests/unit/test_windows.py --part "${PART#* }") ;;
+            *) which=(-n 4 --ignore=tests/unit/test_windows.py) ;;
+          esac
+          python -m pytest -q -rs --durations=40 -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true "${which[@]}"
+      - name: Regression suites that apply to Windows
+        if: matrix.part == 'the rest'
+        run: python tests/run_all.py -v
+      - name: The installed command      # here because this part of the tests is the shortest
+        if: matrix.part == 'test_windows.py 1/3'
+        shell: cmd
+        env:
+          LOADCAP_HOME: ${{ runner.temp }}\loadcap home
+          LOADCAP_PORT: "7860"
+        run: |
+          loadcap --version || exit /b 1
+          loadcap run --cpu 1 --ram 0.5 -- npm --version || exit /b 1
+          loadcap run -q --cpu 1 --ram 0.5 -- cmd /c exit 7
+          if not %errorlevel%==7 exit /b 1
+          loadcap status || exit /b 1
+          loadcap shutdown || exit /b 1
+
+  package:
+    name: dashboard and wheel
+    if: inputs.half == 'first'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - name: The committed dashboard build matches the sources
+        run: |
+          git status --porcelain loadcap/dashboard
+          test -z "$(git status --porcelain loadcap/dashboard)" || { echo "loadcap/dashboard is out of date: run 'cd web && npm run build' and commit"; exit 1; }
+      - name: The public (relay) build leaks no control endpoints
+        working-directory: web
+        run: npm run build:public && npm run check:public
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - name: The wheel ships the dashboard
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          whl = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(whl).namelist()
+          assert "loadcap/dashboard/index.html" in names, names[:20]
+          assert any(n.startswith("loadcap/helpers/") and n.endswith(".swift") for n in names)
+          print(whl, len(names), "files")
+          PY
+      - name: Install the wheel and run the CLI
+        run: |
+          python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl
+          /tmp/v/bin/loadcap --version
+          export LOADCAP_HOME=$(mktemp -d) LOADCAP_PORT=7860
+          /tmp/v/bin/loadcap run --cpu 1 --ram 0.5 -- python -c "print('ok')"
+          /tmp/v/bin/loadcap status
+          /tmp/v/bin/loadcap shutdown

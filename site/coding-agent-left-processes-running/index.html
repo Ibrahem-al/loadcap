@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex or Claude Code left a process running</title>
+<meta name="description" content="Find what holds port 3000, trace a test watcher or headless browser to its project, and stop only the job you started on macOS or Linux.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/coding-agent-left-processes-running/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/coding-agent-left-processes-running/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Codex or Claude Code left a process running">
+<meta property="og:description" content="Find what holds port 3000, trace a test watcher or headless browser to its project, and stop only the job you started on macOS or Linux.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Codex or Claude Code left a process running",
+  "description": "Find what holds port 3000, trace a test watcher or headless browser to its project, and stop only the job you started on macOS or Linux.",
+  "url": "https://ibrahem-al.github.io/loadcap/coding-agent-left-processes-running/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Codex or Claude Code left a process running</h1>
+<div class="answer">
+<p><strong>Port 3000 already in use?</strong> Run <code>lsof -nP -iTCP:3000 -sTCP:LISTEN</code> in your terminal. Match the listener’s command, folder and start time to the agent’s task. Stop it from the session that started it if you can. Then repeat the port check. Never kill every <code>node</code> process to free one port.</p>
+</div>
+
+<h2>Check the original session first</h2>
+<p>If you can see <code>next dev</code> running in the foreground in a terminal, press Ctrl+C there. For a background command, open the chat where you asked for the preview.</p>
+<ul>
+<li>In the <a href="https://learn.chatgpt.com/docs/developer-commands?surface=cli">Codex CLI</a>, <code>/ps</code> shows background terminals and recent output. Read the list before using <code>/stop</code>. It stops <strong>all</strong> background terminals in this session, including any tests still running.</li>
+<li>In <a href="https://code.claude.com/docs/en/interactive-mode">Claude Code</a>, open <code>/tasks</code> and stop the matching background task. Backgrounding the session keeps its tasks alive.</li>
+</ul>
+<p>An empty list tells you little about a previous session. People have asked how to find a <a href="https://github.com/openai/codex/issues/42244">server started by Codex Desktop</a> and how to avoid <a href="https://github.com/anthropics/claude-code/issues/115279">stopping the wrong process in Claude Code</a>.</p>
+
+<h2>Which project owns the port?</h2>
+<p>Run these in a regular terminal on the machine where the server runs. List all TCP listeners in case the server picked a different port, then narrow the search.</p>
+<div class="code"><pre tabindex="0"><code>lsof -nP -iTCP -sTCP:LISTEN
+lsof -nP -iTCP:3000 -sTCP:LISTEN</code></pre></div>
+<p>On Linux without <code>lsof</code>, try <code>ss -ltnp 'sport = :3000'</code>. You may only see process details for your own programs. On a Mac the agent’s sandbox can block <code>ps</code>.</p>
+<p>Here is our Vite server on port 7837 with unrelated columns omitted. The second field is the process ID (PID).</p>
+<pre tabindex="0"><code>node 8175 TCP 127.0.0.1:7837 (LISTEN)</code></pre>
+<p>Set <code>pid</code> to your own result, for example <code>pid=8175</code>. Check the command and working directory.</p>
+<div class="code"><pre tabindex="0"><code>ps -p "$pid" -o pid,ppid,pgid,etime,command
+lsof -a -p "$pid" -d cwd -Fn</code></pre></div>
+<p>We repeated the check for a stand-in test watcher with PID 2439. The last line starts with <code>n</code> followed by the folder name.</p>
+<pre tabindex="0"><code>  PID  PPID  PGID ELAPSED COMMAND
+ 2439  2437  2437   00:01 node watcher.js --watch
+p2439
+fcwd
+n/private/tmp/guide17.noHuAuIT</code></pre>
+<p>ELAPSED shows the watcher was one second old. Its parent (PPID) was our shell, 2437. Its process group (PGID) included that shell, so we stopped only PID 2439.</p>
+<p>When a parent exits, macOS can move its children under PID 1. On Linux a <a href="https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html">subreaper</a> can adopt them instead. Neither age nor parent 1 proves a job is abandoned. Compare the folder to your worktree and the elapsed time to when you asked for the preview.</p>
+
+<h2>What if there is no port?</h2>
+<p>A test watcher can wait for file changes without listening on a socket. A local MCP server can talk to its client over pipes. Search your processes by command instead. Keep this output private because arguments can contain credentials.</p>
+<div class="code"><pre tabindex="0"><code>ps -U "$(id -un)" -o pid,ppid,pgid,etime,command |
+  grep -Ei 'node|vitest|jest|esbuild|headless|mcp'</code></pre></div>
+<p>Use the child’s PPID as the next PID to inspect. Repeat until you recognize the task. If the shell says <a href="/loadcap/fork-resource-temporarily-unavailable/">“fork: Resource temporarily unavailable”</a>, there are too many processes to start even <code>ps</code>. A dozen <code>chrome-headless-shell</code> rows can belong to one browser. Close the test runner that launched it. Likewise, trace <code>esbuild</code> back to the dev server before stopping a worker that the server may replace.</p>
+<p>For MCP, match the server name to the client’s configuration. A <a href="https://github.com/openai/codex/issues/30408">report about old Codex threads</a> describes servers surviving closed chats. Today <a href="/loadcap/codex-subagents-memory-mac/#mcp">several chats can share one server</a>. Leave it alone if another client might need it.</p>
+
+<h2>Stop one process or its whole group</h2>
+<p>Check the PID again just before you act. Numbers get reused. For one confirmed leftover, use <code>kill -TERM "$pid"</code>. Give it a few seconds to clean up. For a server with children, inspect the group <em>before</em> stopping anything. For our Vite test we set <code>group=8175</code>.</p>
+<div class="code"><pre tabindex="0"><code>ps -axo pid,ppid,pgid,etime,comm |
+  awk -v g="$group" '$3 == g'</code></pre></div>
+<p>Vite had started an esbuild helper. Both belonged to group 8175. Here are the rows with the long path shortened.</p>
+<pre tabindex="0"><code> 8175     1  8175   00:03 node
+ 8243  8175  8175   00:02 …/bin/esbuild</code></pre>
+<p>Check every member. If the group includes your shell, another job or anything you cannot identify, leave the group alone. Only for a numeric PGID greater than 1 dedicated to your finished task, use <code>kill -TERM -- "-$group"</code> in Bash or Zsh. The minus sign targets the entire group. A child that started a new group escapes that signal.</p>
+<p>Repeat the group and port checks. Our Vite port was free a second later. If a new PID takes the port, find its parent. A watcher may be restarting the server.</p>
+
+<h2>Give the agent a cleanup rule</h2>
+<p>Put this in the project’s <code>AGENTS.md</code> for Codex or <code>CLAUDE.md</code> for Claude Code.</p>
+<div class="code"><pre tabindex="0"><code>Run tests once unless I ask for watch mode.
+Record the task ID, PID, folder and port of each
+server or browser you start. Close it when done,
+including on failure, unless I ask to keep it.
+Verify the process exited and the port is free.
+Leave existing services alone. If you cannot
+verify cleanup, tell me what to check.</code></pre></div>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>Our open-source tool <a href="/loadcap/">loadcap</a> has a read-only check, <code>loadcap leftovers</code>. It looks for known programs whose parent exited. It flagged Vite, Chromium and our stand-ins for a Vitest watcher and an MCP server as possible leftovers. It missed a stand-in for <code>esbuild --service</code>. A server with a live agent parent also stays off the list. Check the port separately.</p>
+</section>
+<p class="meta">Commands checked on 28 December 2026 on macOS 27.2.1 with Node 24.22.2, Vite 6.4.1 and headless Chromium. Linux commands were not run. Agent commands are from the linked documentation. No model session was started.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

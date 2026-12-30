@@ -16,6 +16,7 @@
     waiting    what a queued lease waits for
     places     places kept for `loadcap run --max-wait`
     alone      a job that fits only without the RAM headroom
+    over_use   whom the guard asks to stop first
     guard      swap/RAM guard and stop escalation (SIGTERM/SIGKILL gate)
     fans       fan limit and live CPU cap
     throttle   freezing, priority, SIGSTOP/SIGCONT slices (gate), watchdog
@@ -30,7 +31,7 @@ module of the package that uses it, exactly as it did when this was one file.
 import sys as _sys
 import types as _types
 
-from . import (alone, anomalies, base, config, fans, guard, jobs, learned, places, procs, progress, records, relaunch,  # noqa: F401
+from . import (alone, anomalies, base, config, fans, guard, jobs, learned, over_use, places, procs, progress, records, relaunch,  # noqa: F401
                relay, scheduler, scrub, sessions, sleep, snapshot, throttle, validate, waiting)
 from .config import *  # noqa: F401,F403
 from .scrub import *  # noqa: F401,F403
@@ -70,6 +71,7 @@ from .learned import LearnedMixin
 from .waiting import WaitingMixin
 from .places import PlacesMixin
 from .alone import AloneMixin
+from .over_use import OverUseMixin
 from .guard import GuardMixin
 from .fans import FansMixin
 from .throttle import ThrottleMixin
@@ -89,6 +91,7 @@ class Core(SessionsMixin,
            WaitingMixin,
            PlacesMixin,
            AloneMixin,
+           OverUseMixin,
            GuardMixin,
            FansMixin,
            ThrottleMixin,
@@ -99,7 +102,7 @@ class Core(SessionsMixin,
     """The coordinator: one instance per process, over one database (see loadcap/app.py)."""
 
 
-_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, waiting, places, alone, guard, fans, throttle, relay)
+_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, waiting, places, alone, over_use, guard, fans, throttle, relay)
 
 
 class _Package(_types.ModuleType):

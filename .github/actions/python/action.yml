@@ -1,0 +1,35 @@
+name: Python with loadcap and what its tests need
+description: The image's own Python where it has that version, otherwise the one that uv brings; uv installs the packages (seconds, where setup-python and pip took up to a minute)
+inputs:
+  python-version:
+    description: 3.9, or a version that the images of all three systems have
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951      # v10.4.2
+      with:
+        version: "0.13.12"
+        require-checksums: true
+        enable-cache: false      # the downloads take a second or two, a cache takes longer to fetch and to save
+    - uses: actions/setup-python@v5
+      if: inputs.python-version != '3.9'
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install loadcap
+      shell: bash
+      env:
+        VERSION: ${{ inputs.python-version }}
+      run: |
+        if [ "$VERSION" = 3.9 ]; then      # no image has it any more
+          uv python install --no-bin 3.9
+          python="$(uv python find --managed-python 3.9)"
+          "$python" -c 'import os, sys, sysconfig; print(os.path.dirname(sys.executable)); print(sysconfig.get_path("scripts"))' | tr -d '\r' >> "$GITHUB_PATH"
+        else
+          python="$(python -c 'import sys; print(sys.executable)' | tr -d '\r')"
+        fi
+        # Into this Python itself, not a virtual environment: on Windows the python.exe of one is only a starter for the real one,
+        # and the tests count processes. Ready-made packages only (loadcap itself is built here), as nothing here should compile C or Rust.
+        uv pip install --python "$python" --break-system-packages --compile-bytecode \
+          --only-binary :all: --no-binary loadcap -e '.[dev]' pytest-xdist==3.8.0
+        "$python" -VV

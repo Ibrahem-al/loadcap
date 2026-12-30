@@ -22,6 +22,7 @@ import json
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,7 @@ INSTALL = os.path.dirname(os.path.dirname(HERE))
 CODE = os.path.abspath(os.environ.get("LOADCAP_TEST_CODE") or INSTALL)
 CLIENT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(INSTALL, "loadcap")
 PY = sys.executable
+socket.getfqdn = lambda name="": name       # (HTTPServer asks for the name of 127.0.0.1 when it starts: 35 s on a Mac CI runner)
 TMP = tempfile.mkdtemp(prefix="loadcap-relaunch-")
 for k in ("LOADCAP_ALLOW_KEYCHAIN", "LOADCAP_ALLOW_KAGGLE", "LOADCAP_DEV", "LOADCAP_URL", "LOADCAP_RELAY_URL", "LOADCAP_JOB_ID", "LOADCAP_SESSION_ID",
           "LOADCAP_OFFLINE", "LOADCAP_CKPT_MIN", "KAGGLE_KERNEL_RUN_TYPE"):
@@ -95,7 +97,7 @@ class Relay(object):
                 self._reply(200, {"ok": True, "buffered": min(20, len(items)),
                                   "control": dict(relay.ctl, mac_last_seen=time.time(), mac_asleep=False)})
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
 
     def take(self):

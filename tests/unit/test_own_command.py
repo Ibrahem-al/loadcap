@@ -80,9 +80,9 @@ def test_get_settings_has_it_and_put_does_not(tmp_path):
             assert "approx_command" not in json.load(r)
 
 
-def test_the_options_exist_and_are_not_in_the_help():
+def test_the_options_exist_and_only_the_ram_guess_is_in_the_help():
     a = cli.build_parser().parse_args(["run", "--approx-cpu", "4", "--approx-ram", "3.5", "--", "x"])
     assert (a.approx_cpu, a.approx_ram, a.cpu, a.ram) == (4.0, 3.5, None, None)
     out = subprocess.run([sys.executable, "-m", "loadcap", "run", "--help"], stdout=subprocess.PIPE, cwd=os.path.dirname(
         os.path.dirname(os.path.abspath(cli.__file__)))).stdout.decode()
-    assert "--cpu" in out and "approx" not in out
+    assert "--approx-ram" in out and "--approx-cpu" not in out

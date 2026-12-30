@@ -4,6 +4,7 @@ import os
 
 import psutil
 
+from .. import system
 from .config import (CPU_DUTY_FLOOR, CPU_RECOVER_S, CPU_RECOVER_STEP, FAN_PRESETS, HEAT_ATLIMIT_S, HEAT_COOL_STEP_S,
     HEAT_DUTY, HEAT_MARGIN_RPM, HEAT_MIN_MARGIN_RPM, HEAT_NODATA_S, HEAT_OVER_S, HEAT_PAUSE_S, HEAT_RESUME_S,
     HEAT_STALE_S, HEAT_STEP_S, LOG)
@@ -92,6 +93,8 @@ class FansMixin(object):
 
     def _effective_throttle(self):
         """Combine fan limit and CPU-% cap into (bg_on, effective_duty, equiv_level)."""
+        if system.limit_cpu is not None:
+            return False, 1.0, 0                # (_cap_by_rate does it, and there is no fan limit)
         h_lvl = int(self.heat["level"] or 0)
         fan_duty = HEAT_DUTY[h_lvl] if h_lvl >= 2 else 1.0
         cpu_active = bool(self.cpu_cap["active"])
@@ -145,6 +148,9 @@ class FansMixin(object):
         t = now() if t is None else t
         c, m = self.cpu_cap, self._cpu_cap
         limit = c["limit_pct"] = int(self.settings().get("cpu_cap_pct") or 0)
+        if system.limit_cpu is not None:
+            self._cap_by_rate(t, limit if self.mac_awake else 0)
+            return
         if limit <= 0 or not self.mac_awake:
             if c["active"] or c["duty"] < 1.0 or c["unreachable"] or c["action"]:
                 c.update(active=False, duty=1.0, controlled_pct=0.0, uncontrolled_pct=0.0,
@@ -211,6 +217,106 @@ class FansMixin(object):
             LOG.info("cpu_cap: limit=%d%% total=%.1f%% ctrl=%.1f%% unctrl=%.1f%% duty=%.2f active=%s",
                      limit, total, ctrl_pct, unctrl_pct, c["duty"], c["active"])
             self.changed()
+
+    def _cap_by_rate(self, t, limit):
+        """The CPU cap on Windows: no slices, no background priority. Windows itself can hold a job to a share of the
+        machine (system.limit_cpu). Whatever other programs leave of the cap is divided among the jobs, every second:
+        one that uses less than an equal share gets what it uses and some room, the others divide the rest. So
+        together they cannot go over the cap, also when one of them suddenly wants more."""
+        c, m = self.cpu_cap, self._cpu_cap
+        jobs = {}
+        for j in self.active_jobs(cloud=False) if limit > 0 else ():
+            kind, pid, _started = self._authority(j) if self._throttle_ok(j) else (None, 0, None)
+            cpu_s = system.cpu_seconds(pid) if kind == "group" else None
+            if cpu_s is not None:
+                jobs[pid] = cpu_s
+        stuck = self._rates_lift([g for g in self._rates if g not in jobs])
+        if limit <= 0:
+            m.pop("last", None)
+            if stuck:
+                if c["action"] != stuck:
+                    c.update(active=True, duty=1.0, controlled_pct=0.0, uncontrolled_pct=0.0, unreachable=False, action=stuck)
+                    self.changed()
+                return
+            if c["action"] or c["active"]:
+                c.update(active=False, duty=1.0, controlled_pct=0.0, uncontrolled_pct=0.0, unreachable=False, action="")
+                self.changed()
+            return
+        # The machine and the jobs are read at the same moment: a reading of one second against one of another would
+        # count the jobs' own load as that of other programs.
+        cores = max(1, int(self.mac.get("cores") or os.cpu_count() or 1))
+        busy_s, last, new = system.machine_cpu_seconds(), m.get("last"), [g for g in jobs if self._rates.get(g, {}).get("cpu_s") is None]
+        for g in new:
+            self._rates.setdefault(g, {"pct": None})["cpu_s"] = jobs[g]
+        used, total, others = {}, float(self.mac.get("cpu_pct") or 0.0), last[2] if last else 0.0
+        if last and t - last[0] >= 0.2:
+            full_s = (t - last[0]) * cores / 100.0          # CPU seconds in one percent of the machine
+            total = min(100.0, (busy_s - last[1]) / full_s)
+            used = {g: min(100.0, (jobs[g] - self._rates[g]["cpu_s"]) / full_s) for g in jobs if g not in new}
+            if not new:                         # (what a new one has used so far is not known)
+                others = max(total - sum(used.values()), 0.7 * others)      # (up at once, down slowly)
+        elif last:
+            return
+        m["last"] = (t, busy_s, others)
+        for g in jobs:
+            self._rates[g]["cpu_s"] = jobs[g]
+        ctrl = min(total, sum(used.values()))
+        budget = max(limit - others, limit * CPU_DUTY_FLOOR)
+        held = {g for g in used if self._rates[g]["pct"] is not None and used[g] >= 0.85 * self._rates[g]["pct"]}
+        wants = {g: 100.0 if g in held or g not in used else used[g] * 1.3 + 2 for g in jobs}
+        rest, shares = budget, {}
+        for n, g in enumerate(sorted(jobs, key=lambda g: wants[g])):
+            shares[g] = min(wants[g], rest / (len(jobs) - n))
+            rest -= shares[g]
+        failed = ""
+        if jobs and self._watchdog_sync():      # (first who lifts them if this process goes)
+            for g, share in shares.items():
+                share += rest / len(jobs)
+                # (up only from half a percent on; down always: together they must not go over the cap)
+                if self._rates[g]["pct"] is None or not 0 <= share - self._rates[g]["pct"] <= 0.5:
+                    try:
+                        system.limit_cpu(g, share)
+                        self._rates[g]["pct"] = share
+                    except OSError as e:
+                        failed = str(e)
+        elif jobs:
+            failed = "the process that would lift the limits again does not start"
+        if held:
+            m["last_over"] = t
+        active = bool(jobs) and t - m["last_over"] < 3.0        # (what a held job gets varies from second to second)
+        before = (c["active"], c["unreachable"])
+        c.update(active=active, duty=round(min(1.0, budget / 100.0), 3) if active else 1.0, total_pct=round(total, 1),
+                 controlled_pct=round(ctrl, 1), uncontrolled_pct=round(total - ctrl, 1), unreachable=total - ctrl >= limit)
+        if stuck:
+            c["action"] = stuck
+        elif failed:
+            c["action"] = "Windows does not let loadcap limit a job's CPU: " + failed
+        elif c["unreachable"]:
+            c["action"] = "cap not reachable: %.0f%% comes from other programs (jobs get %.0f%% of the CPU)" % (total - ctrl, budget)
+        elif active:
+            c["action"] = "holding CPU under %d%% (jobs get up to %.0f%% of the CPU)" % (limit, budget)
+        else:
+            c["action"] = "CPU cap %d%% (under limit: %.0f%%)" % (limit, total)
+        if (c["active"], c["unreachable"]) != before:
+            self.changed()
+
+    def _rates_lift(self, groups=None):
+        """Windows: these jobs (None: all) get their CPU limit lifted. One that Windows refuses stays in the list, for the
+        next tick. -> "", or what to say about those"""
+        failed = ""
+        for g in list(self._rates) if groups is None else groups:
+            if self._rates[g]["pct"] is not None:
+                try:
+                    system.limit_cpu(g, None)       # (nothing to do for a job that has gone)
+                except OSError as e:
+                    if not failed:
+                        failed = "Windows has not lifted the CPU limit of every job yet (%s); trying again" % (e.strerror or e)
+                    if self._rates[g]["cpu_s"] is not None:         # (once, not with every tick)
+                        LOG.warning("CPU limit of group %d: %s", g, e)
+                    self._rates[g]["cpu_s"] = None
+                    continue
+            del self._rates[g]
+        return failed
 
     def heat_tick(self, t=None):
         """Called every 1-2 s (and by tests with a time of their own). Drives both the fast fan limit

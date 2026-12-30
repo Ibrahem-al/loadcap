@@ -2,6 +2,7 @@
 
 macOS: swap and memory pressure via sysctlbyname (no fork), Apple GPU utilisation via ioreg (sampled less
 often). Linux: swap via psutil, memory pressure from PSI (/proc/pressure/memory) when the kernel has it.
+Windows: its low-memory notification.
 RAM and CPU via psutil everywhere.
 """
 import ctypes
@@ -14,12 +15,14 @@ import time
 
 import psutil
 
+from . import system
+
 MAC = platform.system() == "Darwin"
 LINUX = platform.system() == "Linux"
 
 try:
     _libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
-except OSError:
+except (OSError, TypeError):            # (TypeError: Windows has no "c")
     _libc = None
 
 
@@ -81,6 +84,8 @@ def pressure_level():
         if psi.get("some", 0.0) >= PSI_WARN_SOME:
             return "warn"
         return "normal"
+    if system.pressure is not None:
+        return system.pressure()
     raise OSError("no memory pressure source on this platform")
 
 

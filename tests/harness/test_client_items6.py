@@ -26,7 +26,7 @@ def check(name, cond, detail=""):
 class Srv(object):
     def _start(self, H):
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
 
     def stop(self):
@@ -767,11 +767,18 @@ def t_finish_inflight(d):
     c.restore(st)
     for i in range(10):
         c.log(step=i, loss=1.0)
-    entered, calls = threading.Event(), {"n": 0}
+    entered, saved, calls = threading.Event(), threading.Event(), {"n": 0}
+    orig_save = c._save_no_stop
+    def mark_save(state):
+        try:
+            return orig_save(state)
+        finally:
+            saved.set()
+    c._save_no_stop = mark_save
     def on_post(items):
         calls["n"] += 1
         if calls["n"] == 1:
-            entered.set(); real_sleep(1.0); return 500     # the poller's batch: slow, then it fails
+            entered.set(); saved.wait(5); real_sleep(0.5); return 500     # the poller's batch: slow, then it fails
         return None
     r.on_post = on_post
     t = threading.Thread(target=c._send); t.start()

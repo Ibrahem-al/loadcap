@@ -357,6 +357,8 @@ class RelaunchMixin(object):
         """What only lived in memory is rebuilt from the DB when the coordinator starts: every live
         cloud job's control doc is pushed again (a change made just before the restart may never have
         reached the relay), and Kaggle jobs that were waiting for their re-push are queued again."""
+        self.take_endings()
+        self._correct_old_ends()
         for j in self.db.q("SELECT id FROM jobs WHERE backend IN ('colab','kaggle') AND (state != 'finished' OR updated_at > ?)",
                            (now() - 86400,)):
             self.relay_dirty.add(j["id"])

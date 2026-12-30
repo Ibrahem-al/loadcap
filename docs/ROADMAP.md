@@ -1,6 +1,6 @@
 # Roadmap
 
-loadcap 0.2 is early and macOS-first. This is the work planned next, roughly grouped.
+loadcap is early and macOS-first. This is the work planned next, roughly grouped.
 Nothing here has a date. Each item will be tracked as a GitHub issue; ones marked "good first issue" or
 "help wanted" there are a good place to start (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
 
@@ -13,7 +13,8 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 
 ## More platforms and deployment targets
 
-- Windows support (Job Objects for grouping, limiting and suspending processes).
+- Windows beyond the [experimental first version](faq.md#does-it-run-on-windows): the hook for Codex and Claude Code,
+  `--max-ram`, `loadcap leftovers`, `loadcap awake`, pausing before sleep, relaunching jobs, the training client, and use on real desktops over days.
 - A relay that runs on hosts other than Vercel (a plain Node server, other serverless platforms).
 
 ## Integrations
@@ -21,17 +22,11 @@ Nothing here has a date. Each item will be tracked as a GitHub issue; ones marke
 - The hook that wraps heavy commands (Codex CLI and Claude Code today) for other agents that support hooks.
 - A VS Code status bar extension.
 
-## CLI and usability
-
-- `loadcap doctor`: check the installation, helpers, service and configuration in one command.
-- Default `--cpu`/`--ram` sizes for well-known commands when none are given.
-- Small CLI edge cases (for example `loadcap run` when the wait is interrupted).
-
 ## Dashboard
 
 - An accessibility pass (keyboard navigation, contrast, screen-reader labels), then translations.
 
 ## Packaging
 
-- Wheels on PyPI through trusted publishing.
+- Wheels on PyPI through trusted publishing. The release workflow has the step; it is not switched on yet.
 - A submission to Homebrew core (the tap `ibrahem-al/tap` updates itself after each release).

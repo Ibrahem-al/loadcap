@@ -14,9 +14,10 @@ import sys
 import threading
 import time
 
-from . import run_wait, service
+from . import run_wait, service, system
 
 EXIT = 122                      # `loadcap run`'s exit code when it ended the command for its memory (docs/agent-integration.md)
+CANNOT = "--max-ram cannot be held here"
 KEY = "job_max_ram_gb"          # in config.json: the limit of every run that does not say --max-ram
 CONFIG_KEYS = (KEY, "allow_relaunch", "sandbox_queue")
 GB = 1024 ** 3
@@ -70,6 +71,7 @@ class Limit(object):
         else:
             self.gb = flag or None
         self.over = False
+        self.not_started = None         # why the command could not even be started
 
     def nested(self):
         """Inside another `loadcap run`, which has the default limit already."""
@@ -84,10 +86,15 @@ class Limit(object):
         me = [me] if os.path.basename(me) == "loadcap" and os.access(me, os.X_OK) else [sys.executable, "-m", "loadcap"]
         return me + ["run", "-q", "--max-ram", "%g" % self.gb, "--"] + cmd
 
-    def popen(self, cmd, **how):
-        """subprocess.Popen, with the limit in force from the start of the command."""
-        if not self.gb:
-            return subprocess.Popen(cmd, **how)
+    def popen(self, cmd, env=None, own_group=True):
+        """system.start, with the limit in force from the start of the command."""
+        if self.gb and system.refuse("max_ram"):
+            self._cannot(CannotLimit(system.refuse("max_ram")))
+        elif self.gb:
+            return self._limited(cmd, env=env, start_new_session=own_group)
+        return system.start(cmd, env, own_group)
+
+    def _limited(self, cmd, **how):
         limit = int(self.gb * GB)
         if sys.platform.startswith("linux"):
             self.how, child = gated(cmd, limit, how, self._watch)
@@ -102,19 +109,28 @@ class Limit(object):
         try:
             return Watch(limit)
         except CannotLimit as e:
-            if self.asked:
-                raise
-            print("loadcap run: no memory limit for this run: %s" % e, file=sys.stderr, flush=True)
-            return None
+            return self._cannot(e)
+
+    def _cannot(self, e):
+        if self.asked:
+            raise e
+        print("loadcap run: no memory limit for this run: %s" % e, file=sys.stderr, flush=True)
 
     def ended(self, rc):
         """The command has ended with rc. -> the exit code of `loadcap run`."""
         over = self.how.over(rc) if self.how else None
         if over is None:
-            return 128 - rc if rc < 0 else rc
+            return system.exit_code(rc)
         self.over = True
         print(self.words(over), file=sys.stderr, flush=True)
         return EXIT
+
+    def report(self):
+        """For the coordinator, with the end of the job: why it was ended or could not even be started, if so."""
+        if self.not_started:
+            return {"end_reason": "not_started", "reason": self.not_started}
+        return {"memory_limit_gb": self.gb, "reason": "ended at its memory limit of %g GB (%s)" % (
+            self.gb, "--max-ram" if self.asked else KEY)} if self.over else {}
 
     def words(self, over):
         flag = "--max-ram" if self.asked else "%s in %s" % (KEY, config_path())

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradle build daemon disappeared unexpectedly: how to find out why</title>
+<meta name="description" content="The Gradle daemon was killed from outside or crashed. Find out by what, limit how much memory several builds use, and do not run gradlew --stop beside another build.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/gradle-daemon-disappeared/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/gradle-daemon-disappeared/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Gradle build daemon disappeared unexpectedly: how to find out why">
+<meta property="og:description" content="The Gradle daemon was killed from outside or crashed. Find out by what, limit how much memory several builds use, and do not run gradlew --stop beside another build.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "“Gradle build daemon disappeared unexpectedly”: who ended it?",
+  "description": "The Gradle daemon was killed from outside or crashed. Find out by what, limit how much memory several builds use, and do not run gradlew --stop beside another build.",
+  "url": "https://ibrahem-al.github.io/loadcap/gradle-daemon-disappeared/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>“Gradle build daemon disappeared unexpectedly”: who ended it?</h1>
+<div class="answer">
+<p><code>Gradle build daemon disappeared unexpectedly (it may have been killed or may have crashed)</code> means that Gradle’s background process was gone in the middle of your build. Often the system killed it because memory ran out. A larger <code>-Xmx</code> can make that worse. Look for the kill first, then run fewer builds or workers at once.</p>
+</div>
+
+<h2>Which message do you have?</h2>
+<p>We caused all three with Gradle 9.9.4:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Message</th><th scope="col">What we did</th><th scope="col">What helps</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>daemon disappeared unexpectedly</code></th><td data-l="What we did"><code>kill -9</code> on the daemon, as the system does when memory is out</td><td data-l="What helps"><a href="#why">Find the reason</a>, use less at once</td></tr>
+<tr><th scope="row"><code>daemon has been stopped</code></th><td data-l="What we did"><code>gradle --stop</code> in <em>another</em> project</td><td data-l="What helps"><a href="#stop">Do not use <code>--stop</code> beside a build</a></td></tr>
+<tr><th scope="row"><code>Java heap space</code></th><td data-l="What we did">Filled the daemon’s own heap</td><td data-l="What helps">Here a larger <code>-Xmx</code> is right</td></tr>
+</tbody></table></div>
+
+<h2 id="why">Find out why it disappeared</h2>
+<ul>
+<li><strong>Linux and CI</strong>: ask the kernel with <code>sudo dmesg -T | grep -i 'killed process'</code>. A line with <code>java</code> settles it. <a href="/loadcap/exit-code-137-killed/">How to read it, also for Docker and GitHub Actions</a>. Gradle itself ends with exit code 1, not 137, because only the daemon was killed.</li>
+<li><strong>Mac</strong>: look at <a href="/loadcap/see-what-is-using-memory-mac/">memory pressure</a> while you build.</li>
+<li><strong>A crash of Java</strong>: look for a file <code>hs_err_pid<em>12345</em>.log</code> in the project or in the daemon’s folder. Java <a href="https://docs.oracle.com/en/java/javase/25/troubleshoot/fatal-error-log.html">writes one when it crashes</a>, but not when it is killed.</li>
+<li><strong>The daemon’s log</strong>: Gradle prints its path, <code>~/.gradle/daemon/<em>version</em>/daemon-<em>PID</em>.out.log</code>. After our <code>kill -9</code> it just stopped, with no error. That silence points to a kill.</li>
+</ul>
+<p>Before you post that log anywhere, read it. Ours contained folder names and the names of our environment variables.</p>
+
+<h2 id="many">Why several builds need so much memory</h2>
+<p>A daemon runs one build at a time. In two projects one after the other, Gradle used the same daemon. At the same time, it started a second one:</p>
+<pre tabindex="0"><code>Starting a Gradle Daemon, 1 busy Daemon could not be
+reused, use --status for details</code></pre>
+<p>So the number of worktrees does not matter, but the number of builds at the same moment does. The daemons stay afterwards. One that is idle ends <a href="https://docs.gradle.org/current/userguide/gradle_daemon.html">after three hours, or earlier when memory is low</a>.</p>
+<p>“<strong>Incompatible</strong>” in that line means different settings: another Java version, another Gradle version or another <code>-Xmx</code>. Each combination gets its own daemon. Your editor, your terminal and an agent should therefore use the same Java and the same <code>org.gradle.jvmargs</code>.</p>
+<p>To see them:</p>
+<div class="code"><pre tabindex="0"><code>./gradlew --status     # only this Gradle version
+ps ax -o pid,rss,command | awk '
+  match($0, /Gradle(Daemon|Worker)/) {
+    print $1, int($2/1024) " MB", substr($0, RSTART, RLENGTH)
+  }'</code></pre></div>
+<p>The second command also finds other versions and test workers, which are separate processes. The memory can be larger than <code>-Xmx</code>, which limits only the heap: our daemon had <code>-Xmx256m</code> and held 395 MB.</p>
+
+<h2 id="stop">Do not run <code>gradlew --stop</code> while another build is running</h2>
+<p>It is common advice against a stuck build. But it stops <a href="https://docs.gradle.org/current/userguide/gradle_daemon.html">every daemon of that Gradle version</a>, busy ones too. We ran it in project B, and the build in project A failed:</p>
+<pre tabindex="0"><code>Gradle build daemon has been stopped: stop command received</code></pre>
+<p>To free memory, take the PID of a daemon that <code>--status</code> calls <code>IDLE</code>, and <code>kill</code> only that one. For agents, a line in <code>AGENTS.md</code> or <code>CLAUDE.md</code> helps:</p>
+<div class="code"><pre tabindex="0"><code>Do not run "gradlew --stop": it ends the builds of other
+worktrees too.</code></pre></div>
+
+<h2 id="less">Use less at once</h2>
+<p>Put this into <code>~/.gradle/gradle.properties</code>. It applies to all your projects and <a href="https://docs.gradle.org/current/userguide/build_environment.html">wins over the file in the project</a>:</p>
+<div class="code"><pre tabindex="0"><code>org.gradle.workers.max=4
+org.gradle.daemon.idletimeout=600000</code></pre></div>
+<ul>
+<li><strong><code>workers.max</code></strong> is <a href="https://docs.gradle.org/current/userguide/build_environment.html">otherwise the number of cores</a>, for each build.</li>
+<li><strong><code>idletimeout</code></strong> is in milliseconds, here ten minutes. With 3 seconds our daemon was gone when we looked 14 seconds later. The next build then starts more slowly.</li>
+<li><strong><code>org.gradle.jvmargs=-Xmx…</code></strong>: lower it if you raised it once for a different error. Add up what all daemons may take together.</li>
+</ul>
+<p><strong><code>--no-daemon</code> is not a way to save memory.</strong> With <code>org.gradle.jvmargs</code> in the project, Gradle told us that it starts “a single-use Daemon process” anyway. It only ends after the build. That is good in a container that is thrown away, and slower on your own computer.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>Gradle limits the workers of one build. It does not make the build in the next worktree wait. <a href="/loadcap/">loadcap</a>, our open-source tool, does: a build starts when the cores and memory you ask for are free.</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- ./gradlew build</code></pre></div>
+<p>Count the daemon in the memory you ask for. It stays after the build, and loadcap does not stop it. If you build one project at a time, the two lines above are enough.</p>
+</section>
+<p class="meta">Run on 28 December 2026 with Gradle 9.9.4 and OpenJDK 27 on macOS 27.2.1, with two tiny projects. We ended the daemon by hand and did not let a computer run out of memory. The Linux command was checked for <a href="/loadcap/exit-code-137-killed/">another guide</a>; we ran no Gradle on Linux.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

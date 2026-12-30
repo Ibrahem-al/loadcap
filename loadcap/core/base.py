@@ -4,7 +4,8 @@ import socket
 import threading
 import time
 
-from .. import sysmon
+from .. import sysmon, system
+from ..run_endings import DIRECT_ORPHAN, DIRECT_REASON
 from .config import (ALLOW_PEER, DEFAULT_SETTINGS, EXTERNAL_CAP_PATH, default_ram_headroom_gb, FAN_PRESETS, HEAT_LIMIT_OVER_MIN_RPM,
     INT_SETTINGS, ISOLATED, LOCAL_SETTINGS, LOG, REMOVED_SETTINGS, API_LOCKED_SETTINGS)
 from .procs import now
@@ -53,12 +54,15 @@ class CoreBase(object):
         self.guard_clear_margin_gb = 1.0   # ...free RAM >= headroom + this margin
         self.pending_kaggle = set()    # Kaggle jobs waiting for `kaggle kernels push` (see app.kaggle_dispatch)
         self.ram_now = None            # reads the free RAM (app.py sets it to sysmon.ram): the last sample is up to 2 s old
-        self._rss = {}                 # job id -> (when, GB): memory of its processes, measured at most every 5 s
+        self._rss = {}                 # job id -> (when, GB, GB of the biggest one): memory of its processes, measured at most every 5 s
         # Relay drains (check_silent). _drains_ok: complete passes in a row that worked, since the last wake.
         # _drain_seen: per cloud job, when the last two of those passes that covered the job ended: a job is
         # silent only if both came after its last report and the newer one is recent.
         self._drain_seen = {}
         self._drains_ok = 0
+        # Jobs of a `loadcap run` whose process had ended when this coordinator started, so nobody saw how; and when
+        # the process of others was first missed (check_jobs).
+        self._ended_away, self._missed = set(), {}
         self._waiters_gone = set()     # jobs whose `loadcap run` was found gone at the last look (_reap_waiters)
         self._learning = {}            # job id -> what its run has shown so far (learned.py)
         # Jobs of a `loadcap run` in an agent's sandbox: job id -> when its process was first missed (0: not yet).
@@ -148,6 +152,8 @@ class CoreBase(object):
         # and an entry stays until its SIGCONT has gone out or the process has verifiably exited (a failed SIGCONT
         # is tried again with every tick, see _continue_leftovers). The watchdog is told of every entry (_wd_note).
         self._stopped_now = {}
+        # A process group that we have stopped -> what its processes had started outside it by then (_continue_strays)
+        self._outside = {}
         # Another throttler on this machine, which must not be fought. peer_pgids: process groups the peer
         # throttler controls (PEER_PIDS_CMD); peer_seq: answers it has given so far; peer_on: this instance asks
         # it at all (a test instance does not); peer_wanted: a job was seen for the first time and waits for a
@@ -168,6 +174,7 @@ class CoreBase(object):
                         "total_pct": 0.0, "controlled_pct": 0.0, "uncontrolled_pct": 0.0, "unreachable": False,
                         "action": "", "tier3_bg": 0, "tier3_sliced": 0}
         self._cpu_cap = {"last_over": 0.0, "last_up": 0.0}
+        self._rates = {}               # Windows: {group: its CPU limit} (_cap_by_rate)
         # Frozen jobs (Pause on coordinator-owned (non-client) jobs, or 90 s fallback on stuck client.py pausing):
         # jid -> {"kind", "pid", "started", "extra": [(pid, started)], "at": ts}
         self._frozen = {}
@@ -250,6 +257,8 @@ class CoreBase(object):
                                               if b in ("mac", "colab", "kaggle")})
             elif k == "guard_mode" and v not in ("growth", "strict"):
                 raise ApiError(400, "guard_mode must be growth or strict")
+            elif k == "guard_mode" and v == "strict" and system.refuse("strict"):
+                raise ApiError(400, system.refuse("strict"))
             elif k in ("pause_cloud_on_sleep", "throttle_agent_children", "throttle_agent_duty", "learn_sizes"):
                 v = bool(v)
             elif k == "publish_pre_2026_11_30":
@@ -258,6 +267,8 @@ class CoreBase(object):
             elif k == "fan_limit":
                 if not isinstance(v, str) or (v not in FAN_PRESETS and v != "custom"):
                     raise ApiError(400, "fan_limit must be quiet, balanced, full or custom")
+                if v != "full" and system.refuse("fan"):
+                    raise ApiError(400, system.refuse("fan"))
             elif k in INT_SETTINGS:
                 lo, hi = INT_SETTINGS[k]
                 f = None if isinstance(v, bool) else fnum(v)
@@ -288,7 +299,7 @@ class CoreBase(object):
                 rpm < self.fan_min + HEAT_LIMIT_OVER_MIN_RPM:
             # (the fans never spin slower than their minimum: under a limit this close to it they would count as
             # "over" or "not quiet yet" for good, and jobs would stay slowed or paused)
-            raise ApiError(400, "fan_max_rpm %d is too low: this Mac's fans never spin slower than %d RPM, and a limit "
+            raise ApiError(400, "fan_max_rpm %d is too low: the fans never spin slower than %d RPM, and a limit "
                                 "under %d RPM (their minimum + %d) could never be met, so jobs would stay slowed or "
                                 "paused. Choose %d or more" % (rpm, self.fan_min, self.fan_min + HEAT_LIMIT_OVER_MIN_RPM,
                                                               HEAT_LIMIT_OVER_MIN_RPM, self.fan_min + HEAT_LIMIT_OVER_MIN_RPM))
@@ -366,8 +377,14 @@ class CoreBase(object):
             raise ApiError(404, "unknown job %s" % jid)
         return j
 
+    @staticmethod
+    def runs_directly(j):
+        """Does the command of this job run outside the queue (run_retry.Tidy)? Only its `loadcap run` can end it."""
+        return j["state"] == "running" and j["reason"] in (DIRECT_REASON, DIRECT_ORPHAN)
+
     def active_jobs(self, cloud=None, backend=None):
-        rows = self.db.q("SELECT * FROM jobs WHERE state != 'finished' ORDER BY created_at")
+        """The jobs that are not over and that the coordinator can do something about."""
+        rows = [r for r in self.db.q("SELECT * FROM jobs WHERE state != 'finished' ORDER BY created_at") if not self.runs_directly(r)]
         if cloud is True:
             rows = [r for r in rows if r["backend"] in ("colab", "kaggle")]
         elif cloud is False:

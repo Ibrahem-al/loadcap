@@ -175,7 +175,7 @@ class SchedulerMixin(object):
         hit = self._rss.get(j["id"])
         if hit and now() - hit[0] < 5:
             return hit[1]
-        gb = None
+        gb = top = None         # (top: its biggest process, over_use.py)
         try:
             g = self.groups.get(j["id"])
             if g is not None and self._group_state(j["id"]) == "alive":
@@ -186,7 +186,7 @@ class SchedulerMixin(object):
             else:
                 procs = None
             if procs is not None:
-                total = 0
+                total = top = 0
                 for p in procs:
                     own = proc_footprint(p.pid)
                     if own is None:
@@ -194,11 +194,11 @@ class SchedulerMixin(object):
                             own = p.memory_full_info().uss
                         except psutil.NoSuchProcess:
                             continue            # exited meanwhile: it holds nothing any more
-                    total += own
-                gb = total / 1073741824.0
+                    total, top = total + own, max(top, own)
+                gb, top = total / 1073741824.0, top / 1073741824.0
         except (psutil.Error, OSError, AttributeError):     # (AccessDenied, or no USS on this system: nothing credited)
             gb = None
-        self._rss[j["id"]] = (now(), gb)
+        self._rss[j["id"]] = (now(), gb, top)
         return gb
 
     def _held_gb(self, mine):

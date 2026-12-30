@@ -88,6 +88,25 @@ def test_a_script_that_runs_it_makes_it_a_maybe():
     assert not i.certain and any("dev.sh" in d for d in i.doubts)
 
 
+IMPORT = ["python", "import_customers.py"]
+
+
+@pytest.mark.parametrize("below, named", [
+    ([VITE, IMPORT], "python import_customers.py"), ([IMPORT], "python import_customers.py"),
+    ([["node", "server.js"], ["postgres", "-D", "db"]], "node server.js, postgres -D db"),
+    ([["bash", "import.sh"]], "bash import.sh"),
+    ([VITE], None), ([["node", "server.js"]], None), ([VITE, ["tee", "dev.log"]], None)])
+def test_an_unknown_program_that_would_be_ended_too_is_named_and_makes_it_a_maybe(below, named):
+    port = dict(connections=({3000}, [])) if below[0] != IMPORT and below[0][0] != "bash" else {}
+    i = only(Fake(10, ["npm start"]), Fake(11, ["sh", "-c", "..."], ppid=10), *[Fake(12 + n, a, ppid=11, **port) for n, a in enumerate(below)])
+    assert i.doubts == (["this would be ended too: " + named] if named else [])
+
+
+def test_what_a_known_program_started_itself_is_no_sign():
+    assert only(Fake(10, VITE), Fake(11, ["node", "worker.js"], ppid=10)).certain
+    assert only(Fake(10, ["npx", "tsc"]), Fake(11, ["node", "/x/other.js"], ppid=10)).certain
+
+
 @pytest.mark.parametrize("folder, certain", [("/w/app", False), ("/w", False), ("/w/app/web", False), ("/w/other", True), ("/", True)])
 def test_an_agent_open_in_the_same_folder_may_have_taken_over(folder, certain):
     other = Fake(50, ["claude"], ppid=7, env={}, cwd=folder, age=60)
@@ -105,6 +124,15 @@ def test_a_marker_without_a_process_is_certain_only_when_no_such_agent_from_then
     assert not only(Fake(10, VITE, env=codex), old).certain
     assert only(Fake(10, VITE, env=codex), new).certain
     assert only(Fake(10, VITE, env=codex)).certain
+
+
+@pytest.mark.parametrize("argv, runs", [
+    (["/Applications/Cursor.app/Contents/MacOS/Cursor"], True), (["/usr/share/cursor/cursor", "--no-sandbox"], True),
+    (["/h/.local/bin/agent", "--use-system-ca", "/h/.local/share/cursor-agent/versions/2026.12.23-045d656/index.js"], True),
+    (["/h/.local/bin/agent", "--daemon"], False), (["vim", "cursor"], False)])
+def test_cursor_is_known_as_the_app_and_as_its_command_agent(argv, runs):
+    i = only(Fake(10, VITE, env={"CURSOR_AGENT": "1"}), Fake(50, argv, ppid=7, env={}, cwd="/", age=9000))
+    assert i.certain is not runs and any("Cursor" in d for d in i.doubts) is runs
 
 
 # ---------------------------------------------------------------------------------------------------- never listed
@@ -147,10 +175,11 @@ def test_a_running_job_of_the_coordinator_is_not_listed():
     assert not find(Fake(10, VITE), jobs={10})
 
 
-def test_what_runs_in_an_open_terminal_is_not_listed_but_one_whose_terminal_closed_is():
-    shell = Fake(5, ["-zsh"], ppid=4, env={}, terminal="/dev/ttys001")
-    assert not find(shell, Fake(10, VITE, terminal="/dev/ttys001", session=5))
-    assert find(Fake(10, VITE, terminal="/dev/ttys001", session=5))
+def test_what_runs_in_an_open_terminal_is_not_listed_but_one_whose_terminal_closed_is(monkeypatch):
+    monkeypatch.setattr(leftovers.psutil, "pid_exists", lambda pid: pid == 5)
+    # (process 5 is not in the table: in macOS's Terminal the session is that of `login`, which is root's)
+    assert not find(Fake(10, VITE, terminal="/dev/ttys001", session=5))
+    assert find(Fake(10, VITE, terminal="/dev/ttys001", session=6))
 
 
 @pytest.mark.parametrize("root", [["tmux", "new"], ["tmux: server"], ["SCREEN"], ["zellij", "--server"], ["-zsh"], ["node", "/x/pm2/Daemon.js"],
@@ -415,8 +444,9 @@ def test_a_real_mcp_server_whose_client_is_gone(start):
 def test_a_group_that_holds_something_else_is_not_signalled_as_a_group(start):
     a = start("PY node_modules/.bin/vite & PY -c 'import time; time.sleep(60)'")
     a.end()
-    i = a.wait_for_item(lambda i: i.ports)
-    vite, other = i.main, next(p for p in i.tree if p.argv[-1:] == ["import time; time.sleep(60)"])
+    late = lambda i: next((p for p in i.tree if p.argv[-1:] == ["import time; time.sleep(60)"]), None)  # noqa
+    i = a.wait_for_item(lambda i: i.ports and late(i))          # (on a busy computer it is still the shell for a moment)
+    vite, other = i.main, late(i)
     i.tree = [vite]
     assert leftovers.stop([i])[0]["result"] == "ended"
     assert not process_id.is_gone(other.pid, other.birth)

@@ -6,7 +6,7 @@ Every job is a real `loadcap run` wrapping `sleep`, so leases, the queue and the
 they do for real work, but nothing heavy runs. Labels start with "demo:". The machine readings on the
 dashboard (CPU, RAM, swap) are this machine's real numbers. A CPU cap of 8 cores is set so that some demo
 jobs wait in the queue. Ctrl-C (or --hold seconds) stops the jobs and the instance and deletes its home.
-Used to make docs/assets/dashboard.png and the terminal demo; never run it against port 7777.
+Used to make docs/assets/dashboard.png; never run it against port 7777.
 """
 import argparse
 import json

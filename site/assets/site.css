@@ -25,9 +25,6 @@
   --term-bg: #12181c;
   --term-ink: #dfe5e8;
   --term-dim: #97a4ad;
-  --term-lease: #5cc8de;
-  --term-wait: #e8b34b;
-  --term-line: #333d45;
   --display: "Archivo Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -171,28 +168,9 @@ pre .c { color: var(--term-dim); }
 .code pre { padding-right: 5rem; }
 .copy { position: absolute; top: 0.45rem; right: 0.45rem; min-height: 2.25rem; padding: 0 0.7rem; font: 500 0.8125rem/1 var(--body); color: var(--term-ink); background: var(--term-bg); border: 1px solid #5d6a74; border-radius: 4px; cursor: pointer; }
 .copy:hover { border-color: var(--term-ink); }
-.copy:focus-visible, pre:focus-visible, .play:focus-visible { outline-color: var(--lease); }
+.copy:focus-visible, pre:focus-visible { outline-color: var(--lease); }
 
-.rec { background: var(--term-bg); color: var(--term-ink); border-radius: 6px; overflow: hidden; }
-.rail { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 1rem 1.15rem 0; }
-.slot { border: 1px dashed #5d6a74; border-radius: 3px; min-height: 2.5rem; display: grid; place-items: center; font: 500 0.8125rem/1.2 var(--mono); color: var(--term-dim); text-align: center; }
-.slot::after { content: "free"; }
-.rec.a .slot { background: #17434e; border: 1px solid var(--term-lease); color: #d8f3f8; }
-.rec.a .slot::after { content: "build A"; }
-.rec.b .slot:nth-child(-n+2) { background: #17434e; border: 1px solid var(--term-lease); color: #d8f3f8; }
-.rec.b .slot:nth-child(-n+2)::after { content: "tests B"; }
-.queue { margin: 0.6rem 1.15rem 0; padding: 0.45rem 0.7rem; font: 500 0.8125rem/1.3 var(--mono); border: 1px dashed transparent; border-radius: 3px; color: var(--term-dim); }
-.queue::before { content: "queue: empty"; }
-.rec.q .queue { color: var(--term-wait); border-color: var(--term-wait); }
-.rec.q .queue::before { content: "queue: tests B, waiting for 2 cores"; }
-.rec pre { white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 0; font-size: 0.8125rem; }
-.rec pre span { display: block; }
-.rec pre .cmd { margin-top: 0.7em; font-weight: 600; }
-.rec pre .cmd::before { content: "$ "; color: var(--term-lease); }
-.rec pre .hold { color: var(--term-wait); }
-.rec pre .later { visibility: hidden; }
-.play { margin-top: 1.25rem; font: 600 1rem/1 var(--body); color: var(--ink); background: none; border: 1.5px solid var(--line-strong); border-radius: 4px; padding: 0.8rem 1.1rem; cursor: pointer; }
-.play:hover { background: var(--code-bg); }
+.film { display: block; width: 100%; max-width: 830px; height: auto; }
 
 /* definition rows: how it works, limits, guides */
 .rows { border-top: 1.5px solid var(--line-strong); }
@@ -248,4 +226,4 @@ th code { white-space: nowrap; }
   td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); }
 }
 
-@media print { .copy, .play, .top nav { display: none; } }
+@media print { .copy, .top nav { display: none; } }

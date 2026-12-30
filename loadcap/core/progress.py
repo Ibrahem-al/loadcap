@@ -1,10 +1,12 @@
 """What jobs report: state changes and progress, resume checks, relay drains and silent jobs."""
 import math
 
-from .config import (DRAIN_FRESH_S, JOB_STATES, KAGGLE_FIRST_REPORT_S, NO_CHECKPOINT, OLDER_CHECKPOINT,
+from ..run_endings import DIRECT_REASON
+from .config import (DRAIN_FRESH_S, END_REASONS, JOB_STATES, KAGGLE_FIRST_REPORT_S, NO_CHECKPOINT, OLDER_CHECKPOINT,
     PAUSE_REASONS, RESUME_LOSS_S, SILENT_S, STALE_EXPIRE_S)
+from ..process_id import known
 from .procs import (now, proc_started)
-from .validate import (ApiError, fnum)
+from .validate import (ApiError, fnum, text)
 
 
 class ProgressMixin(object):
@@ -15,6 +17,42 @@ class ProgressMixin(object):
         for l in self.db.q("SELECT id FROM leases WHERE job_id=? AND status IN ('granted','queued')", (jid,)):
             self.release_lease(l["id"], why=why)
 
+    @staticmethod
+    def _ended_at(j, b):
+        """When a command ended whose `loadcap run` reports it now: its report may have had to wait for an answer."""
+        ago = fnum(b.get("ended_s_ago")) if b.get("wrapper") else None
+        return max(j["created_at"], now() - ago) if ago and ago > 0 else now()
+
+    def _runs_without_us(self, j, child):
+        """`loadcap run` got no answer and runs its command (child: which process) directly, or is about to (None). The job
+        goes on and holds nothing. One that the user has ended meanwhile stays ended if the command has not been started:
+        `loadcap run` reads that in the answer. If it has, the job was never over."""
+        over = j["state"] == "finished" or (j["desired"] == "paused" and j["reason"] == "user")
+        if over and (not child or j["end_reason"] not in (None, "cancelled", "unknown")):
+            return j
+        (pid, _born), f, note = known(child), {}, None
+        if not self.runs_directly(j):
+            f = {"state": "running", "desired": "running", "reason": DIRECT_REASON, "exited": 0, "exit_after_save": 0,
+                 "cancel_requested": 0, "end_reason": None}
+            note = "'%s' %s" % (j["label"], DIRECT_REASON)
+            if over:
+                note += ". It was %s too late: the command had been started" % ("stopped" if j["state"] == "paused" else "ended")
+        if pid:
+            f.update(pid=pid, pid_started=proc_started(pid), pid_self=0)
+        if f:
+            j = self._job_update(j, f, note, level="warn")
+        if note:
+            self.release_job_leases(j["id"], "its command runs outside the queue")
+        return j
+
+    def _made_private(self, j):
+        """A training script in `loadcap run` says private=True: the job is there already, as a public one. The session
+        that `loadcap run` made for this one command shows the same label and becomes private too; an agent's own doesn't."""
+        self.db.update("jobs", "id", j["id"], {"private": 1})
+        self.db.x("UPDATE sessions SET private=1 WHERE id=? AND substr(task,1,200)=? AND NOT EXISTS (SELECT 1 FROM jobs WHERE session_id=? "
+                  "AND id != ?)", (j["session_id"], j["label"], j["session_id"], j["id"]))
+        return self.job(j["id"])
+
     def report_state(self, jid, b, via_relay=False):
         j = self.job(jid)
         if isinstance(b, str):
@@ -24,7 +62,13 @@ class ProgressMixin(object):
         st = b.get("state")
         if st not in JOB_STATES:
             raise ApiError(400, "state must be one of %s" % sorted(JOB_STATES))
+        if b.get("private") is True and not j["private"]:
+            j = self._made_private(j)
         self.learn_report(jid, b)
+        if b.get("direct") and not via_relay and j.get("waiter_pid") is not None:
+            j = self._runs_without_us(j, b.get("child"))
+            if st != "finished":
+                return self.control(j)
         if j["state"] == "finished":
             # finished is final: a duplicate 'finished' (client.py sends it twice) or a late report must
             # not repeat the event or reopen the job. A 'running' report reopens it only when it means
@@ -34,8 +78,19 @@ class ProgressMixin(object):
             if again and b.get("pid") and j["pid"] and int(fnum(b["pid"], 0) or 0) == int(j["pid"]) and \
                     j.get("pid_started") is not None and proc_started(j["pid"]) == j["pid_started"]:
                 again = False
+            if st == "finished" and b.get("wrapper") and not via_relay and j["end_reason"] == "unknown" and \
+                    b.get("end_reason") in ("done", "failed", "not_started"):
+                # how it ended was not known; now its `loadcap run` has said so after all, right when it ended
+                j = self._job_update(j, {"end_reason": b["end_reason"], "reason": text(b.get("reason"), 200) if b.get("reason") else None,
+                                         "run_s": self._run_seconds(j, b), "ended_at": self._ended_at(j, b)},
+                                     "'%s' finished (%s), as is known now" % (j["label"], b["end_reason"]))
             if not again:
                 return self.control(j)
+        if st == "finished" and not via_relay and b.get("end_reason") == "cancelled" and j["backend"] == "mac" and j["exited"] and \
+                j["state"] == "paused" and j["reason"] == "user" and not j["pid"] and not j["cancel_requested"]:
+            # The user stopped it while it waited, so its `loadcap run` ends without having started the command: that is
+            # no Cancel. It stays paused, as one that was stopped later does
+            return self.control(j)
         if st == "finished" and not via_relay and b.get("wrapper") and j["backend"] == "mac" and \
                 j["exited"] and j["state"] in ("paused", "needs_relaunch"):
             # `loadcap run` wrapper reporting command exit after the job already landed paused/needs_relaunch
@@ -147,15 +202,24 @@ class ProgressMixin(object):
                 if j["state"] != "running":
                     note = "'%s' is running" % j["label"]
         elif st == "finished":
-            er = b.get("end_reason") if b.get("end_reason") in ("done", "cancelled", "failed", "stopped") else "done"
-            f.update({"end_reason": er, "exited": 1})
-            gb = fnum(b.get("memory_limit_gb"))
-            if er == "failed" and gb and not via_relay:         # `loadcap run --max-ram` has ended it
-                f["reason"] = "ended at its memory limit of %g GB (--max-ram)" % gb
+            er = b.get("end_reason") if b.get("end_reason") in END_REASONS else "done"
+            f.update({"end_reason": er, "exited": 1, "run_s": self._run_seconds(j, b, er)})
+            f["ended_at"] = self._ended_at(j, b)
+            if isinstance(b.get("reason"), str) and b["reason"].strip():
+                f["reason"] = text(b["reason"].strip(), 300)
+            elif self.runs_directly(j):
+                f["reason"] = None
+            elif er == "refused":
+                refused = self.db.one("SELECT reason FROM leases WHERE job_id=? AND status='refused' "
+                                      "ORDER BY created_at DESC, rowid DESC LIMIT 1", (jid,))
+                f["reason"] = (refused or {}).get("reason")
             self.pending_kaggle.discard(jid)
             if not self._linger_fields(j, b, f).get("linger_since"):
                 self.release_job_leases(jid, "job finished")
-            note = "'%s' finished (%s%s)" % (j["label"], er, ": " + f["reason"] if f.get("reason") else "")
+            why = ": " + f["reason"] if er == "failed" and f.get("reason") else ""
+            note = {"refused": "'%s' was refused and did not run", "not_started": "'%s' could not be started",
+                    "unknown": "'%s' ended, and how is not known"}.get(er, "'%%s' finished (%s" % er) % j["label"]
+            note += "" if er in ("refused", "not_started", "unknown") else why + ")"
         elif st == "needs_relaunch":
             f["exited"] = 1
             note = "'%s' needs relaunch" % j["label"]

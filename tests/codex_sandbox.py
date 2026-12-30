@@ -268,6 +268,30 @@ def get(inst, path):
         return json.loads(r.read().decode())
 
 
+def short_status(inst, codex, base, mode, check):
+    """`loadcap status --json` from inside: a job of a terminal and one of the sandbox, then no coordinator."""
+    env, work = inst.env(CODEX_HOME=os.path.join(base, "codex")), os.path.join(base, "work")
+    boxed = [codex, "sandbox", "-c", 'sandbox_mode="%s"' % mode, "--", sys.executable, "-m", "loadcap"]
+    size = ["run", "-q", "--cpu", str(get(inst, "/state")["mac"]["cores"]), "--ram", "0.1", "--label"]
+
+    def status(**more):
+        r = subprocess.run(boxed + ["status", "--json"], cwd=work, env=dict(env, **more), capture_output=True, text=True, timeout=60)
+        return r.returncode, json.loads(r.stdout or "null")
+
+    outside = subprocess.Popen([sys.executable, "-m", "loadcap"] + size + ["terminal", "--", "sleep", "6"], env=env)
+    time.sleep(2)
+    inside = subprocess.Popen(boxed + size + ["sandbox", "--", "true"], cwd=work, env=env)
+    time.sleep(3)
+    code, doc = status()
+    print("    " + json.dumps(doc))
+    check(mode + ": status shows the running and the waiting job", code == 0 and doc["snapshot_status"] == "fresh" and
+          [(j["label"], j["state"], j["position"]) for j in doc["jobs"]] == [("terminal", "running", None), ("sandbox", "queued", 1)])
+    check(mode + ": both commands ended well after that", (outside.wait(60), inside.wait(60)) == (0, 0))
+    code, doc = status(LOADCAP_PORT="7799")
+    check(mode + ": without a coordinator the status is unavailable, not empty",
+          code == 1 and doc["snapshot_status"] == "unavailable" and "jobs" not in doc)
+
+
 def main():
     codex = shutil.which("codex")
     if not codex:
@@ -317,6 +341,7 @@ def main():
                       [(j["state"], j["end_reason"], j["label"], bool(j["pid"])) for j in jobs]
                       == [("finished", "done", mode, True)] * 2)
                 check(mode + ": no lease is left", get(inst, "/leases") == [])
+                short_status(inst, codex, base, mode, check)
             attacks(inst, codex, base, check)
         linked_run_folder(base, check)
     finally:

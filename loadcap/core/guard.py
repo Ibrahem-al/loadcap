@@ -1,11 +1,11 @@
 """The swap / RAM guard and stop requests: who is asked to save and stop, escalation to SIGTERM and
 SIGKILL, and the only place that sends those signals (_signal_job)."""
-import os
-import signal
 import time
 
 import psutil
 
+from .. import system
+from ..system import os, signal
 from .config import (COOP_ONLY, COOP_QUIET_S, GUARD_GRACE_S, GUARD_IDLE_S, GUARD_KILL_WAIT_S, GUARD_TERM_GRACE_S,
     PID_START_TOLERANCE_S, STOP_TERM_GRACE_S)
 from .procs import (group_members, now, proc_started, proc_state)
@@ -50,6 +50,8 @@ class GuardMixin(object):
         if sw < g["swap_baseline_mb"]:
             g["swap_baseline_mb"] = sw          # swap shrank: tighten the baseline
             self.db.kv_set("swap_baseline_mb", sw)
+        if not system.SWAP_GROWS_WHEN_SHORT:
+            g["swap_baseline_mb"] = sw          # Windows: free RAM decides alone, no growth ever counts
         reasons, watch = [], []
         line, enough = self._ram_line(st["ram_headroom_gb"])
         ram_short = sample["ram_available_gb"] < line
@@ -57,7 +59,7 @@ class GuardMixin(object):
             reasons.append("only %.1f GB free, under the %g GB headroom" % (sample["ram_available_gb"], st["ram_headroom_gb"]))
         elif sample["ram_available_gb"] < st["ram_headroom_gb"] * 1.25:
             watch.append("free RAM close to the headroom")
-        if st["guard_mode"] == "strict" and sw > 0:
+        if st["guard_mode"] == "strict" and sw > 0 and system.SWAP_GROWS_WHEN_SHORT:
             reasons.append("swap in use (%.0f MB)" % sw)
         elif st["guard_mode"] == "growth" and sw > g["swap_baseline_mb"] + st["swap_growth_mb"]:
             reasons.append("swap grew by %.0f MB" % (sw - g["swap_baseline_mb"]))
@@ -188,20 +190,18 @@ class GuardMixin(object):
                 g["swap_baseline_mb"] = sw
                 self.db.kv_set("swap_baseline_mb", sw)
             return
-        pri = {s["id"]: s["priority"] for s in self.db.q("SELECT id, priority FROM sessions")}
-        cands.sort(key=lambda j: (-(pri.get(j["session_id"]) or 2), -(j["created_at"] or 0)))
-        t = cands[0]
+        t, why = self.guard_choice(cands)       # the job that is the reason first (over_use.py)
         self.request_pause(t["id"], "guard", exit_after_save=True)
         j = self.job(t["id"])
         r = self._stop_open(j, prev=self._stops.get(t["id"]) or t)
         self._target = t["id"]
         self._guard_asked.add(t["id"])
         tell = r["kind"] is None and self._alive(j) is not True     # nothing to wait for and nothing to signal
-        g["last_action"] = "asked '%s' to save and stop to free memory (%s)%s" % (
-            t["label"], "; ".join(reasons), "; it has no process on record, so its session was told to stop it" if tell else "")
+        g["last_action"] = "asked '%s' to save and stop to free memory (%s)%s%s" % (
+            t["label"], "; ".join(reasons), why and ": " + why, "; it has no process on record, so its session was told to stop it" if tell else "")
         g["last_action_at"] = now()
         self.event("Guard " + g["last_action"], level="warn", session_id=t["session_id"], tab_id=t["tab_id"],
-                   private=bool(t["private"]), job_id=t["id"])
+                   private=bool(t["private"] or why), job_id=t["id"])       # (what a job uses is not for the public page)
         if tell:
             self._stop_tell(j, r, unconfirmed=self.reporterless(t))
 
@@ -353,7 +353,10 @@ class GuardMixin(object):
                     tgrace = STOP_TERM_GRACE_S if r.get("force_now") else GUARD_TERM_GRACE_S
                     kernel = (" (it had reported exiting, but its process stayed alive, e.g. a notebook kernel: this ends that "
                               "process, the kernel)" if self._lingering(j) else "")
-                    if r.get("force_now"):
+                    if system.STOPS_AT_ONCE:
+                        self.event("Ended %s for '%s'" % (what, j["label"]), level="info" if r.get("force_now") else "warn",
+                                   session_id=j["session_id"], tab_id=j["tab_id"], private=bool(j["private"]), job_id=jid)
+                    elif r.get("force_now"):
                         self.event("Sent SIGTERM to %s for '%s'; SIGKILL follows in %d s if still running"
                                    % (what, j["label"], tgrace), level="info", session_id=j["session_id"],
                                    tab_id=j["tab_id"], private=bool(j["private"]), job_id=jid)
@@ -516,6 +519,8 @@ class GuardMixin(object):
                 if proc_state(pid, started) == "alive" or self._known_members(g) or (
                         g["child"] is not None and psutil.Process(pid).status() == psutil.STATUS_ZOMBIE):
                     left = group_members(pid)
+                    if left is None and system.NO_ACCESS:
+                        return False, system.NO_ACCESS
                     if left and os.getpid() not in left:
                         if sig == signal.SIGTERM:
                             g["known"] = [(m, proc_started(m)) for m in left]
@@ -530,6 +535,8 @@ class GuardMixin(object):
             current = proc_started(pid)
             if current is None or abs(current - started) > PID_START_TOLERANCE_S:
                 return False, "pid %d now belongs to another process" % pid
+            if system.refuse("save"):
+                return False, system.refuse("save")
             os.kill(pid, sig)                       # only that process, never its group
             if was_frozen and sig == signal.SIGTERM:
                 self._unfreeze_job(jid)             # SIGTERM then SIGCONT so the process runs its TERM handler

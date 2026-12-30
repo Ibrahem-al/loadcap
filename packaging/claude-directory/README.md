@@ -9,10 +9,10 @@ The plugin holds instructions for Claude and nothing else: no hook, no script, n
 
 ## Install
 
-The queue itself is the tool `loadcap`, which you install yourself. It runs on macOS and Linux. Pick one line:
+The queue itself is the tool `loadcap`, which you install yourself. It runs on macOS and Linux. Pick one line (`brew` is for macOS):
 
 ```bash
-brew install ibrahem-al/tap/loadcap                        # macOS
+brew install ibrahem-al/tap/loadcap
 pipx install git+https://github.com/Ibrahem-al/loadcap
 uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```

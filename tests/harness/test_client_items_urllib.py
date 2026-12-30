@@ -54,7 +54,7 @@ class Relay(object):
                 self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
                 self.end_headers(); self.wfile.write(b)
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
 
 class Coord(object):
@@ -97,7 +97,7 @@ class Coord(object):
                 self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b)))
                 self.end_headers(); self.wfile.write(b)
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
     def reset(self):
         self.jobs.clear(); self.sessions.clear()
@@ -369,19 +369,22 @@ def t_attachment_lost_race(d):
     co = Coord(); co.sessions["s_1"] = "active"
     c = lc.Controller(label="r", checkpoint_dir=d, url=co.url, session_id="s_1"); c._stop.set()
     co.jobs.clear()
-    real_http, gate = lc._http, threading.Event()
+    real_http, gate, done = lc._http, threading.Event(), threading.Event()
     def slow(method, url, *a, **k):        # the replacement registration is slow: the poller wakes up meanwhile
-        if method == "POST" and url.endswith("/jobs"):
-            gate.set(); time.sleep(0.3)
+        if method == "POST" and url.endswith("/jobs") and not gate.is_set():
+            gate.set(); done.wait(5)
         return real_http(method, url, *a, **k)
     lc._http = slow
     try:
         with contextlib.redirect_stderr(io.StringIO()):
             t = threading.Thread(target=c._send); t.start()
             gate.wait(5)
-            if c._reported_state is None and c.job_id is None:      # what the poller does in that state
-                c._attach(c._reg[0], c._reg[1], quiet=True)
-            t.join(5)
+            t2 = threading.Thread(target=lambda: c._reported_state is None and c.job_id is None
+                                  and c._attach(c._reg[0], c._reg[1], quiet=True))
+            t2.start()
+            t2.join(0.3)          # (time enough for a second registration, if it did not wait for the first)
+            done.set()
+            t.join(5); t2.join(5)
     finally:
         lc._http = real_http
     n = len(co.posts(lambda p: p == "/jobs"))

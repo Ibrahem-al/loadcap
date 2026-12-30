@@ -16,6 +16,10 @@ certified the code, and passing checks do not prove there are no bugs. Please re
 - `loadcap leftovers --stop` signals from the CLI, never from the coordinator or the API, and only from `leftovers.Stopping`: a
   process that was listed, judged again after the question, and compared by pid and birth right before each signal.
 - Nothing the coordinator stopped stays stopped: a watchdog continues it if the coordinator dies.
+- The plugins' hook runs outside the agent's sandbox. `agents/hooks/run.sh` therefore takes `python3` from the system's folders first,
+  and never from the project (the current folder, or the Git repository around it) or a temporary folder: a sandboxed command can write
+  there. The MCP server of the Gemini CLI extension starts the same way. When the agent starts in the home folder, its folders count,
+  except `.venv`, `venv` and `node_modules`.
 - The coordinator runs a job's `resume_cmd` only when the user enabled relaunch outside the API
   (`LOADCAP_ALLOW_RELAUNCH=1` or `allow_relaunch` in `config.json`); `PUT /settings` cannot enable it.
 - Nothing leaves the machine unless the optional relay is deployed and Publish is pressed; the public
@@ -42,6 +46,11 @@ is not taken for a coordinator, neither by clients nor by a coordinator that sta
 waiting clients move to it. So a process id under a write lock proves that its owner could write the file. A client in the
 sandbox cannot check more than that about it: the sandbox may not let it look at processes outside.
 
+**Results left in the home.** Outside a sandbox, `loadcap run` leaves a result that it could not report in
+`run/endings-<port>/` (mode 700), where a sandbox cannot write. The coordinator reads only small regular files there, never
+through a link, and takes nothing but how a job ended, a time and a short text. That is less than the same user can do
+through the API or in `state.db`, so a sandbox that can write to the home gains nothing by it.
+
 **Why not a shared folder in `/tmp`.** That was the first idea. The coordinator would then open files that hostile code
 made, and have to get links, FIFOs, huge files, swapped folders and other users right every time. One case cannot be
 told from the file alone: a sandboxed process can move a file from the project into the folder while a program outside
@@ -56,11 +65,11 @@ itself is a caller.
 | Making loadcap signal a foreign process | The process to signal must be a direct child of the caller (the kernel's parent pid) that leads a session of its own; only its own descendants can be in its group. It is checked again after it is recorded. From there the usual rules hold (`_authority`, `_signal_job`). On Linux the pid of the sandbox's own namespace is looked up among the caller's children only. |
 | Posing as the coordinator | Only a write lock with a process id counts (macOS: see above), and answers come from a folder the sandbox cannot write. |
 | Keeping a command from running | A failure before the command has started, whatever it is (all numbers look taken, messages are hidden, a refusal, no answer for 10 s to the first message or 30 s to a later one, a coordinator gone for a minute), ends in running it directly. What it had asked for is withdrawn. |
-| Reading about other jobs | A client learns about its own job only. Whether it runs inside another loadcap job, and in which lease, the coordinator works out from the process tree (`Server._outer`); the client cannot name one. |
+| Reading about other jobs | Through its answers a client learns about its own job only; what `loadcap status` shows of the others is [below](#the-short-status). Whether it runs inside another loadcap job, and in which lease, the coordinator works out from the process tree (`Server._outer`); the client cannot name one. |
 | Teaching wrong sizes | Learned sizes are read only: a client names keys (hashes that anyone can work out for any project's commands) and gets a size; its run is not measured. A size that the client says is a guess is only ever cut. |
 | Getting data out through a published snapshot | The session, job and lease of a sandboxed client are private: name and label are text of its choice, and the snapshot that Publish sends leaves them out. |
 | Another command's place in the queue | A place that is kept for `--max-wait` goes back to a sandboxed client only if the kernel's process tree says that it descends from the same agent or shell as the one that gave it up (`core/places.py`); the hash it sends is not enough. At most 20 places of sandboxed clients are kept, so they cannot push out others. |
-| More than queueing | Eight messages with fixed fields, types and limits (`FIELDS`); one job per process. No settings, no other jobs, no `resume_cmd`, folder, URL or path. The coordinator never opens or runs anything a message names. |
+| More than queueing | A few messages with fixed fields, types and limits (`FIELDS`); one job per process. No settings, no other jobs, no `resume_cmd`, folder, URL or path. The coordinator never opens or runs anything a message names. |
 | Writing outside the sandbox through a planted link | Answers go to a folder the sandbox cannot write. In case it can (a sandbox whose workspace is the home folder), files are made new (`O_EXCL`, `O_NOFOLLOW`, relative to the open folder) and renamed into place; the folder and `run` above it are opened without following a link, and refused if they are one or somebody else's; a replaced one is noticed. |
 | FIFOs, devices | Only `box` and answer files are opened, without waiting, and only if they are regular files of the user. |
 | Endless input, thousands of requests | A look at the locks ends after 4000 questions or 25 ms, runs outside the event loop, and is made every 3 s instead of every 0.5 s while there is more. 64 clients at once; 60 new ones, then one every two seconds. Each message counts once per client (only a lease that was taken back can be asked for again, and left again), and a client is heard ten times, then once a second. One round handles messages for 50 ms; the rest waits, and who was heard last comes last. |
@@ -75,6 +84,37 @@ file; they then run without a lease. Each job leaves a few rows in the database.
 through `loadcap status` or the MCP server, is text of its choice. The answers tell it whether the machine is busy, what a
 command it can name needed before, and while it waits the label of the job that holds the most memory.
 None of this was possible from a sandbox before; `"sandbox_queue": false` in `config.json` takes it all away.
+
+### The short status
+
+`loadcap status` inside such a sandbox reads `status.json`, a file in the same folder (`loadcap/sandbox_status.py`,
+tests in `tests/unit/test_sandbox_status.py`). The coordinator writes it for everyone who can read the folder; nobody
+asks for it, so it takes no message and gives a sandboxed process no new way to make the coordinator do something.
+
+**What a sandboxed command may learn.** These are the kinds of things that `loadcap run` tells it while it waits, now
+for all current jobs:
+
+- for each job that has not finished: its label, its state, its place in the queue, and why it waits or is paused
+- how many private jobs there are, and how many jobs did not fit in the list of 50
+- when the file was written
+
+Nothing else is in the file: no command, folder, path, process id, environment, token, or id of a job, session or lease.
+
+| Threat | What prevents it |
+|---|---|
+| A private job shows | A job is only counted if it, its lease, its session or its tab is private. The gap that it leaves in the places can be seen, as in `loadcap run`'s own place. Jobs of the sandbox queue are the exception: loadcap marks them all private to keep them out of a published snapshot, and here they are shown. |
+| A command line shows | Without `--label`, `loadcap run` uses the command line as the label. The coordinator compares the two, and a client of the sandbox queue says whether its label was given. Such a job gets a name from loadcap's own table (`cargo build`), or "a job without a label". |
+| A path or token in a label or reason | Labels go through the scrubber of the public snapshot (best effort). Of a job's reason only loadcap's own fixed words are used, since a job can report text of its own. What a lease waits for is given for this machine only, not for cloud accounts. |
+| Other users | The folder has mode 700, the file 600. |
+| Old data taken for current | The reader needs the coordinator's write lock on `box` (see above) and a time of writing in the last 60 s. The coordinator removes the file when it stops. |
+| A false file | The sandbox cannot write to the folder. In case it can, the reader opens the file without following a link or waiting, only if it is a regular file of the user, reads at most 128 KB, checks every field, and prints no control characters. |
+| Writing through a planted link | The file is made new and renamed into place, like the answers. |
+
+**What remains.** A label is the choice of whoever started the job, and other sandboxed commands can now read it at
+any time, not only while they wait behind that job. The file is not what keeps the rest secret: Codex's default
+sandbox can read the user's files, so also `state.db` in the loadcap home, which has everything. The limits above
+count where a sandbox may read only this folder, and for what an agent gets to see without looking for it.
+`"sandbox_queue": false` turns the file off too, and removes it.
 
 ## Regression checks
 

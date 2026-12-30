@@ -389,7 +389,7 @@ export function JobsTable({ jobs, showSession = true, showTab = true, compact = 
             // a collapsed phone row keeps one muted line: where · session · the reason or the ETA
             const eta = j.state === 'running' ? etaText(j) : null;
             // a failed job's card names the failure (was only "ended … ago")
-            const failWhy = b.key === 'finished' && j.end_reason === 'failed' ? whyPaused(j) : '';
+            const failWhy = b.key === 'finished' ? whyPaused(j) : '';
             const reason = b.key === 'needs' ? b.blocker && b.blocker.text : b.key === 'running' ? (eta ? eta.text : null)
               : b.key === 'finished' ? (failWhy ? failEnded(failWhy, ago(j.updated_at, now)) : `ended ${ago(j.updated_at, now)}`) : why || (b.blocker && b.blocker.text) || b.place;
             // the pill row names the machine only; the session is its own line under the bar (one phone card anatomy:

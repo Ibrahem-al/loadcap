@@ -30,10 +30,10 @@ jobs:
           python-version: "3.12"
       - name: Links, titles and sitemap
         run: python scripts/check_site.py
-      - name: The test that reads site/      # ci.yml doesn't start for a change of only the site
+      - name: The tests that read site/     # ci.yml doesn't start for a change of only the site
         run: |
           pip install -e '.[dev]'
-          python -m pytest -q tests/unit/test_indexnow.py
+          python -m pytest -q tests/unit/test_indexnow.py tests/unit/test_readme_demo.py
       - name: Links to other sites
         if: github.event_name == 'pull_request'
         run: python scripts/check_site.py --external

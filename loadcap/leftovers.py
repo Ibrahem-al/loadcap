@@ -66,6 +66,10 @@ class Proc(object):
     def terminal(self):
         return _try(self.ps.terminal)
 
+    def in_open_terminal(self):
+        """The first process of the terminal's session still runs. In macOS's Terminal that is `login`, which is root's."""
+        return bool(self.terminal()) and (self.session() is None or psutil.pid_exists(self.session()))
+
     def unit(self):
         """Linux: the systemd service it belongs to, or ""."""
         if MAC:
@@ -227,10 +231,10 @@ def find(table=None, own=None, jobs=(), now=None, min_age=None):
             continue
         tree = _tree(root, kids)
         pids = {p.pid for p in tree}
-        if own & pids or set(jobs) & (pids | {_try(lambda p=p: os.getpgid(p.pid)) for p in tree}) or _on_purpose(root, tree, table):
+        if own & pids or set(jobs) & (pids | {_try(lambda p=p: os.getpgid(p.pid)) for p in tree}) or _on_purpose(root, tree):
             continue
         item = Leftover(root, got[0], got[1], tree)
-        if agents.judge(item) and _weigh(item, agents, now, min_age):
+        if agents.judge(item) and _weigh(item, agents, kids, now, min_age):
             out.append(item)
     return sorted(out, key=lambda i: (not i.certain, i.root.started or 0))
 
@@ -259,7 +263,25 @@ def _recognise(root, kids):
     return None
 
 
-def _on_purpose(root, tree, table):
+def _unknown(root, main, kids, ports):
+    """The programs that would be ended too although we don't know them: beside a dev server, or instead of one in
+    `npm start`. What a known program has started itself is its own business."""
+    out, known, todo = [], False, [root]
+    while todo:
+        p = todo.pop(0)
+        if kinds.is_wrapper(p.argv) or kinds.runs_dev_script(p.argv) or (kinds.shell_script(p.argv) and kids.get(p.pid)):
+            todo.extend(kids.get(p.pid, []))
+        elif kinds.kind(p.argv, p.exe):
+            known = True
+        elif kinds.script(p.argv)[0] not in kinds.HARMLESS:
+            out.append(p)
+    # `npm run dev` -> `node server.js` with a port, `npx tsc` -> the program itself: that one is what is listed
+    if len(out) == 1 and not known and (ports or not kinds.runs_dev_script(main.argv)):
+        return []
+    return out
+
+
+def _on_purpose(root, tree):
     """A service, something in an open terminal, or something that holds an agent, a multiplexer or loadcap."""
     for p in tree:
         env = p.read_env()
@@ -278,7 +300,7 @@ def _on_purpose(root, tree, table):
     if unit and unit != _own_unit():
         return True
     # a terminal whose shell is still there: its user sees it, and tmux and screen keep theirs open
-    return any(p.terminal() and (p.session() in table or p.session() is None) for p in tree)
+    return any(p.in_open_terminal() for p in tree)
 
 
 def _own_unit():
@@ -301,7 +323,8 @@ class Agents(object):
 
     def __init__(self, table, kids):
         self.table = table
-        self.live = [(a, p) for p in table.values() for a in [kinds.agent(p.argv, p.exe)] if a]
+        self.live = [(a, p) for p in table.values() for a in [
+            kinds.agent(p.argv, p.exe) or ("cursor" if kinds.is_cursor_app(p.argv, p.exe) else None)] if a]
         below = [q for _, p in self.live for q in _tree(p, kids)]
         self.sessions = " ".join(w for _, p in self.live for w in p.argv)       # (claude --resume <session>)
         self.sessions += " ".join(q.read_env().get("CLAUDE_CODE_SESSION_ID", "") for q in below)
@@ -355,7 +378,7 @@ class Agents(object):
         return True
 
 
-def _weigh(item, agents, now, min_age):
+def _weigh(item, agents, kids, now, min_age):
     """The facts for the listing, and everything that speaks against "certain". False: somebody still uses it."""
     main, doubts = item.main, item.doubts
     item.evidence.insert(0, "its parent has ended (now under %s)" % ("launchd" if MAC else "process %d" % item.root.ppid))
@@ -394,12 +417,15 @@ def _weigh(item, agents, now, min_age):
             doubts.append("it has a window")
     hup = [p.ignores_hangup() for p in item.tree]
     if any(hup):
-        doubts.append("it was told to outlive its terminal (nohup)")
+        doubts.append("it ignores the end of its terminal, as after nohup")
     elif None in hup:
         doubts.append("can't tell whether it was started with nohup")
     script = kinds.shell_script(item.root.argv)
     if script:
         doubts.append("a script runs it (%s)" % os.path.basename(script))
+    others = [_line(p.argv, p.cwd(), 80) for p in _unknown(item.root, main, kids, ports)]
+    if others:
+        doubts.append("this would be ended too: " + ", ".join(others[:3]) + (" and %d more" % (len(others) - 3) if others[3:] else ""))
     if streams.get(0) != "closed pipe" and agents.in_same_folder(main.cwd()):
         doubts.append("an agent is open in the same folder")
     if item.root.started is None or now - item.root.started < min_age:
@@ -439,7 +465,6 @@ def measure(items, wait=0.3):
 _SECRET_NAME = r"[\w-]*(?:token|secret|passw(?:or)?d|passphrase|api[_-]?key|access[_-]?key|private[_-]?key|credentials?|auth)[\w-]*"
 _SECRET_OPTION = re.compile(r"(?i)--?%s$" % _SECRET_NAME)
 _SECRET_VALUE = re.compile(r"(?i)((?:^|\s|--?)%s=)\S+" % _SECRET_NAME)
-_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]*://)[^/?#@\s]+@")
 
 
 def command(argv):
@@ -450,7 +475,7 @@ def command(argv):
         out.append("[secret]" if secret and not w.startswith("-") else w)
         secret = bool(_SECRET_OPTION.match(w))
     text = _SECRET_VALUE.sub(r"\1[secret]", " ".join(w if w == "[secret]" else shlex.quote(w) for w in out))
-    text = scrub._URL_ANY_RE.sub(scrub._url_sub, scrub._WEBHOOK_RE.sub("[secret]", _USERINFO.sub(r"\1[secret]@", text)))
+    text = scrub._URL_ANY_RE.sub(scrub._url_sub, scrub._WEBHOOK_RE.sub("[secret]", scrub._USERINFO_RE.sub(r"\1[secret]@", text)))
     text = scrub._AUTH_HEADER_RE.sub(r"\1: [secret]", text)
     text = scrub._COOKIE_HEADER_RE.sub(r"\1: [secret]", text)
     text = scrub._BEARER_RE.sub(r"\1 [secret]", text)
@@ -471,6 +496,11 @@ def _short(argv, folder):
     argv = kinds.words(argv)
     argv = [os.path.basename(w) if i == 0 else w for i, w in enumerate(argv)]
     return [w[len(folder) + 1:] if folder and folder != "/" and w.startswith(folder + "/") else w for w in argv]
+
+
+def _line(argv, folder, width=150):
+    text = command(_short(argv, folder))
+    return text if len(text) <= width else text[:width - 3] + "..."
 
 
 def _age(seconds):
@@ -495,8 +525,7 @@ def lines(item):
         head.append("port " + ", ".join(str(p) for p in r["ports"][:6]))
     if len(r["pids"]) > 1:
         head.append("%d processes" % len(r["pids"]))
-    text = command(_short(item.main.argv, r["folder"]))
-    out = ["  " + "  ".join(head), "      " + (text if len(text) <= 150 else text[:147] + "...")]
+    out = ["  " + "  ".join(head), "      " + _line(item.main.argv, r["folder"])]
     if r["folder"]:
         out.append("      in " + _home(r["folder"]))
     out.append("      " + "; ".join(r["evidence"]))

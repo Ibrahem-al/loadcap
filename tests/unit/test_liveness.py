@@ -258,6 +258,16 @@ def test_a_job_that_cannot_answer_does_not_stay_resuming(sim):
     assert sim.core.job(a.jid)["state"] == "running"
 
 
+def test_a_plain_command_is_stopped_before_sleep_and_goes_on_after_it(sim):
+    a = _client(sim)                                    # (it cannot save, so nothing is gained by waiting for it)
+    waiting = sim.core.on_sleep()
+    j = sim.core.job(a.jid)
+    assert waiting == [a.jid] and (j["state"], j["reason"]) == ("paused", "sleep") and a.proc.stopped == "us"
+    sim.core.finish_sleep(waiting)
+    sim.core.on_wake()
+    assert sim.core.job(a.jid)["state"] == "running" and a.running()
+
+
 def test_the_fan_limit_pauses_a_job_that_runs_and_not_one_that_is_queued(sim):
     a = _client(sim, cores=8)
     b = _client(sim, cores=8, prio=3)

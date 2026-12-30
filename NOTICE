@@ -2,3 +2,6 @@ loadcap
 Copyright 2026 the loadcap authors
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The dashboard (loadcap/dashboard) contains React, under the MIT License: see
+loadcap/dashboard/THIRD_PARTY_LICENSES.txt.

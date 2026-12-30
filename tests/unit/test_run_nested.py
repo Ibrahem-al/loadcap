@@ -14,14 +14,14 @@ from loadcap import run_nested
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-from instance import Instance  # noqa: E402
+from quick_queue import FrequentChecks  # noqa: E402
 
 RUN = [sys.executable, "-c", "import sys; sys.path.insert(0, %r); from loadcap.cli import main; main()" % ROOT, "run"]
 
 
 @pytest.fixture(scope="module")
 def coordinator():
-    with Instance() as inst:
+    with FrequentChecks() as inst:
         inst.api = lambda path, method="GET", body=None: json.loads(urllib.request.urlopen(urllib.request.Request(
             inst.url + path, None if body is None else json.dumps(body).encode(), {"Content-Type": "application/json"},
             method=method), timeout=10).read().decode())
@@ -95,7 +95,7 @@ def test_the_variable_alone_does_not_switch_queueing_off_and_a_killed_wait_ends(
     p.send_signal(signal.SIGSTOP)
     q.send_signal(signal.SIGSTOP)
     q.send_signal(signal.SIGKILL)
-    # the coordinator looks at both every 6 s, and it has looked twice when the killed one is gone
+    # the coordinator has looked at both twice when the killed one is gone
     until(lambda: other["id"] not in [l["id"] for l in leases(coordinator, "queued")], "the killed one to lose its place")
     assert [l["id"] for l in leases(coordinator, "queued")] == [mine["id"]]
     assert coordinator.api("/jobs/" + other["job_id"])["state"] == "finished" and p.poll() is None

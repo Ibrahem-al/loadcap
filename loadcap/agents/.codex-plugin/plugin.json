@@ -1,6 +1,6 @@
 {
   "name": "loadcap",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Runs heavy shell commands (builds, parallel tests, encodes) through loadcap, so parallel agents queue for CPU and RAM instead of overloading the machine. Needs loadcap installed.",
   "author": { "name": "the loadcap authors", "url": "https://github.com/Ibrahem-al/loadcap" },
   "homepage": "https://github.com/Ibrahem-al/loadcap",
@@ -12,7 +12,7 @@
   "interface": {
     "displayName": "loadcap",
     "shortDescription": "Queue heavy builds and tests for CPU and RAM",
-    "longDescription": "A hook puts heavy shell commands behind `loadcap run`, which leases CPU and RAM from a coordinator on this machine and waits while it is full. Install loadcap first: pipx install git+https://github.com/Ibrahem-al/loadcap && loadcap init. Without it the plugin does nothing.",
+    "longDescription": "A hook puts heavy shell commands behind `loadcap run`, which leases CPU and RAM from a coordinator on this machine and waits while it is full. It needs the free loadcap command: type $loadcap:setup, or run pipx install git+https://github.com/Ibrahem-al/loadcap && loadcap init. Without it commands run as usual.",
     "developerName": "the loadcap authors",
     "category": "Developer Tools",
     "capabilities": ["Read"],

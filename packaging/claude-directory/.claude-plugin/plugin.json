@@ -1,7 +1,7 @@
 {
   "name": "loadcap",
   "displayName": "loadcap",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Teaches Claude to start heavy shell commands (builds, parallel tests, encodes) through the command-line tool loadcap, so parallel agents wait for CPU and RAM instead of overloading the computer. Instructions only. Needs loadcap installed.",
   "author": { "name": "the loadcap authors", "url": "https://github.com/Ibrahem-al/loadcap" },
   "homepage": "https://github.com/Ibrahem-al/loadcap",

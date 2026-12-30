@@ -9,188 +9,118 @@ on:
   pull_request:
     paths-ignore: ["site/**", "docs/**", CHANGELOG.md, CODE_OF_CONDUCT.md, CONTRIBUTING.md, SECURITY.md]
   workflow_dispatch:
+    inputs:
+      scope:
+        description: What to test. "first" is what a pull request tests
+        type: choice
+        options: [all, first]
+        default: all
 
 permissions:
   contents: read
 
+# Only the newest commit of a pull request, of main or of a branch started by hand is tested to its end. On main that loses nothing
+# that a release needs: it is made from the newest commit, whose files are tested in full whatever happened to the commits before it.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}      # on main every run is on its own
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
+# A pull request runs the first half of the matrix, and main runs the other half after the merge (tests.yml):
+#
+#              first half (pull request)     second half (main)
+#   macOS      Python 3.9                    Python 3.12
+#   Linux      Python 3.12                   Python 3.9
+#   Windows    Python 3.12                   Python 3.9
+#   also       dashboard and wheel, compiles the Swift helpers
+#
+# From the push to the last green check it should take less than two minutes. So what takes long is divided among several computers, and only
+# main waits for a plan: any other start tests what it says here. GitHub gives this repository 20 computers at a time, 5 of them Macs:
+# the whole matrix takes 4 Macs, a pull request 2.
+#
+# Each run says which files it tests: with an artifact named after them (their git tree). main looks for it:
+#   ci-all-<tree>     a run that has passed tested everything with exactly these files   -> nothing is tested again
+#   ci-first-<tree>   a run that has passed tested the first half with them              -> only the second half
+#   neither, or an error     (a fork's pull request; main has moved on)                  -> both halves
+# The first half leaves ci-first-<tree>, the second ci-all-<tree>: it never runs without the first, or before that has passed.
+# The artifact alone proves nothing: it counts only when its run is over and GitHub calls that whole run a success. So no job here or in
+# tests.yml may have continue-on-error, and a run must never test less when it is started again than it did the first time.
+# "Re-run all jobs" looks for no proof and tests everything.
+
 jobs:
-  tested:
-    # A push to main isn't tested again if a run has already passed with exactly these files, for example that of the pull request.
-    # The proof is an artifact that the last job, "passed", leaves only after every test job has really succeeded, named after
-    # the files it had checked out. No proof, or an error here: everything is tested. A start by hand and "Re-run all jobs" always test everything.
-    name: passed already?
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+  plan:
+    # The tests on main wait for this one: only questions to GitHub here, nothing that installs or checks out.
+    name: what has to run
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       actions: read
     outputs:
-      run: ${{ steps.look.outputs.run }}
+      halves: ${{ steps.plan.outputs.halves }}
     steps:
-      - id: look
+      - name: What has to run?
+        id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          PROOF: passed-ci-${{ github.event.head_commit.tree_id }}
           WORKFLOW: .github/workflows/ci.yml
         run: |
-          # Only a run of this workflow, in this repository (anybody can make one of a fork say anything), that is finished and passed.
-          ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$PROOF&per_page=100" \
-            --jq ".artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID) | .workflow_run.id")" || ids=""
-          run=""
-          for id in $ids; do
-            good="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
-              --jq ".path == \"$WORKFLOW\" and .conclusion == \"success\" and .head_repository.id == $GITHUB_REPOSITORY_ID")" || good=""
-            if [ "$good" = true ]; then run="$id"; break; fi
-          done
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "${run:+Passed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/}${run:-No $PROOF: testing.}" | tee -a "$GITHUB_STEP_SUMMARY"
+          api="repos/$GITHUB_REPOSITORY"
+          tree="$(gh api "$api/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no tree for $GITHUB_SHA"; exit 1; }
+
+          proven() {      # is there an artifact $1 of a run of this workflow, in this repository (anybody can make one of a fork say anything), that is finished and passed?
+            for id in $(gh api "$api/actions/artifacts?name=$1&per_page=100" \
+                --jq ".artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == $GITHUB_REPOSITORY_ID) | .workflow_run.id"); do
+              if [ "$(gh api "$api/actions/runs/$id" \
+                  --jq ".path == \"$WORKFLOW\" and .conclusion == \"success\" and .head_repository.id == $GITHUB_REPOSITORY_ID")" = true ]; then
+                echo "$1: passed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$id" | tee -a "$GITHUB_STEP_SUMMARY"
+                return 0
+              fi
+            done
+            return 1
+          }
+          halves='["first", "second"]'
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            if proven "ci-all-$tree"; then halves='[]'
+            elif proven "ci-first-$tree"; then halves='["second"]'
+            fi
+          fi
+          echo "Runs here: $halves" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "halves=$halves" >> "$GITHUB_OUTPUT"
 
   lint:
+    name: lint and quick tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/python
         with:
           python-version: "3.12"
-      - run: pip install "ruff==0.17.7"     # keep in step with the dev extra in pyproject.toml
       - run: ruff check .
+      - name: Quick tests      # the answer to a small mistake within half a minute
+        run: python -m pytest -q tests/unit/test_agents.py tests/unit/test_learned_sizes.py tests/unit/test_mcp.py tests/unit/test_run_all.py tests/unit/test_usual_sizes.py
 
-  test:
-    name: test (${{ matrix.os }}, py${{ matrix.python }})
-    needs: tested
-    if: ${{ !cancelled() && !needs.tested.outputs.run }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+  tests:      # a pull request, or a start by hand
+    name: tests      # (without the half: where this is skipped, GitHub shows the text as it is here)
+    if: github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
-        python: ["3.9", "3.12"]
-        exclude:
-          - os: ubuntu-latest       # setup-python has no 3.9 for the newest Ubuntu image
-            python: "3.9"
-        include:
-          - os: ubuntu-24.04
-            python: "3.9"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e '.[dev]'
-      - name: Unit tests
-        run: python -m pytest -q --durations=10
-      - name: Regression suites (isolated instances, never port 7777)
-        env:
-          LOADCAP_TEST_LOGS: ${{ runner.temp }}/loadcap-test-logs
-        run: python tests/run_all.py -j ${{ runner.os == 'macOS' && 5 || 3 }}      # mostly waiting; one at a time takes about 15 minutes
-      - name: Compile sleepwatch and fanwatch      # here, not in a job of its own: only five Macs work at a time
-        if: ${{ !cancelled() && matrix.os == 'macos-latest' && matrix.python == '3.12' }}
-        run: |
-          mkdir -p build
-          swiftc -O -o build/sleepwatch loadcap/helpers/sleepwatch.swift
-          swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
-          file build/sleepwatch build/fanwatch
-      - name: Upload suite logs
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          retention-days: 7
-          name: suite-logs-${{ matrix.os }}-py${{ matrix.python }}
-          path: ${{ runner.temp }}/loadcap-test-logs
+        half: ${{ fromJSON((github.event_name == 'pull_request' || inputs.scope == 'first') && '["first"]' || '["first", "second"]') }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      half: ${{ matrix.half }}
 
-  dashboard:
-    needs: tested
-    if: ${{ !cancelled() && !needs.tested.outputs.run }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-        working-directory: web
-      - run: npm run build
-        working-directory: web
-      - name: The committed dashboard build matches the sources
-        run: |
-          git status --porcelain loadcap/dashboard
-          test -z "$(git status --porcelain loadcap/dashboard)" || { echo "loadcap/dashboard is out of date: run 'cd web && npm run build' and commit"; exit 1; }
-      - name: The public (relay) build leaks no control endpoints
-        working-directory: web
-        run: npm run build:public && npm run check:public
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dashboard
-          path: loadcap/dashboard
-          retention-days: 7       # for the next job, also when only that is started again
-
-  wheel:
-    needs: dashboard
-    if: ${{ !cancelled() && needs.dashboard.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: dashboard
-          path: loadcap/dashboard
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: pip install build
-      - run: python -m build
-      - name: The wheel ships the dashboard
-        run: |
-          python - <<'PY'
-          import glob, zipfile
-          whl = glob.glob("dist/*.whl")[0]
-          names = zipfile.ZipFile(whl).namelist()
-          assert "loadcap/dashboard/index.html" in names, names[:20]
-          assert any(n.startswith("loadcap/helpers/") and n.endswith(".swift") for n in names)
-          print(whl, len(names), "files")
-          PY
-      - name: Install the wheel and run the CLI
-        run: |
-          python -m venv /tmp/v && /tmp/v/bin/pip install dist/*.whl
-          /tmp/v/bin/loadcap --version
-          export LOADCAP_HOME=$(mktemp -d) LOADCAP_PORT=7860
-          /tmp/v/bin/loadcap run --cpu 1 --ram 0.5 -- python -c "print('ok')"
-          /tmp/v/bin/loadcap status
-          /tmp/v/bin/loadcap shutdown
-
-  passed:
-    # Every test job must be in "needs" and in "if". After a skipped, failed or cancelled one there is no proof.
-    name: passed
-    needs: [lint, test, dashboard, wheel]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.dashboard.result == 'success' && needs.wheel.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - id: files
-        run: |
-          tree="$(git rev-parse 'HEAD^{tree}')"      # in a pull request: of its merge with main, which is what was tested
-          echo "$tree" > passed.txt
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: passed-ci-${{ steps.files.outputs.tree }}
-          path: passed.txt
-          retention-days: 7
-          overwrite: true      # when the run is started again
+  main:
+    name: tests
+    needs: plan
+    if: needs.plan.outputs.halves != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        half: ${{ fromJSON(needs.plan.outputs.halves) }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      half: ${{ matrix.half }}

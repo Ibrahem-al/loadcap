@@ -3,13 +3,13 @@ and it waits for the inner one: an inner one that queued would wait for ever. So
 import os
 import urllib.error
 
-from . import process_id
+from . import process_id, system
 
 
 def _inside(job):
     """Does this process really descend from the job's? LOADCAP_JOB_ID alone does not say so: whatever the command left
     behind (a tmux server) keeps the variable."""
-    return inside(job, process_id.ancestors(), os.getpgrp())
+    return inside(job, process_id.ancestors(), system.own_group(job.get("launch_pgid")))
 
 
 def inside(job, chain, own_group):

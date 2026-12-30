@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/",
   "image": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -79,7 +79,7 @@
 <div class="code"><pre tabindex="0"><code>npx jest <span class="flag">--maxWorkers=2</span> <span class="flag">--maxConcurrency=1</span></code></pre></div>
 <div class="code"><pre tabindex="0"><code>npx vitest run <span class="flag">--maxWorkers=2</span> <span class="flag">--maxConcurrency=1</span></code></pre></div>
 <p>We recorded start and finish times in four small files, each with two <code>test.concurrent</code> cases. With just the single-file option, the two cases overlapped in both runners. Adding <code class="flag">--maxConcurrency=1</code> stopped that. With the two-worker commands above, Vitest ran two files together and Jest ran one at a time. The worker count is an upper bound.</p>
-<p>If the suite fails with two workers, look for expensive setup repeated in each file, such as a browser or a database server. Check for a shared port as well. If the run passes, remove <code class="flag">--maxConcurrency=1</code> and try again. A failure only then points to work inside a file. In both <a href="https://jestjs.io/docs/cli#--maxconcurrencynum">Jest</a> and <a href="https://vitest.dev/config/maxconcurrency">Vitest</a>, a single test can still start many requests at once with <code>Promise.all</code>.</p>
+<p>If the suite fails with two workers, look for expensive setup repeated in each file, such as a browser or a database server. Check for <a href="/loadcap/address-already-in-use-parallel-tests/">a shared port</a> as well. If the run passes, remove <code class="flag">--maxConcurrency=1</code> and try again. A failure only then points to work inside a file. In both <a href="https://jestjs.io/docs/cli#--maxconcurrencynum">Jest</a> and <a href="https://vitest.dev/config/maxconcurrency">Vitest</a>, a single test can still start many requests at once with <code>Promise.all</code>.</p>
 
 <h2>If the suite grows as it runs</h2>
 <p>Ask your runner to print heap use. For a local Jest install in <code>node_modules</code>, <a href="https://jestjs.io/docs/cli#--logheapusage">Jest recommends</a> making garbage collection available during the check:</p>
@@ -108,6 +108,7 @@
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

@@ -19,7 +19,7 @@ sys.path.insert(0, ROOT)
 from loadcap import __version__  # noqa: E402
 from loadcap.mcp_server import TOOLS  # noqa: E402
 
-MODULES = ("__init__.py", "mcp_server.py", "service.py")
+MODULES = ("__init__.py", "mcp_server.py", "service.py", "system.py", "windows.py")
 RELEASES = "https://github.com/Ibrahem-al/loadcap/releases/download"
 
 

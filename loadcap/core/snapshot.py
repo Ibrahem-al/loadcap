@@ -7,9 +7,9 @@ import socket
 from .config import (ALLOW_RELAUNCH, DETACHED, DETACHED_REASON, JOB_STATES, LOWER_IS_BETTER, RELAUNCH_SOURCE, VERSION,
     WAITING)
 from .scrub import (SECRET_KEYS, _APP_RE, _AUTH_HEADER_RE, _BEARER_RE, _COOKIE_HEADER_RE, _EMAIL_RE, _HEX_RE,
-    _IP4_RE, _IP6_RE, _JWT_RE, _KEYQUOTE_RE, _KEYVAL_RE, _OPAQUE_RE, _PATH_RE, _PREFIX_RE, _QPATH_RE, _URL_ANY_RE,
-    _URL_RE, _WEBHOOK_RE, _WPATH_RE, _ip4, _ip6, _opaque, _path_sub, _try, _url_sub, machine_names, redact_json_text,
-    redact_repr_text)
+    _IP4_RE, _IP6_RE, _JWT_RE, _KEYQUOTE_RE, _KEYVAL_RE, _OPAQUE_RE, _OPTION_RE, _PATH_RE, _PREFIX_RE, _QPATH_RE,
+    _URL_ANY_RE, _URL_RE, _USERINFO_RE, _USER_OPTION_RE, _WEBHOOK_RE, _WPATH_RE, _ip4, _ip6, _opaque, _path_sub,
+    _try, _url_sub, machine_names, redact_json_text, redact_repr_text)
 from .procs import now
 from .validate import (ApiError, clean_baseline, clean_health_item, clean_idea, clean_plan_item, public_spec, scalar,
     text)
@@ -268,6 +268,15 @@ class SnapshotMixin(object):
         j["stop_after_save"] = bool(j.get("stop_after_epoch"))     # "Stop after next save" (local only)
         j["relaunches"] = int(j.get("relaunches") or 0)
         j["ended_at"] = (j.get("ended_at") or j["updated_at"]) if j["state"] == "finished" else None
+        j["can_stop_after_save"] = self.can_stop_after_save(j)
+        # A `loadcap run`: when its command started, how long that had waited, how long it ran (null: not known, or never)
+        start, ran = self._run_start(j), j.get("run_s")
+        if ran is None and start is not None and j["ended_at"] and j["end_reason"] != "unknown":
+            ran = max(0.0, j["ended_at"] - start)           # (a row from before this was recorded)
+        if start is None and ran is not None and j["ended_at"] and j.get("waiter_pid") is not None:
+            start = max(j["created_at"], j["ended_at"] - ran)
+        j["run_s"], j["started_at"] = ran, start
+        j["wait_s"] = max(0.0, start - j["created_at"]) if start is not None else None
         j["waiting_since"] = j.get("waiting_since") if j.get("relaunch_wait") and j["state"] == "resuming" else None
         return j
 
@@ -294,13 +303,14 @@ class SnapshotMixin(object):
     @staticmethod
     def job_progress(j):
         return (min(1.0, j["step"] / float(j["total_steps"])) if j["total_steps"] and j["step"] is not None
-                else (1.0 if j["state"] == "finished" else None))
+                else (1.0 if j["state"] == "finished" and j.get("end_reason") not in ("refused", "not_started", "unknown") else None))
 
     # ------------------------------------------------------------------ public snapshot (allowlist)
     def scrub_literals(self):
         """Strings that are replaced wherever they appear in public text: every job token in the DB,
         the macOS user name, and the Mac's host / computer names. Rebuilt for each snapshot
-        (public_snapshot reads the names again first)."""
+        (public_snapshot reads the names again first). Two patterns, because the names have to wait until
+        the paths are gone: for a user called root, "/[user]/x" is no path anymore."""
         lit = dict(machine_names())
         for h in {self.hostname, self.hostname.split(".")[0]}:
             if h and len(h) > 2:
@@ -310,11 +320,13 @@ class SnapshotMixin(object):
         for t in list(self.secrets):        # the publish token (app.get_token): it has no telling prefix
             if isinstance(t, str) and len(t) >= 8:
                 lit[t.lower()] = "[secret]"
-        parts = []
+        secrets, names = [], []
         for k in sorted(lit, key=len, reverse=True):
-            # a user name only as a whole word: a short one would otherwise eat parts of other words
-            parts.append(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(k) if lit[k] == "[user]" else re.escape(k))
-        self._lit = (re.compile("|".join(parts), re.I) if parts else None, lit)
+            if lit[k] == "[secret]":
+                secrets.append(re.escape(k))
+            else:       # a user name only as a whole word: a short one would otherwise eat parts of other words
+                names.append(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(k) if lit[k] == "[user]" else re.escape(k))
+        self._lit = tuple(re.compile("|".join(p), re.I) if p else None for p in (secrets, names)) + (lit,)
         return self._lit
 
     def scrub(self, v):
@@ -322,20 +334,24 @@ class SnapshotMixin(object):
         knows the usual shapes of paths, addresses, names and credentials, and anything it does not
         recognise gets through. What must not be public is marked private; this is the second line."""
         if isinstance(v, str):
-            rx, lit = self._lit or self.scrub_literals()
-            if rx is not None:
-                v = rx.sub(lambda m: lit.get(m.group(0).lower(), "[secret]"), v)
+            secrets, names, lit = self._lit or self.scrub_literals()
+            if secrets is not None:
+                v = secrets.sub("[secret]", v)
             v = _WEBHOOK_RE.sub("[secret]", v)
+            v = _USERINFO_RE.sub(r"\1[secret]@", v)
             v = _URL_ANY_RE.sub(_url_sub, v)    # (before the rules below, which would take the rest of a link for a value)
             v = redact_json_text(v)
             v = redact_repr_text(v)
             v = _AUTH_HEADER_RE.sub(r"\1: [secret]", v)
             v = _COOKIE_HEADER_RE.sub(r"\1: [secret]", v)
+            v = _USER_OPTION_RE.sub(r"\1[secret]", _OPTION_RE.sub(r"\1[secret]", v))
             v = _QPATH_RE.sub(r"\1[path]\1", v)
             v = _WPATH_RE.sub(_path_sub, v)     # (before the next rule, which would take "/Users/…" out of "C:/Users/…")
             v = _APP_RE.sub(r"\1_.app", v)
             v = _PATH_RE.sub(_path_sub, v)
             v = _EMAIL_RE.sub("[email]", v)
+            if names is not None:
+                v = names.sub(lambda m: lit.get(m.group(0).lower(), "[secret]"), v)
             v = _IP4_RE.sub(_ip4, v)
             v = _IP6_RE.sub(_ip6, v)
             v = _BEARER_RE.sub(r"\1 [secret]", v)
@@ -371,6 +387,7 @@ class SnapshotMixin(object):
     def _public_snapshot(self, state):
         s = state or self.build_state()
         db = self.rdb
+        from ..sandbox_status import command_name
         self.scrub_literals()
         pick = lambda d, keys: {k: self.scrub(d.get(k)) for k in keys if k in d}  # noqa
         # A record is hidden if it is private itself or if its session, tab or job is private or no
@@ -379,7 +396,7 @@ class SnapshotMixin(object):
         # change afterwards), and not from the state, which lists only recent sessions and jobs.
         pub_s = {r["id"] for r in db.q(_PUB_S)}
         pub_t = {r["id"] for r in db.q(_PUB_T)}
-        all_jobs = db.q("SELECT id, label FROM jobs")
+        all_jobs = db.q("SELECT id, label, resume_cmd FROM jobs")
         pub_j = {r["id"] for r in db.q(_PUB_J)}
 
         def hidden(r):
@@ -449,6 +466,20 @@ class SnapshotMixin(object):
                     if l["backend"] in ("kaggle", "colab") else "waiting"
             ahead.add(l["backend"])
             queue.append(dict(l, reason=why))
+        # (`loadcap run` reports the label of its job as what the session holds)
+        private_labels = {j["label"] for j in all_jobs if j["id"] not in pub_j and j["label"]}
+        held = lambda x: "" if (x.get("holding") or "")[:200] in private_labels else x.get("holding")  # noqa
+        # A command can hold a password in a shape that scrub() doesn't know (`mysql -pSECRET`), so a job whose label is only
+        # its command is published as "cargo build" or "a job without a label", in the texts that quote its label too
+        commands = {j["label"]: name for j in all_jobs for name in (command_name(j),) if name and j["label"]}
+
+        def unquoted(msg):
+            for label, name in commands.items():
+                if isinstance(msg, str) and label in msg:
+                    msg = name if msg == label else msg.replace("'%s'" % label, "'%s'" % name)
+                    if msg.endswith("' joined: " + label):
+                        msg = msg[:-len(label)] + name
+            return msg
         rec_keys = ("msg", "source", "created_at")
         snap = {
             "generated_at": now(),
@@ -462,22 +493,23 @@ class SnapshotMixin(object):
                                    "weekly_quota_left_h", "weekly_quota_total_h", "reported_at"))
                           if c and not hidden({"session_id": c.get("session_id"), "private": c.get("private")}) else None)
                       for b, c in s["cloud"].items()},
-            "sessions": [pick(x, ("id", "name", "task", "priority", "status", "last_heartbeat", "created_at",
+            "sessions": [pick(dict(x, holding=unquoted(held(x)), task=unquoted(x["task"])), ("id", "name", "task", "priority", "status", "last_heartbeat", "created_at",
                                   "holding", "leases", "jobs", "tab_ids")) for x in ok(s["sessions"])],
             "tabs": [],
             # (a pause for the fan limit is published as a pause, without its reason; see _public_reason)
-            "jobs": [pick(dict(j, reason=self._public_reason(j.get("reason"))),
+            "jobs": [pick(dict(j, reason=self._public_reason(j), label=commands.get(j["label"], j["label"])),
                           ("id", "session_id", "tab_id", "backend", "label", "state", "reason", "end_reason",
                            "needs_mac", "step", "total_steps", "epoch", "progress", "last_checkpoint_at",
-                           "last_progress_at", "compute_s", "vram_pct", "created_at", "updated_at"))
+                           "last_progress_at", "compute_s", "run_s", "wait_s", "vram_pct", "created_at", "updated_at"))
                      for j in s["jobs"] if j["id"] in job_ids],
             "leases": [pick(l, ("id", "session_id", "job_id", "backend", "cpu_cores", "ram_gb", "gpu", "vram_gb",
                                 "est_minutes", "status", "created_at", "granted_at")) for l in ok(s["leases"])],
             "queue": [pick(l, ("id", "session_id", "session_name", "job_id", "backend", "cpu_cores", "ram_gb", "gpu",
                                "vram_gb", "est_minutes", "status", "reason", "position", "priority", "created_at"))
                       for l in queue],
-            "events": [pick(e, ("id", "session_id", "tab_id", "msg", "level", "source", "created_at")) for e in events],
-            "flags": [pick(f, ("id", "session_id", "job_id", "tab_id", "rule", "msg", "created_at")) for f in ok(s["flags"])
+            # (job_id: jobs without a label share a name, and the page would otherwise tell by it whose line this is)
+            "events": [pick(dict(e, msg=unquoted(e["msg"])), ("id", "session_id", "job_id", "tab_id", "msg", "level", "source", "created_at")) for e in events],
+            "flags": [pick(dict(f, msg=unquoted(f["msg"])), ("id", "session_id", "job_id", "tab_id", "rule", "msg", "created_at")) for f in ok(s["flags"])
                       if f["id"] not in hidden_flags and (f.get("rule") not in METRIC_RULES or made_public(f.get("inputs_from")))],
             "versions": [pick(v, ("id", "artifact", "version", "kind", "session_id", "tab_id", "metric", "change",
                                   "source", "created_at")) for v in ok(s["versions"])],
@@ -525,10 +557,14 @@ class SnapshotMixin(object):
         return snap
 
     @staticmethod
-    def _public_reason(r):
+    def _public_reason(j):
         """A job's reason as the public snapshot shows it. A pause for the fan limit: none. A detached job: the
         generic words, also for a reason an older version stored with the other job's label in it (that job
-        may be private). A relaunch that waits: only that it waits (what for can be a local matter: a cap)."""
+        may be private). A relaunch that waits: only that it waits (what for can be a local matter: a cap). A job
+        that was refused or could not be started: none (it names a cap, or a program)."""
+        r = j.get("reason")
+        if j.get("end_reason") in ("refused", "not_started"):
+            return None
         if not isinstance(r, str):
             return r
         if r == "heat":

@@ -18,6 +18,7 @@ def selected(monkeypatch):
 
     monkeypatch.setattr(run_all, "run", fake_run)
     monkeypatch.setattr(run_all, "MAC", False)
+    monkeypatch.setattr(run_all, "ON_WINDOWS", ("smoke", "smoke-leak", "e2e", "mac-only"))
     monkeypatch.setattr(run_all, "SUITES", {
         "smoke": ([], True, True, False),
         "smoke-leak": ([], False, True, False),

@@ -133,6 +133,26 @@ def test_uninstall_of_another_instance_leaves_the_service(home, monkeypatch):
     assert os.path.exists(path)
 
 
+@pytest.mark.parametrize("ran", [True, False])
+def test_uninstall_says_that_it_stopped_the_coordinator_and_what_comes_next(home, monkeypatch, ran):
+    up, said = [ran], []
+    monkeypatch.setattr(service, "healthy", lambda **_: up[0])
+    monkeypatch.setattr(service, "stop", lambda **_: up.__setitem__(0, False))
+    assert install.uninstall(say=said.append)
+    assert ("stopped the coordinator" in said) is ran
+    assert "loadcap agents uninstall --all" in said[-1] and "brew uninstall loadcap" in said[-1] and "pipx uninstall loadcap" in said[-1]
+
+
+def test_a_folder_with_other_files_in_it_is_not_deleted(tmp_path, monkeypatch):
+    said = []
+    for name in ("logs", "photos"):
+        (tmp_path / name).mkdir()
+    monkeypatch.setenv("LOADCAP_HOME", str(tmp_path))
+    monkeypatch.setattr(service, "stop", lambda **_: True)
+    assert install.uninstall(say=said.append, purge=True) is False
+    assert (tmp_path / "photos").exists() and (tmp_path / "logs").exists() and "photos" in said[0]
+
+
 @pytest.mark.parametrize("remaining", ["directory", "dangling-link", "absent", None])
 def test_purge_reports_whether_data_folder_was_removed(tmp_path, monkeypatch, remaining):
     data = tmp_path / "loadcap-home"
@@ -143,7 +163,7 @@ def test_purge_reports_whether_data_folder_was_removed(tmp_path, monkeypatch, re
         data.symlink_to(tmp_path / "missing")
     elif remaining != "absent":
         data.mkdir()
-        (data / "history.db").touch()
+        (data / "state.db").touch()
     if remaining == "directory":
         monkeypatch.setattr(install.shutil, "rmtree", lambda *a, **k: None)
 
@@ -218,3 +238,13 @@ def test_the_swiftc_stub_is_not_run(home, monkeypatch):
     monkeypatch.setattr(install.subprocess, "Popen", lambda *a, **k: pytest.fail("ran swiftc"))
     out = install.compile_helpers(say=lambda *_: None)
     assert all(v.startswith("skipped") for v in out.values())
+
+
+@pytest.mark.parametrize("up, words", [(False, "Start it with: loadcap start"), (True, "it is running already")])
+def test_init_without_loading_says_whether_loadcap_runs(home, monkeypatch, capsys, up, words):
+    from loadcap import cli
+    monkeypatch.setattr(install, "install", lambda **_: True)
+    monkeypatch.setattr(service, "healthy", lambda **_: up)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["init", "--no-load"])
+    assert e.value.code == 0 and words in capsys.readouterr().out.splitlines()[-1]

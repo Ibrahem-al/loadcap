@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import hwmon
 from . import own_command
-from . import sandbox_queue
+from . import sandbox_queue, sandbox_status
 from . import sleepwatch
 from . import sysmon
 from . import core as core_mod
@@ -1277,6 +1277,7 @@ async def loop_fanwatch():
 
 async def shutdown():
     heat_stop()
+    sandbox_status.remove(core_mod.SANDBOX_DIR)
 
 
 atexit.register(heat_stop)
@@ -1297,6 +1298,8 @@ async def startup():
         asyncio.ensure_future(coro)
     if core_mod.SANDBOX_QUEUE:
         asyncio.ensure_future(sandbox_queue.serve(core, core_mod.SANDBOX_DIR))
+    else:
+        sandbox_status.remove(core_mod.SANDBOX_DIR)
 
 
 # --------------------------------------------------------------------------- website

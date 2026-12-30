@@ -3,7 +3,6 @@ the peer throttler, agent child discovery and the external cap file."""
 import ctypes
 import ctypes.util
 import json
-import os
 import shlex
 import shutil
 import subprocess
@@ -12,7 +11,8 @@ import time
 
 import psutil
 
-from ..job_memory import footprint as proc_footprint  # noqa: F401  (one definition: --max-ram counts with it too)
+from .. import job_memory, system
+from ..system import os
 from .config import (PEER_PIDS_CMD, PID_START_TOLERANCE_S, PS)
 
 
@@ -67,6 +67,8 @@ def proc_state(pid, started):
 def group_members(pgid):
     """Pids of the processes in process group `pgid` that still run (zombies don't count), or None
     if the process table cannot be read."""
+    if system.group_members is not None:
+        return system.group_members(pgid)
     try:
         pids = psutil.pids()
     except Exception:
@@ -88,6 +90,29 @@ def group_members(pgid):
     return out
 
 
+def group_others(pgid):
+    """The pids of what the processes of a group have started, and what those have, that is in another group. (Windows: a job's
+    group has all of it.)"""
+    if system.group_members is not None:
+        return set()
+    try:
+        table = job_memory.Mac() if sys.platform == "darwin" else job_memory.Linux()
+        there = {pid: i for pid, i in ((pid, table.info(pid)) for pid in table.pids()) if i}
+    except (OSError, ValueError):
+        return set()
+    kids, not_ours = {}, (os.getpid(), os.getppid())        # (a `loadcap run` in the job may have started the coordinator)
+    for pid, i in there.items():
+        if pid > 1 and pid not in not_ours:
+            kids.setdefault(i[0], []).append(pid)
+    todo = [pid for pid, i in there.items() if i[1] == pgid and pid not in not_ours]
+    seen = set(todo)
+    for pid in todo:                        # (it grows)
+        new = [k for k in kids.get(pid, ()) if k not in seen]
+        seen.update(new)
+        todo += new
+    return {pid for pid in todo if there[pid][1] != pgid}
+
+
 def has_terminal(pid):
     """The process has a controlling terminal: started by hand in a shell that watches its jobs. Stopping
     it would hand the terminal back to that shell ("suspended"), so such a process is never stopped."""
@@ -98,6 +123,7 @@ def has_terminal(pid):
 
 
 _libproc = None
+proc_footprint = system.footprint or job_memory.footprint       # (one definition: --max-ram counts with it too)
 
 
 def proc_backgrounded(pid):

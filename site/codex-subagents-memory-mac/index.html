@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex subagents using too much memory on a Mac</title>
+<meta name="description" content="See whether builds, duplicate MCP servers or leftovers of old Codex sessions fill your Mac’s memory. Then limit subagents and make builds take turns.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/codex-subagents-memory-mac/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/codex-subagents-memory-mac/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Codex subagents using too much memory on a Mac">
+<meta property="og:description" content="See whether builds, duplicate MCP servers or leftovers of old Codex sessions fill your Mac’s memory. Then limit subagents and make builds take turns.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Codex subagents fill your Mac’s memory",
+  "description": "See whether builds, duplicate MCP servers or leftovers of old Codex sessions fill your Mac’s memory. Then limit subagents and make builds take turns.",
+  "url": "https://ibrahem-al.github.io/loadcap/codex-subagents-memory-mac/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Codex subagents fill your Mac’s memory</h1>
+<div class="answer">
+<p>Look at what Codex has started before you blame Codex. There are three usual suspects: <strong>builds and tests</strong> that several subagents run at once, <strong>MCP servers</strong> that were started more than once, and <strong>leftovers</strong> of an earlier session. Update Codex, cap the subagents, and make heavy commands take turns.</p>
+</div>
+
+<h2>See what belongs to Codex</h2>
+<p>Run this in a normal terminal while the Mac is slow. It adds up the processes below each running <code>codex</code>:</p>
+<div class="code"><pre tabindex="0"><code>ps -axo pid=,ppid=,rss=,comm= | awk '
+  { p = $1; up[p] = $2; mem[p] = $3
+    $1 = $2 = $3 = ""; sub(/^ +/, ""); sub(/.*\//, "")
+    name[p] = $0 }
+  END {
+    for (p in up) {
+      for (q = p; q > 1 &amp;&amp; name[q] != "codex";) q = up[q]
+      if (q > 1) {
+        k = "codex " q ": " name[p]
+        n[k]++; kb[k] += mem[p]
+      }
+    }
+    for (k in n) printf "%s x%d, %d MB\n", k, n[k], kb[k]/1024
+  }' | sort</code></pre></div>
+<p>We tried it on a stand-in, a program named <code>codex</code> with four Node helpers and a shell command:</p>
+<pre tabindex="0"><code>codex 7716: codex x1, 46 MB
+codex 7716: node x4, 398 MB
+codex 7716: sh x1, 2 MB
+codex 7716: sleep x1, 1 MB</code></pre>
+<ul>
+<li><strong><code>swift-frontend</code></strong> compiles Swift. With <a href="/loadcap/xcodebuild-parallel-agents/#tests">several Xcode builds</a>, limit build jobs and test runners separately.</li>
+<li><strong><code>rustc</code>, <code>ld</code>, <code>clang</code>, <code>python</code> or many <code>node</code> workers</strong>: builds and tests. <a href="#builds">Make them take turns</a>.</li>
+<li><strong>The same helper many times</strong>, such as <code>node</code>, <code>npx</code> or <code>uvx</code>: probably <a href="#mcp">MCP servers</a>. To be sure, look at one with <code>ps -o command= -p 12345</code>.</li>
+<li><strong><code>codex</code> itself is the large one</strong>: quit it and continue with <code>codex resume</code>.</li>
+</ul>
+<p>Read the megabytes as a rough size. <code>ps</code> misses compressed memory and counts shared memory twice. <a href="/loadcap/see-what-is-using-memory-mac/">Here is how to get the exact number</a>.</p>
+<p>Do not ask Codex to run this for you. In its default sandbox on a Mac, <code>ps</code> and <code>top</code> end with <code>Operation not permitted</code>.</p>
+
+<h2>Start fewer subagents</h2>
+<p>Set a limit in <code>~/.codex/config.toml</code>. It does not count the main thread:</p>
+<div class="code"><pre tabindex="0"><code>[agents]
+max_concurrent_threads_per_session = 2</code></pre></div>
+<p>Without it, Codex <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">chooses the number</a>. The limit is per session: three open sessions with two subagents each can still run nine commands at once. In the CLI, <code>/subagents</code> shows the ones in this session. Ask Codex to close those that are finished.</p>
+
+<h2 id="mcp">Stop paying for the same MCP server twice</h2>
+<p>Subagents <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">inherit the MCP servers</a> of the main thread. People have reported a new set of server processes for each session, up to <a href="https://github.com/openai/codex/issues/38537">490 processes in one case</a>.</p>
+<p><strong>Update first.</strong> Since version 0.173, Codex <a href="https://github.com/openai/codex/pull/62552">shares eligible local servers</a> between chats by default. Check that yours does:</p>
+<div class="code"><pre tabindex="0"><code>codex --version
+codex features list | grep mcp_connection_sharing</code></pre></div>
+<pre tabindex="0"><code>codex-cli 0.180.0
+mcp_connection_sharing        stable        true</code></pre>
+<p>Not every server is eligible, and several reports are still open. So also turn off servers you do not need. This lists them, then starts one session without the server called <code>docs</code>:</p>
+<div class="code"><pre tabindex="0"><code>codex mcp list
+codex -c mcp_servers.docs.enabled=false</code></pre></div>
+<p>To keep it off, put <code>enabled = false</code> under <code>[mcp_servers.docs]</code> in <code>config.toml</code>.</p>
+
+<h2 id="leftovers">Find leftovers of old sessions</h2>
+<p>If a session ends and its helpers do not, macOS makes them children of process 1. List those, with their age and memory in KB:</p>
+<div class="code"><pre tabindex="0"><code>ps -axo pid,ppid,etime,rss,command |
+  awk '$2 == 1' | grep -iE 'codex|mcp'</code></pre></div>
+<p>Parent 1 is normal for apps and background services. A server can also be shared by other sessions. <a href="/loadcap/coding-agent-left-processes-running/">Check the command, folder and process group before you stop a helper</a>.</p>
+<p>In the CLI, <code>/ps</code> lists background terminals and <code>/stop</code> ends all of them in the current session.</p>
+
+<h2 id="builds">Make heavy commands take turns</h2>
+<p>A subagent mostly waits for the model. The <code>cargo test</code> it starts does not. In <a href="https://github.com/openai/codex/issues/56441">one report from Linux</a>, 16 linkers of one Rust build held 18 GB together, and the kernel then killed the Codex app.</p>
+<p>macOS 27 includes <code>lockf</code>, which lets one command run and the next one wait. Save this as <code>heavy</code> in a folder on your <code>PATH</code> and make it executable with <code>chmod +x</code>:</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+exec lockf -k "/tmp/heavy-$(id -u).lock" "$@"</code></pre></div>
+<p>The place of the lock file matters. Codex’s default sandbox lets commands write to the project and to <code>/tmp</code>. With the file in the home folder, we got <code>lockf: cannot open … Operation not permitted</code>.</p>
+<p>Then tell the agents, in <code>~/.codex/AGENTS.md</code>:</p>
+<div class="code"><pre tabindex="0"><code>Several agents share this Mac. Start every build and test suite
+with `heavy`, for example `heavy cargo test -j 4`. Never use
+`heavy` inside `heavy`. Pass this rule to subagents.</code></pre></div>
+<p>This is a request, not a barrier: an agent can forget it. A setting in <code>~/.codex/config.toml</code> is not forgotten. It gives every command that Codex starts a lower number of workers:</p>
+<div class="code"><pre tabindex="0"><code>[shell_environment_policy.set]
+CARGO_BUILD_JOBS = "2"
+PYTEST_XDIST_AUTO_NUM_WORKERS = "2"</code></pre></div>
+<p>The first is for Cargo, the second for <code>pytest -n auto</code>. Here are <a href="/loadcap/limit-test-and-build-workers/">the settings of other tools</a>.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>The lock runs one command at a time, even if three would fit. <a href="/loadcap/">loadcap</a>, our open-source tool, is a queue that knows sizes. Each command says what it needs and starts when that much is free:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- cargo test -j 4</code></pre></div>
+<p>It works across sessions and in Codex’s default sandbox, if you start it once outside with <code>loadcap start</code>. It does nothing about MCP servers or a Codex process that has grown too large.</p>
+</section>
+<p class="meta">Commands checked on 28 December 2026 with Codex CLI 0.180.0 on macOS 27.2, without starting a model session. How subagents and MCP servers behave is from OpenAI’s documentation and the linked reports.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

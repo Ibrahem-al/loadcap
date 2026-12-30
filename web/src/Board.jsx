@@ -5,6 +5,7 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ago, ageSec, arr, dropPrefix, duration, gb, holdText, jobStateText, jobTone, num, obj, priorityText, whyPaused, checkpointTone, progressPct, QUOTA_LOW, SLEEP_CLOUD, PAUSE_REASON,
+  END_REASON, END_WORDS,
 } from './format.js';
 import { Boundary, Card, Empty, Keep, Meter, MoreText, Pill, Progress, Seps, TOUCH, useApp, usePhone, Words } from './ui.jsx';
 import { goTo, viewHref } from './nav.js';
@@ -324,7 +325,7 @@ export function buildBoard(state) {
   const runningIds = new Set(Object.values(running).flat().map((j) => j.id));
   const held = Object.fromEntries(LANES.map((b) => [b, []]));
   for (const l of granted) if (!(l.job_id != null && runningIds.has(l.job_id)) && held[l.backend]) held[l.backend].push(l);
-  history.sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
+  history.sort((a, b) => (endedAt(b) ?? 0) - (endedAt(a) ?? 0));
   // Paused in one order everywhere (Now, All jobs, tab Jobs): most recently paused first
   paused.sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));
   // a paused job that keeps a queue place comes first, by its rank (#1 before #2; lanes in Mac, Colab, Kaggle order),
@@ -564,7 +565,10 @@ function DetailPanel({ sel, close, opener }) {
     kv('Why', why || null);
     kv('Started by', s ? <span className="seps"><Seps><SessionTag id={j.session_id} />{isNum(s.priority) ? priorityText(s.priority) : null}</Seps></span> : null);
     kv('Created', isNum(j.created_at) ? ago(j.created_at, now) : null);
-    kv(j.state === 'finished' ? 'Ended' : 'Last update', isNum(j.updated_at) ? ago(j.updated_at, now) : null);
+    const at = j.state === 'finished' ? endedAt(j) : j.updated_at;
+    kv(j.state !== 'finished' ? 'Last update' : j.end_reason === 'unknown' ? 'Found ended' : 'Ended', isNum(at) ? ago(at, now) : null);
+    kv('Waited', isNum(j.wait_s) && j.wait_s >= 1 ? duration(j.wait_s) : null);
+    kv('Ran for', j.state === 'finished' && isNum(j.run_s) && !(j.compute_s > 0) ? ranText(j.run_s) : null);
     kv('Running for', since && j.state === 'running' ? duration(ageSec(since, now)) : null);
     kv('Compute time', isNum(j.compute_s) && j.compute_s > 0 ? duration(j.compute_s) : null);
     kv('Progress', stepText(j) ? <span className="seps"><Seps>{stepText(j)}{isNum(j.epoch) ? `epoch ${num(j.epoch)}` : null}{eta ? <span title={eta.title}>{eta.text}</span> : null}</Seps></span> : null);
@@ -1232,6 +1236,7 @@ function endingOf(j, relaunched) {
   if (e === 'cancelled') return ['neutral', 'Cancelled'];
   if (e === 'stopped') return ['neutral', 'Stopped'];   // a stopped run is never "Done"/"Completed"
   // a single-line pill; the story ("Crashed, relaunched, then failed: …") is the row's text line
+  if (END_WORDS[e]) return [jobTone(j), END_REASON[e]];
   if (e === 'failed') return ['bad', relaunched ? 'Failed · relaunched' : 'Failed'];
   if (e === 'done' || !e) return ['ok', relaunched ? 'Done · relaunched' : 'Done'];
   return ['neutral', e];
@@ -1275,6 +1280,7 @@ export function endingText(j, relaunched, owner = true) {
     const short = m ? (m[2] ? `${cap1(m[2])} (exit ${m[1]})` : `Exited with code ${m[1]}`) : r ? cap1(r) : 'Stopped with an error';
     return short;
   }
+  if (END_WORDS[e]) return r ? cap1(r) : END_WORDS[e];
   if (relaunched) return 'Finished after a relaunch';
   if (e && e !== 'done') return cap1(e.replace(/[_-]+/g, ' '));
   return isNum(j.total_steps) && isNum(j.step) && j.step >= j.total_steps ? 'Completed all steps' : 'Completed';
@@ -1282,8 +1288,27 @@ export function endingText(j, relaunched, owner = true) {
 function endingTitle(j, relaunched) {
   const r = txt(j.reason).trim();
   if (relaunched && j.end_reason === 'failed') return `Crashed, relaunched, then failed${r ? `: ${r}` : '.'}`;
-  if (relaunched && j.end_reason !== 'cancelled') return 'Finished after a relaunch.';
+  if (relaunched && j.end_reason !== 'cancelled' && !END_WORDS[j.end_reason]) return 'Finished after a relaunch.';
   return r ? cap1(r) : undefined;
+}
+
+// when a finished job ended (a public snapshot has only its last change)
+function endedAt(j) { return isNum(j.ended_at) ? j.ended_at : j.updated_at; }
+const ranText = (s) => (s < 1 ? 'under 1 s' : duration(s));
+// How long a finished job ran: [time, note under it, title]. Its compute time (training client), or how long the command of
+// a `loadcap run` ran without its time in the queue; only a job of another kind falls back to start to end.
+function ranFor(j) {
+  if (isNum(j.compute_s) && j.compute_s > 0) return [duration(j.compute_s), null, 'Time the job actually ran (its compute time), not counting pauses. Started → ended is longer when it was paused in between.'];
+  const waited = isNum(j.wait_s) && j.wait_s >= 1 ? `waited ${duration(j.wait_s)}` : null;
+  if (isNum(j.run_s)) {
+    const held = isNum(j.paused_at) && isNum(j.started_at) && j.paused_at >= j.started_at;
+    return [ranText(j.run_s), [held ? 'incl. pauses' : null, waited].filter(Boolean).join(', ') || null,
+      `From the start of the command to its end${held ? ', including pauses' : ''}. Its time in the queue is not counted.`];
+  }
+  if (j.end_reason === 'unknown') return ['not known', waited, 'It ended while nobody was there to see it.'];
+  if (END_WORDS[j.end_reason] || (j.waiter_pid != null && !isNum(j.started_at))) return ['did not run', null, 'The command was never started.'];
+  if (!isNum(j.created_at) || !isNum(endedAt(j))) return null;
+  return [duration(endedAt(j) - j.created_at), 'start to end', 'No compute time was reported, so this is the time from start to end, including any pauses.'];
 }
 
 function EndingCell({ j, rl, tone, owner }) {
@@ -1335,27 +1360,28 @@ export function History({ board }) {
               const [tone, label] = endingOf(j, rl);
               const d = describe(ctx, j);
               const ml = metricLine(jobMetrics(state, j));
-              const comp = isNum(j.compute_s) && j.compute_s > 0;
-              const dur = comp ? j.compute_s : isNum(j.created_at) && isNum(j.updated_at) ? j.updated_at - j.created_at : null;
+              const ran = ranFor(j);
+              const never = ran && ran[0] === 'did not run';
+              const start = isNum(j.started_at) ? j.started_at : j.created_at;   // (the command's start, not when it got in line)
+              const end = endedAt(j);
               const sel = { job: j.id };
               return (
                 <li key={j.id} className="h-row" {...openProps(open, sel)}>
                   <OpenBtn sel={sel}>{d.label}</OpenBtn>
                   <Pill tone={tone}>{label}</Pill>
                   {/* the phone card's first line is title, ending pill and when; the meta's "ended" is read there by screen readers */}
-                  {isNum(j.updated_at) && <span className="h-when-top" aria-hidden="true">{ago(j.updated_at, now)}</span>}
+                  {isNum(end) && <span className="h-when-top" aria-hidden="true">{ago(end, now)}</span>}
                   <WhereChip backend={j.backend} plain />
                   <WhatLine d={d} />
                   <div className="c-meta h-meta">
                     {/* started / ended stacked in one cell (2 px apart), whatever the Job cell's height */}
                     <span className="h-when">
-                      {isNum(j.created_at) && <span className="h-start">started {ago(j.created_at, now)}</span>}
-                      {isNum(j.updated_at) && <span className="h-end"><span className="h-end-k">ended </span>{ago(j.updated_at, now)}</span>}
+                      {isNum(start) && <span className="h-start">{never ? 'asked' : 'started'} {ago(start, now)}</span>}
+                      {isNum(end) && !never && <span className="h-end"><span className="h-end-k">{j.end_reason === 'unknown' ? 'found ended ' : 'ended '}</span>{ago(end, now)}</span>}
                     </span>
                     {/* on a wide screen the column header says "Ran" and "Result", so the cells don't repeat it.
                         "ran 3 h 17 min (excl. pauses)": compute time, so it can be shorter than started → ended */}
-                    {dur != null && <span className="h-took" title={comp ? 'Time the job actually ran (its compute time), not counting pauses. Started → ended is longer when it was paused in between.'
-                      : 'No compute time was reported, so this is the time from start to end, including any pauses.'}><span className="h-k">ran </span>{duration(dur)}{comp ? <span className="sr-only"> (excl. pauses)</span> : <span className="h-x"> (start to end)</span>}</span>}
+                    {ran && <span className="h-took" title={ran[2]}>{/^\d|^under/.test(ran[0]) ? <span className="h-k">ran </span> : null}{ran[0]}{ran[1] ? <span className="h-x"> ({ran[1]})</span> : null}</span>}
                     {isNum(j.step) && <span className="h-steps">{stepText(j)}</span>}
                     <ResultCell j={j} rl={rl} tone={tone} ml={ml} owner={!!ctx.controls} />
                   </div>
@@ -1363,8 +1389,8 @@ export function History({ board }) {
                   {/* read by screen readers too (the separate cells it stands for are hidden on a phone) */}
                   <p className="h-pmeta"><span className="seps"><Seps>
                     <WhereChip backend={j.backend} plain />
-                    {isNum(j.created_at) ? `started ${ago(j.created_at, now)}` : null}
-                    {dur != null ? `ran ${duration(dur)}` : null}
+                    {isNum(start) && !never ? `started ${ago(start, now)}` : null}
+                    {ran ? `${/^\d|^under/.test(ran[0]) ? `ran ${ran[0]}` : ran[0]}${ran[1] ? ` (${ran[1]})` : ''}` : null}
                     {isNum(j.step) ? stepText(j) : null}
                   </Seps></span></p>
                 </li>

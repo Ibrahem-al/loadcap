@@ -1,13 +1,15 @@
 """`loadcap run` and a coordinator that goes away: try again for about a minute (a restart after an upgrade, or by
 launchd or systemd, takes seconds), then give up, so that the command can run without it."""
 import http.client
+import itertools
 import os
 import signal
-import subprocess
 import sys
 import threading
 import time
 import urllib.error
+
+from . import process_id, run_endings, run_sizes, system
 
 GIVE_UP_S = 60.0
 PAUSE_S = 2.0
@@ -83,24 +85,53 @@ def ended_by_user(job):
     return job.get("state") == "finished" or (job.get("desired") == "paused" and job.get("reason") == "user")
 
 
+def cancelled(api, jid):
+    """Asked once, right before the command starts: a Cancel that came after the grant has given its lease back. No answer is a no."""
+    try:
+        return api("GET", "/jobs/%s" % jid, timeout=2).get("state") == "finished"
+    except Exception:
+        return False
+
+
 class Tidy(object):
     """What `loadcap run` leaves behind in a coordinator that does not answer now: a job, a lease, a session. When it
-    is back they must not hold the machine for a command that runs without them."""
-    EVERY_S = 10.0
+    is back they must not hold the machine for a command that runs without them. runs: the command does run (directly),
+    so its job and its session go on without a lease, and end once it has ended (ran). reason: why it did not run."""
+    SOON_S, EVERY_S = (1.0, 2.0, 5.0), 10.0         # (what the coordinator says about the job is wrong until it knows)
 
-    def __init__(self, api, jid, lid, sid):
+    def __init__(self, api, jid, lid, sid, runs=False, reason=None):
         self.api, self.lock, self.stop = api, threading.Lock(), threading.Event()
+        self.jid, self.sid, self.usage, self.ended = jid, sid, run_sizes.Usage(), None
+        self.end = {"state": "finished", "exited": True, "end_reason": "cancelled", "reason": reason}
+        self.direct = {"state": "running", "direct": True}
         self.left = [r for on, r in (
-            (jid, ("POST", "/jobs/%s/state" % jid, {"state": "finished", "exited": True, "end_reason": "cancelled"})),
+            (jid, ("POST", "/jobs/%s/state" % jid, self.direct if runs else self.end)),
             (lid, ("DELETE", "/leases/%s" % lid, None)),
-            (sid, ("DELETE", "/sessions/%s" % sid, None))) if on]
+            (sid and not runs, ("DELETE", "/sessions/%s" % sid, None))) if on]
+
+    def ended_meanwhile(self):
+        """Asked once, right before the command is started without the queue: has the user cancelled or stopped its job? No
+        answer is a no. Otherwise the job runs directly from here on, and can't be cancelled any more."""
+        try:
+            return bool(self.jid) and ended_by_user(self.api("POST", "/jobs/%s/state" % self.jid, self.direct, timeout=3))
+        except Exception:
+            return False
+
+    def started(self, proc):
+        """The command runs. From now on this is said until it is heard, also if the job was cancelled in between."""
+        self.usage = run_sizes.Usage()
+        self.direct["child"] = process_id.myself(proc.pid) or {"pid": proc.pid}
+        self.in_background()
 
     def once(self):
         """True when nothing is left to do."""
         with self.lock:
             while self.left:
+                method, path, body = self.left[0]
+                if body and self.ended:
+                    body = dict(body, ended_s_ago=round(time.time() - self.ended, 2))
                 try:
-                    self.api(*self.left[0], timeout=3)
+                    self.api(method, path, body, timeout=3)
                 except urllib.error.HTTPError as e:
                     if e.code >= 500:
                         return False
@@ -111,20 +142,39 @@ class Tidy(object):
 
     def in_background(self):
         def loop():
-            while not self.once() and not self.stop.wait(self.EVERY_S):
-                pass
+            for pause in itertools.chain(self.SOON_S, itertools.repeat(self.EVERY_S)):
+                if self.once() or self.stop.wait(pause):
+                    return
         threading.Thread(target=loop, daemon=True).start()
+
+    def ran(self, rc, report):
+        """The command has ended with this exit code, which is returned. report: run_memory.Limit.report()."""
+        ended, run_s = time.time(), self.usage.fields()["run_s"]        # (before the lock: a slow request may hold it)
+        with self.lock:
+            self.ended = ended
+            if self.jid:
+                self.end = {**self.direct, "state": "finished", "exited": True, "wrapper": True, "end_reason": "failed" if rc else "done",
+                            "run_s": run_s, **report}
+                if self.end["end_reason"] == "not_started":
+                    del self.end["run_s"]
+                self.left = [("POST", "/jobs/%s/state" % self.jid, self.end)] + [r for r in self.left if r[0] != "POST"]
+            if self.sid:
+                self.left.append(("DELETE", "/sessions/%s" % self.sid, None))
+        return rc
 
     def finish(self):
         self.stop.set()
         self.once()
+        with self.lock:
+            if self.left and self.left[0][0] == "POST":     # still away: it reads how the job ended when it is back
+                run_endings.leave(self.jid, self.end, None, self.sid, self.ended)
 
 
 def _terminal_signals_us():
     """Is this process in the foreground of a terminal? Then Ctrl-C reaches the command too, without our help."""
     try:
         fd = os.open("/dev/tty", os.O_RDONLY | os.O_NOCTTY)
-    except OSError:
+    except (OSError, AttributeError):       # (Windows has no /dev/tty: system.pass_on knows what a console does)
         return False
     try:
         return os.tcgetpgrp(fd) == os.getpgrp()
@@ -134,25 +184,29 @@ def _terminal_signals_us():
         os.close(fd)
 
 
-def call(cmd, popen=subprocess.Popen):
+def call(cmd, popen=system.start, started=None):
     """subprocess.call, but SIGINT, SIGTERM and SIGHUP are passed on to the command, and its own exit code is kept
-    (subprocess.call kills it at once when a handler raises)."""
+    (subprocess.call kills it at once when a handler raises). started: is told its Popen."""
     child, early = [], []
 
     def forward(signum, _frame):
         if not child:
             early.append(signum)        # (raising now could leave a command behind that has just been started)
         elif signum != signal.SIGINT or not _terminal_signals_us():
-            child[0].send_signal(signum)
-    before = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+            system.pass_on(child[0], signum, group=False)
+    before = {s: signal.getsignal(s) for s in system.END_SIGNALS}
     before = {s: h for s, h in before.items() if h != signal.SIG_IGN}       # (nohup)
     for s in before:
         signal.signal(s, forward)
     try:
-        child.append(popen(cmd))
+        child.append(popen(cmd, own_group=False))
         for s in early:
-            child[0].send_signal(s)
-        return child[0].wait()
+            system.pass_on(child[0], s, group=False, missed=True)
+        if started:
+            started(child[0])
+        return system.wait(child[0])
     finally:
+        if child:
+            system.ended(child[0])
         for s, h in before.items():
             signal.signal(s, h if h is not None else signal.SIG_DFL)

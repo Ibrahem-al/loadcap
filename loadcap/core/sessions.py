@@ -1,5 +1,6 @@
 """Agent sessions: registration, heartbeats, the inbox (commands, notes), priorities, cloud capacity."""
 
+from .. import system
 from .config import LOG
 from .procs import now
 from .validate import (ApiError, fnum, new_id, src, text)
@@ -181,11 +182,13 @@ class SessionsMixin(object):
 
     def pause_session(self, sid, reason="user"):
         self.session(sid)
+        if system.NO_ACCESS:
+            self.refuse_pause(self.db.q("SELECT * FROM jobs WHERE session_id=? AND state!='finished'", (sid,)))
         # also jobs that are already paused (for sleep, by the guard) or waiting for a relaunch: they
         # get the user hold too, so a wake or a returning notebook can't start them again
-        for j in self.db.q("SELECT id FROM jobs WHERE session_id=? AND state IN "
-                           "('running','resuming','pausing','paused','needs_relaunch')", (sid,)):
-            self.request_pause(j["id"], reason)
+        for j in self.active_jobs():
+            if j["session_id"] == sid:
+                self.request_pause(j["id"], reason)
         return {"ok": True}
 
     def resume_session(self, sid):

@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -69,6 +69,8 @@
 <tr><th scope="row"><a href="#vitest">Vitest</a></th><td data-l="Default">One fewer than the available CPUs</td><td data-l="Lower it"><code>vitest run --maxWorkers=4</code></td></tr>
 <tr><th scope="row"><a href="#vitest">Jest</a></th><td data-l="Default">One fewer than the cores</td><td data-l="Lower it"><code>jest --maxWorkers=4</code></td></tr>
 </tbody></table></div>
+
+<p>For make, CMake, Gradle, Maven, xcodebuild and Bazel, see <a href="/loadcap/build-tools-use-fewer-cores/">make build tools use fewer cores</a>.</p>
 
 <h2>Which number to pick</h2>
 <p>Take the memory you can spare and divide it by what one worker needs. If 8 GB is free and a browser test worker uses about 1.5 GB, five workers is the most that fits, and four leaves some room. To see what a worker uses, start the run and <a href="/loadcap/see-what-is-using-memory-mac/">look at the processes</a>.</p>
@@ -138,6 +140,7 @@ npx jest --maxWorkers=50%</code></pre></div>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

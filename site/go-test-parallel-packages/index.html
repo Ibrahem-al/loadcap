@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/",
   "image": "https://ibrahem-al.github.io/loadcap/go-test-parallel-packages/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -58,7 +58,7 @@
 <p>Use <code>-p 1</code> to run one package’s tests at a time. Add <code>-parallel 1</code> to run one parallel test at a time inside each test program. To try both without reusing a previous pass, run this from your module:</p>
 <div class="code"><pre tabindex="0"><code>go test -count=1 -p 1 -parallel 1 ./...</code></pre></div>
 </div>
-<p>Go builds a separate test program for each package with tests. Two packages can start two database servers, open the same port or load two copies of a large file, even if no test ever calls <code>t.Parallel()</code>.</p>
+<p>Go builds a separate test program for each package with tests. Two packages can start two database servers, <a href="/loadcap/address-already-in-use-parallel-tests/">open the same port</a> or load two copies of a large file, even if no test ever calls <code>t.Parallel()</code>.</p>
 
 <h2>Which flag do you need?</h2>
 <div class="tablewrap"><table>
@@ -108,6 +108,7 @@
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

@@ -1,0 +1,129 @@
+{
+ "cores": 8,
+ "columns": 58,
+ "panes": [
+  {
+   "worktree": "leftovers",
+   "cores": 4,
+   "command": "loadcap run --cpu 4 --ram 2 -- pytest -q -k leftovers",
+   "started": 0.0,
+   "queued": null,
+   "granted": 0.18,
+   "released": 7.28,
+   "ended": 7.29,
+   "exit": 0,
+   "output": [
+    [
+     1.92,
+     ".................................................. [ 58%]\n............................"
+    ],
+    [
+     4.06,
+     "."
+    ],
+    [
+     5.1,
+     "."
+    ],
+    [
+     5.54,
+     "."
+    ],
+    [
+     5.92,
+     "."
+    ],
+    [
+     6.43,
+     "."
+    ],
+    [
+     6.82,
+     "..                [100%]"
+    ],
+    [
+     7.0,
+     "\n85 passed, 1 skipped, 1071 deselected in 6.19s\n"
+    ]
+   ]
+  },
+  {
+   "worktree": "doctor",
+   "cores": 4,
+   "command": "loadcap run --cpu 4 --ram 2 -- pytest -q -k doctor",
+   "started": 0.18,
+   "queued": null,
+   "granted": 0.3,
+   "released": 11.08,
+   "ended": 11.11,
+   "exit": 0,
+   "output": [
+    [
+     7.58,
+     "."
+    ],
+    [
+     7.78,
+     "...."
+    ],
+    [
+     8.29,
+     "."
+    ],
+    [
+     8.8,
+     "."
+    ],
+    [
+     9.3,
+     "."
+    ],
+    [
+     9.81,
+     "....................."
+    ],
+    [
+     10.34,
+     "."
+    ],
+    [
+     10.85,
+     "......               [100%]"
+    ],
+    [
+     10.96,
+     "\n36 passed, 1 skipped, 1120 deselected in 10.23s\n"
+    ]
+   ]
+  },
+  {
+   "worktree": "dashboard",
+   "cores": 4,
+   "command": "loadcap run --cpu 4 --ram 2 -- npm run build",
+   "started": 0.3,
+   "queued": 0.48,
+   "granted": 7.28,
+   "released": 9.34,
+   "ended": 9.31,
+   "exit": 0,
+   "output": [
+    [
+     0.43,
+     "loadcap run: queued, number 1 in the queue (waiting for CPU cores (8 of your cap of 8 in use)); needs 4 cores and 2 GB, free for jobs: 0 cores and 11.5 GB; held by 'pytest -q -k leftovers' (running 0 s) and 1 more\n"
+    ],
+    [
+     8.59,
+     "\n> loadcap-dashboard@0.1.0 build\n> vite build\n\n"
+    ],
+    [
+     8.8,
+     "vite v6.4.6 building for production...\ntransforming...\n"
+    ],
+    [
+     9.18,
+     "✓ 41 modules transformed.\nrendering chunks...\ncomputing gzip size...\n../loadcap/dashboard/index.html                   1.22 kB │ gzip:   0.65 kB\n../loadcap/dashboard/assets/index-0lLxeKzh.css  242.59 kB │ gzip:  41.72 kB\n../loadcap/dashboard/assets/mock-CeFP2Tcf.js     22.47 kB │ gzip:   6.95 kB\n../loadcap/dashboard/assets/index-BsqOUDQ2.js   361.08 kB │ gzip: 115.46 kB\n✓ built in 476ms\n"
+    ]
+   ]
+  }
+ ]
+}

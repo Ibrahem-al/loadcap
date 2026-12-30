@@ -28,7 +28,7 @@ time since the last save + the longest recent step + the time a save takes would
 warns once (a dashboard event) when one step takes longer than 3 minutes.
 
 Checkpoints record the job label and a run id, and each gets a sidecar `<file>.json` (label, run_id, step,
-sha256). One run owns a checkpoint_dir (`.loadcap_owner.json`): a second run with another run id (e.g. another
+sha256, saved_at). One run owns a checkpoint_dir (`.loadcap_owner.json`): a second run with another run id (e.g. another
 session using the same label) is refused with an error while the owner is live (saved within 2 checkpoint
 intervals) unless init(..., allow_foreign=True); restore() never adopts another run's checkpoint, and best.pt
 and pruning touch only this run's files. restore() refuses a checkpoint saved under another label or run (it
@@ -376,6 +376,18 @@ def _sidecar(path):
     return _read_json(path + ".json")
 
 
+def _saved_order(path, sc, step):
+    """Sorts checkpoints, oldest first. Those of an older client.py don't say when they were saved: by step, before the
+    others. One without a sidecar (killed between the two writes) was saved when the file says."""
+    at = sc.get("saved_at") if sc is not None else None
+    if sc is None:
+        try:
+            at = os.path.getmtime(path)
+        except OSError:
+            pass
+    return (at if isinstance(at, (int, float)) else 0, step)
+
+
 def _detect_backend():
     if os.path.isdir("/kaggle/working") or os.environ.get("KAGGLE_KERNEL_RUN_TYPE"):
         return "kaggle"
@@ -395,7 +407,8 @@ def _proc_start(pid):
     "" if it is alive but its start time can't be read, None if there is no such process or it has exited and
     not been reaped yet (a zombie: a job killed with SIGKILL whose parent hasn't collected it). Stdlib only."""
     try:
-        os.kill(int(pid), 0)
+        if os.name != "nt":     # (on Windows 0 is no question: it is Ctrl-C)
+            os.kill(int(pid), 0)
     except ProcessLookupError:
         return None
     except (PermissionError, OSError, ValueError, TypeError):
@@ -1097,8 +1110,10 @@ class Controller(object):
         try:
             if self.job_id:
                 try:
-                    self._set_control(_http("POST", "%s/jobs/%s/state" % (self.url, self.job_id),
-                                            {"state": "running", "pid": os.getpid(), "self_pid": True, "cwd": _cwd()}))
+                    about = {"state": "running", "pid": os.getpid(), "self_pid": True, "cwd": _cwd()}
+                    if self.private_arg:
+                        about["private"] = True         # (`loadcap run` has registered it as a public one)
+                    self._set_control(_http("POST", "%s/jobs/%s/state" % (self.url, self.job_id), about))
                     self._reported_state = "running"
                 except Exception as e:
                     # the job file names a job this coordinator doesn't know (other instance, reset DB):
@@ -1757,12 +1772,13 @@ class Controller(object):
 
     # -- checkpoints -------------------------------------------------------------
     def checkpoints(self):
-        """ckpt-<step>.pt files, oldest first; other names (ckpt-final.pt, copies) are ignored."""
+        """ckpt-<step>.pt files, oldest first; other names (ckpt-final.pt, copies) are ignored. The time of the save
+        counts, not the step: after a training from the start in the same folder the higher steps are the old ones."""
         found = []
         for p in glob.glob(os.path.join(self.dir, "ckpt-*.pt")):
             m = CKPT_RE.match(os.path.basename(p))
             if m:
-                found.append((int(m.group(1)), p))
+                found.append((_saved_order(p, _sidecar(p), int(m.group(1))), p))
         return [p for _, p in sorted(found)]
 
     def latest_checkpoint(self):
@@ -1791,7 +1807,8 @@ class Controller(object):
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
-        sc = {"label": self.label, "run_id": self.run_id, "step": self.step_n, "sha256": sha, "size": os.path.getsize(final)}
+        sc = {"label": self.label, "run_id": self.run_id, "step": self.step_n, "sha256": sha, "size": os.path.getsize(final),
+              "saved_at": _now()}
         _write_json_atomic(final + ".json", sc)
         self._own.add(final)
         self._last_saved = final
@@ -1804,7 +1821,9 @@ class Controller(object):
             _write_json_atomic(bp + ".json", sc)
             self._own.add(bp)
             self._fsync_dir()
-        for old in [p for p in self.checkpoints() if self._is_own(p)][:-self.keep]:
+        # (Higher steps than this one's are an earlier training's in the same folder: kept until this one has come as far.)
+        for old in [p for p in self.checkpoints() if self._is_own(p) and
+                    int(CKPT_RE.match(os.path.basename(p)).group(1)) <= self.step_n][:-self.keep]:
             try:
                 os.unlink(old)
                 self._own.discard(old)
@@ -1902,7 +1921,7 @@ class Controller(object):
                 seen.add(rp)
                 sc = self._trusted_sidecar(p, int(m.group(1)))
                 if sc is not None:
-                    found.append((int(m.group(1)), p, sc))
+                    found.append((_saved_order(p, sc, int(m.group(1))), p, sc))
         return [(p, sc) for _, p, sc in sorted(found, key=lambda x: x[0], reverse=True)]
 
     def _trusted_sidecar(self, path, step=None):
@@ -2108,8 +2127,8 @@ class Controller(object):
         self._unit()
         best = False
         if metric is not None:
-            m = float(metric)
-            if self.best is None or (m < self.best if mode == "min" else m > self.best):
+            m, was = float(metric), self.best
+            if m == m and (was is None or was != was or (m < was if mode == "min" else m > was)):     # (NaN != NaN)
                 self.best, best = m, True
         self.save(state, best=best)     # (stop-after-save is honoured inside save())
         self._send()
@@ -2595,6 +2614,9 @@ class _Kept(Exception):
 def init(**kw):
     """Make the controller of this process. A notebook cell run again replaces the previous one: its poller is
     stopped and joined first, so it can't keep reporting its frozen step."""
+    if os.name == "nt":
+        raise NotImplementedError("loadcap's training client does not support Windows yet: leave client.init() out and start "
+                                  "the script with `loadcap run`")
     global _ctl
     old, _ctl = _ctl, None
     if old is not None:

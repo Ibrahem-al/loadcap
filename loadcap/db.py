@@ -148,6 +148,9 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
     # a lease that was granted although it goes below the RAM headroom, because nothing of ours ran: the GB that are
     # expected to stay free next to it (Core._alone). NULL: an ordinary lease
     "ALTER TABLE leases ADD COLUMN alone REAL",
+    # how long the command of a `loadcap run` ran, in seconds, without its time in the queue (Core._run_seconds).
+    # NULL: not known, or a job of another kind (compute_s)
+    "ALTER TABLE jobs ADD COLUMN run_s REAL",
 )
 
 

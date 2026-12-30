@@ -300,7 +300,9 @@ def test_requests_without_a_handshake(session):
 
 def test_coordinator_not_running(tmp_path):
     url = "http://127.0.0.1:%d" % free_port()       # nothing listens there
-    s = Session(isolated_env(url, tmp_path))
+    # Each tool makes a real request. On Windows a refused loopback connection can take two seconds.
+    cmd = [sys.executable, "-c", "from loadcap import cli, mcp_server; mcp_server.TIMEOUT_S = 0.2; cli.main()", "mcp"]
+    s = Session(isolated_env(url, tmp_path), argv=cmd)
     try:
         s.initialize()
         assert [t["name"] for t in s.send("tools/list")["result"]["tools"]] == TOOL_NAMES

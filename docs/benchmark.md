@@ -211,6 +211,36 @@ Medians, with the lowest and highest run in brackets.
 - There is no memory stall counter (PSI) and no counter of kills on macOS. A job counts as killed if it ended by itself with an error;
   none did.
 
+## When the jobs would have fit anyway
+
+Then waiting only costs time. `bench/bench.py` starts N synthetic jobs (each holds some RAM and keeps some cores busy) all at once, then
+the same jobs through `loadcap run` against an isolated instance, and records wall time, peak RAM in use,
+peak swap growth, the highest 1-minute load average and the most jobs running at once.
+
+Measured on an Apple M5 Pro (18 cores, 64 GB, macOS), Python 3.9, on 2026-12-13, with 6 jobs of
+1.5 GB and 2 busy cores each for 20 s, and a loadcap cap of 6 cores
+([raw result](../bench/results/20261213-012039.json)). The machine was not idle: other work was running in
+both runs, which is why system CPU and total RAM in use are high in both.
+
+| | All at once | Through `loadcap run` (cap 6 cores) |
+|---|---|---|
+| Wall time until all 6 finished | 22.8 s | 42.4 s |
+| Most jobs running at once | 6 | 3 |
+| Peak RAM growth over the start | 6.68 GB | 3.11 GB |
+| Peak / mean system CPU (sampled every 0.5 s) | 93.4 % / 78.4 % | 62.5 % / 50.8 % |
+| Highest 1-minute load average | 9.85 | 11.38 |
+| Peak swap growth | 0 MB | 0 MB |
+| Exit codes | all 0 | all 0 |
+
+What this shows: loadcap trades wall time for headroom. Under the cap, half as many jobs ran at once,
+the peak extra memory roughly halved, and the machine kept about a third of its CPU free, at the cost
+of the batch taking about twice as long. The 1-minute load average is a slow-moving number that this
+20-second test doesn't capture well (it is also affected by the other work on the machine). Neither run
+swapped, because the test was deliberately kept far below the machine's RAM.
+
+To reproduce: `python bench/bench.py --jobs 6 --ram-gb 1.5 --cpus 2 --seconds 20 --cap-cores 6`.
+The script refuses to start if the jobs would need more than half of the RAM available at that moment.
+
 ## Before the fix
 
 The [first complete run](https://github.com/Ibrahem-al/loadcap/actions/runs/51869885270) used loadcap without the fix, as on `main` at `8be61c7`

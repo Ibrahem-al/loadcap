@@ -30,6 +30,8 @@ SITE = REPO / "site"
 BASE = "/loadcap/"
 ORIGIN = "https://ibrahem-al.github.io"
 SOURCE = "https://github.com/Ibrahem-al/loadcap/blob/main/"
+VERSION = re.search(r'__version__ = "(.+?)"', (REPO / "loadcap" / "__init__.py").read_text(encoding="utf-8")).group(1)
+THIS_RELEASE = "https://github.com/Ibrahem-al/loadcap/releases/tag/v" + VERSION      # made only after the pull request that raises the version
 
 
 class Page(HTMLParser):
@@ -116,7 +118,7 @@ def check():
             elif bare.startswith(SOURCE):
                 if not (REPO / bare[len(SOURCE):]).exists():
                     bad("not in this repository: " + ref)
-            else:
+            elif bare != THIS_RELEASE:
                 external.add(bare)
         for ref in page.loads:
             if not ref.startswith(BASE):

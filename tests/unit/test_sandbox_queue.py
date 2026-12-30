@@ -14,6 +14,8 @@ import time
 import psutil
 import pytest
 
+pytest.importorskip("fcntl", reason="the sandbox queue is made of POSIX read locks")
+
 from loadcap import cli
 from loadcap import sandbox_queue as sq
 from loadcap.core import Core
@@ -21,6 +23,8 @@ from loadcap.db import DB
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
+
+from quick_queue import QUICK_RUN  # noqa: E402
 
 ACTOR = """
 import os, subprocess, sys, time
@@ -52,7 +56,7 @@ def world(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("LOADCAP_HOME", str(home))
-    w = World(core, str(home), str(home / "run" / "sandbox-7809"))
+    w = World(core, str(home), sq.folder())
     yield w
     w.end()
 
@@ -97,6 +101,9 @@ class World:
 
     def run(self, *args, **env):
         return self.popen([sys.executable, "-m", "loadcap", "run"] + list(args), **env)
+
+    def quick_run(self, *args, setup=""):
+        return self.popen([sys.executable, "-c", setup + QUICK_RUN, "run"] + list(args))
 
     def actor(self, code):
         """A process that does `code`; -> (process, the lines it said), served meanwhile."""
@@ -144,7 +151,7 @@ def test_a_sandboxed_run_is_a_normal_job(world):
 
 def test_two_that_do_not_fit_run_one_after_the_other(world):
     code = "import time; a=time.time(); time.sleep(0.5); print(a, time.time())"
-    ps = [world.run("--cpu", "8", "--ram", "0", "--", sys.executable, "-c", code) for _ in range(2)]
+    ps = [world.quick_run("--cpu", "8", "--ram", "0", "--", sys.executable, "-c", code) for _ in range(2)]
     world.until(lambda: all(p.poll() is not None for p in ps), "both have ended")
     outs = [p.communicate() for p in ps]
     (_, a_end), (b_start, _) = sorted([float(x) for x in o.split()] for o, _ in outs)
@@ -215,7 +222,7 @@ def test_killed_while_its_command_runs_on(world, monkeypatch):
 
 def test_a_restarted_coordinator_knows_its_clients(world):
     world.actor("join(8)")
-    p = world.run("--cpu", "8", "--ram", "0", "--", "true")
+    p = world.quick_run("--cpu", "8", "--ram", "0", "--", "true")
     world.until(lambda: len(world.held()) == 2, "it waits")
     first = world.server.clients
     world.restart()
@@ -288,7 +295,7 @@ def test_it_says_what_it_waits_for(world):
         jid = world.core.create_job({"session_id": sid, "backend": "mac", "label": label})["job_id"]
         last = world.core.request_lease({"session_id": sid, "job_id": jid, "backend": "mac", "cpu_cores": cores,
                                          "ram_gb": 9 - cores})["lease_id"]
-    p = world.run("--cpu", "3", "--ram", "1", "--label", "\"\\" * 400, "--", "true")
+    p = world.quick_run("--cpu", "3", "--ram", "1", "--label", "\"\\" * 400, "--", "true")
     world.until(lambda: len(world.held()) == 3 and select_line(p), "it waits and says so")
     world.core.release_lease(last)
     world.until(lambda: p.poll() is not None)
@@ -299,7 +306,7 @@ def test_it_says_what_it_waits_for(world):
 
 def test_ended_by_the_user_while_it_waits(world):
     world.actor("join(8)")
-    p = world.run("--cpu", "8", "--ram", "0", "--", "true")
+    p = world.quick_run("--cpu", "8", "--ram", "0", "--", "true")
     world.until(lambda: len(world.held()) == 2, "it waits")
     world.core.cancel(world.jobs()[1]["id"])
     world.until(lambda: p.poll() is not None)
@@ -308,7 +315,7 @@ def test_ended_by_the_user_while_it_waits(world):
 
 def test_a_lease_that_was_taken_back_is_asked_for_again(world):
     world.actor("join(8)")
-    p = world.run("--cpu", "8", "--ram", "0", "--", "true")
+    p = world.quick_run("--cpu", "8", "--ram", "0", "--", "true")
     world.until(lambda: len(world.held()) == 2, "it waits")
     world.core.release_lease(world.held()[1]["id"], why="no heartbeat")
     world.until(lambda: len(world.held()) == 2, "it waits again")
@@ -320,8 +327,8 @@ def test_a_lease_that_was_taken_back_is_asked_for_again(world):
 def test_a_coordinator_that_comes_back_with_another_database(world, monkeypatch, tmp_path):
     monkeypatch.setenv("PYTHONPATH", ROOT)
     world.actor("join(8)")
-    p = world.popen([sys.executable, "-c", "import sys; from loadcap import cli, sandbox_queue as sq; sq.FORGOTTEN_S = 1; "
-                     "cli.main(sys.argv[1:])", "run", "--cpu", "8", "--ram", "0", "--", "true"])
+    p = world.quick_run("--cpu", "8", "--ram", "0", "--", "true",
+                        setup="from loadcap import sandbox_queue as sq; sq.FORGOTTEN_S = 1")
     world.until(lambda: len(world.held()) == 2 and select_line(p), "it waits and says so")
     world.core = Core(DB(str(tmp_path / "new.db")))
     world.core.mac = dict(world.core.mac, cores=8, ram_total_gb=64.0, ram_available_gb=40.0)
@@ -349,7 +356,8 @@ def test_a_run_inside_one_whose_start_is_not_known_yet(world, monkeypatch):
     real = sq.Server._read
     monkeypatch.setattr(sq.Server, "_read", lambda self, n, seq: None if seq > 6 or (
         seq == 6 and len(self.clients) == 1) else real(self, n, seq))
-    p = world.run("--cpu", "8", "--ram", "0", "--", *INNER)
+    p = world.quick_run("--cpu", "8", "--ram", "0", "--", *INNER,
+                        setup="from loadcap import sandbox_queue as sq; sq.END_WAIT_S = 0.3")
     world.until(lambda: p.poll() is not None, "both have ended")
     assert p.returncode == 5 and "already inside a loadcap job" in p.communicate()[1]
 
@@ -404,7 +412,9 @@ def test_a_late_look_does_not_bring_the_request_back(world, monkeypatch):
     world.until(lambda: select_line(p), "it runs directly")
     monkeypatch.setattr(sq.Server, "_read", real)
     world.until(lambda: world.jobs()[0]["state"] == "finished", "the job is taken back")
-    assert world.jobs()[0]["end_reason"] == "cancelled" and world.held() == [] and p.poll() is None
+    # (not "cancelled": it runs, and nobody out here will hear how it ends)
+    assert world.jobs()[0]["end_reason"] == "unknown" and "ran directly" in world.jobs()[0]["reason"]
+    assert world.held() == [] and p.poll() is None
 
 
 def test_a_coordinator_that_stops_while_it_waits(world):
@@ -939,7 +949,7 @@ def test_a_command_that_runs_on_has_not_ended(world, monkeypatch, paused):
     for _ in range(3):
         world.round()
     assert world.jobs()[0]["state"] == ("paused" if paused else "running") and len(world.held()) == 1
-    assert (kid.status() == psutil.STATUS_STOPPED) == paused
+    world.until(lambda: (kid.status() == psutil.STATUS_STOPPED) == paused, "it is stopped, or not")      # (on a busy Linux a moment later)
     kid.kill()
     world.until(lambda: world.jobs()[0]["state"] == "finished", "it has ended")
     assert world.jobs()[0]["end_reason"] == "failed" and world.held() == [] and p.poll() is None
@@ -998,10 +1008,40 @@ def test_an_end_that_is_reported_too_late_still_counts(world):
     world.core.check_jobs()
     world.core.sandbox_jobs = {k: v - 60 for k, v in world.core.sandbox_jobs.items()}
     world.core.check_jobs()
-    assert world.jobs()[0]["state"] == "needs_relaunch" and world.held() == []      # nobody has said anything for long
+    assert world.jobs()[0]["end_reason"] == "unknown" and world.held() == []       # nobody has said anything for long
     line(p)
-    world.until(lambda: world.jobs()[0]["state"] != "needs_relaunch", "the end is known")
-    assert world.jobs()[0]["end_reason"] == "done"
+    world.until(lambda: world.jobs()[0]["end_reason"] != "unknown", "the end is known")
+    assert (world.jobs()[0]["state"], world.jobs()[0]["end_reason"]) == ("finished", "done")
+
+
+def test_a_command_that_ends_while_the_coordinator_is_away(world):
+    """From in here nobody can leave a word about how it ended. So it is not known, and it is not to be started again."""
+    p = world.quick_run("--cpu", "1", "--ram", "0", "--", "sh", "-c", "read x",
+                        setup="from loadcap import sandbox_queue as sq; sq.END_WAIT_S = 0.3")
+    world.until(lambda: world.core.groups, "its command is known")
+    world.server.close()
+    line(p)
+    assert p.wait(30) == 0
+    world.core = Core(DB(world.core.db.path))
+    world.restart()
+    world.until(lambda: not world.server.clients, "the client is forgotten")
+    j, = world.jobs()
+    assert (j["state"], j["end_reason"], j["reason"]) == ("finished", "unknown", "ended while loadcap was away: check the output")
+    assert world.held() == [] and world.core.sandbox_jobs == {}
+
+
+def test_a_command_that_never_ran_or_was_ended_says_why(world):
+    world.core.update_settings({"max_cpu_cores": 2})
+    big = world.run("--cpu", "3", "--ram", "0", "--label", "big", "--", "true")
+    missing = world.run("--cpu", "1", "--ram", "0", "--label", "missing", "--", "/no/such/program")
+    runaway = world.run("--cpu", "1", "--max-ram", "0.2", "--label", "runaway", "--", sys.executable, "-c",
+                        "import time; x = b'x' * (900 << 20); time.sleep(20)")
+    world.until(lambda: all(p.poll() is not None for p in (big, missing, runaway)), "they have ended")
+    assert (big.returncode, missing.returncode, runaway.returncode) == (1, 127, 122)
+    ends = {j["label"]: (j["state"], j["end_reason"], j["reason"]) for j in world.jobs()}
+    assert ends["missing"] == ("finished", "not_started", "command not found: /no/such/program")
+    assert ends["runaway"] == ("finished", "failed", "ended at its memory limit of 0.2 GB (--max-ram)")
+    assert ends["big"][:2] == ("finished", "refused") and "your cap of 2" in ends["big"][2]
 
 
 @pytest.mark.parametrize("fields, state", [
@@ -1072,13 +1112,15 @@ def test_with_a_running_coordinator():
             j = wait(lambda j: j.get("pid"))
             assert [x["job_id"] for x in api("GET", "/leases")] == [j["id"]]
             assert api("POST", "/jobs/%s/pause" % j["id"])["state"] == "paused"
-            assert psutil.Process(j["pid"]).status() == psutil.STATUS_STOPPED
+            wait(lambda _: psutil.Process(j["pid"]).status() == psutil.STATUS_STOPPED)      # (on a busy Linux a moment later)
             api("POST", "/jobs/%s/resume" % j["id"])
             out, err = p.communicate("through\n", timeout=60)
             assert (out, err, p.returncode) == ("through\n", "", 0)
             assert wait(lambda j: j.get("state") == "finished")["end_reason"] == "done"
         finally:
             if p.poll() is None:
+                for q in psutil.Process(p.pid).children():      # (one that is still stopped would hold the output open)
+                    q.kill()
                 p.kill()
             p.communicate()
 

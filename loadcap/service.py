@@ -17,6 +17,8 @@ import time
 import urllib.parse
 import urllib.request
 
+from . import system
+
 LABEL = "dev.loadcap.coordinator"
 UNIT = "loadcap.service"
 DEFAULT_PORT = 7777
@@ -127,6 +129,14 @@ def _service_owns_default():
     return None
 
 
+def how_to_restart():
+    """What to type so that an upgrade takes effect. `loadcap init` would also install the login service, so it is only
+    for those who have it."""
+    if (system.login_there(home()) if system.login_there is not None and is_default() else _service_owns_default()):
+        return "loadcap init"
+    return "loadcap shutdown, then loadcap start"
+
+
 def pid_file():
     return os.path.join(home(), "run", "coordinator.pid")
 
@@ -161,7 +171,7 @@ def is_our_coordinator(pid):
         import psutil
         p = psutil.Process(int(pid))
         cmd = p.cmdline()
-        return p.uids().real == os.getuid() and "loadcap.server" in cmd and "-m" in cmd
+        return system.is_mine(p) and "loadcap.server" in cmd and "-m" in cmd
     except Exception:
         return False
 
@@ -190,9 +200,7 @@ def port_taken():
         return "LOADCAP_URL=%s does not answer as a loadcap coordinator" % url()
     other = port() + 1 if port() < 65535 else port() - 1
     return ("port %d is in use by something that is not a loadcap coordinator\n"
-            "  Stop that program (`lsof -nP -iTCP:%d -sTCP:LISTEN` names it), or give loadcap another port and data "
-            "folder.\n  Put this in your shell profile, so that your agents get it too:\n"
-            "  export LOADCAP_PORT=%d LOADCAP_HOME=~/.loadcap-%d" % (port(), port(), other, other))
+            "%s" % (port(), system.port_help(port(), other)))
 
 
 def home_unusable(e):
@@ -204,11 +212,11 @@ def _cannot_start():
     """What makes a start pointless, known without trying. -> a message, or None."""
     if sandboxed():
         return ("it cannot be started from inside this agent's sandbox, which blocks 127.0.0.1. Start it in a terminal; "
-                "if it already runs, `loadcap run` works in here, and only that: %s" % SANDBOX_DOC)
+                "if it already runs, `loadcap run` and `loadcap status` work in here, and only they: %s" % SANDBOX_DOC)
     if (port() != DEFAULT_PORT and not os.environ.get("LOADCAP_DB") and os.environ.get("LOADCAP_ISOLATED") != "0"
             and os.path.realpath(home()) == os.path.realpath(os.path.expanduser("~/.loadcap"))):
-        return ("LOADCAP_PORT=%d needs its own data folder (~/.loadcap belongs to port %d); set both\n"
-                "  export LOADCAP_PORT=%d LOADCAP_HOME=~/.loadcap-%d" % (port(), DEFAULT_PORT, port(), port()))
+        return ("LOADCAP_PORT=%d needs its own data folder (~/.loadcap belongs to port %d); set both\n%s"
+                % (port(), DEFAULT_PORT, system.set_both_help(port())))
     if port_busy() and not wait_healthy(2):
         return port_taken()
     return None
@@ -253,6 +261,7 @@ def start(quiet=False, wait=20.0):
         problem = home_unusable(e)
     if not problem:
         say("loadcap coordinator started: %s" % url())
+        say("  Open that address for the dashboard. See a job wait: loadcap doctor. Stop loadcap: loadcap shutdown")
         return True
     if not quiet:
         print("loadcap: the coordinator is not running: %s" % problem, file=sys.stderr)
@@ -316,11 +325,7 @@ def _spawn_detached(wait):
             age, owner = 999, 0
         alive = False
         if owner:
-            try:
-                os.kill(owner, 0)
-                alive = True
-            except OSError:
-                alive = False
+            alive = system.pid_exists(owner)
         if age < 60 and alive:
             return _wait_for_other(lock, wait)
         shutil.rmtree(lock, ignore_errors=True)
@@ -332,8 +337,8 @@ def _spawn_detached(wait):
         with open(os.path.join(lock, "pid"), "w") as f:
             f.write(str(os.getpid()))
         with open(log_path(), "ab") as log:     # (the child keeps its own copy)
-            p = subprocess.Popen(server_argv(), cwd=home(), env=server_env(), stdin=subprocess.DEVNULL, stdout=log,
-                                 stderr=log, start_new_session=True, close_fds=True)
+            p = system.spawn_detached(server_argv(), cwd=home(), env=server_env(), stdin=subprocess.DEVNULL, stdout=log,
+                                      stderr=log)
         with open(pid_file(), "w") as f:
             f.write(str(p.pid))
         with open(os.path.join(lock, "pid"), "w") as f:
@@ -375,6 +380,7 @@ def stop_detached(say=lambda *a: None):
     except (OSError, ValueError):
         pid = None
     if pid and is_our_coordinator(pid):
+        wait_for_rest = system.when_ended(pid)
         os.kill(pid, signal.SIGTERM)
         for _ in range(20):
             if not is_our_coordinator(pid):
@@ -382,8 +388,9 @@ def stop_detached(say=lambda *a: None):
             time.sleep(0.25)
         else:
             if is_our_coordinator(pid):
-                os.kill(pid, signal.SIGKILL)
+                os.kill(pid, signal.SIGKILL if hasattr(signal, "SIGKILL") else signal.SIGTERM)
                 say("pid %d was still running 5 s after SIGTERM: killed" % pid)
+        wait_for_rest()
         say("stopped pid %d" % pid)
         stopped = True
     try:

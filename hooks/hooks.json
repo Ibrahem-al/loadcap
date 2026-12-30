@@ -1,0 +1,33 @@
+{
+  "description": "Hooks of the Gemini CLI extension (gemini-extension.json). The plugins for Claude Code and Codex have their own in loadcap/agents/hooks.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "name": "loadcap-installed",
+            "type": "command",
+            "command": "/bin/sh \"${extensionPath}/loadcap/agents/hooks/run.sh\" gemini.py 2>/dev/null || exit 0",
+            "description": "Says so when loadcap is not installed yet",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "^run_shell_command$",
+        "hooks": [
+          {
+            "name": "loadcap-run",
+            "type": "command",
+            "command": "/bin/sh \"${extensionPath}/loadcap/agents/hooks/run.sh\" gemini.py 2>/dev/null || exit 0",
+            "description": "Puts heavy shell commands behind `loadcap run`",
+            "timeout": 10000
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -31,7 +31,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/",
   "image": "https://ibrahem-al.github.io/loadcap/cargo-build-directory-lock/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-26",
+  "dateModified": "2026-12-28",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -73,7 +73,7 @@ ps -axo pid,ppid,etime,comm | grep -E 'cargo|rustc|rust-analyzer'</code></pre></
 m = json.load(sys.stdin)
 print(m["target_directory"])
 print(m.get("build_directory", "unknown"))'</code></pre></div>
-<p>By default both point to the workspace’s <code>target</code> folder. Separate <a href="/loadcap/git-worktrees-parallel-agents/">Git worktrees</a> then get separate builds. If the paths match across checkouts, look for <code>CARGO_TARGET_DIR</code> or a shared <a href="https://doc.rust-lang.org/cargo/reference/build-cache.html">Cargo configuration</a>. The second field in <a href="https://doc.rust-lang.org/cargo/commands/cargo-metadata.html">cargo metadata</a> is unstable. If it says <code>unknown</code>, check for <code>build.build-dir</code> or <code>CARGO_BUILD_BUILD_DIR</code> yourself.</p>
+<p>By default both point to the workspace’s <code>target</code> folder. Separate <a href="/loadcap/git-worktrees-parallel-agents/">Git worktrees</a> then get separate builds. If the paths match across checkouts, separate them: <a href="/loadcap/codex-worktrees-cargo-target/#shared">Cargo can test the code of the wrong checkout</a>. Look for <code>CARGO_TARGET_DIR</code> or a shared <a href="https://doc.rust-lang.org/cargo/reference/build-cache.html">Cargo configuration</a>. The second field in <a href="https://doc.rust-lang.org/cargo/commands/cargo-metadata.html">cargo metadata</a> is unstable. If it says <code>unknown</code>, check for <code>build.build-dir</code> or <code>CARGO_BUILD_BUILD_DIR</code> yourself.</p>
 
 <h2>Let the editor and terminal work at once</h2>
 <p>Try a check in its own directory while your normal build runs:</p>
@@ -97,7 +97,7 @@ cargo test -j 1 -- --test-threads=1</code></pre></div>
 <p>If the builds fit separately, start them through <a href="/loadcap/">loadcap</a> in each terminal. Each waits for the cores and memory it requests. Replace the example 4 GB with an estimate for the whole run.</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- \
   cargo test -j 2 -- --test-threads=1</code></pre></div>
-<p>It cannot release Cargo’s lock, shrink a single link or control an editor’s checks started outside loadcap. If waiting for a shared directory works for you, keep it.</p>
+<p>It cannot release Cargo’s lock, shrink a single link or control an editor’s checks started outside loadcap. If waiting for your editor’s check is short enough, change nothing.</p>
 </section>
 <p class="meta">Terminal commands checked with Cargo 1.101.0 on macOS 27.2.1, 26 December 2026. Editor setting checked against the rust-analyzer manual.</p>
 </article></main>
@@ -109,6 +109,7 @@ cargo test -j 1 -- --test-threads=1</code></pre></div>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
     <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
   </ul>
 </div></footer>
 </body>

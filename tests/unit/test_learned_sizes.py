@@ -1,5 +1,6 @@
 """Learned sizes: the keys, what a run teaches, and that a guess never stops a command from running."""
 import json
+import os
 import signal
 import sqlite3
 import subprocess
@@ -420,3 +421,48 @@ def test_refusal_names_the_largest_size_that_fits(core):
     r = core.check_lease({"cpu_cores": 1, "ram_gb": 14})
     assert r["status"] == "refused" and "ask for at most 13.5 GB" in r["reason"], r
     assert core.check_lease({"cpu_cores": 1, "ram_gb": 13.5})["status"] != "refused"
+
+
+# ----------------------------------------------------------------------- the usual size of a well-known command
+@pytest.fixture
+def tool(tmp_path):
+    """Programs with well-known names that do nothing."""
+    def make(name):
+        p = tmp_path / (name + ".bat" if os.name == "nt" else name)
+        p.write_text("@exit /b 0\n" if os.name == "nt" else "#!/bin/sh\n")
+        p.chmod(0o755)
+        return str(p)
+    return make
+
+
+def test_the_usual_size_is_cut_to_a_small_machine(core, loadcap_run, tool, monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 12)            # (a tool that uses every core asks for half of them)
+    core.mac.update(cores=2, ram_total_gb=4.0, ram_available_gb=3.5)
+    core.update_settings({"ram_headroom_gb": 1})
+    rc, asked, err = loadcap_run("--", tool("cargo"), "build")
+    assert rc == 0 and asked == (6.0, 8.0)
+    assert err.startswith("loadcap run: leasing 2 cores and 2.5 GB (usual for cargo build; cut to what fits this machine now)\n")
+    assert loadcap_run("--", tool("make"), "-j19")[0] == 0
+    for size in (("--cpu", "3"), ("--ram", "3.5")):         # a size that was given stays as it is
+        rc, _asked, err = loadcap_run(*size + ("--", tool("cargo"), "build"))
+        assert rc == 1 and "lease refused" in err
+
+
+def test_the_usual_size_is_cut_to_the_caps(core, loadcap_run, tool, monkeypatch):
+    monkeypatch.setattr(os, "cpu_count", lambda: 12)
+    core.update_settings({"max_cpu_cores": 4, "max_ram_gb": 5})
+    rc, _asked, err = loadcap_run("--", tool("cargo"), "build")
+    assert rc == 0 and "leasing 4 cores and 5 GB (usual for cargo build; cut to" in err
+    rc, _asked, err = loadcap_run("--", tool("make"), "-j19")
+    assert rc == 0 and "leasing 4 cores and 5 GB (19 workers in the command; usual for make; cut to" in err
+    for size in (("--cpu", "6"), ("--ram", "8")):
+        rc, _asked, err = loadcap_run(*size + ("--", tool("cargo"), "build"))
+        assert rc == 1 and "your cap of" in err
+
+
+def test_nothing_is_said_to_be_leased_without_a_coordinator(monkeypatch, capfd, tool):
+    monkeypatch.setattr(cli, "ensure_up", lambda: False)
+    monkeypatch.setattr(cli.sandbox_queue, "connect", lambda: None)
+    assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", tool("cargo"), "build"])) == 0
+    err = capfd.readouterr().err
+    assert "coordinator unavailable" in err and "leasing" not in err

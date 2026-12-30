@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limit memory and CPU of a command on Linux without Docker</title>
+<meta name="description" content="One systemd-run line limits the memory and CPU of a command and all it starts. How to check it works, why CPUQuota may do nothing, and ulimit -v.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/limit-memory-cpu-linux-command/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/limit-memory-cpu-linux-command/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Limit memory and CPU of a command on Linux without Docker">
+<meta property="og:description" content="One systemd-run line limits the memory and CPU of a command and all it starts. How to check it works, why CPUQuota may do nothing, and ulimit -v.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Limit the memory and CPU of a command on Linux, without Docker",
+  "description": "One systemd-run line limits the memory and CPU of a command and all it starts. How to check it works, why CPUQuota may do nothing, and ulimit -v.",
+  "url": "https://ibrahem-al.github.io/loadcap/limit-memory-cpu-linux-command/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Limit the memory and CPU of a command on Linux, without Docker</h1>
+<div class="answer">
+<p>On a Linux system with systemd, put this in front of the command. The limits cover it and everything it starts, and you do not need root:</p>
+<div class="code"><pre tabindex="0"><code>systemd-run --user --scope \
+  -p MemoryMax=4G -p MemorySwapMax=0 \
+  -p CPUQuota=200% \
+  npm run build</code></pre></div>
+<p>That is 4 GB of memory, no swap, and the time of two cores. <code>CPUQuota</code> needs systemd 252 or one extra setting, so <a href="#check">check that the limits are really on</a>.</p>
+</div>
+
+<p>We ran every command on this page on 28 December 2026 on GitHub’s machines with Ubuntu 22.04.5 (systemd 249) and 24.04.5 (systemd 255), with a small Node script as the build. We did not try other systems, such as RHEL 8 or a container.</p>
+
+<h2>What each part means</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Part</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>--user</code></th><td data-l="Meaning">Uses your own systemd, so no <code>sudo</code></td></tr>
+<tr><th scope="row"><code>--scope</code></th><td data-l="Meaning">Runs in this terminal, with your folder and environment, and waits until it ends</td></tr>
+<tr><th scope="row"><code>MemoryMax=4G</code></th><td data-l="Meaning">Hard limit for all its processes together. Above it, the kernel kills inside this group</td></tr>
+<tr><th scope="row"><code>MemorySwapMax=0</code></th><td data-l="Meaning">No swap. Without it, a command at its memory limit can go on in swap, slowly</td></tr>
+<tr><th scope="row"><code>MemoryHigh=3G</code></th><td data-l="Meaning">Optional softer limit: above it the command is slowed down heavily, not killed. A program that needs 500 MB was still not done after 20 seconds with <code>300M</code> and no swap</td></tr>
+<tr><th scope="row"><code>CPUQuota=200%</code></th><td data-l="Meaning">CPU time in percent of one core: 50% is half a core, 200% is two</td></tr>
+</tbody></table></div>
+<p>Sources: <a href="https://man7.org/linux/man-pages/man1/systemd-run.1.html">systemd-run(1)</a> and <a href="https://man7.org/linux/man-pages/man5/systemd.resource-control.5.html">systemd.resource-control(5)</a>. The limits belong to a control group (cgroup), the same part of the kernel that Docker uses for <code>--memory</code> and <code>--cpus</code>.</p>
+<p><code>CPUQuota</code> limits time, not the number of cores. On our machine with 4 cores <code>nproc</code> still said 4 with <code>CPUQuota=200%</code>. A tool that goes by that starts as many workers as before, each slower and each with its own memory. Some do look at the limit: Go <a href="https://go.dev/doc/go1.25">since 1.25</a>, and in our test <code>os.availableParallelism()</code> in Node 22.23 said 2. Lower <a href="/loadcap/build-tools-use-fewer-cores/">the tool’s job count</a> as well.</p>
+
+<h2 id="check">Check that the limits are really on</h2>
+<p>systemd can accept a limit that it is not able to apply. Give the command a name, and ask from a second terminal while it runs:</p>
+<div class="code"><pre tabindex="0"><code>systemd-run --user --scope --unit=mybuild \
+  -p MemoryMax=4G -p CPUQuota=200% \
+  npm run build
+
+# second terminal
+g=$(systemctl --user show \
+  -P ControlGroup mybuild.scope)
+cat "/sys/fs/cgroup$g/memory.max"
+cat "/sys/fs/cgroup$g/cpu.max"</code></pre></div>
+<p>The <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">kernel’s documentation</a> describes both files. The first should contain <code>4294967296</code>, the second <code>200000 100000</code>: 200 ms of CPU time in every 100 ms. <code>max</code> means no limit. If a file is missing, that kind of limit is not on. On Ubuntu 24.04 both were right, and our build used 2.0 cores.</p>
+
+<h3>CPUQuota does nothing</h3>
+<p>On Ubuntu 22.04 the memory limit was on, but <code>cpu.max</code> did not exist. The build used almost all 4 cores, and there was no warning. systemd lets ordinary users limit the CPU by default only <a href="https://github.com/systemd/systemd/blob/v252/units/user%40.service.in">since version 252</a>; <a href="https://github.com/systemd/systemd/blob/v251/units/user%40.service.in">251</a> allowed memory and the number of processes. <code>systemctl --version</code> shows yours. This lists what you may use:</p>
+<div class="code"><pre tabindex="0"><code>u=$(id -u)
+cd /sys/fs/cgroup/user.slice
+cat user-$u.slice/user@$u.service/cgroup.controllers</code></pre></div>
+<p>If <code>cpu</code> is not in the list, the <a href="https://rootlesscontaine.rs/getting-started/common/cgroup2/">Rootless Containers guide</a> has the setting. It needs root once. The last line makes your own systemd, which is already running, use it; a restart of the computer does too:</p>
+<div class="code"><pre tabindex="0"><code>d=/etc/systemd/system/user@.service.d
+sudo mkdir -p $d
+echo '[Service]
+Delegate=cpu cpuset io memory pids' |
+  sudo tee $d/delegate.conf
+sudo systemctl daemon-reload
+systemctl --user daemon-reexec</code></pre></div>
+<p>Look at <code>cpu.max</code> again afterwards, not at the list. The list has <code>cpu</code> in it right after <code>daemon-reload</code>, but without the last line a new command still had no limit. A new login is enough only when all your sessions, and what you left running, have ended before it. With this, Ubuntu 22.04 held the CPU limit too.</p>
+
+<h3>MemoryMax does nothing</h3>
+<p>If <code>/sys/fs/cgroup/cgroup.controllers</code> does not exist, the system uses the old cgroup version 1. There, <a href="https://lists.freedesktop.org/archives/systemd-devel/2018-November/041638.html">user limits on memory do not work</a>. The current version is the default since Fedora 31, Debian 11, Ubuntu 21.10 and RHEL 9. For RHEL 8, Red Hat describes <a href="https://access.redhat.com/node/7099227">a bug with exactly this command</a>.</p>
+
+<h3>“Failed to connect to bus”</h3>
+<p>The command finds no user session of yours, for example after <code>sudo -u name</code>, or in a cron job of somebody who is not logged in. The end of the message differs: “No medium found”, “Permission denied”, or that <code>$XDG_RUNTIME_DIR</code> is not defined. (<code>sudo su name</code> opens a session on both Ubuntu versions, and there the command worked.) With root you can use the system’s own systemd and still run the command as yourself:</p>
+<div class="code"><pre tabindex="0"><code>sudo systemd-run --scope \
+  --uid="$(id -u)" --gid="$(id -g)" \
+  -p MemoryMax=4G ./build.sh</code></pre></div>
+<p>It stays in your folder, but <code>sudo</code> sets another <code>PATH</code> and drops most variables, so a script with full paths is safer. In a container there is usually no systemd at all; set the limit on the container instead.</p>
+
+<h2>What happens at the limit</h2>
+<ul>
+<li><strong>CPU:</strong> the command waits for its next share of time. Nothing fails, it takes longer.</li>
+<li><strong>Memory:</strong> the kernel first takes back what it can, then <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html">kills a process in this group</a>, not one of your other programs. If that is the command itself, you see <code>Killed</code> and <a href="/loadcap/exit-code-137-killed/">exit code 137</a>.</li>
+</ul>
+<p>When only one worker is killed, it depends on the version of systemd:</p>
+<ul>
+<li><strong>Ubuntu 24.04:</strong> systemd then ends the whole command. We saw <code>Terminated</code> and exit code 143, and nothing about memory. <a href="https://man7.org/linux/man-pages/man5/systemd.scope.5.html">Since version 253</a> you can add <code>-p OOMPolicy=continue</code>, and the other processes go on.</li>
+<li><strong>Ubuntu 22.04:</strong> the other processes go on, and the build tool has to notice. Our script did not check, and ended with exit code 0. <code>OOMPolicy</code> is refused there.</li>
+</ul>
+
+<h2>Why not ulimit -v?</h2>
+<div class="code"><pre tabindex="0"><code># in KiB, only inside the brackets
+( ulimit -v 4000000; ./program )</code></pre></div>
+<p>It works without systemd, but it limits something else, the <a href="https://man7.org/linux/man-pages/man2/setrlimit.2.html">address space of each process</a>:</p>
+<ul>
+<li>It counts memory that is only reserved. Node reserves 10 GB of addresses for WebAssembly, so with <code>ulimit -v 5000000</code> even a tiny WebAssembly memory fails with “could not allocate memory” (<a href="https://github.com/nodejs/node/commit/fb85d38e80">Node’s own example</a>).</li>
+<li>It counts per process. Eight workers may use eight times the limit.</li>
+</ul>
+<p>It suits a single program written in C or a similar language. <code>ulimit -m</code> looks like the right option, but Linux has ignored it since version 2.4.30: with <code>ulimit -m 1000</code> our program still got 500 MB.</p>
+
+<h2>Only the CPU</h2>
+<div class="code"><pre tabindex="0"><code>taskset -c 0-3 make -j4   # only on cores 0 to 3
+nice -n 19 make -j4       # all cores, but others go first</code></pre></div>
+<p><a href="https://man7.org/linux/man-pages/man1/taskset.1.html"><code>taskset</code></a> needs no systemd and no special rights. A tool that asks which cores it may use, as <code>nproc</code> does, then starts fewer workers by itself.</p>
+
+<h2>On a Mac</h2>
+<p>None of this exists on macOS. See <a href="/loadcap/limit-cpu-of-a-build-macos/">limiting the CPU</a> and <a href="/loadcap/limit-memory-of-a-process-macos/">limiting the memory</a> there.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>For one command, use <code>systemd-run</code>. The limits above do not know about each other, though: three builds with 4 GB each still need 12 GB. <a href="/loadcap/">loadcap</a> lets a build start only when its memory is free, and on Linux uses the same systemd limit for <code>--max-ram</code>. In <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#a-hard-memory-limit">our tests on GitHub’s Ubuntu machines</a> no job got past it:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --ram 3 --max-ram 4 -- npm run build</code></pre></div>
+<p>Where systemd cannot hold the limit, loadcap measures the job many times a second and ends it instead, so a fast one can get past the limit for a moment. It only knows about commands started through it.</p>
+</section>
+<p class="meta">Commands run and documentation read on 28 December 2026.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

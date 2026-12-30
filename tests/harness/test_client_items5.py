@@ -25,7 +25,7 @@ def check(name, cond, detail=""):
 class Srv(object):
     def _start(self, H):
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
-        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
 
     def stop(self):
@@ -394,7 +394,16 @@ def t_two_writers(d):
     p2 = subprocess.Popen([sys.executable, "-c", HOLDER, sys.argv[1], os.path.join(d, "z")], stdout=subprocess.PIPE, text=True,
                           env=dict(os.environ, LOADCAP_POLL_SECONDS="1000"))
     p2.stdout.readline()
-    p2.kill(); time.sleep(0.3)          # killed but not reaped yet (a zombie: its parent hasn't waited for it)
+    p2.kill()          # killed but not reaped yet (a zombie: its parent hasn't waited for it)
+    import psutil as _psutil
+    _t0 = time.monotonic()
+    while time.monotonic() - _t0 < 5:
+        try:
+            if _psutil.Process(p2.pid).status() == _psutil.STATUS_ZOMBIE:
+                break
+        except _psutil.Error:
+            break
+        real_sleep(0.01)
     try:
         z = lc.Controller(label="w", checkpoint_dir=os.path.join(d, "z"), offline=True); z._stop.set(); zok = z.restore({})
     except RuntimeError as e:

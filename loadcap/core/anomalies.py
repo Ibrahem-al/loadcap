@@ -113,8 +113,10 @@ class AnomaliesMixin(object):
                               private=bool(priv), inputs_from=lo)
                 else:
                     self.resolve_flags(key=key)
-        # checkpoint older than 15 min on a running job
+        # checkpoint older than 15 min on a running job (a build or a test run under `loadcap run` has none to save)
         for j in self.db.q("SELECT * FROM jobs WHERE state='running'"):
+            if self._no_reports(j):
+                continue
             ref = max(j["last_checkpoint_at"] or 0, j["running_since"] or j["created_at"] or 0)
             if now() - ref > CKPT_MAX_AGE_S:
                 self.flag("checkpoint", "%s|ckpt" % j["id"], "'%s' has not saved a checkpoint for %d min (limit 15)"

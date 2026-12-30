@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EADDRINUSE: address already in use in parallel test runs</title>
+<meta name="description" content="Tests in two worktrees fight over one port or database. Let the system pick the port, give each checkout its own database, and avoid testing the wrong code.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="EADDRINUSE: address already in use in parallel test runs">
+<meta property="og:description" content="Tests in two worktrees fight over one port or database. Let the system pick the port, give each checkout its own database, and avoid testing the wrong code.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Tests fail with “address already in use” when two runs overlap",
+  "description": "Tests in two worktrees fight over one port or database. Let the system pick the port, give each checkout its own database, and avoid testing the wrong code.",
+  "url": "https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Tests fail with “address already in use” when two runs overlap</h1>
+<div class="answer">
+<p><code>EADDRINUSE: address already in use</code> (<code>Errno 48</code> on macOS, <code>98</code> on Linux) means another process has the port. If it comes and goes, two test runs or two workers probably overlap. Let tests listen on port 0, so that the system picks a free one. Where the port must be fixed, take a different one in each checkout.</p>
+</div>
+
+<h2>Who has the port?</h2>
+<div class="code"><pre tabindex="0"><code>lsof -nP -iTCP:3000 -sTCP:LISTEN
+lsof -a -d cwd -p 12345   # its folder; PID from above</code></pre></div>
+<ul>
+<li><strong>Another checkout’s tests</strong>: read on. Do not kill it: it belongs to another run.</li>
+<li><strong>A server that nobody uses any more</strong>: see <a href="/loadcap/coding-agent-left-processes-running/">processes a coding agent left running</a>.</li>
+<li><strong><code>ControlCe</code> on port 5000 or 7000</strong>: that is macOS itself, the AirPlay Receiver. Use another port, or turn it off in System Settings.</li>
+<li><strong>Nothing listed</strong>: the last server may have closed a moment ago. <code>netstat -an | grep 3000</code> then shows <code>TIME_WAIT</code>. A Python socket without <code>SO_REUSEADDR</code> failed here for that reason, and with it worked at once. Without <code>sudo</code>, <code>lsof</code> also hides the processes of other users.</li>
+</ul>
+
+<h2 id="port-0">Let the system pick the port</h2>
+<p>Port 0 means “any free port”. Ask the server afterwards which one it got:</p>
+<div class="code"><pre tabindex="0"><code>// Node
+server.listen(0, '127.0.0.1', () =&gt; {
+  const { port } = server.address()
+})</code></pre></div>
+<div class="code"><pre tabindex="0"><code># Python
+server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+port = server.server_address[1]</code></pre></div>
+<p>With <a href="https://github.com/forwardemail/supertest#readme">supertest</a>, pass the app without calling <code>listen</code>, and it does this for you.</p>
+<p>Avoid finding a free port first, closing it and passing the number on. Another run can take it in between. If the server is a separate program, let <em>it</em> open port 0 and print the number.</p>
+
+<h2 id="playwright">Playwright can test the wrong checkout</h2>
+<p>The usual <a href="https://playwright.dev/docs/test-webserver">Playwright setting</a> <code>reuseExistingServer: !process.env.CI</code> avoids the error on your computer by using whatever server is already there. We started the server of checkout A and ran the tests of checkout B. They passed, against the code of A:</p>
+<pre tabindex="0"><code>ANSWER: checkout a
+  1 passed (370ms)</code></pre>
+<p>With <code>reuseExistingServer: false</code> the same run stopped with <code>http://localhost:7886 is already used</code>. That is the better failure. To have no conflict at all, use port 0 and let Playwright read the number from the server’s output. A named group becomes an environment variable:</p>
+<div class="code"><pre tabindex="0"><code>// playwright.config.js, server prints "Listening on port 53126"
+webServer: {
+  command: 'node server.js',
+  wait: { stdout: /Listening on port (?&lt;test_port&gt;\d+)/ },
+}</code></pre></div>
+<div class="code"><pre tabindex="0"><code>// in the test file
+test.use({ baseURL: `http://127.0.0.1:${process.env.TEST_PORT}` })</code></pre></div>
+
+<h2 id="silent">On a Mac, two servers can share a port without an error</h2>
+<p>One server on all addresses and one on <code>127.0.0.1</code> both start on macOS, and each gets a part of the requests. With two Node 24 servers on one port:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">A listens on</th><th scope="col">B listens on</th><th scope="col">Who answers</th></tr></thead>
+<tbody>
+<tr><th scope="row">all (no host given)</th><td data-l="B listens on">all</td><td data-l="Who answers">B stops with <code>EADDRINUSE</code></td></tr>
+<tr><th scope="row">all</th><td data-l="B listens on"><code>127.0.0.1</code></td><td data-l="Who answers"><code>localhost</code>: A, <code>127.0.0.1</code>: B</td></tr>
+<tr><th scope="row">all</th><td data-l="B listens on"><code>localhost</code></td><td data-l="Who answers"><code>localhost</code>: B, <code>127.0.0.1</code>: A</td></tr>
+</tbody></table></div>
+<p>If a test sees old code or missing data and nothing reports an error, run the <code>lsof</code> command above and count the lines. On Linux, a socket listening on all IPv4 addresses <a href="https://man7.org/linux/man-pages/man7/socket.7.html">keeps others from taking the port</a>, so the same tests can fail there and pass on your Mac.</p>
+
+<h2 id="fixed">If the port has to be fixed</h2>
+<p>Derive it from the folder. This gives each checkout a block of ten ports, below the range from which macOS and Linux hand out ports by default:</p>
+<div class="code"><pre tabindex="0"><code>n=$(printf %s "$PWD" | cksum | cut -d' ' -f1)
+export TEST_PORT_BASE=$((20000 + n % 1000 * 10))</code></pre></div>
+<p>Two folders can still land on the same block, so keep the error and do not move on to the next port. Inside one run, add the number of the worker:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Runner</th><th scope="col">Variable</th><th scope="col">Values</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://jestjs.io/docs/environment-variables">Jest</a></th><td data-l="Variable"><code>JEST_WORKER_ID</code></td><td data-l="Values">from 1</td></tr>
+<tr><th scope="row"><a href="https://vitest.dev/guide/migration.html">Vitest</a></th><td data-l="Variable"><code>VITEST_POOL_ID</code></td><td data-l="Values">from 1 in Vitest 5, from 0 before</td></tr>
+<tr><th scope="row"><a href="https://playwright.dev/docs/test-parallel">Playwright</a></th><td data-l="Variable"><code>TEST_PARALLEL_INDEX</code></td><td data-l="Values">from 0</td></tr>
+<tr><th scope="row"><a href="https://pytest-xdist.readthedocs.io/en/stable/how-to.html">pytest-xdist</a></th><td data-l="Variable"><code>PYTEST_XDIST_WORKER</code></td><td data-l="Values"><code>gw0</code>, <code>gw1</code>, …</td></tr>
+</tbody></table></div>
+<p>The worker number alone is not enough. Every run counts from the start again, so worker 1 exists once in each worktree.</p>
+
+<h2 id="database">The same for the database</h2>
+<p>Two runs on one test database give no port error. They delete each other’s rows, and tests fail at random. Use the same number in the name, and the worker’s number if tests run in parallel:</p>
+<div class="code"><pre tabindex="0"><code>createdb "app_test_$n"        # PostgreSQL
+export DATABASE_URL="postgres://localhost/app_test_$n"</code></pre></div>
+<p>Avoid the branch name. PostgreSQL <a href="https://www.postgresql.org/docs/current/sql-syntax-lexical.html">cuts names after 63 bytes</a>, so two long ones can become the same database. If migrations are slow, copy a prepared database with <code>createdb -T app_template</code>. This <a href="https://www.postgresql.org/docs/current/manage-ag-templatedbs.html">fails while anyone is connected to the template</a>. For containers, see <a href="/loadcap/git-worktrees-parallel-agents/#ports">ports in Docker Compose</a>.</p>
+
+<h2 id="turns">Or let the test runs take turns</h2>
+<p>If you cannot change the tests, a lock in the Git folder that all worktrees share is enough. The second run waits for the first and keeps its own exit code:</p>
+<div class="code"><pre tabindex="0"><code>lock="$(git rev-parse --git-common-dir)/tests.lock"
+lockf -k "$lock" npm test    # macOS
+flock "$lock" npm test       # Linux</code></pre></div>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p><a href="/loadcap/">loadcap</a>, our open-source tool, does not hand out ports or databases. It helps with the next problem: once the runs no longer collide, they all run at once and need memory for each. Then it starts a run when what you ask for is free:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm test</code></pre></div>
+<p>If your test runs are small, you do not need it.</p>
+</section>
+<p class="meta">Run on 28 December 2026 with macOS 27.2.1, Node 24.22, Python 3.9 and Playwright 1.66. The Linux and PostgreSQL commands and the worker variables come from the linked documentation; we did not run them.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

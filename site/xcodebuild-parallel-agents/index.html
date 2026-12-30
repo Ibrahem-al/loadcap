@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xcodebuild with parallel agents: database is locked</title>
+<meta name="description" content="Fix a locked Xcode build database in Git worktrees, limit test runners and tell a SwiftPM lock from a Codex sandbox failure.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/xcodebuild-parallel-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/xcodebuild-parallel-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="xcodebuild with parallel agents: database is locked">
+<meta property="og:description" content="Fix a locked Xcode build database in Git worktrees, limit test runners and tell a SwiftPM lock from a Codex sandbox failure.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "When two agents build the same app with xcodebuild",
+  "description": "Fix a locked Xcode build database in Git worktrees, limit test runners and tell a SwiftPM lock from a Codex sandbox failure.",
+  "url": "https://ibrahem-al.github.io/loadcap/xcodebuild-parallel-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>When two agents build the same app with xcodebuild</h1>
+<div class="answer">
+<p>If two agents get <strong>“database is locked”</strong> from <code>xcodebuild</code>, compare the paths to <code>build.db</code> in their logs. Give each simultaneous build its own <code>-derivedDataPath</code>, or let one finish first. If both builds run but the Mac stops responding, start with <code>-jobs 1</code> and run one test suite at a time. Separate build folders still share the Mac’s memory.</p>
+</div>
+
+<h2>Which folder is locked?</h2>
+<p>Look above the final “exit code 65” for a path ending like the one in <a href="https://stackoverflow.com/questions/73301738/xcode-13-4-1-error-unable-to-attach-db-error-accessing-build-database-react">this build log</a>:</p>
+<pre tabindex="0"><code>…/Build/Intermediates.noindex/XCBuildData/build.db</code></pre>
+<p>Two <a href="/loadcap/git-worktrees-parallel-agents/">Git worktrees</a> usually get different DerivedData folders because the workspace paths differ. Check the script both agents run. Does it pass the same absolute path to <code>-derivedDataPath</code>? Is one agent also building the checkout you have open in Xcode?</p>
+<p>Run this from the root of each worktree. Replace <code>Tiny</code> with your scheme. For a workspace, add <code>-workspace App.xcworkspace</code> with its actual name.</p>
+<div class="code"><pre tabindex="0"><code>xcodebuild -scheme Tiny \
+  -destination 'platform=macOS' \
+  -derivedDataPath "$PWD/.dd-a" \
+  -jobs 1 build</code></pre></div>
+<p>In different worktrees, <code>$PWD</code> already differs. In the same checkout, give the second agent <code>.dd-b</code>. Keep those folders out of Git and reuse each one for the next build by that agent. A fresh folder every time wastes space and forces a full rebuild.</p>
+<p>The build above and the test below both passed. We checked the database paths with:</p>
+<div class="code"><pre tabindex="0"><code>find .dd-a .dd-b -name build.db</code></pre></div>
+<pre tabindex="0"><code>.dd-a/Build/Intermediates.noindex/XCBuildData/build.db
+.dd-b/Build/Intermediates.noindex/XCBuildData/build.db</code></pre>
+<p>Resist the urge to wipe DerivedData. In <a href="https://github.com/supabitapp/supacode/issues/637">one project</a>, a cleanup script matched every folder starting with the app’s name. A build in another worktree lost its files halfway through. If you need a clean build, wait for the owner of that folder to finish and clean only that folder.</p>
+
+<h2 id="tests">Why are there so many simulators?</h2>
+<p><code>-jobs</code> limits concurrent build operations in one invocation. Test runners have their own setting. Here is the same package with parallel testing on and exactly one runner:</p>
+<div class="code"><pre tabindex="0"><code>xcodebuild -scheme Tiny \
+  -destination 'platform=macOS' \
+  -derivedDataPath "$PWD/.dd-b" \
+  -jobs 1 -parallel-testing-enabled YES \
+  -parallel-testing-worker-count 1 test</code></pre></div>
+<p>For iOS, <a href="https://developer.apple.com/documentation/xcode-release-notes/xcode-10-release-notes/">Xcode can clone the selected simulator</a> for each parallel runner. Two agents asking for two runners each can give you four clones. To turn parallel testing off, replace both parallel testing options with <code>-parallel-testing-enabled NO</code>.</p>
+<p>That still leaves <a href="https://developer.apple.com/forums/thread/51223">two independent test commands</a>. If both install the same app on one device, one can replace the build the other is about to launch. List the available devices and assign a different ID to each agent:</p>
+<div class="code"><pre tabindex="0"><code>xcrun simctl list devices available</code></pre></div>
+<p>Replace <code>platform=macOS</code> in the test command with <code>platform=iOS Simulator,id=UDID</code>, substituting the ID in parentheses. If you have only one suitable device, take turns. Shut down only a device you know is idle. A shutdown of all devices can interrupt someone else’s run.</p>
+
+<h2 id="swiftpm">When swift build waits</h2>
+<p>For a Swift package built directly with <code>swift build</code>, check <code>.build</code> instead of DerivedData. We started <code>swift build -j 1</code> twice in the same folder. The second command printed this, then finished successfully (path shortened):</p>
+<pre tabindex="0"><code>Another instance of SwiftPM (PID: 8216)
+is already running using '…/app/.build',
+waiting until that process has finished
+execution...</code></pre>
+<p>Usually you can just wait. If the builds really need to overlap, run one line per agent. Both finished without the wait message in our test.</p>
+<div class="code"><pre tabindex="0"><code>swift build -j 1 --scratch-path .build-a
+swift build -j 1 --scratch-path .build-b</code></pre></div>
+
+<h2 id="sandbox">What works in the Codex sandbox?</h2>
+<p>With an empty Codex configuration, <code>codex sandbox -- mkdir .probe</code> failed with “Operation not permitted”. With <code>workspace-write</code>, creating the folder worked. But even with a writable output folder, <code>xcodebuild</code> gave the same misleading error in both modes:</p>
+<pre tabindex="0"><code>xcodebuild: error: The directory …/app
+does not contain an Xcode project, workspace
+or package.</code></pre>
+<p>That was the very package that passed the test above. Earlier lines mentioned a <a href="https://github.com/openai/codex/issues/4987">lost CoreSimulatorService connection</a>. In workspace-write mode, <code>swift build</code> reported an invalid manifest followed by:</p>
+<pre tabindex="0"><code>sandbox-exec: sandbox_apply: Operation not permitted</code></pre>
+<p>Before changing <code>Package.swift</code>, compare the same command in the same directory in Terminal, if you trust the project. If it works there, let the agent edit and run the build yourself.</p>
+
+<h2 id="memory">When the Mac stops responding</h2>
+<p>In Activity Monitor, open Memory and watch Memory Pressure during one build. Sort by Memory and look for <code>swift-frontend</code>. Even one compiler process can be large. In <a href="https://github.com/actions/runner-images/issues/15313">one Xcode 27 archive build</a> it reached 5.5 to 6.9 GB. That was a large release target. Measure your own debug build before deciding how many fit.</p>
+<p>If pressure climbs into yellow or red when the second build starts, have one agent run the tests while the others edit. Two commands with <code>-jobs 1</code> can still compile at the same time.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>If coordinating by hand gets tedious, <a href="/loadcap/">loadcap</a>, our open-source tool, can queue builds across worktrees. For example, to ask for one core and 4 GB before starting a package build:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 1 --ram 4 -- \
+  swift build -j 1</code></pre></div>
+<p>The memory request is an estimate. loadcap does not cap compiler memory, separate build folders or reserve a simulator. If the agents already take turns, you can skip it.</p>
+</section>
+<p class="meta">Commands checked on 28 December 2026 with macOS 27.2.1, Xcode 27.3, Apple Swift 6.4.4 and Codex CLI 0.180.0. We used a tiny macOS package and ran the two Xcode commands in sequence. We did not reproduce the Xcode lock, run Simulator or test an iOS app.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

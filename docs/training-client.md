@@ -6,7 +6,7 @@ cancel requests from the coordinator at every step. It works locally (macOS or L
 optional relay, in Google Colab and Kaggle notebooks.
 
 It needs only the Python standard library; it uses `requests` if it is installed (`pip install
-'loadcap[client]'`), and it uses PyTorch and NumPy if they are already imported. It is a single file with
+requests`), and it uses PyTorch and NumPy if they are already imported. It is a single file with
 no package-internal imports, so it can be copied into a notebook as `loadcap_client.py`.
 
 You do not need the client to use loadcap: `loadcap run` governs any command. The client adds
@@ -73,13 +73,13 @@ stops and replaces the previous one). Keyword arguments:
 | `needs_mac` | `False` | Cloud jobs: pause while the local machine is asleep or has not been seen for 3 minutes. |
 | `offline` | `$LOADCAP_OFFLINE` | Do not talk to a coordinator or relay (checkpointing and restore still work). |
 | `run` | the label | Run name for metrics. |
-| `private` | `False` | Register the job as private (it never appears in a public snapshot). |
+| `private` | `False` | Register the job as private (it never appears in a public snapshot). Under `loadcap run`, its job is made private. |
 | `allow_foreign` | `False` | Allow writing into a checkpoint folder another live run owns. |
 | `kaggle_slug` | `$LOADCAP_KAGGLE_SLUG` | `user/notebook`, used to restore from the notebook's own previous output. |
 
 ### `ctl.restore(state, allow_foreign=False) -> bool`
 
-Loads the newest readable checkpoint of this run into `state`, in place, including the Python, NumPy
+Loads the newest (last saved) readable checkpoint of this run into `state`, in place, including the Python, NumPy
 and PyTorch (CPU, CUDA, MPS) random number generator states. Returns True if it resumed. A checkpoint
 saved under another label or by another run is refused with a warning unless `allow_foreign=True`.
 If the coordinator knows the job had reached a later step but no checkpoint is found, or the checkpoint
@@ -90,7 +90,8 @@ until you press Resume again. A job that is known to be paused is also held here
 
 Call once per training step. It increments `state["step"]` and `state["batch"]`, saves when a checkpoint
 is due, and acts on the control state: pause (save, report `paused`, block until resumed), save and exit
-(when the coordinator wants the memory back), cancel, and "Stop after next save".
+(when the coordinator wants the memory back), cancel, and "Stop after next save"
+(`loadcap stop-after-save <job_id>`, or the button on the dashboard).
 
 ### `ctl.log(step=None, **metrics)`
 
@@ -101,7 +102,7 @@ cloud jobs spill the excess to a spool file instead of dropping it.
 ### `ctl.epoch_end(state, metric=None, mode="min")`
 
 Increments `state["epoch"]`, resets `state["batch"]`, and always saves. With `metric`, the checkpoint
-is also copied to `best.pt` when it is the best so far (`mode="min"` or `"max"`).
+is also copied to `best.pt` when it is the best so far (`mode="min"` or `"max"`). A NaN never is.
 
 ### `ctl.checkpoint_if_due(state) -> bool`
 
@@ -133,7 +134,9 @@ batch_size`. Use it as `sampler=` in a PyTorch `DataLoader`, or iterate it yours
 - **Writes are atomic and durable.** Checkpoints are written to a temporary file, fsynced, then renamed;
   `best.pt` is replaced the same way. Checkpoints are named `ckpt-<step>.pt` (or
   `ckpt-<step>-<run id>.pt` when another run's file already has that name), and each has a sidecar
-  `<file>.json` with the label, run id, step and SHA-256.
+  `<file>.json` with the label, run id, step, SHA-256 and time of the save.
+- **Training again from the start.** In the same folder without `restore()`, the old checkpoints with
+  higher steps stay beside the new ones until the new training has come as far. `restore()` loads the one saved last.
 - **One run per folder.** `<checkpoint_dir>/.loadcap_owner.json` records the owning run (with its
   process and host). A second run with another run id is refused while the owner is live (it saved within
   two checkpoint intervals), unless `allow_foreign=True`. Pruning and `best.pt` touch only this run's

@@ -28,24 +28,33 @@ MAC = platform.system() == "Darwin"
 # not counted (these suites exercise macOS process semantics and have not been proven on Linux CI yet).
 # An instance has relaunch off, as a fresh install does, unless the suite is in RELAUNCH.
 SUITES = {
-    # the two longest first: with -j, everything else is done while they run
-    "client-items3": ([PY, os.path.join(HERE, "harness", "test_client_items3.py"), PKG], False, True, False),
-    "client-items4": ([PY, os.path.join(HERE, "harness", "test_client_items4.py"), PKG], False, True, False),
-    "review-fixes": ([PY, os.path.join(HERE, "test_review_fixes.py")], False, True, False),
-    "fast-throttle": ([PY, os.path.join(HERE, "test_fast_throttle.py")], False, True, False),
-    "smoke": ([PY, os.path.join(HERE, "smoke_api.py")], True, True, False),
-    "e2e": ([PY, os.path.join(HERE, "e2e_local.py")], True, True, False),
+    # longest first: with -j, shorter suites fill the tail while the longest ones run
+    "e2e-client": ([PY, os.path.join(HERE, "e2e_local.py"), "--part", "client"], True, True, False),
+    "review-fixes-4": ([PY, os.path.join(HERE, "test_review_fixes.py"), "--part", "4/4"], False, True, False),
+    "e2e-guard": ([PY, os.path.join(HERE, "e2e_local.py"), "--part", "guard"], True, True, False),
+    "review-fixes-3": ([PY, os.path.join(HERE, "test_review_fixes.py"), "--part", "3/4"], False, True, False),
+    "e2e-pause": ([PY, os.path.join(HERE, "e2e_local.py"), "--part", "pause"], True, True, False),
+    "review-fixes-http": ([PY, os.path.join(HERE, "test_review_fixes.py"), "--part", "http"], False, True, False),
+    "e2e-relaunch": ([PY, os.path.join(HERE, "e2e_local.py"), "--part", "relaunch"], True, True, False),
+    "review-fixes-1": ([PY, os.path.join(HERE, "test_review_fixes.py"), "--part", "1/4"], False, True, False),
+    "relaunch-stale": ([PY, os.path.join(HERE, "harness", "harness_relaunch_stale.py"), PKG], False, True, False),
+    "review-fixes-2": ([PY, os.path.join(HERE, "test_review_fixes.py"), "--part", "2/4"], False, True, False),
     "selftest": ([PY, os.path.join(PKG, "selftest.py")], True, True, False),
+    "fast-throttle": ([PY, os.path.join(HERE, "test_fast_throttle.py")], False, True, False),
+    "client-items6": ([PY, os.path.join(HERE, "harness", "test_client_items6.py"), PKG], False, True, False),
+    "client-items5": ([PY, os.path.join(HERE, "harness", "test_client_items5.py"), PKG], False, True, False),
+    "smoke": ([PY, os.path.join(HERE, "smoke_api.py")], True, True, False),
+    "client-items4": ([PY, os.path.join(HERE, "harness", "test_client_items4.py"), PKG], False, True, False),
+    "relay-compat": ([PY, os.path.join(HERE, "harness", "test_relay_compat.py"), PKG], False, True, True),
+    "client-items3": ([PY, os.path.join(HERE, "harness", "test_client_items3.py"), PKG], False, True, False),
     "client-items": ([PY, os.path.join(HERE, "harness", "test_client_items.py"), PKG], False, True, False),
     "client-items-urllib": ([PY, os.path.join(HERE, "harness", "test_client_items_urllib.py"), PKG], False, True, False),
-    "client-items5": ([PY, os.path.join(HERE, "harness", "test_client_items5.py"), PKG], False, True, False),
-    "client-items6": ([PY, os.path.join(HERE, "harness", "test_client_items6.py"), PKG], False, True, False),
-    "relaunch-stale": ([PY, os.path.join(HERE, "harness", "harness_relaunch_stale.py"), PKG], False, True, False),
     "smoke-leak": ([PY, os.path.join(HERE, "harness", "harness_smoke_leak.py")], False, True, False),
-    "relay-compat": ([PY, os.path.join(HERE, "harness", "test_relay_compat.py"), PKG], False, True, True),
 }
 
-RELAUNCH = {"e2e"}      # suites that exercise the coordinator relaunching a job from its resume_cmd
+# Windows (experimental): the others need signals, fcntl or /bin/sh. tests/unit/test_windows.py has what is special to it.
+ON_WINDOWS = {"smoke"}
+RELAUNCH = {"e2e-client", "e2e-guard", "e2e-pause", "e2e-relaunch"}      # suites that exercise the coordinator relaunching a job from its resume_cmd
 
 
 def run(name, argv, needs_instance):
@@ -86,6 +95,9 @@ def main():
     chosen = []
     for n, (argv, inst, linux, node) in SUITES.items():
         if args and not any(a in n for a in args):
+            continue
+        if os.name == "nt" and n not in ON_WINDOWS:
+            print("skip  %-20s (POSIX only)" % n)
             continue
         if not MAC and not linux:
             print("skip  %-20s (macOS only)" % n)

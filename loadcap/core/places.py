@@ -9,6 +9,7 @@ an ancestor of the one that comes back."""
 import re
 
 from .. import process_id
+from ..run_max_wait import GAVE_UP
 from .config import PLACE_KEEP_S
 from .procs import now
 from .validate import ApiError
@@ -67,7 +68,7 @@ class PlacesMixin(object):
                 out["kept_s"] = PLACE_KEEP_S
         self.release_lease(lid, "gave up waiting")
         if j and j["state"] != "finished":
-            self._job_update(j, {"state": "finished", "end_reason": "cancelled", "reason": "gave up waiting", "exited": 1,
+            self._job_update(j, {"state": "finished", "end_reason": "cancelled", "reason": GAVE_UP, "exited": 1,
                                  "exit_after_save": 0, "stop_after_epoch": 0},
                              "'%s' gave up waiting for its lease (--max-wait)%s" % (j["label"], "; its place in the queue is "
                              "kept for %d min" % (PLACE_KEEP_S / 60) if out["kept_s"] else ""))

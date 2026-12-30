@@ -106,7 +106,14 @@ export const JOB_STATE_LABEL = {
   needs_relaunch: 'Needs relaunch', finished: 'Finished',
 };
 
-export const END_REASON = { done: 'Done', cancelled: 'Cancelled', failed: 'Failed' };
+// refused: its lease was, so it never ran; not_started: no such command; unknown: a `loadcap run` command that ended with
+// nobody there to hear how (it may well have succeeded, so nothing offers to start it again)
+export const END_REASON = { done: 'Done', cancelled: 'Cancelled', failed: 'Failed', stopped: 'Stopped', refused: 'Refused',
+  not_started: 'Failed to start', unknown: 'Result unknown' };
+const END_TONE = { failed: 'bad', not_started: 'bad', unknown: 'watch', done: 'ok' };
+// how such a job ended, in words, for a coordinator (or a public snapshot) that gives no reason
+export const END_WORDS = { refused: 'Its request was refused, so it did not run', not_started: 'The command could not be started',
+  unknown: 'Ended while loadcap was away: check the output' };
 
 // tone: ok | watch | bad | neutral | info
 export function jobTone(j) {
@@ -116,13 +123,13 @@ export function jobTone(j) {
     case 'pausing': case 'resuming': return 'neutral';
     case 'paused': return 'neutral';
     case 'needs_relaunch': return 'watch';
-    case 'finished': return j.end_reason === 'failed' ? 'bad' : (!j.end_reason || j.end_reason === 'done') ? 'ok' : 'neutral';   // Done is green everywhere
+    case 'finished': return END_TONE[j.end_reason || 'done'] || 'neutral';   // Done is green everywhere
     default: return 'neutral';
   }
 }
 
 export function jobStateText(j) {
-  // one ending vocabulary everywhere: Done / Failed / Cancelled
+  // one ending vocabulary everywhere (END_REASON)
   if (j.state === 'finished') return END_REASON[j.end_reason] || (typeof j.end_reason === 'string' && j.end_reason) || 'Done';
   return JOB_STATE_LABEL[j.state] || j.state || 'Unknown';
 }
@@ -159,6 +166,7 @@ export function whyPaused(j) {
     const r = typeof j.reason === 'string' ? j.reason.trim() : '';
     return r ? cap1(r) : 'The job stopped with an error';   // the pill already says Failed
   }
+  if (j.state === 'finished' && END_WORDS[j.end_reason]) return (typeof j.reason === 'string' && cap1(j.reason.trim())) || END_WORDS[j.end_reason];
   return '';
 }
 

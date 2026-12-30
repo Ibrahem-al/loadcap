@@ -37,7 +37,7 @@ def test_healthy_is_false_when_nothing_listens(monkeypatch):
     assert service.healthy(timeout=0.2) is False
 
 
-def test_start_and_stop_a_detached_coordinator(tmp_path, monkeypatch):
+def test_start_and_stop_a_detached_coordinator(tmp_path, monkeypatch, capsys):
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
@@ -47,7 +47,10 @@ def test_start_and_stop_a_detached_coordinator(tmp_path, monkeypatch):
     monkeypatch.setenv("LOADCAP_NO_SLEEPWATCH", "1")
     monkeypatch.delenv("LOADCAP_URL", raising=False)
     try:
-        assert service.start(quiet=True, wait=20) is True
+        assert service.start(wait=20) is True
+        said = capsys.readouterr().out
+        assert said.startswith("loadcap coordinator started: http://127.0.0.1:%d\n" % port)
+        assert all(w in said for w in ("dashboard", "loadcap doctor", "loadcap shutdown"))
         assert service.healthy()
         pid = int((tmp_path / "run" / "coordinator.pid").read_text())
         assert service.is_our_coordinator(pid)
@@ -93,7 +96,10 @@ def test_start_shows_the_reason_when_the_coordinator_exits(instance, tmp_path, m
 def test_a_port_without_its_own_data_folder_says_to_set_both(instance, home, monkeypatch, capsys):
     monkeypatch.delenv("LOADCAP_HOME")
     err = failed_start(capsys, at_most=5)
-    assert "export LOADCAP_PORT=%d LOADCAP_HOME=~/.loadcap-%d" % (instance, instance) in err
+    if os.name == "nt":
+        assert "setx LOADCAP_PORT %d & setx LOADCAP_HOME" % instance in err
+    else:
+        assert "export LOADCAP_PORT=%d LOADCAP_HOME=~/.loadcap-%d" % (instance, instance) in err
     assert not (home / ".loadcap").exists()
 
 
@@ -103,7 +109,7 @@ def test_a_taken_port_is_named(instance, capsys):
         other.bind(("127.0.0.1", instance))
         other.listen(16)
         err = failed_start(capsys)
-    assert "port %d is in use" % instance in err and "export LOADCAP_PORT=" in err
+    assert "port %d is in use" % instance in err and ("setx LOADCAP_PORT " if os.name == "nt" else "export LOADCAP_PORT=") in err
 
 
 def test_an_unusable_data_folder_is_named(instance, tmp_path, monkeypatch, capsys):

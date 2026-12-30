@@ -6,7 +6,7 @@ import platform
 import re
 import shutil
 
-from .. import __version__ as VERSION  # noqa: F401  (re-exported)
+from .. import __version__ as VERSION, system  # noqa: F401  (VERSION: re-exported)
 
 
 HOME = os.path.expanduser("~")
@@ -62,10 +62,13 @@ elif _RELAUNCH_ENV in ("0", "false", "no", "off"):
     ALLOW_RELAUNCH = False
 else:
     ALLOW_RELAUNCH = USER_CONFIG.get("allow_relaunch") is True
+if system.refuse("relaunch"):
+    ALLOW_RELAUNCH = False
 RELAUNCH_SOURCE = ("LOADCAP_ALLOW_RELAUNCH" if _RELAUNCH_ENV else
                    "config.json" if "allow_relaunch" in USER_CONFIG else "default")
 # jobs.reason of a job whose Resume would have relaunched it here, with relaunch off
-RELAUNCH_OFF = ("relaunch from the coordinator is off: its agent session (or you) must start it again; "
+RELAUNCH_OFF = system.refuse("relaunch") or (
+                "relaunch from the coordinator is off: its agent session (or you) must start it again; "
                 "to let loadcap relaunch it, set LOADCAP_ALLOW_RELAUNCH=1 or allow_relaunch in config.json")
 
 
@@ -73,6 +76,7 @@ RELAUNCH_OFF = ("relaunch from the coordinator is off: its agent session (or you
 # "sandbox_queue": false in LOADCAP_HOME/config.json turns that off. The folder belongs to this home and this port.
 SANDBOX_QUEUE = USER_CONFIG.get("sandbox_queue") is not False
 SANDBOX_DIR = os.path.join(RUN_DIR, "sandbox-%d" % PORT)
+ENDINGS_DIR = os.path.join(RUN_DIR, "endings-%d" % PORT)     # ends that `loadcap run` could not report (run_endings.py)
 
 
 def check_instance():
@@ -180,7 +184,12 @@ RELAY_SEQ_RESET_S = 60               # a lower relay seq this much later than th
 RESUME_LOSS_S = 15 * 60              # a relaunch that lost more work than this (at the job's recent rate) is flagged
 # housekeeping (Core.housekeeping): what is deleted, and how often. Events and metrics are kept for good.
 OUTBOX_KEEP_DAYS = 14                # delivered heartbeat items (commands, notes, changes)
-SANDBOX_END_S = 15                   # a sandboxed `loadcap run` says how its command ended within this time
+SANDBOX_END_S = 15                   # `loadcap run` says how its command ended within this time
+# how a finished job ended. "refused": its lease was; "not_started": the command could not be started; "unknown": the
+# command of a `loadcap run` ended and nobody could say how. It may have succeeded, so nothing starts it again
+END_REASONS = ("done", "failed", "cancelled", "stopped", "refused", "not_started", "unknown")
+ENDED_AWAY = "ended while loadcap was away: check the output"
+ENDED_UNSEEN = "ended, but its loadcap run could not say how: check the output"
 LEASE_KEEP_DAYS = 30                 # released and refused leases
 FLAG_KEEP_DAYS = 90                  # resolved anomaly flags
 SIZE_KEEP_DAYS = 60                  # learned sizes of a command that has not run since

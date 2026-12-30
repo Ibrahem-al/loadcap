@@ -38,8 +38,8 @@ def _coordinator_sources(src_dir):
 
 # modules of the loadcap package that run in the user's or agent's own process, not in the coordinator:
 # the "signals only from the gates" invariant is about the coordinator
-CLIENT_SIDE = {"cli.py", "client.py", "selftest.py", "service.py", "install.py", "agents.py", "external_cap.py",
-               "__main__.py", "awake.py", "run_retry.py", "run_memory.py", "job_memory.py"}
+CLIENT_SIDE = {"cli.py", "client.py", "selftest.py", "service.py", "install.py", "agents.py", "external_cap.py", "check.py",
+               "__main__.py", "awake.py", "run_retry.py", "run_memory.py", "job_memory.py", "system.py", "windows.py"}
 _KIDS = []
 
 
@@ -70,6 +70,14 @@ def spawn_sleeper(setsid=True, with_child=False):
         line = p.stdout.readline().decode().strip()
         kid_pid = int(line)
     return p, kid_pid
+
+
+def stopped(pid, want=True):
+    """Wait until it is (or no longer is) stopped: on a busy Linux that shows a moment after the signal."""
+    end = time.monotonic() + 10
+    while (psutil.Process(pid).status() == psutil.STATUS_STOPPED) != want:
+        assert time.monotonic() < end, "pid %d is %s" % (pid, psutil.Process(pid).status())
+        time.sleep(0.01)
 
 
 def cleanup_kids():
@@ -227,8 +235,7 @@ def test_05_pause_freeze_resume_stop_and_boot_readoption():
         c2.request_pause(jid, "user")
         j = c2.job_view(c2.job(jid))
         assert j["state"] == "paused" and j["frozen"] is True
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() == psutil.STATUS_STOPPED
+        stopped(p.pid)
 
         # _continue_leftovers must NOT unfreeze an intentionally frozen job
         c2._continue_leftovers()
@@ -239,13 +246,11 @@ def test_05_pause_freeze_resume_stop_and_boot_readoption():
         c2.request_resume(jid)
         j = c2.job_view(c2.job(jid))
         assert j["state"] == "running" and j["frozen"] is False
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() != psutil.STATUS_STOPPED
+        stopped(p.pid, False)
 
         # Freeze again, then Stop -> SIGTERM + SIGCONT kills it cleanly
         c2.request_pause(jid, "user")
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() == psutil.STATUS_STOPPED
+        stopped(p.pid)
         c2.request_stop(jid, "user")
         p.wait(timeout=3)
         assert p.returncode == 0
@@ -274,13 +279,11 @@ def test_06_tier1_descendants_and_pausing_90s_freeze():
         c.db.update("jobs", "id", jid, {"updated_at": time.time() - 95})
         c.check_jobs()
         assert c.job(jid)["state"] == "paused" and jid in c._frozen
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() == psutil.STATUS_STOPPED
-        assert psutil.Process(kid_pid).status() == psutil.STATUS_STOPPED
+        stopped(p.pid)
+        stopped(kid_pid)
         c.request_resume(jid)
-        time.sleep(0.1)
-        assert psutil.Process(p.pid).status() != psutil.STATUS_STOPPED
-        assert psutil.Process(kid_pid).status() != psutil.STATUS_STOPPED
+        stopped(p.pid, False)
+        stopped(kid_pid, False)
     finally:
         cleanup_kids()
 

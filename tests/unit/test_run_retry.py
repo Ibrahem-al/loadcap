@@ -14,13 +14,13 @@ import urllib.request
 
 import pytest
 
-from loadcap import cli, run_max_wait, run_retry, service
+from loadcap import cli, run_max_wait, run_retry, service, system
 from loadcap.core import Core
 from loadcap.core.validate import ApiError
 from loadcap.db import DB
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from instance import Instance  # noqa: E402
+from quick_queue import FrequentChecks, QUICK_RUN  # noqa: E402
 
 DIRECT = "loadcap run: coordinator unavailable (no answer for a minute), running the command directly\n"
 TRYING = "trying again for up to a minute"
@@ -107,7 +107,8 @@ def world(tmp_path, monkeypatch, runs):
     monkeypatch.setattr(cli, "ensure_up", lambda: ups.append(1) or True)
     monkeypatch.setattr(service, "start", lambda *a, **k: pytest.fail("started a coordinator"))
     monkeypatch.delenv("LOADCAP_SESSION_ID", raising=False)
-    before = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+    before = {s: signal.getsignal(s) for s in system.END_SIGNALS}
+    signal.signal(system.SIGHUP, signal.SIG_DFL)        # (the tests themselves may have been started with nohup)
     yield w
     for s, h in before.items():
         signal.signal(s, h)
@@ -221,6 +222,22 @@ def test_a_refusal_is_still_a_refusal(world, run):
     world.at = [(3, lower_the_cap)]
     rc, ran, err = run()
     assert (rc, ran) == (1, 0) and "lease refused: " in err, err
+    assert [(j["state"], j["end_reason"]) for j in world.mine()] == [("finished", "refused")]
+
+
+@pytest.mark.parametrize("sig, code", [(signal.SIGTERM, 143), (system.SIGHUP, 128 + system.SIGHUP)])
+def test_a_signal_during_the_request_for_the_lease_leaves_nothing_behind(world, run, sig, code):
+    real = world.core.request_lease
+
+    def request(body):
+        r = real(body)
+        os.kill(os.getpid(), sig)       # the lease is in the queue, and its answer never arrives
+        return r
+    world.core.request_lease = request
+    rc, ran, _err = run()
+    assert (rc.code, ran) == (code, 0)
+    assert [(j["state"], j["end_reason"]) for j in world.mine()] == [("finished", "cancelled")]
+    assert not [l for l in world.mine("leases") if l["status"] in ("granted", "queued")]
 
 
 @pytest.mark.parametrize("how", ["cancel", "end_session"])
@@ -235,10 +252,10 @@ def test_another_program_on_the_port_does_not_stop_the_command(world, run):
     assert run()[:2] == (5, 1)
 
 
-@pytest.mark.parametrize("sig, code", [(signal.SIGINT, None), (signal.SIGTERM, 143), (signal.SIGHUP, 129)])
+@pytest.mark.parametrize("sig, code", [(signal.SIGINT, None), (signal.SIGTERM, 143), (system.SIGHUP, 128 + system.SIGHUP)])
 def test_interrupted_while_it_tries_again_the_command_does_not_run(world, run, sig, code):
     signal.signal(signal.SIGINT, signal.default_int_handler)
-    world.at = [(3, world.down), (20, lambda: os.kill(os.getpid(), sig))]
+    world.at = [(3, world.down), (20, lambda: signal.raise_signal(sig))]
     rc, ran, err = run()
     assert ran == 0 and "directly\n" not in err.replace("runs directly\n", "")
     assert isinstance(rc, KeyboardInterrupt) if code is None else rc.code == code
@@ -287,12 +304,12 @@ def test_a_real_coordinator_killed_and_started_again(tmp_path):
             time.sleep(0.1)
         pytest.fail("did not happen: " + err.read_text())
     out, err = tmp_path / "ran", tmp_path / "err"
-    with Instance() as inst:
+    with FrequentChecks() as inst:
         cores = until(lambda: ask("GET", "/state")["mac"].get("cores"))
         sid = ask("POST", "/sessions", {"name": "other"})["session_id"]
         other = ask("POST", "/leases", {"session_id": sid, "cpu_cores": cores, "ram_gb": 0})["lease_id"]
         with open(str(err), "wb") as f:
-            p = subprocess.Popen([sys.executable, "-m", "loadcap", "run", "--cpu", "1", "--ram", "0", "--", "sh", "-c",
+            p = subprocess.Popen([sys.executable, "-c", QUICK_RUN, "run", "--cpu", "1", "--ram", "0", "--", "sh", "-c",
                                   "echo x >> '%s'; exit 5" % out], env=inst.env(), stderr=f)
         try:
             mine = until(lambda: [l["id"] for l in ask("GET", "/leases") if l["status"] == "queued"])
@@ -308,3 +325,23 @@ def test_a_real_coordinator_killed_and_started_again(tmp_path):
             if p.poll() is None:
                 p.kill()
                 p.wait()
+
+
+@pytest.mark.skipif(system.WINDOWS, reason="signals")
+def test_a_signal_that_another_thread_gets_is_handled_at_once():
+    """macOS does that now and then. The main thread, which runs the handlers, sat in waitpid() until the command had ended by itself."""
+    p = subprocess.Popen(["sleep", "30"])
+    alive = []
+
+    def on(_signum, _frame):
+        alive.append(p.returncode is None)
+        p.kill()
+    before = signal.signal(signal.SIGTERM, on)
+    try:
+        threading.Timer(0.3, lambda: signal.pthread_kill(threading.get_ident(), signal.SIGTERM)).start()
+        assert system.wait(p) == -signal.SIGKILL and alive == [True]
+        assert signal.set_wakeup_fd(-1) == -1
+    finally:
+        signal.signal(signal.SIGTERM, before)
+        p.kill()
+        p.wait()

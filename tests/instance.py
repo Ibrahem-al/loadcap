@@ -24,6 +24,9 @@ import time
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from loadcap import system  # noqa: E402
+
 LIVE_PORT = 7777
 # variables a parent `loadcap run` sets for its child: inherited by a test, they would make the training
 # client attach to a job that does not exist on the test instance
@@ -54,6 +57,8 @@ def clean_env(**extra):
 
 
 class Instance(object):
+    server_args = ["-m", "loadcap.server"]
+
     def __init__(self, port=None, home=None, python=None, allow_relaunch=False):
         self.port = int(port or os.environ.get("LOADCAP_TEST_PORT") or free_port())
         if self.port == LIVE_PORT:
@@ -73,14 +78,19 @@ class Instance(object):
                          LOADCAP_DB=os.path.join(self.home, "test.db"), LOADCAP_NO_SLEEPWATCH="1", **extra)
 
     def start(self, timeout=20):
-        s = socket.socket()
+        address = ("127.0.0.1", self.port)
+        # Windows can spend two seconds connecting to an unused loopback port.
+        # A successful bind proves it is free. After a restart TIME_WAIT may
+        # prevent a bind even without a listener, so still check in that case.
         try:
-            if s.connect_ex(("127.0.0.1", self.port)) == 0:
-                raise RuntimeError("port %d is already in use" % self.port)
-        finally:
-            s.close()
+            with socket.socket() as probe:
+                probe.bind(address)
+        except OSError:
+            with socket.socket() as probe:
+                if probe.connect_ex(address) == 0:
+                    raise RuntimeError("port %d is already in use" % self.port)
         self.log = open(os.path.join(self.home, "coordinator.log"), "ab")
-        self.proc = subprocess.Popen([self.python, "-m", "loadcap.server"], cwd=ROOT, env=self.env(),
+        self.proc = subprocess.Popen([self.python] + self.server_args, cwd=ROOT, env=self.env(),
                                      stdout=self.log, stderr=subprocess.STDOUT)
         t0 = time.time()
         while time.time() - t0 < timeout:
@@ -110,12 +120,14 @@ class Instance(object):
 
     def stop(self):
         if self.proc is not None and self.proc.poll() is None:
+            wait_for_rest = system.when_ended(self.proc.pid)
             self.proc.terminate()
             try:
                 self.proc.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait(timeout=5)
+            wait_for_rest()
         self.proc = None
 
     def cleanup(self):

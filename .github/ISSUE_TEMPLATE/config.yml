@@ -1,5 +1,11 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question
+    url: https://github.com/Ibrahem-al/loadcap/discussions/new?category=q-a
+    about: How do I, why does it, can it. No form to fill in.
+  - name: Tell us how you use loadcap
+    url: https://github.com/Ibrahem-al/loadcap/discussions/103
+    about: Your agents, your builds, what got better and what still annoys you. One sentence is enough.
   - name: Report a security vulnerability
     url: https://github.com/Ibrahem-al/loadcap/security/advisories/new
     about: Please report security problems privately, not as a public issue.

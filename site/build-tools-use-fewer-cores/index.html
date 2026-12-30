@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use fewer CPU cores: make, cargo, Gradle, xcodebuild and more</title>
+<meta name="description" content="The exact option to limit parallel jobs in make, CMake, Ninja, Cargo, Go, xcodebuild, Gradle, Maven, Bazel, MSBuild and Jest, and the traps.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/build-tools-use-fewer-cores/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/build-tools-use-fewer-cores/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Use fewer CPU cores: make, cargo, Gradle, xcodebuild and more">
+<meta property="og:description" content="The exact option to limit parallel jobs in make, CMake, Ninja, Cargo, Go, xcodebuild, Gradle, Maven, Bazel, MSBuild and Jest, and the traps.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Make cargo, Gradle, xcodebuild or make use fewer cores",
+  "description": "The exact option to limit parallel jobs in make, CMake, Ninja, Cargo, Go, xcodebuild, Gradle, Maven, Bazel, MSBuild and Jest, and the traps.",
+  "url": "https://ibrahem-al.github.io/loadcap/build-tools-use-fewer-cores/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>Make cargo, Gradle, xcodebuild or make use fewer cores</h1>
+<div class="answer">
+<p>Nearly every build tool has a job limit, and most start one job per core if you do not set it. Use the option for one build, or the variable or file for every build. A good first number is half your cores.</p>
+</div>
+
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Tool</th><th scope="col">For one build</th><th scope="col">For every build</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="https://www.gnu.org/software/make/manual/html_node/Parallel.html">make</a> *</th><td data-l="Once"><code>make -j4</code></td><td data-l="Always">Not needed: plain <code>make</code> runs one job at a time</td></tr>
+<tr><th scope="row"><a href="https://cmake.org/cmake/help/latest/envvar/CMAKE_BUILD_PARALLEL_LEVEL.html">CMake</a></th><td data-l="Once"><code>cmake --build . -j 4</code></td><td data-l="Always"><code>export CMAKE_BUILD_PARALLEL_LEVEL=4</code></td></tr>
+<tr><th scope="row"><a href="https://ninja-build.org/manual.html">Ninja</a></th><td data-l="Once"><code>ninja -j 4</code></td><td data-l="Always">No variable of its own; through CMake, the line above</td></tr>
+<tr><th scope="row"><a href="https://doc.rust-lang.org/cargo/reference/config.html#buildjobs">Cargo</a> *</th><td data-l="Once"><code>cargo build -j 4</code></td><td data-l="Always"><code>export CARGO_BUILD_JOBS=4</code></td></tr>
+<tr><th scope="row"><a href="https://pkg.go.dev/cmd/go">Go</a></th><td data-l="Once"><code>go build -p 4 ./...</code></td><td data-l="Always"><code>export GOMAXPROCS=4</code></td></tr>
+<tr><th scope="row">xcodebuild *</th><td data-l="Once"><code>xcodebuild -jobs 4 …</code></td><td data-l="Always">Put the option in your script</td></tr>
+<tr><th scope="row">Swift packages *</th><td data-l="Once"><code>swift build -j 4</code></td><td data-l="Always">Put the option in your script</td></tr>
+<tr><th scope="row"><a href="https://docs.gradle.org/current/userguide/build_environment.html">Gradle</a></th><td data-l="Once"><code>./gradlew build --max-workers=4</code></td><td data-l="Always"><code>org.gradle.workers.max=4</code> in <code>~/.gradle/gradle.properties</code></td></tr>
+<tr><th scope="row"><a href="https://maven.apache.org/configure.html">Maven</a></th><td data-l="Once"><code>mvn -T 4 verify</code></td><td data-l="Always">Not needed: without <code>-T</code> it builds one module at a time. Look for <code>-T</code> in <code>.mvn/maven.config</code></td></tr>
+<tr><th scope="row"><a href="https://bazel.build/reference/command-line-reference">Bazel</a></th><td data-l="Once"><code>bazel build --jobs=4 //...</code></td><td data-l="Always"><code>build --jobs=4</code> in <code>.bazelrc</code></td></tr>
+<tr><th scope="row"><a href="https://learn.microsoft.com/en-us/visualstudio/msbuild/msbuild-command-line-reference">MSBuild</a></th><td data-l="Once"><code>msbuild -m:4</code></td><td data-l="Always">Not needed: without <code>-m</code> it uses one process</td></tr>
+<tr><th scope="row"><a href="https://jestjs.io/docs/cli">Jest</a>, <a href="https://vitest.dev/config/maxworkers">Vitest</a></th><td data-l="Once"><code>--maxWorkers=4</code></td><td data-l="Always"><code>maxWorkers: 4</code> in the configuration</td></tr>
+</tbody></table></div>
+<p>* We ran these with a limit of 2, on small projects, and counted compiler processes: never more than two at once. The other rows are from the linked documentation. <code>xcodebuild -help</code> and <code>swift build --help</code> describe their own option.</p>
+<p>For pytest, Playwright, Next.js and more about tests, see <a href="/loadcap/limit-test-and-build-workers/">limit workers in test runs</a>.</p>
+
+<h2>Traps</h2>
+<ul>
+<li><strong><code>make -j</code> without a number removes the limit.</strong> If <code>make</code> takes over the machine, look for a <code>-j</code> in a script or in the variable <code>MAKEFLAGS</code>. <code>msbuild -m</code> without a number uses all cores too.</li>
+<li><strong>Do not set <code>MAKEFLAGS=-j4</code> to save cores.</strong> It makes a <code>make</code> that ran one job at a time run four, and a makefile with a missing dependency can then fail.</li>
+<li><strong>The option on the command line wins.</strong> A project script with <code>cargo build -j 16</code> ignores your variable.</li>
+<li><strong>Tests are counted separately.</strong> <code>cargo test -j 4</code> limits compiling. The tests then use <a href="/loadcap/limit-test-and-build-workers/#cargo">their own number of threads</a>. In Go, <a href="/loadcap/go-test-parallel-packages/">tests inside a package</a> have a second limit.</li>
+<li><strong>A job is not always one core.</strong> A linker or a Java compiler may use several threads. For a Java program, <code>java -XX:ActiveProcessorCount=4</code> makes it believe that the machine has four cores; on our 18-core Mac it then reported 4.</li>
+<li><strong>Two builds are two limits.</strong> Three builds with four jobs each are twelve jobs.</li>
+</ul>
+
+<h2>Which number to choose</h2>
+<p>If the machine is only sluggish, half the cores is a fair start. If it freezes, check memory first. If that is what runs out, divide the memory you can spare by what one job needs: with 8 GB free and compilers of 1.5 GB each, five jobs are the most that fit. <a href="/loadcap/see-what-is-using-memory-mac/">See what a process uses on a Mac</a>.</p>
+
+<h2>Check that it worked</h2>
+<p>Count the compiler processes while the build runs. This is for Cargo; use <code>swift-frontend</code>, <code>clang</code> or <code>javac</code> for others:</p>
+<div class="code"><pre tabindex="0"><code>while sleep 1; do pgrep -x rustc | wc -l; done</code></pre></div>
+<p>Gradle compiles inside a process that stays open, so there look at its CPU use in <code>top</code> instead. Several builds at once start <a href="/loadcap/gradle-daemon-disappeared/">several of these daemons</a>.</p>
+
+<h2>If the tool has no option</h2>
+<p>On Linux, <code>taskset -c 0-3 command</code> keeps any program on four cores, and <a href="/loadcap/limit-memory-cpu-linux-command/">systemd can limit its CPU time and memory</a>. macOS has neither. There, <code>taskpolicy -b command</code> moves the build to the background so that your apps go first: <a href="/loadcap/limit-cpu-of-a-build-macos/">what that costs, measured</a>.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p>These settings make one build smaller. If several builds start on their own, for example from coding agents, <a href="/loadcap/">loadcap</a> makes a build wait until its cores and memory are free:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- cargo build</code></pre></div>
+<p>It also tells Cargo, Go, CMake and pytest-xdist to use that many workers, if you have not set a number yourself. For other tools, set the number as above. <code>--cpu</code> is a place in the queue, not a ceiling.</p>
+</section>
+<p class="meta">Checked on 28 December 2026: make 3.81, Cargo 1.99.1, Swift and xcodebuild from Xcode 27.3, on macOS 27.2.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

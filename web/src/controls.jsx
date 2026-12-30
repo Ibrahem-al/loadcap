@@ -154,15 +154,15 @@ export function JobControls({ job, parts = ['main', 'stop', 'cancel'], primary =
         onClick={() => run('resume', () => call('POST', `/jobs/${id}/resume`))}>Relaunch</Btn>
     );
   }
-  // Offered for every unfinished job (the coordinator stores
-  // the flag in any state). Running / pausing jobs: an inline secondary button. Any other unfinished job (paused, queued,
+  // Offered for every unfinished job that can report a save (the coordinator stores the flag in any state): not for a plain
+  // `loadcap run` command, which has no checkpoints (can_stop_after_save false; older coordinators don't say). Running / pausing jobs: an inline secondary button. Any other unfinished job (paused, queued,
   // needs relaunch): one item in that job's "⋯" menu, "Stop after its next save (when it runs again)", never disabled.
   // Stop after next save: right after the job's next checkpoint lands it stops, frees its CPU and RAM, and waits paused (Resume relaunches it).
   const running = job.state === 'running' || job.state === 'pausing';
   const stopTitle = running ? 'Right after its next save it stops and frees its CPU and RAM; it waits paused, and Resume relaunches it from that save.'
     : 'Takes effect when it runs again: right after its next save it stops and frees its RAM.';
   const showMain = parts.includes('main') && main;
-  const showStop = parts.includes('stop') && !stopArmed;
+  const showStop = parts.includes('stop') && !stopArmed && job.can_stop_after_save !== false;
   const showCancel = parts.includes('cancel');
   const label = job.label || job.id;
   // (a coordinator still running the code from before stop-after-save has only /stop-after-epoch: that one is used then)
@@ -528,7 +528,7 @@ export function PreviewToggle({ previewing, onPreview, state }) {
       const pick = (d, keys) => Object.fromEntries(keys.filter((k) => d && k in d).map((k) => [k, d[k]]));
       const list = (xs, keys) => arr(xs).filter((x) => x && typeof x === 'object').map((x) => pick(x, keys));
       const JOB = ['id', 'session_id', 'tab_id', 'backend', 'label', 'state', 'reason', 'end_reason', 'needs_mac', 'step', 'total_steps', 'epoch', 'progress',
-        'last_checkpoint_at', 'last_progress_at', 'compute_s', 'vram_pct', 'created_at', 'updated_at'];
+        'last_checkpoint_at', 'last_progress_at', 'compute_s', 'run_s', 'wait_s', 'vram_pct', 'created_at', 'updated_at'];
       const LEASE = ['id', 'session_id', 'job_id', 'backend', 'cpu_cores', 'ram_gb', 'gpu', 'vram_gb', 'est_minutes', 'status', 'created_at', 'granted_at'];
       const QUEUE = ['id', 'session_id', 'session_name', 'job_id', 'backend', 'cpu_cores', 'ram_gb', 'gpu', 'vram_gb', 'est_minutes', 'status', 'reason', 'position', 'priority', 'created_at'];
       const MAC = ['cpu_pct', 'cores', 'ram_total_gb', 'ram_available_gb', 'ram_used_pct', 'pressure', 'swap_used_mb', 'swap_total_mb', 'gpu_pct', 'ts'];

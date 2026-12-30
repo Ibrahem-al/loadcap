@@ -2,7 +2,10 @@
 
 time.sleep itself is used by others too, for example by subprocess, which waits for a program in steps of 0.001, 0.002,
 0.004 s, ...: a stand-in for the whole process counted those as the client's now and then."""
+import socket
 import time
+
+socket.getfqdn = lambda name="": name       # (HTTPServer asks for the name of 127.0.0.1 when it starts: 35 s on a Mac CI runner)
 
 
 class ClientTime(object):

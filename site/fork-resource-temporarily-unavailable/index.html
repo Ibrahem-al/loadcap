@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fork: Resource temporarily unavailable, too many open files</title>
+<meta name="description" content="Two different limits: processes for your whole user, open files for one process. How to see which is full on macOS or Linux, and why ulimit often does nothing.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/fork-resource-temporarily-unavailable/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/fork-resource-temporarily-unavailable/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="fork: Resource temporarily unavailable, too many open files">
+<meta property="og:description" content="Two different limits: processes for your whole user, open files for one process. How to see which is full on macOS or Linux, and why ulimit often does nothing.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f1f4f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/archivo-condensed.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "“fork: Resource temporarily unavailable” and “too many open files” while agents build",
+  "description": "Two different limits: processes for your whole user, open files for one process. How to see which is full on macOS or Linux, and why ulimit often does nothing.",
+  "url": "https://ibrahem-al.github.io/loadcap/fork-resource-temporarily-unavailable/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-28",
+  "dateModified": "2026-12-28",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="guide"><article>
+<h1>“fork: Resource temporarily unavailable” and “too many open files” while agents build</h1>
+<div class="answer">
+<p><code>fork: Resource temporarily unavailable</code> (<code>EAGAIN</code>) usually means that your user has too many <strong>processes</strong>. <code>Too many open files</code> (<code>EMFILE</code>) means that <strong>one process</strong> has too many files open. Find what is multiplying and stop that. On a current Mac, the limits in older guides can be lower than the ones you already have.</p>
+</div>
+
+<h2>Which limit is it?</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Message</th><th scope="col">What is full</th><th scope="col">Counted for</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>fork: Resource temporarily unavailable</code>, <code>spawn … EAGAIN</code>, <code>BlockingIOError</code></th><td data-l="What is full">Processes; on Linux also threads</td><td data-l="Counted for">Your user, all terminals and agents together</td></tr>
+<tr><th scope="row"><code>EMFILE: too many open files, open …</code></th><td data-l="What is full">Open files and sockets</td><td data-l="Counted for">One process</td></tr>
+<tr><th scope="row"><code>EMFILE: too many open files, watch</code></th><td data-l="What is full"><a href="#watch">File watchers</a>, often not files</td><td data-l="Counted for">Depends on the system</td></tr>
+<tr><th scope="row"><code>ENFILE</code>, “in system”</th><td data-l="What is full">Open files</td><td data-l="Counted for">The whole computer</td></tr>
+</tbody></table></div>
+<p>So several agents together can cause the first one, but not the second: each process has its own count of open files.</p>
+
+<h2 id="no-fork">When you cannot start any command</h2>
+<p>Every command needs a new process, so <code>ps</code> fails too. Two things still work in an open terminal, because they need none: <code>kill</code>, which is part of the shell, and <code>exec</code>, which replaces the shell with the command. Use a terminal that you can lose:</p>
+<div class="code"><pre tabindex="0"><code>exec ps -x -o pid,ppid,comm</code></pre></div>
+<p>Then stop the parent of the many processes from a second terminal: <code>kill 12345</code>. We tried both in bash and zsh with a low process limit.</p>
+
+<h2 id="processes">Find what multiplies</h2>
+<p>On a Mac, compare the number of your processes with the limit:</p>
+<div class="code"><pre tabindex="0"><code>ps -U "$(id -u)" -o pid= | wc -l
+ulimit -u; sysctl kern.maxprocperuid</code></pre></div>
+<p>This Mac with 64 GB allows 10,666. With many agents and builds at work it had about 640. If you are near the limit, look for a loop, not for a larger number:</p>
+<div class="code"><pre tabindex="0"><code># most common programs
+ps -U "$(id -u)" -o comm= | sort | uniq -c | sort -rn | head
+# parents with the most children
+ps -U "$(id -u)" -o ppid= | sort | uniq -c | sort -rn | head -3
+ps -o pid,ppid,etime,command -p 12345   # one of them</code></pre></div>
+<p>Parent 1 is normal for apps and services, but programs whose parent has ended are there too. See <a href="/loadcap/coding-agent-left-processes-running/">what a coding agent left running</a>.</p>
+<p><strong>If you are far below the limit</strong>, run <code>ulimit -u</code> in the place that fails, for example through the agent. A script or a sandbox can set a lower limit, and everything it starts inherits it.</p>
+
+<h3 id="linux">On Linux</h3>
+<p>Threads count as well, so one Java or Node program uses many. And there is a second limit, for a container or a systemd unit. <a href="https://man7.org/linux/man-pages/man2/fork.2.html">Either gives the same message</a>:</p>
+<div class="code"><pre tabindex="0"><code>ps -L -U "$(id -u)" -o lwp= | wc -l   # threads
+ulimit -u
+systemctl show "user-$(id -u).slice" \
+  -p TasksCurrent -p TasksMax</code></pre></div>
+<p>In a container, compare <code>pids.current</code> and <code>pids.max</code> in <code>/sys/fs/cgroup</code>. Docker sets the second one with <a href="https://docs.docker.com/reference/cli/docker/container/run/"><code>--pids-limit</code></a>.</p>
+
+<h2 id="files">Too many open files: raise the soft limit, in the right shell</h2>
+<p>There are two limits: the <strong>soft</strong> one applies, and a program may raise it up to the <strong>hard</strong> one. macOS starts programs with a soft limit of 256 and no hard limit; <code>launchctl limit maxfiles</code> shows both. Your terminal may have a different one:</p>
+<div class="code"><pre tabindex="0"><code>ulimit -Sn; ulimit -Hn   # soft, hard
+ulimit -Sn 10240         # this shell and what it starts
+lsof -p 12345 | wc -l    # open now, roughly</code></pre></div>
+<p>Write the <code>S</code>. In bash, <code>ulimit -n 256</code> also lowers the hard limit, and you cannot raise it again in that shell. zsh changes only the soft one.</p>
+<p>What a soft limit of 256 does depends on the program. We opened 400 files:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Program</th><th scope="col">Soft limit 256, hard unlimited</th></tr></thead>
+<tbody>
+<tr><th scope="row">Python 3.9</th><td data-l="Soft limit 256">Fails: <code>[Errno 24] Too many open files</code></td></tr>
+<tr><th scope="row">Node 24</th><td data-l="Soft limit 256">Works. Node <a href="https://github.com/nodejs/node/blob/v24.x/src/node.cc">raises its own soft limit</a> when it starts</td></tr>
+<tr><th scope="row">Java 27</th><td data-l="Soft limit 256">Raises it too: a child process saw 1,048,576</td></tr>
+</tbody></table></div>
+<p>So the usual advice for Node, <code>ulimit -n 2048</code>, changes nothing unless the <em>hard</em> limit is low. In bash it can even take limits away: Node then stops at 2048. With a hard limit of 256, our Node failed at file 246. If Node still reports <code>EMFILE … open</code>, the program opens too much at once: use <a href="https://nodejs.org/api/stream.html">streams</a>, close files, or read them in small groups.</p>
+
+<h2 id="watch">“EMFILE: too many open files, watch”</h2>
+<p><strong>On a Mac</strong>, Node reports this when the system refuses to start watching, whatever the reason. You can read it in <a href="https://github.com/libuv/libuv/blob/v1.x/src/unix/fsevents.c">libuv’s source</a>. More open files do not help. In <a href="https://github.com/nodejs/node/issues/43267">one report</a> it began with the 4,097th watched path of a process. Watch fewer folders: leave out <code>node_modules</code>, build output, and worktrees inside the repository such as <code>.claude/worktrees/</code>.</p>
+<p><strong>On Linux</strong>, it can be the number of watchers for your user, which all agents share. <a href="https://man7.org/linux/man-pages/man2/inotify_init.2.html">Too many instances</a> give <code>EMFILE</code>. Too many watched files give <code>ENOSPC</code>, although the disk is not full:</p>
+<div class="code"><pre tabindex="0"><code>sysctl fs.inotify.max_user_instances \
+  fs.inotify.max_user_watches
+sudo sysctl fs.inotify.max_user_instances=512   # until restart</code></pre></div>
+<p>First stop watch modes that nobody looks at. An agent needs <code>vitest run</code>, not <code>vitest</code>.</p>
+
+<h2 id="old">Before you copy an old sysctl recipe</h2>
+<p>Many answers for macOS set <code>kern.maxprocperuid</code> or install a <code>limit.maxproc.plist</code>. A <a href="https://gist.github.com/tombigel/d503800a282fcadbee14b537735d202c">much-copied one, written for Yosemite</a>, sets 2,048 processes. That is a fifth of what this Mac allows without any change. Look at your own numbers first.</p>
+
+<section class="with">
+<h2>Where loadcap fits</h2>
+<p><a href="/loadcap/">loadcap</a>, our open-source tool, does not count processes or open files and cannot stop a loop. It helps if the number comes from several builds and test runs with <a href="/loadcap/limit-test-and-build-workers/">one worker per core each</a>. They then start when their cores and memory are free:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm test</code></pre></div>
+<p>If one program is the cause, fix that one.</p>
+</section>
+<p class="meta">Run on 28 December 2026 with macOS 27.2.1 on Apple silicon, bash, zsh, Node 24.22, Python 3.9 and OpenJDK 27. We lowered the limits of a test shell and did not fill the real ones. We ran no Linux command; those come from the linked manual pages. The limit of 4,097 watched paths is from the report.</p>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
