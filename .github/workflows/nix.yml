@@ -1,0 +1,44 @@
+# flake.nix is what `nix run github:Ibrahem-al/loadcap` uses. Runs only when something changes that can break it.
+name: Nix
+
+on:
+  push:
+    branches: [main, "try/**"]      # try/...: a release candidate, before anything reaches main
+    paths: ["flake.nix", "flake.lock", ".github/workflows/nix.yml", "pyproject.toml"]
+  pull_request:
+    paths: ["flake.nix", "flake.lock", ".github/workflows/nix.yml", "pyproject.toml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  flake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      LOADCAP_PORT: "7990"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Nix
+        run: |
+          curl -fsSL https://releases.nixos.org/nix/nix-2.36.1/install -o "$RUNNER_TEMP/install-nix"
+          sh "$RUNNER_TEMP/install-nix" --no-daemon --no-channel-add
+          echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
+          mkdir -p ~/.config/nix && echo "experimental-features = nix-command flakes" > ~/.config/nix/nix.conf
+      - run: nix build --print-build-logs --no-update-lock-file
+      - name: A job goes through a coordinator, and keeps the PATH and Python of the user
+        run: |
+          export LOADCAP_HOME="$RUNNER_TEMP/loadcap"
+          result/bin/loadcap --version
+          result/bin/loadcap start
+          result/bin/loadcap status
+          result/bin/loadcap run --cpu 1 --ram 0.5 -- sh -c 'command -v python3; echo "user site: ${PYTHONNOUSERSITE-kept}"' 2>&1 | tee out
+          result/bin/loadcap shutdown
+          grep -Fx "$(command -v python3)" out
+          grep -Fx "user site: kept" out
+          if grep -F "coordinator unavailable" out; then exit 1; fi

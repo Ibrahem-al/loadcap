@@ -1,0 +1,78 @@
+# Installs the Scoop manifest on a real Windows runner, with loadcap built from this checkout. Runs only when
+# something that can break it changes. The release attaches the filled-in manifest as loadcap.json.
+name: Scoop
+
+on:
+  push:
+    branches: [main, "try/**"]      # try/...: a release candidate, before anything reaches main
+    paths: ["packaging/scoop/**", ".github/workflows/scoop.yml", "pyproject.toml", "loadcap/service.py", "loadcap/windows.py"]
+  pull_request:
+    paths: ["packaging/scoop/**", ".github/workflows/scoop.yml", "pyproject.toml", "loadcap/service.py", "loadcap/windows.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scoop-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  manifest:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fill the template in for a wheel of this checkout
+        run: |
+          python -m pip install build
+          python -m build --wheel
+          $wheel = Get-Item dist/loadcap-*.whl
+          $version = $wheel.Name.Split('-')[1]
+          $sha = (Get-FileHash $wheel).Hash.ToLower()
+          mkdir manifest | Out-Null
+          (Get-Content -Raw packaging/scoop/loadcap.json).Replace('__VERSION__', $version).Replace('__SHA256__', $sha).Replace(
+            "https://github.com/Ibrahem-al/loadcap/releases/download/v$version/", 'http://127.0.0.1:8123/') |
+            Set-Content manifest/loadcap.json
+          if (-not (Select-String -SimpleMatch "127.0.0.1:8123/$($wheel.Name)" manifest/loadcap.json)) { throw 'no local address' }
+      - name: Install Scoop
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile "$env:RUNNER_TEMP/scoop.ps1"
+          & "$env:RUNNER_TEMP/scoop.ps1" -RunAsAdmin
+          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+      - name: Install loadcap
+        run: |
+          $files = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '-d', 'dist' -PassThru
+          Start-Sleep 3
+          scoop install "$PWD\manifest\loadcap.json"
+          Stop-Process $files
+          Get-Content "$HOME\scoop\shims\loadcap.shim"
+          loadcap --version
+          if ($LASTEXITCODE) { throw 'loadcap does not start' }
+      - name: Use it in a folder with a json.py of its own, and set up the start at login
+        run: |
+          mkdir other | Out-Null
+          Set-Location other
+          'raise SystemExit("the wrong json.py")' | Set-Content json.py
+          loadcap run --strict --cpu 1 --ram 0.5 -- cmd /c "exit 7"
+          if ($LASTEXITCODE -ne 7) { throw "exit code $LASTEXITCODE" }
+          loadcap init
+          loadcap status
+          if ($LASTEXITCODE) { throw 'no status' }
+          # a path with the version in it would stop working after `scoop cleanup`
+          $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-String -Width 500
+          $run
+          if (-not $run.Contains('\scoop\apps\loadcap\current\venv\')) { throw 'the start at login does not use "current"' }
+      - name: Uninstall removes the start at login and the coordinator
+        run: |
+          scoop uninstall loadcap
+          $run = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-String -Width 500
+          if ($run.Contains('\apps\loadcap\')) { throw 'the start at login is still there' }
+          if (Test-Path "$HOME\scoop\apps\loadcap") { throw 'Scoop could not remove loadcap' }
+          exit 0

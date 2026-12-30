@@ -7,6 +7,7 @@ The bundle holds the MCP front end only (standard library, nothing compiled). Th
 loadcap/__init__.py, so the files in the repository never need editing for a release. See
 .github/workflows/release.yml.
 """
+import ast
 import hashlib
 import json
 import os
@@ -19,7 +20,6 @@ sys.path.insert(0, ROOT)
 from loadcap import __version__  # noqa: E402
 from loadcap.mcp_server import TOOLS  # noqa: E402
 
-MODULES = ("__init__.py", "mcp_server.py", "service.py", "system.py", "windows.py")
 RELEASES = "https://github.com/Ibrahem-al/loadcap/releases/download"
 
 
@@ -29,12 +29,36 @@ def _write_json(path, doc):
         f.write("\n")
 
 
+def modules():
+    """The files of the package that the server needs: what it imports, what that imports, and so on. An import inside of a
+    function doesn't count: those are for `loadcap run` and `loadcap start`."""
+    found, look = set(), ["__init__.py", "mcp_server.py"]
+    while look:
+        name = look.pop()
+        if name in found:
+            continue
+        found.add(name)
+        with open(os.path.join(ROOT, "loadcap", name), encoding="utf-8") as f:
+            nodes = ast.parse(f.read()).body
+        while nodes:
+            n = nodes.pop()
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            nodes += ast.iter_child_nodes(n)        # (`try: from . import x`, too)
+            if isinstance(n, ast.ImportFrom) and n.level:
+                look += [m + ".py" for m in ([n.module] if n.module else [a.name for a in n.names])
+                         if os.path.exists(os.path.join(ROOT, "loadcap", m + ".py"))]
+    return sorted(found)
+
+
 def stage(dest):
     package = os.path.join(dest, "server", "loadcap")
     os.makedirs(package)        # fails on a folder used before: nothing stale ends up in a bundle
-    for name in MODULES:
+    for name in modules():
         shutil.copyfile(os.path.join(ROOT, "loadcap", name), os.path.join(package, name))
     shutil.copyfile(os.path.join(ROOT, "packaging", "mcpb", "main.py"), os.path.join(dest, "server", "main.py"))
+    # server.json links the same file on main
+    shutil.copyfile(os.path.join(ROOT, "loadcap", "agents", ".claude-plugin", "icon.png"), os.path.join(dest, "icon.png"))
     for name in ("LICENSE", "NOTICE"):
         shutil.copyfile(os.path.join(ROOT, name), os.path.join(dest, name))
     with open(os.path.join(ROOT, "packaging", "mcpb", "manifest.json"), encoding="utf-8") as f:

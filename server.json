@@ -3,6 +3,13 @@
   "name": "io.github.Ibrahem-al/loadcap",
   "title": "loadcap",
   "description": "Check machine load and control heavy jobs run by parallel AI coding agents (needs loadcap).",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/loadcap/agents/.claude-plugin/icon.png",
+      "mimeType": "image/png",
+      "sizes": ["1024x1024"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/Ibrahem-al/loadcap",
     "source": "github",

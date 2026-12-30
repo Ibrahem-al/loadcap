@@ -4,7 +4,7 @@ name: Homebrew
 
 on:
   push:
-    branches: [main]
+    branches: [main, "try/**"]      # try/...: a release candidate, before anything reaches main
     paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml", "pyproject.toml", "loadcap/service.py", "loadcap/install.py"]
   pull_request:
     paths: ["packaging/homebrew/**", ".github/workflows/homebrew.yml", "pyproject.toml", "loadcap/service.py", "loadcap/install.py"]

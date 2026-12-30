@@ -11,6 +11,7 @@
   "documentation": "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md",
   "support": "https://github.com/Ibrahem-al/loadcap/issues",
   "license": "Apache-2.0",
+  "icon": "icon.png",
   "keywords": ["ai-agents", "scheduler", "resource-governor", "cpu", "memory"],
   "server": {
     "type": "python",

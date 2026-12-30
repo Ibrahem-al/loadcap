@@ -1,0 +1,36 @@
+{
+    "version": "__VERSION__",
+    "description": "Local compute governor for parallel AI coding agents and heavy dev builds",
+    "homepage": "https://github.com/Ibrahem-al/loadcap",
+    "license": "Apache-2.0",
+    "notes": [
+        "Windows support is experimental: https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows",
+        "Start loadcap now and at every login: loadcap init",
+        "Before 'scoop update loadcap': loadcap shutdown. Afterwards: loadcap init",
+        "Before 'scoop uninstall loadcap', if you set up agents: loadcap agents uninstall --all"
+    ],
+    "depends": "python",
+    "url": "https://github.com/Ibrahem-al/loadcap/releases/download/v__VERSION__/loadcap-__VERSION__-py3-none-any.whl",
+    "hash": "__SHA256__",
+    "installer": {
+        "script": [
+            "python -m venv \"$dir\\venv\"",
+            "if ($LASTEXITCODE) { throw 'python -m venv failed' }",
+            "& \"$dir\\venv\\Scripts\\python.exe\" -m pip install --quiet --disable-pip-version-check \"$dir\\$fname\"",
+            "if ($LASTEXITCODE) { throw 'pip install failed' }",
+            "Remove-Item \"$dir\\$fname\""
+        ]
+    },
+    "bin": [
+        [
+            "venv\\Scripts\\python.exe",
+            "loadcap",
+            "-I -m loadcap"
+        ]
+    ],
+    "pre_uninstall": "if ($cmd -eq 'uninstall') { & \"$dir\\venv\\Scripts\\python.exe\" -I -m loadcap uninstall }",
+    "checkver": "github",
+    "autoupdate": {
+        "url": "https://github.com/Ibrahem-al/loadcap/releases/download/v$version/loadcap-$version-py3-none-any.whl"
+    }
+}
