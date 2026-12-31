@@ -804,6 +804,7 @@ def test_a_refused_connection_shows_a_sandbox(monkeypatch, mac, code, inside):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("LOADCAP_PORT", "7941")
     monkeypatch.setattr(service, "is_mac", lambda: mac)
+    monkeypatch.setattr(service.system, "WINDOWS", False)       # (there it never looks)
     monkeypatch.setattr(service.socket, "create_connection", connect)
     assert service.sandboxed() is inside
 
