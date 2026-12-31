@@ -32,7 +32,7 @@ On Windows the hook is [experimental](#on-windows).
 
 ```console
 $ loadcap doctor
-ok     coordinator  loadcap runs in the background (version 0.7.0, http://127.0.0.1:7777)
+ok     coordinator  loadcap runs in the background (version 0.7.1, http://127.0.0.1:7777)
 TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap (in the desktop app: Settings > Hooks), then run `loadcap doctor` again
 ok     Claude Code  ready: its instructions have loadcap's rules, and the hook that queues heavy commands works
 ok     queue        works: the second job waited 2 s, until the first had ended
