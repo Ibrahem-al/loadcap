@@ -130,7 +130,7 @@ echo 'TMPDIR=/var/tmp' &gt; ~/.config/environment.d/tmpdir.conf</code></pre></di
 <p>By default its sandbox lets commands write to <a href="https://learn.chatgpt.com/docs/config-file/config-advanced">the project, <code>/tmp</code> and <code>TMPDIR</code></a>. With <code>TMPDIR</code> set as above, you can take <code>/tmp</code> away in <code>~/.codex/config.toml</code>:</p>
 <div class="code"><pre tabindex="0"><code>[sandbox_workspace_write]
 exclude_slash_tmp = true</code></pre></div>
-<p>A command that writes to <code>/tmp</code> then fails in the sandbox, or Codex asks you. The setting does nothing in full access mode. For both agents, also write the rule into <code>AGENTS.md</code> or <code>CLAUDE.md</code>: “Never put worktrees, clones or dependencies in /tmp.” An agent can miss a rule, so look again after a few days.</p>
+<p>A command that writes to <code>/tmp</code> then fails in the sandbox, or Codex asks you. The setting does nothing in full access mode. For both agents, also write the rule into <code>AGENTS.md</code> or <code>CLAUDE.md</code>: “Never put worktrees, clones or dependencies in /tmp.” An agent can miss a rule, so look again after a few days. Several agents that use the same file name there also <a href="/loadcap/agents-overwrite-files-in-tmp/">overwrite each other’s files</a>.</p>
 
 <h2 id="size">Or keep it in RAM with a smaller limit</h2>
 <p>Then a full <code>/tmp</code> gives “No space left on device” instead of a full memory. This takes effect at once and lasts until the next restart:</p>

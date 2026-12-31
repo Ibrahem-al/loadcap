@@ -80,3 +80,15 @@ For two more pages of the website, again not about loadcap's own speed:
   [Results](results/nested-worktrees-20261230.txt). It needs npm and the network, and deletes its folder at the end.
 - [Memory of `tsc` and ESLint](results/typescript-memory-20261230.txt) on two open-source projects, one line for each run under `/usr/bin/time -l`:
   [How much memory tsc and ESLint need in several worktrees](https://ibrahem-al.github.io/loadcap/typescript-eslint-memory-worktrees/).
+
+## Agents beside each other: watchers, repeated tests, /tmp
+
+Three more pages of the website, measured on one Mac:
+
+- `fsmonitor_daemons.py` counts the processes that `core.fsmonitor` starts and how their memory grows:
+  [Dozens of `git fsmonitor--daemon` processes](https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/).
+  [Results](results/fsmonitor-daemons-20261231.json). macOS only.
+- `same_files.py` checks `unless-passed.sh`, a script that skips a command if these files have already passed:
+  [Must the agent run the tests again?](https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/). [Results](results/same-files-20261231.json).
+- `shared_tmp.py` lets two shells use one log file, and asks which programs follow `TMPDIR`:
+  [Two agents write to the same file in `/tmp`](https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/). [Results](results/shared-tmp-20261231.json).

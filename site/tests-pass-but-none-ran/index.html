@@ -121,7 +121,7 @@
 <tr><th scope="row"><code>./tests.sh; echo finished</code></th><td data-l="Exit code"><strong>0</strong></td></tr>
 <tr><th scope="row"><code>set -o pipefail; ./tests.sh | tail -5</code></th><td data-l="Exit code">1</td></tr>
 </tbody></table></div>
-<p>How common is it? One team <a href="https://github.com/anthropics/claude-code/issues/104504">went through 150 of its own Claude Code sessions</a>. By its count, 1,514 of 2,084 test runs were piped through <code>tail</code> or <code>head</code>. Of 357 claims that tests pass, 80 had no run behind them, and most of those they looked at closely were old: the tests had passed, then the code was edited again. Below that report, another user counted 1,002 piped runs out of 1,054. These are the numbers of two reporters about their own work, and we have not checked them.</p>
+<p>How common is it? One team <a href="https://github.com/anthropics/claude-code/issues/104504">went through 150 of its own Claude Code sessions</a>. By its count, 1,514 of 2,084 test runs were piped through <code>tail</code> or <code>head</code>. Of 357 claims that tests pass, 80 had no run behind them, and most of those they looked at closely were old: the tests had passed, then the code was edited again (<a href="/loadcap/skip-tests-that-already-passed/">a check for that</a>). Below that report, another user counted 1,002 piped runs out of 1,054. These are the numbers of two reporters about their own work, and we have not checked them.</p>
 <p>Two repairs that only half work:</p>
 <ul>
 <li><strong><code>${PIPESTATUS[0]}</code> is empty in zsh,</strong> the usual shell on a Mac. There it is <code>${pipestatus[1]}</code>. An agent that prints the first one sees no number, and may take that for no error.</li>

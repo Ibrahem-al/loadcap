@@ -8,12 +8,36 @@
 <updated>2026-12-31T00:00:00Z</updated>
 <author><name>Ibrahem-al</name><uri>https://github.com/Ibrahem-al</uri></author>
 <entry>
+<title>Two agents write to the same file in /tmp, and one reads the other’s test result</title>
+<id>https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/</id>
+<link href="https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>How a failing test looks green, why TMPDIR alone does not help, and what goes wrong with mktemp on a Mac. With a rule for AGENTS.md and a hook, both short.</summary>
+</entry>
+<entry>
+<title>Dozens of git fsmonitor--daemon processes: what they are and how to stop them</title>
+<id>https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/</id>
+<link href="https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>Who starts them, Claude Code or your Git settings, what they cost in memory, and why worktrees inside a repository make them grow. Measured on a Mac.</summary>
+</entry>
+<entry>
 <title>Can I run two of these at the same time?</title>
 <id>https://ibrahem-al.github.io/loadcap/run-two-at-once/</id>
 <link href="https://ibrahem-al.github.io/loadcap/run-two-at-once/"/>
 <published>2026-12-31T00:00:00Z</published>
 <updated>2026-12-31T00:00:00Z</updated>
 <summary>What happens when npm, cargo, pytest, Gradle, git and other tools run twice at once, in two folders and in one. Measured, with the messages and the fix.</summary>
+</entry>
+<entry>
+<title>The tests passed. Do they still count, or must the agent run them again?</title>
+<id>https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/</id>
+<link href="https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>A short script for any test command: it skips the run if exactly these files have already passed. What Git notices, what it misses, and what it costs.</summary>
 </entry>
 <entry>
 <title>What to write in AGENTS.md about builds and tests</title>
