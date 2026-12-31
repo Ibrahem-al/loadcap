@@ -664,13 +664,24 @@ def start(cmd, env=None, own_group=True, max_bytes=None, max_cpu=None):
     return proc
 
 
+NAME_S = 1.0
+
+
 def _new_job(proc, max_bytes=None):
     """Put a suspended process into a job of its own that ends with this process. -> (its handle, can the coordinator find it?)"""
-    job = _CreateJob(None, _name(proc.pid))
-    named = bool(job) and ctypes.get_last_error() != _EXISTS        # (else it is another program's)
+    # The name can still be that of a command that has just ended: Windows gives a process id away again at once, and a coordinator that
+    # looks at the old job at this moment keeps its name. So only a name that stays taken is another program's.
+    end = time.monotonic() + NAME_S
+    while True:
+        job = _CreateJob(None, _name(proc.pid))
+        named = bool(job) and ctypes.get_last_error() != _EXISTS
+        if named or not job:
+            break
+        _CloseHandle(job)
+        if time.monotonic() > end:
+            break
+        time.sleep(0.02)
     if not named:
-        if job:
-            _CloseHandle(job)
         job = _CreateJob(None, None) or _fail()
     limits = _ExtendedLimits(flags=_KILL_ON_JOB_CLOSE | (_JOB_MEMORY if max_bytes else 0), job_memory=max_bytes or 0)
     if not _SetJob(job, _EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits)) or \

@@ -10,6 +10,7 @@ import socket
 import struct
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -519,6 +520,20 @@ def test_a_job_name_that_is_taken_is_not_passed_over_in_silence(monkeypatch, cap
     finally:
         windows._CloseHandle(other)
     assert "taken the name" in capfd.readouterr().err
+
+
+def test_the_name_of_a_job_that_has_just_ended_is_waited_for(monkeypatch, capfd):
+    """Seen on GitHub: the process id of a command that had ended came again while somebody still looked at the old job."""
+    name = "Global\\loadcap-test-again-%d" % os.getpid()
+    old = windows._CreateJob(None, name)
+    monkeypatch.setattr(windows, "_name", lambda pgid: name)
+    timer = threading.Timer(0.3, windows._CloseHandle, [old])
+    timer.start()
+    p = windows.start(HELLO)
+    timer.join()
+    assert p.job_named and p.wait(30) == 7
+    windows.ended(p)
+    assert "taken the name" not in capfd.readouterr().err
 
 
 @pytest.mark.parametrize("in_job", [True, False])
