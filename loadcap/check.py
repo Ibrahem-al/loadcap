@@ -21,6 +21,8 @@ from . import __version__, agent_hooks, agents, job_words, kept_out, project_fil
 OK, NOTE, TODO = "ok", "note", "TO DO"
 UNCHECKED = "could not be checked"
 NAMES = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI"}
+# (Codex 0.180: "Hooks need review", with "Review hooks" chosen. The list behind it calls ours an "Unnamed hook", and only the key t trusts it: Enter doesn't)
+TRUST = 'start codex, choose "Review hooks" and press t (in the desktop app: Settings > Hooks)'
 UPDATE_PLUGIN = {"codex": "codex plugin marketplace upgrade loadcap; codex plugin add loadcap@loadcap",
                  "claude": "claude plugin marketplace update loadcap; claude plugin update loadcap@loadcap"}
 ASK_WAIT_S = 30.0           # the first start of a cold Python can take many seconds
@@ -381,8 +383,7 @@ def agent(name, up=True):
     moved = agent_hooks.moved(name) if has_hooks and hook is None else None
     if not has_rules and hook is None and not moved:
         if has == "on" and name == "codex" and not _plugin_trusted(config):
-            return TODO, "has the loadcap plugin, but Codex skips its hook until you trust it: start codex and choose to trust the hook (in the " \
-                         "desktop app: Settings > Hooks)"
+            return TODO, "has the loadcap plugin, but Codex skips its hook until you trust it: " + TRUST
         if has == "on":
             return NOTE, "has the loadcap plugin; its hook is not tried here (/hooks in %s lists it)" % NAMES[name]
         if has:
@@ -447,8 +448,7 @@ def _hook(name, hook, config, has_rules, up, again):
                      "version of Codex records that differently. Look under /hooks in Codex (in the desktop app: Settings > Hooks) and trust it if it asks; if it is " \
                      "trusted there, it runs, and you can ignore this line"
     if trust != "trusted":
-        return TODO, works + ", but Codex skips it until you trust it: start codex and choose to trust the hook (in the " \
-                     "desktop app: Settings > Hooks), then run `loadcap doctor` again"
+        return TODO, works + ", but Codex skips it until you trust it: %s, then run `loadcap doctor` again" % TRUST
     if not up:
         return NOTE, "%s. It can only be tried while loadcap runs" % works
     # (an agent runs `loadcap doctor` in an app that doesn't say who answers there)

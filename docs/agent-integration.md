@@ -14,7 +14,7 @@ instead of `loadcap init` lasts until the next restart. **Until loadcap has been
 The second line adds two things for each agent: a short block of **rules** that asks it to write `loadcap run` in front of heavy commands, and a
 **hook** that does it when the agent forgets. Nothing is written for an agent that you don't name.
 
-Then open a new session. **Codex skips the hook until you trust it:** start `codex` and say yes when it asks to review the hook, or open
+Then open a new session. **Codex skips the hook until you trust it:** start `codex`, choose "Review hooks" and press `t`, or open
 `/hooks`. In the desktop app it is under **Settings > Hooks**.
 
 | Agent | What to do |
@@ -33,7 +33,7 @@ On Windows the hook is [experimental](#on-windows).
 ```console
 $ loadcap doctor
 ok     coordinator  loadcap runs in the background (version 0.6.2, http://127.0.0.1:7777)
-TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex and choose to trust the hook (in the desktop app: Settings > Hooks), then run `loadcap doctor` again
+TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose "Review hooks" and press t (in the desktop app: Settings > Hooks), then run `loadcap doctor` again
 ok     Claude Code  ready: its instructions have loadcap's rules, and the hook that queues heavy commands works
 ok     queue        works: the second job waited 2 s, until the first had ended
 1 thing left to do: see TO DO above.

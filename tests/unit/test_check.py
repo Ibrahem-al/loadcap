@@ -102,7 +102,7 @@ def test_an_agent_that_is_not_there_or_not_set_up(home):
 def test_codex_is_not_ready_until_its_hook_is_trusted(home, hook_works):
     install("codex")
     level, words = check.agent("codex")
-    assert level == check.TODO and "Codex skips it until you trust it: start codex" in words and "app: Settings > Hooks" in words
+    assert level == check.TODO and 'Codex skips it until you trust it: start codex, choose "Review hooks" and press t ' in words and "app: Settings > Hooks" in words
     trust(home, state(home) + 'trusted_hash = "%s"' % codex_hash())
     assert check.agent("codex") == (check.OK, "ready: its instructions have loadcap's rules, and the hook that queues heavy commands works and is trusted")
     trust(home, state(home) + 'trusted_hash = "sha256:00"')
@@ -318,7 +318,7 @@ def plugins(home, claude, codex, **settings):
 def test_the_plugin_is_not_called_missing(home, market):
     plugins(home, {"x@loadcap": False, "loadcap@" + market: True}, {"loadcap@" + market: True})
     level, words = check.agent("codex")                 # (as with the hook of `loadcap agents install`)
-    assert level == check.TODO and "has the loadcap plugin, but Codex skips its hook until you trust it" in words
+    assert level == check.TODO and 'has the loadcap plugin, but Codex skips its hook until you trust it: start codex, choose "Review hooks" and press t' in words
     with open(str(home / ".codex" / "config.toml"), "a") as f:
         f.write('\n[hooks.state."loadcap@%s:hooks/codex.json:pre_tool_use:0:0"]\ntrusted_hash = "sha256:0"\n' % market)
     assert all(check.agent(n)[0] == check.NOTE and "has the loadcap plugin" in check.agent(n)[1] for n in ("claude", "codex"))

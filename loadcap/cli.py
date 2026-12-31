@@ -647,8 +647,8 @@ def _agent_hooks(names, action, quiet=False, asked=False):
         if trust == "off":
             print("codex: the hook is switched off in Codex (/hooks, or [features] in its config.toml)")
         elif trust != "trusted":        # (a hook that has not changed is still trusted)
-            print("codex: the next time you start Codex it asks to review the hook: trust it (also under /hooks,\n"
-                  "  or in the desktop app: Settings > Hooks). Until then Codex skips it.")
+            print("codex: the next time you start Codex it asks to review the hook: choose \"Review hooks\" and press t to trust it\n"
+                  "  (also under /hooks, or in the desktop app: Settings > Hooks). Until then Codex skips it.")
     if "codex" in done:
         print("codex: in Codex's default sandbox, commands queue only while the coordinator runs: loadcap start (after an upgrade, first\n"
               "  loadcap shutdown)")

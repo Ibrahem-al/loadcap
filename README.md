@@ -106,7 +106,7 @@ Tried loadcap on a real project? [What did you run, and would you use it again?]
 loadcap agents install --codex --claude --hooks
 ```
 
-If you said yes in `loadcap init`, that is done. Open a new session. Codex asks you to trust the hook first. [Files it changes](docs/agent-integration.md#what-loadcap-agents-changes).
+If you said yes in `loadcap init`, that is done. Open a new session. Codex asks about the hook first: choose "Review hooks" and press `t`. [Files it changes](docs/agent-integration.md#what-loadcap-agents-changes).
 Undo: `loadcap agents uninstall --codex --claude`.
 
 - **A command you always allow is not queued.** With `Bash(npm run build:*)` in Claude Code's permissions, the hook leaves that build

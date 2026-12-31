@@ -133,7 +133,7 @@ loadcap hook cline --write
 loadcap agents install --codex --hooks
 ```
 
-**Then trust the hook,** or Codex skips it without a word: start `codex` and say yes, or open `/hooks`; in the desktop app **Settings > Hooks**.
+**Then trust the hook,** or Codex skips it without a word: start `codex`, choose "Review hooks" and press `t`, or open `/hooks`; in the desktop app **Settings > Hooks**.
 Tried: the CLI 0.180.0, also its sandbox. Read: the desktop app. [Using loadcap with Codex](codex.md)
 
 - **Another hook that changes commands** can undo loadcap's: the one that ends last wins (read).
