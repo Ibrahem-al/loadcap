@@ -193,7 +193,8 @@ A lease is the reservation of cores and memory that a job has or waits for ([how
     paused one that it waits for before all others. `folder`, in the first of them only: where it runs, if it has the same label as the waiting job
     and another folder, else null. `[]`: nothing runs. `null`: the end of those that run doesn't help.
     `took_s`: the most seconds that the last three runs of the same command took, or `null`.
-  - Instead of `free` and `held_by`: `on_hold: true` when its job is paused. Neither, when it waits for [disk space](run.md#free-disk-space).
+  - Instead of `free` and `held_by`: `on_hold: true` when its job is paused. Neither, when it waits for [disk space](run.md#free-disk-space) or
+    [a less busy computer](run.md#while-other-programs-keep-the-computer-busy).
 - `DELETE /leases/{id}` -> gives it back. 409 while the command of a `loadcap run` in it still runs.
 - `GET /leases/check?cpu_cores=2&ram_gb=3&gpu=false&slots=a,b` -> `{status, reason, slots?, ignored?}`: what such a request would get now at
   normal priority. Nothing is reserved.

@@ -19,11 +19,12 @@ LIMITS = {
     "max_mac_jobs": ("--jobs", "Jobs at once", "", "%g jobs at once"),
     "ram_headroom_gb": ("--keep-ram", "Memory kept free", "GB", None),
     "keep_disk_gb": ("--keep-disk", "Disk kept free", "GB", None),
+    "start_below_pct": ("--start-below", "New jobs start below", "%", None),
     "cpu_cap_pct": ("--cap", "Live CPU target", "%", "live CPU target %g%%"),
     "jobs_cap_pct": ("--cap", "Live CPU target, jobs only", "%", "live CPU target %g%%, jobs only")}
 FLAG, WHAT, UNIT = ({k: v[i] for k, v in LIMITS.items()} for i in range(3))
 LIVE_CAPS = ("cpu_cap_pct", "jobs_cap_pct")                     # (they slow the jobs that run)
-KEEP = ("ram_headroom_gb", "keep_disk_gb")       # (always count; a rule by situation can't set them)
+KEEP = ("ram_headroom_gb", "keep_disk_gb", "start_below_pct")       # (always count; a rule by situation can't set them)
 TURNS = {True: "agents take turns", False: "oldest first"}      # (setting take_turns: who is next within a priority)
 OLDER = "the coordinator that runs is older than this command. Restart it: loadcap shutdown, then loadcap start"
 USAGE = "expected nothing, a part of this computer such as 50%, `reset`, or `when SITUATION 50%|off` (active, battery, or hours such as 22:00-07:00)"
@@ -40,6 +41,8 @@ exact numbers:
   loadcap limits --keep-cpu 4 --keep-ram 8GB       what stays free for you
   loadcap limits --jobs 3              at most 3 jobs at once
   loadcap limits --keep-disk 10GB      new jobs wait while less disk is free
+  loadcap limits --start-below 70      new jobs wait while other programs use
+                                       more than 70% of the CPU
   loadcap limits when battery --jobs 1
   loadcap limits when 09:00-18:00 50% --ram 16GB   --ram counts, not its half
   loadcap limits --cpu off --ram off --cap off     take off what 50% has set
@@ -108,7 +111,7 @@ def _used(st, field):
 def amount(key, v):
     if key == "max_ram_gb" and v:
         return run_wait.ram_limit(v)
-    return _number(v, UNIT[key]) if v or key == "ram_headroom_gb" else "no limit"
+    return _number(v, UNIT[key]) if v or key == "ram_headroom_gb" else "off" if key == "start_below_pct" else "no limit"
 
 
 def _source(st, key, otherwise):
@@ -182,6 +185,12 @@ def disk_kept_free(st):
                used_words="not known" if free is None else disk.size(free, down=True) + " free")
 
 
+def start_below(st):
+    most, use = st["settings"].get("start_below_pct") or None, st["cpu_cap"].get("others_pct")
+    return row("start_below_pct", QUEUE, WHAT["start_below_pct"], most, "%", "set by you" if most else "not set", "loadcap limits --start-below PERCENT",
+               used=None if use is None else round(use), used_words="not known" if use is None else None)
+
+
 def gpu(st):
     slots = st["settings"]["mac_gpu_slots"]
     return row("gpu_jobs", QUEUE, "GPU jobs at once", slots, "", "default" if slots == 1 else "set by you",
@@ -223,12 +232,12 @@ def _each_run(key, what, unit, option):
 
 ALWAYS = ("cpu_cores", "ram_gb", "jobs")      # (rows that the table has also when nobody has set a limit)
 UNSET = ("not set", "default", "default for this machine", TURNS[True])
-ROWS = [cores, memory, jobs, kept_free, disk_kept_free, gpu, order, speed,
+ROWS = [cores, memory, jobs, kept_free, disk_kept_free, start_below, gpu, order, speed,
         lambda st: speed_of_jobs(st) if st["limits"]["now"].get("jobs_cap_pct") else None, fan,
         lambda _st: _each_run(run_memory.CPU_KEY, "CPU cores of each run", "", "--max-cpu N"),
         lambda _st: _each_run(run_memory.KEY, "Memory of each run", "GB", "--max-ram GB")]
 BY_SETTING = {"max_cpu_cores": cores, "max_ram_gb": memory, "max_mac_jobs": jobs, "ram_headroom_gb": kept_free,
-              "keep_disk_gb": disk_kept_free, "cpu_cap_pct": speed, "jobs_cap_pct": speed_of_jobs}
+              "keep_disk_gb": disk_kept_free, "start_below_pct": start_below, "cpu_cap_pct": speed, "jobs_cap_pct": speed_of_jobs}
 
 
 def closed(st):
@@ -306,7 +315,7 @@ def _number(v, unit):
 def _limit(r):
     if r["key"] == "ram_gb" and r["limit"] is not None:
         return run_wait.ram_limit(r["limit"])
-    return {"keep_disk_gb": "off", "order": "-"}.get(r["key"], "no limit") if r["limit"] is None else _number(r["limit"], r["unit"])
+    return {"keep_disk_gb": "off", "start_below_pct": "off", "order": "-"}.get(r["key"], "no limit") if r["limit"] is None else _number(r["limit"], r["unit"])
 
 
 def _show_table(rows):
@@ -507,6 +516,9 @@ def _notes(st, caps, name):
     if (caps.get("ram_headroom_gb") or 0) > st["mac"]["ram_available_gb"]:
         out.append("note: only %.1f GB is free now, less than you want to keep free: %s" % (
             st["mac"]["ram_available_gb"], "the memory guard may stop running jobs" if _held(st) else "new jobs wait until more is free"))
+    if caps.get("start_below_pct"):
+        out.append("note: new jobs wait while other programs use more than %d%% of the CPU, on average over half a minute. If that lasts, one "
+                   "job starts every 5 min" % caps["start_below_pct"])
     if caps.get("keep_disk_gb"):
         free = _disk_free()
         if free is not None and free < caps["keep_disk_gb"]:
@@ -759,6 +771,8 @@ def main(args, api):
         wrong("--keep-ram has no rules by situation: the memory guard stops running jobs for it")
     if name and "keep_disk_gb" in patch:
         wrong("--keep-disk has no rules by situation: a full disk is full at any time")
+    if name and "start_below_pct" in patch:
+        wrong("--start-below has no rules by situation: it counts at all times")
     if name and args.turns:
         wrong("--turns has no rules by situation: it sets who is next, not a limit")
     if (args.json or args.all) and (words or patch):
@@ -865,7 +879,7 @@ def add_parser(sub, memory_gb, api):
     p = sub.add_parser("limits", help="everything that limits jobs now, and how to change it", epilog=EPILOG,
                        usage="loadcap limits [50%%] [--cpu N] [--ram GB] [--jobs N]\n"
                              "                      [--keep-cpu N] [--keep-ram GB] [--keep-disk GB]\n"
-                             "                      [--cap PERCENT [--jobs-only]]\n"
+                             "                      [--start-below PERCENT] [--cap PERCENT [--jobs-only]]\n"
                              "                      [--turns on|off]\n"
                              "       loadcap limits when SITUATION [50%% | off] [--cpu N | --keep-cpu N]\n"
                              "                      [--ram GB] [--jobs N] [--cap PERCENT [--jobs-only]]\n"
@@ -889,6 +903,8 @@ def add_parser(sub, memory_gb, api):
                    help="memory that stays free for everything else (auto: the default for this machine)")
     p.add_argument("--keep-disk", type=_value(memory_gb), metavar="GB",
                    help="new jobs wait while less disk space than this is free, or off (the default)")
+    p.add_argument("--start-below", type=percent, metavar="PERCENT",
+                   help="new jobs wait while other programs use more than this much of the CPU (10 to 95), or off (the default)")
     p.add_argument("--cap", type=percent, metavar="PERCENT", help="live CPU target, as `loadcap cap` sets it: jobs that run are slowed "
                                                                    "while the whole computer uses more (10 to 95), or off")
     p.add_argument("--jobs-only", action="store_true", help=JOBS_ONLY)

@@ -144,8 +144,11 @@ class RealUseMixin(object):
         # (Jobs in slices run between two readings of theirs and not at the next, so only the average of many tells anything.
         # None: a job isn't measured yet, and would be taken for other programs)
         known = all(jid in self._use and self._use[jid]["seen"] for jid in leased)
-        self._use_others = kept + [(t, busy - mine if known else None)]
-        others = [x[1] for x in self._use_others if x[1] is not None]
+        self._use_others = kept + [(t, busy - mine if known else None, busy)]
+        seen = [x for x in self._use_others if x[1] is not None]
+        others = [x[1] for x in seen]
+        if seen:
+            self._others_known = t, sum(others) / len(seen), sum(x[2] for x in seen) / len(seen)
         self.cpu_cap["others_pct"] = round(max(0.0, 100.0 * sum(others) / len(others) / max(1, self.mac["cores"])), 1) if others else None
 
     def _used_cores(self, jid):

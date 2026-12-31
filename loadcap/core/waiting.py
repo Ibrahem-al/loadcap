@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from . import slots
 from .. import run_wait, top
-from ..run_wait import DISK
+from ..run_wait import BUSY, DISK
 
 from .learned import SMALL
 from .procs import now, same_jobs
@@ -104,7 +104,7 @@ class WaitingMixin(object):
                            "since": g["granted_at"], "took_s": self.took_before(g["job_id"]), "cpu_cores": g["cpu_cores"], "ram_gb": g["ram_gb"],
                            "paused": None, "unwaited": self.unwaited.get(g["job_id"])}
         for l in waiting:
-            if l["backend"] == "mac" and not l.get("on_hold") and not (l["reason"] or "").startswith(DISK):     # (cores don't matter then)
+            if l["backend"] == "mac" and not l.get("on_hold") and not (l["reason"] or "").startswith((DISK, BUSY)):     # (cores don't matter then)
                 self.fit_guess(l, held)         # (its reason speaks of the size that it would start with)
                 # (a paused one that it waits for comes first: the others end by themselves)
                 holds, waits = [by[g["id"]] for g in self._holders(l, held, free, st)], on.get(l["id"], ())

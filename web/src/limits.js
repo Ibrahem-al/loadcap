@@ -11,11 +11,11 @@ export const LIVE = ['cpu_cap_pct', 'jobs_cap_pct'];           // the live CPU t
 // What a new target counts at first. On a busy machine one for the whole computer nearly stops builds.
 export const FIRST_KIND = 'jobs_cap_pct';
 export const WHAT = { max_cpu_cores: 'CPU cores', max_ram_gb: 'Memory', max_mac_jobs: 'Jobs at once', ram_headroom_gb: 'Memory kept free',
-  keep_disk_gb: 'Disk kept free', cpu_cap_pct: 'Live CPU target', jobs_cap_pct: 'Live CPU target, jobs only' };
+  keep_disk_gb: 'Disk kept free', start_below_pct: 'New jobs start below', cpu_cap_pct: 'Live CPU target', jobs_cap_pct: 'Live CPU target, jobs only' };
 const FREE = { ram_headroom_gb: 1, keep_disk_gb: 1 };           // these keep something free: a higher number is the stricter one
 const inGb = (key) => /_gb$/.test(key);
 export const amount = (key, v) => (!v && !FREE[key] ? 'no limit' : !v && key === 'keep_disk_gb' ? 'off'
-  : key === 'max_ram_gb' ? ramLimit(v) : `${round1(v)}${inGb(key) ? ' GB' : LIVE.includes(key) ? '%' : ''}`);
+  : key === 'max_ram_gb' ? ramLimit(v) : `${round1(v)}${inGb(key) ? ' GB' : /_pct$/.test(key) ? '%' : ''}`);
 
 // ---- situations
 export const SITUATIONS = { active: 'while you are at the computer', battery: 'on battery' };
@@ -87,6 +87,9 @@ export function limitRows(state) {
   }
   if (s.keep_disk_gb > 0) rows.push({ key: 'keep_disk_gb', what: WHAT.keep_disk_gb, gb: true, asked: null, used: null, limit: s.keep_disk_gb, floor: true,
     usedWords: diskFree(state), source: 'set by you' });
+  // (only shown here: `loadcap limits --start-below` sets it)
+  if (s.start_below_pct > 0) rows.push({ key: 'start_below_pct', what: WHAT.start_below_pct, pct: true, asked: null, used: obj(state.cpu_cap).others_pct ?? null,
+    limit: s.start_below_pct, source: 'set by you' });
   for (const key of LIVE) {
     const v = liveNow(state, key), use = key === 'cpu_cap_pct' ? m.cpu_pct : obj(obj(state.cpu_cap).jobs).used_pct;
     if (v > 0) rows.push({ key, what: WHAT[key], pct: true, asked: null, used: isNum(use) ? Math.round(use) : null, limit: v, source: byRule(key) || 'set by you', rule: !!byRule(key) });

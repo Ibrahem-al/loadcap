@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `loadcap limits --start-below 70`: new jobs wait [while other programs use more than 70% of the CPU](docs/run.md#while-other-programs-keep-the-computer-busy). If that lasts, one job starts every five minutes. Off unless you set it.
+
 ## [0.7.1] - 2026-12-31
 
 **If you use Cursor, run `loadcap hook cursor --write` again after the upgrade.** The line that loadcap 0.6.0 to 0.7.0 wrote makes Cursor's agent refuse every command. `loadcap doctor` tells you if yours is the old one.

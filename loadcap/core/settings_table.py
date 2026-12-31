@@ -88,6 +88,7 @@ SETTINGS = {
     "max_ram_gb": Setting(0, number(0, 100000, "0 = no cap"), "memory of all granted local leases together, in GB", LOCAL),
     "max_mac_jobs": Setting(0, whole(0, 10000, "0 = no cap"), "granted local leases at once", LOCAL),
     "keep_disk_gb": Setting(0, number(0, 100000, "0 = off"), "a job waits while less disk space than this is free, in GB (disk.py)", LOCAL),
+    "start_below_pct": Setting(0, PERCENT, "a job waits while other programs use more of the machine, in percent (calm.py)", LOCAL),
     "limit_rules": Setting({}, Kind("an object, see Limits by situation", when.clean), "lower caps by situation, see when.py", LOCAL),
     "cpu_cap_pct": Setting(0, PERCENT, "live CPU cap in percent of the machine", LOCAL),
     "jobs_cap_pct": Setting(0, PERCENT, "the same for loadcap's jobs alone, whatever others use", LOCAL),

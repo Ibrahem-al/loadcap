@@ -850,7 +850,8 @@ def test_a_guard_that_waits_for_free_memory_names_the_new_amount_at_once(core, l
 @pytest.mark.parametrize("words", [["foo"], ["when"], ["when", "active"], ["when", "active", "on"], ["reset", "--cpu", "3"],
                                    ["when", "active", "off", "--cpu", "3"], ["--cpu", "0"], ["--cpu", "2.5"], ["--ram", "x"],
                                    ["--jobs", "-1"], ["off"], ["--keep-ram", "off"], ["--keep-ram", "64"], ["when", "battery", "--keep-ram", "3"],
-                                   ["--keep-disk", "0"], ["--keep-disk", "auto"], ["when", "battery", "--keep-disk", "3"], ["--json", "--cpu", "3"],
+                                   ["--keep-disk", "0"], ["--keep-disk", "auto"], ["when", "battery", "--keep-disk", "3"],
+                                   ["when", "battery", "--start-below", "50"], ["--start-below", "5"], ["--json", "--cpu", "3"],
                                    ["--all", "--cpu", "3"], ["--turns", "used"], ["when", "active", "--turns", "on"],
                                    ["reset", "--turns", "on"], ["--keep-cpu", "16"], ["--keep-cpu", "0"], ["--keep-cpu", "4", "--cpu", "3"],
                                    ["--job", "j_1", "--keep-cpu", "4"], ["--cap", "4"], ["--cap", "96"], ["--cap", "x"], ["reset", "--cap", "40"], ["--jobs-only"],
@@ -866,10 +867,10 @@ def test_wrong_words(core, limits, words, capsys):
 def test_the_undo_line_brings_back_what_was_there(core, limits):
     def undo(out):
         return [l.replace("loadcap cap ", "loadcap limits --cap ").split("loadcap limits ")[1].split() for l in out[out.index("Undo:"):].splitlines()]
-    limits("--cpu", "9", "--ram", "20", "--turns", "off", "--keep-disk", "10")
+    limits("--cpu", "9", "--ram", "20", "--turns", "off", "--keep-disk", "10", "--start-below", "50")
     limits("when", "battery", "--cpu", "3", "--ram", "512MB")
     for words in (["--cpu", "12", "--jobs", "2", "--keep-ram", "6"], ["--ram", "off"], ["--keep-ram", "auto"], ["reset"],
-                  ["--keep-disk", "512MB"], ["--keep-disk", "off"],
+                  ["--keep-disk", "512MB"], ["--keep-disk", "off"], ["--start-below", "70"], ["--start-below", "off"],
                   ["when", "active", "--cpu", "2"], ["when", "battery", "off"], ["when", "battery", "--ram", "off", "--jobs", "1"],
                   ["when", "battery", "--cap", "30"], ["when", "battery", "--cap", "20", "--jobs-only"], ["--cap", "20", "--jobs-only"], ["--cpu", "5", "--cap", "50"],
                   ["--turns", "on", "--jobs", "2"]):
