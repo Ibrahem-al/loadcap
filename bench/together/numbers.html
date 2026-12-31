@@ -2,9 +2,9 @@
 {
   "title": "Two developer tools at once: {{MEASURED}} pairs measured",
   "heading": "Two developer tools at once: all the numbers",
-  "description": "{{MEASURED}} pairs of npm, cargo, pytest, git and other commands, run at the same time: how many work, wait, fail or give a wrong result. With table and CSV.",
+  "description": "{{MEASURED}} measured pairs of npm, cargo, pytest, git and other commands: how many work, wait, fail or give a wrong result. With table and CSV.",
   "answer": [
-    "We ran {{MEASURED}} pairs of developer commands at the same time, such as two `npm install` in one folder. {{FINE}} of the pairs did no harm. {{FAILS}} failed, and {{WRONG}} gave a wrong result although the commands reported success, in at least some of the rounds.",
+    "We tried {{MEASURED}} pairs of developer commands, nearly all of them at the same time, such as two `npm install` in one folder. {{FINE}} worked, some after a wait or with work done twice. In at least some of their rounds {{FAILS}} failed or refused to run, and {{WRONG}} gave a wrong result, mostly while the commands reported success.",
     "That is no failure rate for everyday work: we chose the pairs, many of them because we expected trouble, and tried nearly all on one Mac."
   ],
   "published": "2026-12-31",
@@ -39,23 +39,24 @@
 {{WORDS}}
 </ul>
 <ul>
-<li><strong>One try is not enough.</strong> Of the {{BAD}} pairs that went wrong, {{ALWAYS}} did so in every round, but {{RARELY}} in fewer than half of them.</li>
-<li><strong>Two folders help most.</strong> There {{TWO_BAD}} of {{TWO_ALL}} pairs went wrong. In one folder it was {{SAME_BAD}} of {{SAME_ALL}}.</li>
-<li><strong>Few tools wait.</strong> In {{WAITS}} pairs the second command waited for the first and then went on.</li>
+<li><strong>One try is not enough.</strong> Of the {{BAD}} pairs that failed, refused or gave a wrong result, {{ALWAYS}} did so in every round, but {{RARELY}} in fewer than half of them.</li>
+<li><strong>Two folders went better than one.</strong> {{BOTH}} commands were measured both ways. In two folders {{BOTH_TWO}} of them went wrong, in one folder {{BOTH_SAME}}.</li>
+<li><strong>Waiting was rare.</strong> In {{WAITS}} of the {{MEASURED}} pairs the main thing we saw was that the second command waited for the first and then went on.</li>
 </ul>
 
 <h2 id="silent">Wrong without a word</h2>
-<p>Six of the {{WRONG}} pairs with a wrong result. In each of these rounds every command ended as if all was well.</p>
+<p>Six of the {{WRONG}} pairs with a wrong result. In each of the bad rounds counted here, every command ended as if all was well.</p>
 <ul>
 {{PICKS}}
 </ul>
-<p>The other {{WRONG_REST}} are <a href="#table" data-show="wrong-result">in the table</a>. Some are milder, such as stray files or a report that knows only one of two runs. In some, a part of the rounds ended with an error. And some, such as the shared <code>CARGO_TARGET_DIR</code>, need no overlap: the same happens one after the other.</p>
+<p>The other {{WRONG_REST}} are <a href="#table" data-show="wrong-result">in the table</a>. Some are milder, such as stray files or a report that knows only one of two runs. In some, a part of the rounds ended with an error. And some, such as the shared <code>CARGO_TARGET_DIR</code>, need no overlap: the same happens one after the other. The opposite exists, too: a few pairs that count as “Fails” also had rounds with a wrong result and no message, such as <code>cypress install</code> twice. So {{WRONG}} is not the exact number of silent cases.</p>
 
 <h2 id="limits">What the numbers can’t say</h2>
 <ul>
-<li><strong>How often this happens to you.</strong> We chose the pairs, and many of them because something could break there. Tools with more trials weigh more. The projects were small, the starts close together and the computer busy with other work.</li>
-<li><strong>Anything about other systems.</strong> {{MAC}} pairs ran on one Mac (macOS 27.2.1, M5 Pro) and {{LINUX}} on one of GitHub’s Ubuntu machines. Five git commands were tried on Fedora, too, by another person. Nothing ran on Windows.</li>
-<li><strong>That something is safe.</strong> “Works” means that we saw no fault. The middle number of rounds is {{MEDIAN}}, and {{SHORT}} pairs had fewer than 10. After 10 good rounds, a fault that hits up to one round in four is still possible (26%, with 95% confidence); after 30 good rounds, one in ten.</li>
+<li><strong>How often this happens to you.</strong> We chose the pairs, and many of them because something could break there. Tools with more trials weigh more. The projects were small, and the computer was often busy with other work.</li>
+<li><strong>How many different faults there are.</strong> A clean refusal, such as “port already in use”, counts as “Fails” like a crash. A few trials stand under two tools and count twice, and one cause can be behind many lines. A few pairs ran one after the other, not at once; their lines say so.</li>
+<li><strong>Anything about other systems.</strong> {{MAC}} pairs ran on one Mac (macOS 27.2.1, M5 Pro) and {{LINUX}} on GitHub’s Ubuntu runner. Five git commands were tried on Fedora, too, by another person. Nothing ran on Windows.</li>
+<li><strong>That something is safe.</strong> “Works” means that we saw no fault. The middle number of rounds is {{MEDIAN}}, and {{SHORT}} pairs had fewer than 10. After 10 good rounds, a fault that hits up to one round in four is still possible (26%, with 95% confidence); after 30 good rounds, one in ten. That holds only for our timing and our small projects.</li>
 <li><strong>Anything about later versions.</strong> We used the versions of 30 and 31 December 2026. Each is named in the file and on the page of the tool.</li>
 <li><strong>That somebody else has checked it.</strong> Claude, an AI model, wrote the scripts, ran them and wrote these texts. Only the git commands on Fedora were run by another person, <a href="https://github.com/Ibrahem-al/loadcap/pull/226">in a pull request</a>.</li>
 </ul>

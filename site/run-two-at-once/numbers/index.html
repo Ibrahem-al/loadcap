@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two developer tools at once: 657 pairs measured</title>
-<meta name="description" content="657 pairs of npm, cargo, pytest, git and other commands, run at the same time: how many work, wait, fail or give a wrong result. With table and CSV.">
+<meta name="description" content="657 measured pairs of npm, cargo, pytest, git and other commands: how many work, wait, fail or give a wrong result. With table and CSV.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/numbers/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/numbers/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
 <meta property="og:title" content="Two developer tools at once: 657 pairs measured">
-<meta property="og:description" content="657 pairs of npm, cargo, pytest, git and other commands, run at the same time: how many work, wait, fail or give a wrong result. With table and CSV.">
+<meta property="og:description" content="657 measured pairs of npm, cargo, pytest, git and other commands: how many work, wait, fail or give a wrong result. With table and CSV.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/numbers/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -27,7 +27,7 @@
   "@context": "https://schema.org",
   "@type": "Dataset",
   "headline": "Two developer tools at once: all the numbers",
-  "description": "657 pairs of npm, cargo, pytest, git and other commands, run at the same time: how many work, wait, fail or give a wrong result. With table and CSV.",
+  "description": "657 measured pairs of npm, cargo, pytest, git and other commands: how many work, wait, fail or give a wrong result. With table and CSV.",
   "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/numbers/",
   "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/numbers/og.png",
   "datePublished": "2026-12-31",
@@ -82,7 +82,7 @@
 <div class="head"><div class="wrap">
 <h1>Two developer tools at once: all the numbers</h1>
 <div class="answer">
-<p>We ran 657 pairs of developer commands at the same time, such as two <code>npm install</code> in one folder. 334 of the pairs did no harm. 211 failed, and 112 gave a wrong result although the commands reported success, in at least some of the rounds.</p>
+<p>We tried 657 pairs of developer commands, nearly all of them at the same time, such as two <code>npm install</code> in one folder. 333 worked, some after a wait or with work done twice. In at least some of their rounds 212 failed or refused to run, and 112 gave a wrong result, mostly while the commands reported success.</p>
 <p>That is no failure rate for everyday work: we chose the pairs, many of them because we expected trouble, and tried nearly all on one Mac.</p>
 </div>
 </div></div>
@@ -105,7 +105,7 @@
 <p>In two folders</p>
 <div class="bar" role="img" aria-label="In two folders, 145 pairs: works 107, waits or slower 4, fails 27, wrong result 7"><i class="safe" style="flex-grow:107" title="Works: 107 of 145">107</i><i class="waits" style="flex-grow:4" title="Waits or slower: 4 of 145"></i><i class="breaks" style="flex-grow:27" title="Fails: 27 of 145">27</i><i class="wrong-result" style="flex-grow:7" title="Wrong result: 7 of 145"></i></div>
 <p>In the same folder</p>
-<div class="bar" role="img" aria-label="In the same folder, 140 pairs: works 60, waits or slower 11, fails 53, wrong result 16"><i class="safe" style="flex-grow:60" title="Works: 60 of 140">60</i><i class="waits" style="flex-grow:11" title="Waits or slower: 11 of 140">11</i><i class="breaks" style="flex-grow:53" title="Fails: 53 of 140">53</i><i class="wrong-result" style="flex-grow:16" title="Wrong result: 16 of 140">16</i></div>
+<div class="bar" role="img" aria-label="In the same folder, 140 pairs: works 60, waits or slower 10, fails 54, wrong result 16"><i class="safe" style="flex-grow:60" title="Works: 60 of 140">60</i><i class="waits" style="flex-grow:10" title="Waits or slower: 10 of 140">10</i><i class="breaks" style="flex-grow:54" title="Fails: 54 of 140">54</i><i class="wrong-result" style="flex-grow:16" title="Wrong result: 16 of 140">16</i></div>
 <p>Beside another command</p>
 <div class="bar" role="img" aria-label="Beside another command, 372 pairs: works 133, waits or slower 19, fails 131, wrong result 89"><i class="safe" style="flex-grow:133" title="Works: 133 of 372">133</i><i class="waits" style="flex-grow:19" title="Waits or slower: 19 of 372"></i><i class="breaks" style="flex-grow:131" title="Fails: 131 of 372">131</i><i class="wrong-result" style="flex-grow:89" title="Wrong result: 89 of 372">89</i></div>
 <figcaption>Share of the measured pairs. “Beside another command” is the same tool next to something else, such as a test run beside an install, in one folder or two.</figcaption>
@@ -114,9 +114,9 @@
 <thead><tr><th scope="col">Pairs measured</th><th scope="col">Works</th><th scope="col">Waits or slower</th><th scope="col">Fails</th><th scope="col">Wrong result</th><th scope="col">All</th></tr></thead>
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Works">107</td><td data-l="Waits or slower">4</td><td data-l="Fails">27</td><td data-l="Wrong result">7</td><td data-l="All">145</td></tr>
-<tr><th scope="row">In the same folder</th><td data-l="Works">60</td><td data-l="Waits or slower">11</td><td data-l="Fails">53</td><td data-l="Wrong result">16</td><td data-l="All">140</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Works">60</td><td data-l="Waits or slower">10</td><td data-l="Fails">54</td><td data-l="Wrong result">16</td><td data-l="All">140</td></tr>
 <tr><th scope="row">Beside another command</th><td data-l="Works">133</td><td data-l="Waits or slower">19</td><td data-l="Fails">131</td><td data-l="Wrong result">89</td><td data-l="All">372</td></tr>
-<tr><th scope="row">Together</th><td data-l="Works">300</td><td data-l="Waits or slower">34</td><td data-l="Fails">211</td><td data-l="Wrong result">112</td><td data-l="All">657</td></tr>
+<tr><th scope="row">Together</th><td data-l="Works">300</td><td data-l="Waits or slower">33</td><td data-l="Fails">212</td><td data-l="Wrong result">112</td><td data-l="All">657</td></tr>
 </tbody>
 </table></div>
 <ul class="words">
@@ -127,13 +127,13 @@
 <li><b class="v wrong-result">Wrong result</b> the commands report success, and something is lost, mixed up or left over</li>
 </ul>
 <ul>
-<li><strong>One try is not enough.</strong> Of the 323 pairs that went wrong, 151 did so in every round, but 68 in fewer than half of them.</li>
-<li><strong>Two folders help most.</strong> There 34 of 145 pairs went wrong. In one folder it was 69 of 140.</li>
-<li><strong>Few tools wait.</strong> In 29 pairs the second command waited for the first and then went on.</li>
+<li><strong>One try is not enough.</strong> Of the 324 pairs that failed, refused or gave a wrong result, 151 did so in every round, but 69 in fewer than half of them.</li>
+<li><strong>Two folders went better than one.</strong> 134 commands were measured both ways. In two folders 27 of them went wrong, in one folder 66.</li>
+<li><strong>Waiting was rare.</strong> In 28 of the 657 pairs the main thing we saw was that the second command waited for the first and then went on.</li>
 </ul>
 
 <h2 id="silent">Wrong without a word</h2>
-<p>Six of the 112 pairs with a wrong result. In each of these rounds every command ended as if all was well.</p>
+<p>Six of the 112 pairs with a wrong result. In each of the bad rounds counted here, every command ended as if all was well.</p>
 <ul>
 <li>Two <code>npm install</code> of different packages in one folder: one of the two is missing in <code>package.json</code>. <a href="/loadcap/run-two-at-once/npm-pnpm-yarn-bun/#npm">30 of 30 rounds</a></li>
 <li><code>cargo test</code> in two worktrees with one <code>CARGO_TARGET_DIR</code>: a broken test passed, because the other worktree’s program ran. <a href="/loadcap/run-two-at-once/cargo-nextest-sccache/#cargo">10 of 10 rounds</a></li>
@@ -142,13 +142,14 @@
 <li>Two <code>c8 mocha</code> with different tests in one folder: the coverage is wrong. <a href="/loadcap/run-two-at-once/jest-vitest-mocha/#mocha">20 of 20 rounds</a></li>
 <li>Two <code>manage.py migrate</code> on one PostgreSQL database: the data migration ran twice. <a href="/loadcap/run-two-at-once/postgres-sqlite-redis-django-prisma/#django">10 of 10 rounds</a></li>
 </ul>
-<p>The other 106 are <a href="#table" data-show="wrong-result">in the table</a>. Some are milder, such as stray files or a report that knows only one of two runs. In some, a part of the rounds ended with an error. And some, such as the shared <code>CARGO_TARGET_DIR</code>, need no overlap: the same happens one after the other.</p>
+<p>The other 106 are <a href="#table" data-show="wrong-result">in the table</a>. Some are milder, such as stray files or a report that knows only one of two runs. In some, a part of the rounds ended with an error. And some, such as the shared <code>CARGO_TARGET_DIR</code>, need no overlap: the same happens one after the other. The opposite exists, too: a few pairs that count as “Fails” also had rounds with a wrong result and no message, such as <code>cypress install</code> twice. So 112 is not the exact number of silent cases.</p>
 
 <h2 id="limits">What the numbers can’t say</h2>
 <ul>
-<li><strong>How often this happens to you.</strong> We chose the pairs, and many of them because something could break there. Tools with more trials weigh more. The projects were small, the starts close together and the computer busy with other work.</li>
-<li><strong>Anything about other systems.</strong> 644 pairs ran on one Mac (macOS 27.2.1, M5 Pro) and 13 on one of GitHub’s Ubuntu machines. Five git commands were tried on Fedora, too, by another person. Nothing ran on Windows.</li>
-<li><strong>That something is safe.</strong> “Works” means that we saw no fault. The middle number of rounds is 10, and 11 pairs had fewer than 10. After 10 good rounds, a fault that hits up to one round in four is still possible (26%, with 95% confidence); after 30 good rounds, one in ten.</li>
+<li><strong>How often this happens to you.</strong> We chose the pairs, and many of them because something could break there. Tools with more trials weigh more. The projects were small, and the computer was often busy with other work.</li>
+<li><strong>How many different faults there are.</strong> A clean refusal, such as “port already in use”, counts as “Fails” like a crash. A few trials stand under two tools and count twice, and one cause can be behind many lines. A few pairs ran one after the other, not at once; their lines say so.</li>
+<li><strong>Anything about other systems.</strong> 644 pairs ran on one Mac (macOS 27.2.1, M5 Pro) and 13 on GitHub’s Ubuntu runner. Five git commands were tried on Fedora, too, by another person. Nothing ran on Windows.</li>
+<li><strong>That something is safe.</strong> “Works” means that we saw no fault. The middle number of rounds is 10, and 11 pairs had fewer than 10. After 10 good rounds, a fault that hits up to one round in four is still possible (26%, with 95% confidence); after 30 good rounds, one in ten. That holds only for our timing and our small projects.</li>
 <li><strong>Anything about later versions.</strong> We used the versions of 30 and 31 December 2026. Each is named in the file and on the page of the tool.</li>
 <li><strong>That somebody else has checked it.</strong> Claude, an AI model, wrote the scripts, ran them and wrote these texts. Only the git commands on Fedora were run by another person, <a href="https://github.com/Ibrahem-al/loadcap/pull/226">in a pull request</a>.</li>
 </ul>
@@ -574,7 +575,7 @@ stash-worktrees together: {"rounds": 10, "bad": 10, "problems": {"a worktree got
 <tr data-v="safe" data-version="3.9.16"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#maven">Maven</a> <code>mvn package</code></th><td><code>mvn test</code> (same folder, compiled already)</td><td data-l="Verdict"><b class="v safe">Works</b></td><td data-l="Bad rounds">0</td><td data-l="Rounds">10</td><td data-l="Share bad" data-n="0.0000">0%</td></tr>
 <tr data-v="breaks" data-version="3.9.16"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#maven">Maven</a> <code>mvn package</code></th><td>a test that opens a fixed port, two folders</td><td data-l="Verdict"><b class="v breaks">Fails</b></td><td data-l="Bad rounds">10</td><td data-l="Rounds">10</td><td data-l="Share bad" data-n="1.0000">100%</td></tr>
 <tr data-v="safe" data-version="2.1.4"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#sbt">sbt</a> <code>sbt testFull</code></th><td>In two folders</td><td data-l="Verdict"><b class="v safe">Works</b></td><td data-l="Bad rounds">0</td><td data-l="Rounds">10</td><td data-l="Share bad" data-n="0.0000">0%</td></tr>
-<tr data-v="waits" data-version="2.1.4"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#sbt">sbt</a> <code>sbt testFull</code></th><td>In the same folder</td><td data-l="Verdict"><b class="v waits">Waits</b></td><td data-l="Bad rounds">2</td><td data-l="Rounds">60</td><td data-l="Share bad" data-n="0.0333">3%</td></tr>
+<tr data-v="breaks" data-version="2.1.4"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#sbt">sbt</a> <code>sbt testFull</code></th><td>In the same folder</td><td data-l="Verdict"><b class="v breaks">Fails</b></td><td data-l="Bad rounds">2</td><td data-l="Rounds">60</td><td data-l="Share bad" data-n="0.0333">3%</td></tr>
 <tr data-v="waits" data-version="2.1.4"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#sbt">sbt</a> <code>sbt testFull</code></th><td><code>sbt compile</code> (same folder)</td><td data-l="Verdict"><b class="v waits">Waits</b></td><td data-l="Bad rounds">0</td><td data-l="Rounds">10</td><td data-l="Share bad" data-n="0.0000">0%</td></tr>
 <tr data-v="wrong-result" data-version="2.1.4"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#sbt">sbt</a> <code>sbt testFull</code></th><td>sbt with another environment variable while the server runs</td><td data-l="Verdict"><b class="v wrong-result">Wrong result</b></td><td data-l="Bad rounds">15</td><td data-l="Rounds">15</td><td data-l="Share bad" data-n="1.0000">100%</td></tr>
 <tr data-v="breaks" data-version="2.1.4"><th scope="row"><a href="/loadcap/run-two-at-once/gradle-maven-sbt/#sbt">sbt</a> <code>sbt testFull</code></th><td>a test that opens a fixed port, two folders</td><td data-l="Verdict"><b class="v breaks">Fails</b></td><td data-l="Bad rounds">10</td><td data-l="Rounds">10</td><td data-l="Share bad" data-n="1.0000">100%</td></tr>

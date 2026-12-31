@@ -548,8 +548,8 @@ def sums(families):
            "WAITS_SLOWER": kind["waits"], "FAILS": kind["breaks"], "WRONG": kind["wrong-result"], "WRONG_REST": kind["wrong-result"] - len(PICKS), "BAD": len(share),
            "ALWAYS": sum(x == 1 for x in share), "RARELY": sum(x < 0.5 for x in share), "WAITS": sum(c["verdict"] == "waits" for _, c in counted),
            "LINUX": linux, "MAC": len(counted) - linux, "MEDIAN": "%g" % statistics.median(c["rounds"] for _, c in counted), "SHORT": sum(c["rounds"] < 10 for _, c in counted)}
-    for place, name in (("two_folders", "TWO"), ("same_folder", "SAME")):
-        out.update({name + "_ALL": sum(n[place].values()), name + "_BAD": sum(n[place][k] for k in BAD)})
+    both = [(t["two_folders"], t["same_folder"]) for f in families for t in f["tools"] if measured(t["two_folders"]) and measured(t["same_folder"])]
+    out.update(BOTH=len(both), BOTH_TWO=sum(two["verdict"] in BAD for two, _ in both), BOTH_SAME=sum(same["verdict"] in BAD for _, same in both))
     return out
 
 
@@ -588,9 +588,9 @@ h1 { font-size: 53px; line-height: 1.12; letter-spacing: -0.02em; } h1 span { co
 .shares { margin-top: 26px; } .shares p { font-size: 24px; margin-top: 14px; } .shares .bar { height: 52px; font-size: 25px; } .shares .key { font-size: 24px; gap: 32px; }
 .shares .key i { width: 24px; height: 24px; }
 footer { display: flex; justify-content: space-between; margin-top: 26px; font-size: 21px; color: var(--muted); } footer b { color: #ffffff; }
-</style><h1>{{MEASURED}} pairs of dev commands, run at once.<br><span>{{BAD}} went wrong, {{WRONG}} at times silently.</span></h1>
+</style><h1>{{MEASURED}} measured pairs of dev commands.<br><span>{{FAILS}} failed or refused, {{WRONG}} gave a wrong result.</span></h1>
 <div class="chart shares">{{CHART}}</div>
-<footer><span>Many pairs chosen because we expected trouble. Nearly all on one Mac, {{UPDATED}}</span><b>loadcap</b></footer>
+<footer><span>In some or all rounds. Many pairs chosen to find trouble. Nearly all on one Mac, {{UPDATED}}</span><b>loadcap</b></footer>
 """ % css, dict(sums(families), CHART=bars(totals(families)), UPDATED=updated))
 
 

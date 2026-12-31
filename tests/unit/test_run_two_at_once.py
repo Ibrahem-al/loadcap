@@ -79,6 +79,11 @@ def test_the_page_with_all_numbers_counts_each_measured_pair_once(families):
     assert together.sums(families)["MEASURED"] == sums["MEASURED"] - 1      # without a count of rounds it isn't measured
 
 
+def test_a_pair_that_works_or_waits_has_no_failed_round(families):
+    """A pair with a failed command counts as "fails", however seldom. "slower" may have a count: the rounds in which work was done again."""
+    assert not [(t["tool"], place, c.get("with")) for _, t, place, c in together.lines(families) if c["verdict"] in ("safe", "waits") and c.get("bad")]
+
+
 def test_an_example_that_is_no_wrong_result_any_more_is_named(families):
     stash = next(t for f in families for t in f["tools"] if t["tool"] == "git stash")
     stash["two_folders"].update(verdict="safe", bad=0)
