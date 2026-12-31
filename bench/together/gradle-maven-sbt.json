@@ -189,7 +189,7 @@
    ],
    "read": [
     "Not tried: `installDebug` and `connectedAndroidTest`. They work on the one device or emulator that is connected, so two runs would replace each other's app.",
-    "Gradle's project knows since 2021 that two builds in one folder can spoil each other's files (issue 16303, open)."
+    "An issue at Gradle, open since 2021, describes how two builds of one project can spoil each other's files (16303)."
    ],
    "docs": [
     "https://developer.android.com/studio/publish/app-signing",

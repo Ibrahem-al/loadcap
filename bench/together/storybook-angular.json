@@ -173,7 +173,7 @@
    ],
    "notes": [
     "The trials used port 8885 instead of 4200. By hand, once each: 60 seconds after the error the process was still there; with a server that had been up for 8 seconds, the second one ended with exit code 127.",
-    "It isn't only the port: with a proxy file or a certificate that is missing or broken, `ng serve` also printed the error and stayed, 9 of 9. With `--no-watch` it ended (tried once, with a missing proxy file)."
+    "It isn't only the port: with a proxy file that is missing or broken, or a certificate file that is missing, `ng serve` also printed the error and stayed, 9 of 9. With `--no-watch` it ended (tried with a missing proxy file)."
    ],
    "docs": [
     "https://angular.dev/cli/serve"

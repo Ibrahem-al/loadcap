@@ -135,7 +135,7 @@
 <p><strong>Only read, or not tried:</strong></p>
 <ul>
 <li>Not tried: <code>installDebug</code> and <code>connectedAndroidTest</code>. They work on the one device or emulator that is connected, so two runs would replace each other’s app.</li>
-<li>Gradle’s project knows since 2021 that two builds in one folder can spoil each other’s files (issue 16303, open).</li>
+<li>An issue at Gradle, open since 2021, describes how two builds of one project can spoil each other’s files (16303).</li>
 </ul>
 <p><strong>About the measurement:</strong> Run with an installed Gradle, not with the wrapper. In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50, 15 of 80 and 20 of 120 bad rounds. Whether all classes are in the app was counted in the last 250 of them.</p>
 <p><strong>Documentation and source:</strong> <a href="https://developer.android.com/studio/publish/app-signing">developer.android.com/studio/publish/app-signing</a>, <a href="https://github.com/gradle/gradle/issues/16303">github.com/gradle/gradle/issues/16303</a>.</p>
