@@ -59,7 +59,7 @@ def table(found):
                 says = "not tried: it couldn't be downloaded today"
             else:
                 says = "**FAILS:** " + "; ".join(PROMISES[p] for p in r["wrong"]) if r["wrong"] else "all promises hold"
-            lines.append("| %s | %s | %s | %s |" % (agent, system, r["version"] if r else "", says))
+            lines.append("| %s | %s | %s | %s |" % (agent, system, r["version"] if r and not r["not_tried"] else "", says))
     return "\n".join(lines) + "\n"
 
 
