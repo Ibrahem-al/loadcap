@@ -30,7 +30,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/",
   "image": "https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/og.png",
   "datePublished": "2026-12-26",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -84,6 +84,7 @@
 <li><strong><code>A jest worker process (pid=…) was terminated by another process: signal=SIGKILL</code></strong>, or in Vitest 5 <strong><code>Worker exited unexpectedly with signal SIGKILL</code></strong>, means the worker was forcibly stopped. The parent can report a failed suite even if you never see exit code 137. Check for a <a href="/loadcap/exit-code-137-killed/">memory kill or a timeout</a>. Raising every worker’s heap can make the machine run out sooner. With <code class="flag">--runInBand</code> there is no worker: when we killed that process, Jest printed nothing and ended with 137. Jest also works this way without the option if there is only one test file, or up to 20 that were quick last time.</li>
 <li><strong>JavaScript heap out of memory</strong> means a Node process hit its own limit. With workers, Jest adds <code>Jest worker ran out of memory and crashed</code>, and Vitest 5 <code>Worker exited unexpectedly with signal SIGABRT</code>. If it still happens with one file at a time, <a href="/loadcap/javascript-heap-out-of-memory/">check the heap limit</a> and try the failing file alone by appending its path to the command.</li>
 <li><strong>A worker exited unexpectedly</strong> without a signal or heap message gives you less to go on. Look earlier in the log for a native crash, an explicit process exit or an error during setup.</li>
+<li><strong><code>Failed to start forks worker</code></strong> in Vitest is not a crash: the worker <a href="/loadcap/vitest-failed-to-start-forks-worker/">was not ready within 60 seconds</a>, and its test file did not run.</li>
 </ul>
 
 <h2 id="workers">If the smaller run passes</h2>

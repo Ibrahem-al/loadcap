@@ -1,0 +1,240 @@
+==== docker ====
+Container shop-login-db-1  Started
+ Container shop-api-db-1  Started
+ Container shop-api-db-1  Stopped
+
+## the list of networks
+--- docker network ls -q --filter driver=bridge |
+  xargs docker network inspect \
+    --format '{{len .Containers}} {{.Name}}' | sort -n
+0 before
+0 bridge
+0 here_default
+0 once_default
+0 shop-api_default
+1 shop-login_default
+exit 0
+
+## the list of projects
+--- c=com.docker.compose.project
+docker ps -a --format "{{.Label \"$c\"}} {{.State}} \
+{{.Label \"$c.working_dir\"}}" | sort -u
+here exited /tmp/tmp.H8g3DkLcgs/here
+shop-api exited /tmp/tmp.q6icmxxPn6/shop-api
+shop-login running /tmp/tmp.q6icmxxPn6/shop-login
+exit 0
+
+## down by name, folder gone
+--- docker compose -p shop-login down
+ Container shop-login-db-1  Stopping
+ Container shop-login-db-1  Stopped
+ Container shop-login-db-1  Removing
+ Container shop-login-db-1  Removed
+ Network shop-login_default  Removing
+ Network shop-login_default  Removed
+exit 0
+DRIVER    VOLUME NAME
+local     2f6ca8b2469cd79697250b8e27712ee2aa02452f5a6aa7acce4c89bb6ca6965e
+local     56cc85aeea738d1df71a5b27fe5d98689399d84970ac957882de7b30bd782c08
+local     830cf14e4e39a478199b3db300e5588fc74a93ba3c25d7be9d2fa461402007c2
+local     907f350b72f1f3c393691b1c4d073e6e74bd292085068618b3b4e08a43f2d3d1
+local     379106807bd7230b254d0eefab20fb1686e4b149e684a1c45e450316a936fd95
+local     d4b898f984c5fc228be172b687ef0c1fc947c424cc0da4d1cb5c1c4f789536b6
+local     d238e035aa3c1bca1e7dcc2602366da54f8b5918876da911292dddde3549f47d
+local     shop-api_data
+local     shop-login_data
+NETWORK ID     NAME               DRIVER    SCOPE
+8c8910fae114   before             bridge    local
+49595e027297   bridge             bridge    local
+54b34f702504   here_default       bridge    local
+b7ec832ddfb4   once_default       bridge    local
+dacdb69110a9   shop-api_default   bridge    local
+
+## a single service on the built-in network
+services:
+  db:
+    image: postgres:18
+    environment: {POSTGRES_PASSWORD: x}
+    ports: ["127.0.0.1:55432:5432"]
+    network_mode: bridge
+ Container one-db-1  Started
+NETWORK ID     NAME               DRIVER    SCOPE
+8c8910fae114   before             bridge    local
+49595e027297   bridge             bridge    local
+54b34f702504   here_default       bridge    local
+b7ec832ddfb4   once_default       bridge    local
+dacdb69110a9   shop-api_default   bridge    local
+1
+ Container one-db-1  Removed
+
+## daemon.json as on the page
+{
+  "default-address-pools": [
+    { "base": "172.16.0.0/12", "size": 24 },
+    { "base": "192.168.0.0/16", "size": 24 }
+  ]
+}
+restart: exit 0
+created 60
+172.16.1.0/24
+172.16.60.0/24
+
+==== postgres ====
+--- docker run -d --name db -e POSTGRES_PASSWORD=x -p 5432:5432 postgres:18 \
+  -c max_connections=300 -c client_connection_check_interval=1000
+f5f47fd42848fd5b347f5d0a71b4490b865600d8c58afc66c64e89a653867d36
+exit 0
+300
+1s
+
+## who holds them
+--- docker exec db psql -U postgres -c "select application_name, state, count(*)
+  from pg_stat_activity where backend_type = 'client backend'
+  group by 1, 2 order by 3 desc"
+ application_name | state  | count
+------------------+--------+-------
+ shop-login       | active |     2
+ psql             | active |     1
+(2 rows)
+
+exit 0
+
+## drop them by name
+--- docker exec db psql -U postgres -c "select pg_terminate_backend(pid)
+  from pg_stat_activity where application_name = 'shop-login'"
+ pg_terminate_backend
+----------------------
+ t
+ t
+(2 rows)
+
+client: terminating connection due to administrator command
+exit 0
+--- docker exec db psql -U postgres -c "select application_name, state, count(*)
+  from pg_stat_activity where backend_type = 'client backend'
+  group by 1, 2 order by 3 desc"
+ application_name | state  | count
+------------------+--------+-------
+ psql             | active |     1
+(1 row)
+
+exit 0
+
+## role with a limit
+create role shop_login login password 'x' connection limit 20;
+CREATE ROLE
+
+## Compose: the command line of the page
+command: postgres -c max_connections=300
+ Container c-db-1  Started
+300
+ Network c_default  Removed
+
+==== busy ====
+Ok(ExitStatus(unix_wait_status(0)))
+Err(Os { code: 2, kind: NotFound, message: "No such file or directory" })
+package main
+import ("fmt"; "os"; "os/exec"; "syscall")
+func main() {
+path, script := "./fake-git", []byte("#!/bin/sh\necho hello\n")
+syscall.ForkLock.RLock()
+err := os.WriteFile(path, script, 0o755)
+syscall.ForkLock.RUnlock()
+fmt.Println(err)
+out, err := exec.Command(path).Output()
+fmt.Println(string(out), err)
+}
+<nil>
+hello
+ <nil>
+--- fuser -v ~/.local/bin/tool
+                     USER        PID ACCESS COMMAND
+/home/runner/.local/bin/tool:
+                     runner     2721 ...e. tool
+exit 0
+
+## load to another name, then mv
+exit 0
+
+==== vitest ====
+// @vitest-environment node
+import { expect, test } from 'vitest'; test('b', () => expect(typeof document).toBe('undefined'))
+--- npx vitest run src/cart.test.ts
+
+ RUN  v5.1.2 /tmp/tmp.aqwsq5Qniv
+
+ ✓ src/cart.test.ts (1 test) 2ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  19:06:42
+   Duration  143ms (transform 63%, import 23%, worker 8%, tests 6%)
+
+exit 0
+--- npx vitest list --filesOnly | wc -l
+2
+exit 0
+--- VITEST_MAX_WORKERS=2 npx vitest run
+
+ RUN  v5.1.2 /tmp/tmp.aqwsq5Qniv
+
+ ✓ src/cart.test.ts (1 test) 2ms
+ ✓ src/b.test.ts (1 test) 3ms
+
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  19:06:43
+   Duration  147ms (transform 63%, import 21%, worker 8%, tests 8%)
+
+exit 0
+
+## jsdom is the default, b.test.ts names node: one passes, one fails
+ ✓ src/b.test.ts (1 test) 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/cart.test.ts > a
+      Tests  1 failed | 1 passed (2)
+
+==== ports-linux ====
+v22.23.5
+net.ipv4.ip_local_port_range = 40000 40999
+    inet 172.16.0.1/24 brd 172.16.0.255 scope global docker0
+one server, a new connection each time, to 127.0.0.1 {"ok":3000,"errors":{}}
+one server, a new connection each time, to 172.16.0.1 {"ok":3000,"errors":{}}
+connections kept open at once to 127.0.0.1: 1000 then connect EADDRNOTAVAIL 127.0.0.1:3999 - Local (0.0.0.0:0)
+
+==== ports-mac ====
+import express from 'express'; import { beforeAll, afterAll, test } from '@jest/globals'; const app = express(); app.get('/', (q, r) => r.send('ok'))
+import http from 'node:http'
+import request from 'supertest'
+
+const keep = new http.Agent({ keepAlive: true })
+let server
+beforeAll(() => new Promise(ok => {
+  server = app.listen(0, '127.0.0.1', ok)
+}))
+afterAll(() => new Promise(ok => { keep.destroy(); server.close(ok) }))
+
+for (let i = 0; i < 500; i++) test('home ' + i, () => request(server).get('/').agent(keep).expect(200))
+--- netstat -an | grep -c TIME_WAIT
+50
+exit 0
+
+Test Suites: 1 passed, 1 total
+Tests:       500 passed, 500 total
+Snapshots:   0 total
+Time:        1.178 s
+Ran all test suites.
+--- netstat -an | grep -c TIME_WAIT
+47
+exit 0
+--- sysctl net.inet.ip.portrange.first \
+  net.inet.ip.portrange.last net.inet.tcp.msl
+net.inet.ip.portrange.first: 49152
+net.inet.ip.portrange.last: 65535
+net.inet.tcp.msl: 15000
+exit 0
+
+## wait
+--- while [ "$(netstat -an | grep -c TIME_WAIT)" -gt 2000 ]
+do sleep 2; done
+exit 0

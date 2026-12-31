@@ -157,6 +157,7 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <p>Composeは、<a href="https://docs.docker.com/compose/how-tos/project-name/" hreflang="en">設定ファイルのあるフォルダー</a>の名前をプロジェクト名にします。フォルダー名が違うworktreeならコンテナは分かれますが、固定したポートは衝突します（<code>port is already allocated</code>）。<code>compose.yml</code>で、ポートを変数にしておきます。</p>
 <div class="code"><pre tabindex="0"><code>ports: ["${WEB_PORT:-8080}:80"]</code></pre></div>
 <div class="code"><pre tabindex="0"><code>WEB_PORT=8081 docker compose up -d</code></pre></div>
+<p>worktreeを削除する前に<code>docker compose down</code>を実行してください。そうしないとネットワークが残り、30個ほどたまるとDockerで<a href="/loadcap/docker-address-pools-fully-subnetted/" hreflang="en">使えるアドレス範囲がなくなります（英語）</a>。</p>
 <p>設定ファイルが<code>docker/</code>のようなサブフォルダーにあったり、先頭で<code>name:</code>を指定していたりすると、どのworktreeも同じプロジェクト名になり、同じコンテナを操作してしまいます。その場合は<code>COMPOSE_PROJECT_NAME</code>も設定します。テストがローカルのデータベースに書き込むなら、データベース名もworktreeごとに分けてください。詳しくは<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">並列テストでの「address already in use」（英語）</a>にあります。</p>
 
 <h2 id="builds">全部を同時にビルドしない</h2>

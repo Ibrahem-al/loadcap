@@ -1,0 +1,143 @@
+==== second run ====
+postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) Node v22.23.5 pg 8.23.1
+[
+  { name: 'max_connections', setting: '100', context: 'postmaster' },
+  { name: 'reserved_connections', setting: '0', context: 'postmaster' },
+  { name: 'shared_buffers', setting: '16384', context: 'postmaster' },
+  {
+    name: 'superuser_reserved_connections',
+    setting: '3',
+    context: 'postmaster'
+  }
+]
+user tests: 97 connections, then: 53300 remaining connection slots are reserved for roles with the SUPERUSER attribute
+psql as postgres then: 98
+psql as tests then: psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+user postgres: 100 connections, then: 53300 sorry, too many clients already
+1 run(s), 7 workers, pool of 10: {"failed":0,"of":280,"most_connections":70,"seconds":0.417}
+2 run(s), 7 workers, pool of 10: {"failed":72,"of":560,"message":"sorry, too many clients already","most_connections":86,"seconds":0.67}
+2 run(s), 7 workers, pool of 6: {"failed":0,"of":560,"most_connections":84,"seconds":0.704}
+2 run(s), 7 workers, pool of 3: {"failed":0,"of":560,"most_connections":42,"seconds":1.007}
+4 run(s), 7 workers, pool of 3: {"failed":0,"of":1120,"most_connections":84,"seconds":1.3}
+4 run(s), 7 workers, pool of 10: {"failed":449,"of":1120,"message":"remaining connection slots are reserved for roles with the SUPERUSER attribute","most_connections":91,"seconds":1.433}
+application_name | state  | count |     longest
+------------------+--------+-------+------------------
+ worktree-api     | idle   |     6 | 00:00:00.055072
+ worktree-login   | idle   |     5 | 00:00:00.056752
+ psql             | active |     1 | -00:00:00.000001
+(3 rows)
+connections of a worker: 5
+2 s after kill -9, with a query still running: 5
+after pg_terminate_backend: 0
+role with connection limit 3: [
+  'ok',
+  'ok',
+  'ok',
+  '53300 too many connections for role "limited"',
+  '53300 too many connections for role "limited"'
+]
+max_connections=100: container 68 MB when idle, 211 MB with 95 idle connections
+max_connections=300: container 75 MB when idle, 526 MB with 295 idle connections
+max_connections=1000: container 99 MB when idle, 1678 MB with 995 idle connections
+with client_connection_check_interval=1000:
+connections of a worker: 5
+2 s after kill -9, with a query still running: 0
+after pg_terminate_backend: 0
+4 runs, 7 workers, pool of 10, max_connections=300: {"failed":0,"of":1120,"most_connections":130,"seconds":1.16}
+alter system, reload: 300 | pending restart: true
+after restart: 300 (the command line of this container says 300)
+
+==== first run ====
+postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) Node v22.23.5 pg 8.23.1
+[
+  { name: 'max_connections', setting: '100', context: 'postmaster' },
+  { name: 'reserved_connections', setting: '0', context: 'postmaster' },
+  { name: 'shared_buffers', setting: '16384', context: 'postmaster' },
+  {
+    name: 'superuser_reserved_connections',
+    setting: '3',
+    context: 'postmaster'
+  }
+]
+user tests: 97 connections, then: 53300 remaining connection slots are reserved for roles with the SUPERUSER attribute
+psql as postgres then: 98
+psql as tests then: psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+user postgres: 100 connections, then: 53300 sorry, too many clients already
+1 run(s), 7 workers, pool of 10: {"failed":0,"of":280,"most_connections":70,"seconds":0.461}
+2 run(s), 7 workers, pool of 10: {"failed":87,"of":560,"message":"remaining connection slots are reserved for roles with the SUPERUSER attribute","most_connections":88,"seconds":0.804}
+2 run(s), 7 workers, pool of 6: {"failed":0,"of":560,"most_connections":84,"seconds":0.757}
+2 run(s), 7 workers, pool of 3: {"failed":0,"of":560,"most_connections":42,"seconds":1.048}
+4 run(s), 7 workers, pool of 3: {"failed":0,"of":1120,"most_connections":84,"seconds":1.421}
+4 run(s), 7 workers, pool of 10: {"failed":251,"of":1120,"message":"sorry, too many clients already","most_connections":93,"seconds":1.651}
+application_name | state  | count |     longest
+------------------+--------+-------+------------------
+ worktree-api     | idle   |     6 | 00:00:00.067708
+ worktree-login   | idle   |     5 | 00:00:00.067968
+ psql             | active |     1 | -00:00:00.000001
+(3 rows)
+connections of a worker: 5
+2 s after kill -9, with a query still running: 5
+after pg_terminate_backend: 0
+role with connection limit 3: [
+  'ok',
+  'ok',
+  'ok',
+  '53300 too many connections for role "limited"',
+  '53300 too many connections for role "limited"'
+]
+max_connections=100: container 68 MB when idle, 212 MB with 95 idle connections
+max_connections=300: container 75 MB when idle, 531 MB with 295 idle connections
+max_connections=1000: container 100 MB when idle, 1674 MB with 995 idle connections
+4 runs, 7 workers, pool of 10, max_connections=300: {"failed":0,"of":1120,"most_connections":134,"seconds":1.414}
+alter system, reload: 300 | pending restart: true
+after restart: 300 (the command line of this container says 300)
+
+
+==== third run ====
+postgres (PostgreSQL) 18.7 (Debian 18.7-1.pgdg13+5) Node v22.23.5 pg 8.23.1
+[
+  { name: 'max_connections', setting: '100', context: 'postmaster' },
+  { name: 'reserved_connections', setting: '0', context: 'postmaster' },
+  { name: 'shared_buffers', setting: '16384', context: 'postmaster' },
+  {
+    name: 'superuser_reserved_connections',
+    setting: '3',
+    context: 'postmaster'
+  }
+]
+user tests: 97 connections, then: 53300 remaining connection slots are reserved for roles with the SUPERUSER attribute
+psql as postgres then: 98
+psql as tests then: psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  remaining connection slots are reserved for roles with the SUPERUSER attribute
+user postgres: 100 connections, then: 53300 sorry, too many clients already
+1 run(s), 7 workers, pool of 10: {"failed":0,"of":280,"most_connections":70,"seconds":0.448}
+2 run(s), 7 workers, pool of 10: {"failed":93,"of":560,"message":"remaining connection slots are reserved for roles with the SUPERUSER attribute","most_connections":93,"seconds":0.728}
+2 run(s), 7 workers, pool of 6: {"failed":0,"of":560,"most_connections":84,"seconds":0.759}
+2 run(s), 7 workers, pool of 3: {"failed":0,"of":560,"most_connections":42,"seconds":1.038}
+4 run(s), 7 workers, pool of 3: {"failed":0,"of":1120,"most_connections":84,"seconds":1.396}
+4 run(s), 7 workers, pool of 10: {"failed":443,"of":1120,"message":"remaining connection slots are reserved for roles with the SUPERUSER attribute","most_connections":92,"seconds":1.615}
+application_name | state  | count |     longest
+------------------+--------+-------+------------------
+ worktree-api     | idle   |     6 | 00:00:00.063285
+ worktree-login   | idle   |     5 | 00:00:00.063488
+ psql             | active |     1 | -00:00:00.000001
+(3 rows)
+connections of a worker: 5
+2 s after kill -9, with a query still running: 5
+after pg_terminate_backend: 0
+role with connection limit 3: [
+  'ok',
+  '53300 too many connections for role "limited"',
+  'ok',
+  '53300 too many connections for role "limited"',
+  'ok'
+]
+max_connections=100: container 68 MB when idle, 212 MB with 95 idle connections
+max_connections=300: container 75 MB when idle, 530 MB with 295 idle connections
+max_connections=1000: container 100 MB when idle, 1680 MB with 995 idle connections
+with client_connection_check_interval=1000:
+connections of a worker: 5
+2 s after kill -9, with a query still running: 0
+after pg_terminate_backend: 0
+4 runs, 7 workers, pool of 10, max_connections=300: {"failed":0,"of":1120,"most_connections":133,"seconds":1.365}
+alter system, reload: 300 | pending restart: true
+after restart: 300 (the command line of this container says 300)

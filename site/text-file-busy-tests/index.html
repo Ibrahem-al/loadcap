@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“Text file busy” (ETXTBSY) in tests: why it is random, the fix</title>
+<meta name="description" content="A test writes a small program, starts it, and Linux says Text file busy, once in 30 starts. What happens, which popular repairs do nothing, and what helps.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/text-file-busy-tests/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/text-file-busy-tests/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="“Text file busy” (ETXTBSY) in tests: why it is random, the fix">
+<meta property="og:description" content="A test writes a small program, starts it, and Linux says Text file busy, once in 30 starts. What happens, which popular repairs do nothing, and what helps.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "“Text file busy” (ETXTBSY, os error 26) in tests that pass the next time",
+  "description": "A test writes a small program, starts it, and Linux says Text file busy, once in 30 starts. What happens, which popular repairs do nothing, and what helps.",
+  "url": "https://ibrahem-al.github.io/loadcap/text-file-busy-tests/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>“Text file busy” (ETXTBSY, os error 26) in tests that pass the next time</h1>
+<div class="answer">
+<p>Linux refuses to start a program while anybody has the file open for writing. If your test <strong>writes a script or binary and then starts it</strong>, and other tests run in threads beside it, it isn’t your test that still has the file open. It is the copy of another thread’s new process, for a moment. The smallest repair: start it again after 10 ms.</p>
+<p>If you get the message from <code>cp</code>, <code>curl</code> or a shell instead, <a href="#running">the program is running</a>, and the repair is another one.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#which">Which of the two is it?</a></li>
+<li><a href="#race">The race</a></li>
+<li><a href="#repair">Repair the test</a></li>
+<li><a href="#running">The program is running</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="which">Which of the two is it?</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">What you see</th><th scope="col">What it is</th></tr></thead>
+<tbody>
+<tr><th scope="row">A different test fails each time, only on Linux, and passes alone</th><td data-l="What it is"><a href="#race">A race between threads</a></td></tr>
+<tr><th scope="row"><code>cp: cannot create regular file 'tool': Text file busy</code>, each time</th><td data-l="What it is"><a href="#running">The old program still runs</a></td></tr>
+<tr><th scope="row"><code>curl: (23) Failure writing output to destination</code> in an install script</th><td data-l="What it is">The same, but curl doesn’t say so</td></tr>
+</tbody></table></div>
+<p>In code the first one reads <code>Text file busy (os error 26)</code> or <code>ExecutableFileBusy</code> in Rust, and <code>fork/exec …: text file busy</code> in Go.</p>
+
+<h2 id="race">The race</h2>
+<p>Thread A writes the file <code>fake-git</code>. At that moment thread B starts some other program. For this the system first copies the whole process, with all its open files, and only then loads the new program. For that short time the copy has <code>fake-git</code> open for writing too. If A closes its file and starts it now, Linux says no.</p>
+<p>That the file is marked “close on exec”, as Rust and Go do by default, doesn’t help: it is closed only when the new program is loaded. Both projects have known this for years: <a href="https://github.com/golang/go/issues/22315">Go</a>, <a href="https://github.com/rust-lang/rust/issues/114554">Rust</a>.</p>
+<p>We let eight threads do nothing but write a two-line script and start it, for 5 seconds, three times, on 4 cores:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">What the test does</th><th scope="col">Rust: failed starts</th><th scope="col">Go: failed starts</th></tr></thead>
+<tbody>
+<tr><th scope="row">Write, start</th><td data-l="Rust: failed starts"><strong>2,720 of 86,327</strong></td><td data-l="Go: failed starts"><strong>2,879 of 71,324</strong></td></tr>
+<tr><th scope="row">Write under another name, rename, start</th><td data-l="Rust: failed starts"><strong>1,905 of 83,876</strong></td><td data-l="Go: failed starts"><strong>2,693 of 69,721</strong></td></tr>
+<tr><th scope="row">Write, start, on this error try again after 10 ms</th><td data-l="Rust: failed starts">0 of 83,330</td><td data-l="Go: failed starts">0 of 68,177</td></tr>
+<tr><th scope="row">Write, start with <code>/bin/sh FILE</code></th><td data-l="Rust: failed starts">0 of 83,621</td><td data-l="Go: failed starts">0 of 68,134</td></tr>
+<tr><th scope="row">Let <code>/bin/cp</code> make the final file, start</th><td data-l="Rust: failed starts">0 of 29,598</td><td data-l="Go: failed starts">0 of 27,117</td></tr>
+<tr><th scope="row">Write under a lock that keeps others from starting programs</th><td data-l="Rust: failed starts">0 of 68,022</td><td data-l="Go: failed starts">0 of 60,179</td></tr>
+<tr><th scope="row">One thread only</th><td data-l="Rust: failed starts">0 of 31,740</td><td data-l="Go: failed starts">0 of 29,340</td></tr>
+</tbody></table></div>
+<p>Real tests do other things in between and fail much less often, which is why this looks like bad luck. <strong>Renaming is popular and useless</strong>: the file is the same one, only its name is new. macOS doesn’t have this check: none of 5,649 starts failed there, so you won’t see it on your Mac.</p>
+
+<h2 id="repair">Repair the test</h2>
+<p><strong>If it is a shell script, start the shell.</strong> <code>/bin/sh fake-git status</code> only reads the file. This works if you control how it is called.</p>
+<p><strong>If the code under test starts it</strong>, write the file under a lock. In Go the lock exists already, and every start of a program respects it:</p>
+<div class="code"><pre tabindex="0"><code>syscall.ForkLock.RLock()
+err := os.WriteFile(path, script, 0o755)
+syscall.ForkLock.RUnlock()</code></pre></div>
+<p>In Rust there is none, so it has to be one of your own, a <code>RwLock</code> that every test takes for reading when it starts a program and for writing when it writes one. That is easy to forget in one place. Trying again is shorter:</p>
+<div class="code"><pre tabindex="0"><code>fn start(cmd: &amp;mut Command) -&gt; std::io::Result&lt;Child&gt; {
+    for _ in 0..100 {
+        match cmd.spawn() {
+            Err(e) if e.raw_os_error() == Some(26) =&gt; {
+                sleep(Duration::from_millis(10))
+            }
+            other =&gt; return other,
+        }
+    }
+    cmd.spawn()
+}</code></pre></div>
+<p>In our trial that took 2,618 extra tries for 83,330 starts, and none failed in the end.</p>
+<p><strong>Or don’t write it during the tests.</strong> Keep the stand-in program in the repository, or make all of them before the first test starts. Then nothing is open for writing later.</p>
+<p><code>cargo nextest</code> runs each test in a process of its own, so tests don’t share open files. <a href="https://github.com/nika-open/nika/issues/2497">One project</a> saw the error in every <code>cargo test</code> run and never with nextest.</p>
+
+<h2 id="running">The program is running</h2>
+<p>An agent installs the new version of a tool while another agent, or a server you forgot, still runs the old one. See who:</p>
+<div class="code"><pre tabindex="0"><code>fuser -v ~/.local/bin/tool</code></pre></div>
+<p>You needn’t stop it. Overwriting the file is forbidden, putting a new one in its place is not. We replaced a running program in nine ways:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Works, and the old one runs on</th><th scope="col">Fails</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>install new tool</code>, <code>mv new tool</code>, <code>cp --remove-destination new tool</code>, <code>tar xf</code></th><td data-l="Fails"><code>cp new tool</code></td></tr>
+<tr><th scope="row"><code>cc -o tool</code>, <code>go build -o tool</code></th><td data-l="Fails"><code>curl -o tool</code>, <code>cat new > tool</code></td></tr>
+</tbody></table></div>
+<p>So in an install script: load to another name in the same folder, then <code>mv</code>. What runs keeps the old version until it is started again.</p>
+<p>A test that starts <code>target/debug/app</code> while a second <code>cargo</code> writes it can hit this as well; <a href="https://github.com/wolffe-lang/wolf-lang/issues/928">one report</a> describes it. Two agents need <a href="/loadcap/codex-worktrees-cargo-target/">two target folders</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>It doesn’t. The race happens inside one test run. <a href="/loadcap/">loadcap</a>, our open-source tool, lets whole builds and test runs wait for each other. That can make the error rarer on a busy computer, but it stays.</p>
+</section>
+<p class="meta">Run on 31 December 2026 on GitHub’s Ubuntu 24.04 (Linux 7.0, 4 cores) with Rust 1.100.1 and Go 1.26.11, and the Rust part on macOS 26.7.3 with 3 cores. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/messages">The programs</a> (<code>busy-binary</code>) and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/busy-binary.txt">their output</a>. The lines for Go and Rust above are taken from them. Not tried: nextest, Python, Node. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

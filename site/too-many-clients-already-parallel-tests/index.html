@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“Sorry, too many clients already” when tests run in parallel</title>
+<meta name="description" content="One test run with 7 workers can take 70 of PostgreSQL’s 100 connections, so a second one fails. See who holds them, and what a smaller pool or a higher limit costs.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/too-many-clients-already-parallel-tests/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/too-many-clients-already-parallel-tests/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="“Sorry, too many clients already” when tests run in parallel">
+<meta property="og:description" content="One test run with 7 workers can take 70 of PostgreSQL’s 100 connections, so a second one fails. See who holds them, and what a smaller pool or a higher limit costs.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "PostgreSQL: “sorry, too many clients already” when two test runs overlap",
+  "description": "One test run with 7 workers can take 70 of PostgreSQL’s 100 connections, so a second one fails. See who holds them, and what a smaller pool or a higher limit costs.",
+  "url": "https://ibrahem-al.github.io/loadcap/too-many-clients-already-parallel-tests/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>PostgreSQL: “sorry, too many clients already” when two test runs overlap</h1>
+<div class="answer">
+<p>PostgreSQL allows <strong>100 connections</strong> for everybody together, and 97 for ordinary users. A test run takes up to <em>workers × pool size</em>: 7 workers with the usual pool of 10 are 70. One run passes, a second one beside it fails. Set the pool to 2 or 3 for tests. To see who holds the connections:</p>
+<div class="code"><pre tabindex="0"><code>psql -U postgres -c "select application_name, state, count(*)
+  from pg_stat_activity where backend_type = 'client backend'
+  group by 1, 2 order by 3 desc"</code></pre></div>
+<p>Is the database in a container? Put <code>docker exec NAME</code> in front, with the name from <code>docker ps</code>.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#messages">Three messages, one cause</a></li>
+<li><a href="#count">How many does a run take?</a></li>
+<li><a href="#who">Which run is it?</a></li>
+<li><a href="#raise">Raise the limit?</a></li>
+<li><a href="#role">One checkout must not block the others</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="messages">Three messages, one cause</h2>
+<ul>
+<li><code>remaining connection slots are reserved for roles with the SUPERUSER attribute</code>: an ordinary user came when 97 were taken.</li>
+<li><code>sorry, too many clients already</code>: all 100 are taken, or were for a moment.</li>
+<li><code>too many connections for role "…"</code>: this user has <a href="#role">a limit of its own</a>.</li>
+</ul>
+<p>All three have the code <code>53300</code>. We saw the first two in the same test setup, sometimes one and sometimes the other. The three reserved places are good news: while your tests fail, <code>psql</code> as <code>postgres</code> usually still gets in.</p>
+
+<h2 id="count">How many does a run take?</h2>
+<p>Each worker is a process with its own pool, and each run has its own workers. We ran 40 short queries at once in each of 7 workers, with the <code>pg</code> package for Node, against a PostgreSQL 18 with its default settings:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Runs at once</th><th scope="col">Pool per worker</th><th scope="col">Most connections seen</th><th scope="col">Failed queries</th><th scope="col">Seconds</th></tr></thead>
+<tbody>
+<tr><th scope="row">1</th><td data-l="Pool per worker">10</td><td data-l="Most connections seen">70</td><td data-l="Failed queries">0 of 280</td><td data-l="Seconds">0.4</td></tr>
+<tr><th scope="row">2</th><td data-l="Pool per worker">10</td><td data-l="Most connections seen">86</td><td data-l="Failed queries"><strong>72 of 560</strong></td><td data-l="Seconds">0.7</td></tr>
+<tr><th scope="row">2</th><td data-l="Pool per worker">6</td><td data-l="Most connections seen">84</td><td data-l="Failed queries">0</td><td data-l="Seconds">0.7</td></tr>
+<tr><th scope="row">2</th><td data-l="Pool per worker">3</td><td data-l="Most connections seen">42</td><td data-l="Failed queries">0</td><td data-l="Seconds">1.0</td></tr>
+<tr><th scope="row">4</th><td data-l="Pool per worker">3</td><td data-l="Most connections seen">84</td><td data-l="Failed queries">0</td><td data-l="Seconds">1.3</td></tr>
+<tr><th scope="row">4</th><td data-l="Pool per worker">10</td><td data-l="Most connections seen">91</td><td data-l="Failed queries"><strong>449 of 1,120</strong></td><td data-l="Seconds">1.4</td></tr>
+</tbody></table></div>
+<p>With a smaller pool the queries wait for a free connection instead of failing. That cost 0.3 seconds here, with queries that do nothing but wait; most tests use one or two connections and won’t notice. The rule: <strong>runs × workers × pool must stay below 97</strong>.</p>
+<div class="code"><pre tabindex="0"><code>const max = process.env.NODE_ENV === 'test' ? 2 : 10
+const pool = new Pool({ max })</code></pre></div>
+<p>Other libraries call it <code>pool_size</code> and <code>max_overflow</code> (SQLAlchemy; count both) or <code>connection_limit</code>. A pool that is created for every test file and never closed adds up too: call <code>pool.end()</code> after the file.</p>
+
+<h2 id="who">Which run is it?</h2>
+<p>By default the list above says little. Give every checkout a name before the tests start; <code>psql</code>, everything built on libpq and the <code>pg</code> package read this variable:</p>
+<div class="code"><pre tabindex="0"><code>export PGAPPNAME="$(basename "$PWD")"</code></pre></div>
+<p>Then it says <code>shop-login</code> and <code>shop-api</code> with their numbers. If a name shows up that nobody runs any more, a process was left over. In <a href="https://github.com/resema/bureau42/issues/380">a report from 31 December</a>, 27 forgotten servers of an aborted test run held up to 10 connections each, and every later run on that computer failed. Here is how to <a href="/loadcap/coding-agent-left-processes-running/">find and stop such processes</a>.</p>
+<p><strong>Killed clients can stay, too.</strong> We ended a worker with <code>kill -9</code> in the middle of a long query. Two seconds later its 5 connections were still counted: the server notices only when it wants to send the answer. With <code>client_connection_check_interval=1000</code> they were gone after two seconds. To drop them by hand:</p>
+<div class="code"><pre tabindex="0"><code>psql -U postgres -c "select pg_terminate_backend(pid)
+  from pg_stat_activity where application_name = 'shop-login'"</code></pre></div>
+
+<h2 id="raise">Raise the limit?</h2>
+<p>For a test database this is fine, and it is cheap as long as the connections aren’t used. Memory of the whole container:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col"><code>max_connections</code></th><th scope="col">Started, nobody connected</th><th scope="col">With idle connections</th></tr></thead>
+<tbody>
+<tr><th scope="row">100 (default)</th><td data-l="Started, nobody connected">68 MB</td><td data-l="With idle connections">211 MB with 95</td></tr>
+<tr><th scope="row">300</th><td data-l="Started, nobody connected">75 MB</td><td data-l="With idle connections">526 MB with 295</td></tr>
+<tr><th scope="row">1,000</th><td data-l="Started, nobody connected">99 MB</td><td data-l="With idle connections">1,678 MB with 995</td></tr>
+</tbody></table></div>
+<p>So a connection costs about 1.5 MB before it does anything. In Docker, the limit goes behind the image name:</p>
+<div class="code"><pre tabindex="0"><code>docker run -d -e POSTGRES_PASSWORD=x -p 5432:5432 postgres:18 \
+  -c max_connections=300 -c client_connection_check_interval=1000</code></pre></div>
+<p>In a Compose file: <code>command: postgres -c max_connections=300</code>. With 300, our four runs with a pool of 10 had no failure; the most we saw was 134 connections.</p>
+<p><strong>Two traps.</strong> After <code>alter system set max_connections = 400</code> and a reload, nothing changes: it needs a restart of the server. And a value on the command line wins: our container still had 300 after that restart.</p>
+
+<h2 id="role">One checkout must not block the others</h2>
+<p>If many agents share a server, give each checkout a user with a limit. A leak then breaks only the tests it belongs to, with a message that names the user:</p>
+<div class="code"><pre tabindex="0"><code>create role shop_login login password 'x' connection limit 20;</code></pre></div>
+<p>Each checkout also needs <a href="/loadcap/address-already-in-use-parallel-tests/#database">a database of its own</a>, or the runs delete each other’s rows.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Only if the runs can’t be made smaller. With <a href="/loadcap/">loadcap</a>, our open-source tool, test runs that name the same thing take turns, also from different worktrees:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --slot test-db -- npm test</code></pre></div>
+<p>It doesn’t look at the database. A server that somebody forgot keeps its connections all the same.</p>
+</section>
+<p class="meta">Run three times on 31 December 2026 on GitHub’s Ubuntu 24.04 with PostgreSQL 18.7 in Docker, Node 22.23 and pg 8.23.1; the tables show the second run. In the others, 87 and 93 queries failed where the table says 72, and 251 and 443 where it says 449. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/pg-clients.mjs">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/pg-clients.txt">its output</a>. Not tried: PgBouncer, SQLAlchemy, macOS. Also reported in December: <a href="https://github.com/HeliosSoftware/hfs/issues/4234">one test in 12 runs</a>, <a href="https://github.com/Hady-Ahmed/tackui/issues/427">13 errors in CI, green on the next try</a>. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

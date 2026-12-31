@@ -51,6 +51,21 @@ commands. It is kept in the file; without it the median for the test is 13.4 s i
 or `CLAUDE.md`: [What 150 projects tell coding agents about tests](https://ibrahem-al.github.io/loadcap/what-150-projects-tell-coding-agents/). `--check` fetches the files again and compares every quote.
 The sorting was done by one reader, an AI model; method and gaps are on the page and in [the data](results/agent-files-20261230.json).
 
+## Six messages of busy computers
+
+`messages/` holds the trials behind six pages of the website. They don't test loadcap. Read the first lines of each before you start it: three of them
+use up something of the whole computer, and those belong on a throwaway machine such as a GitHub runner. [Their output of 31 December 2026](results/messages-20261231).
+
+| Program | Page |
+|---|---|
+| `docker-networks.sh` | [All predefined address pools have been fully subnetted](https://ibrahem-al.github.io/loadcap/docker-address-pools-fully-subnetted/) |
+| `pg-clients.mjs` | [Sorry, too many clients already](https://ibrahem-al.github.io/loadcap/too-many-clients-already-parallel-tests/) |
+| `browser-profile.mjs` | [Browser is already in use](https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/) |
+| `busy-binary.py` with `.rs` and `.go` | [Text file busy](https://ibrahem-al.github.io/loadcap/text-file-busy-tests/) |
+| `local-ports.mjs` | [EADDRNOTAVAIL](https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/) |
+| `page-commands.sh` | five of the pages: runs commands as they stand there |
+| `vitest-start.py` | [Failed to start forks worker](https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/) |
+
 ## Exit codes, lost signals, lost job slots
 
 Three small programs that have nothing to do with loadcap's own speed. They belong to two pages of the website.

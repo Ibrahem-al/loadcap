@@ -154,6 +154,7 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <p>Compose names a project after <a href="https://docs.docker.com/compose/how-tos/project-name/">the folder of its file</a>. Worktrees with different folder names therefore get separate containers, but a fixed port still collides: <code>port is already allocated</code>. Make the port a variable in <code>compose.yml</code>:</p>
 <div class="code"><pre tabindex="0"><code>ports: ["${WEB_PORT:-8080}:80"]</code></pre></div>
 <div class="code"><pre tabindex="0"><code>WEB_PORT=8081 docker compose up -d</code></pre></div>
+<p>Run <code>docker compose down</code> before you remove a worktree. Otherwise its network stays, and after about 30 of them Docker has <a href="/loadcap/docker-address-pools-fully-subnetted/">no address range left</a>.</p>
 <p>If the file is in a subfolder such as <code>docker/</code>, or sets a <code>name:</code> at the top, every worktree has the same project name, and they all act on the same containers. Set <code>COMPOSE_PROJECT_NAME</code> as well. And if tests write to a local database, give each worktree its own database name. More in <a href="/loadcap/address-already-in-use-parallel-tests/">“address already in use” in parallel test runs</a>.</p>
 
 <h2 id="builds">Do not build everything at once</h2>
