@@ -57,6 +57,7 @@
 <main id="main" class="page"><article>
 <div class="head"><div class="wrap">
 <h1>How many coding agents can my computer run at once?</h1>
+<noscript><style>.share { display: none; }</style><p>The form needs JavaScript. What you see is one example, and <a href="#typical">the table of typical computers</a> works without it.</p></noscript>
 <div class="calc">
 <form id="calc" autocomplete="off">
   <p><label for="ram">Memory, GB</label><input id="ram" type="number" inputmode="decimal" min="1" max="4096" step="any" value="16" required></p>
@@ -81,8 +82,8 @@
 <div>
 <div class="answer" id="result" aria-live="polite">
 <p class="big" id="big">2 builds at once</p>
-<p id="say">With 4 agents, 2 can build while the others wait. More open agents are fine: one that only thinks or writes code costs the computer little.</p>
-<p id="why">Memory is the limit. 16 GB minus 8 in use (our guess) and 2.4 kept free leaves 5.6 GB, and one build takes 2.5.</p>
+<p id="say">With 4 agents, 2 can build while the others wait. An open agent that builds nothing takes far less: an almost empty one took 141 MB. Count those as in use.</p>
+<p id="why">Memory is the limit. 16 GB minus 8 in use (our guess) and 2.4 kept free leaves 5.6 GB, and one build takes 2.5. The build was measured on 3 cores. With 8, its tools may start more workers and need more memory and more cores.</p>
 <p id="beyond">If all 4 build at once, they need 10 GB and 8 are free. We have not measured so small an excess on a Mac. macOS compresses memory first, so expect slowness rather than killed builds.</p>
 </div>
 <p class="share"><button class="btn" type="button" id="link">Copy a link to this result</button></p>
@@ -93,7 +94,6 @@
 <figcaption id="bar-c">The bar is all 16 GB. Agents 1 to 2 build, 2.5 GB each. The dashed ones wait.</figcaption>
 </figure>
 </div>
-<noscript><p>The form needs JavaScript. What you see is one example, and <a href="#typical">the table of typical computers</a> works without it.</p></noscript>
 </div></div>
 <div class="wrap cols">
 <nav class="toc" aria-labelledby="toc-h">
@@ -137,17 +137,17 @@
 <h2 id="typical">Typical computers</h2>
 <p>The same sum for some sizes. It assumes that half the memory is in use before anything builds, but no more than 8 GB. That is a guess: put your own number into the form.</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">Computer</th><th scope="col">Vite app, 2.5 GB</th><th scope="col">Large web app, 3.7 GB</th><th scope="col">Huge type-check, 7.5 GB</th></tr></thead>
+<thead><tr><th scope="col">Computer</th><th scope="col">Vite app, 2.5 GB</th><th scope="col">Large web app, 3.7 GB</th><th scope="col">Swift package, 4.2 GB</th><th scope="col">Huge type-check, 7.5 GB</th></tr></thead>
 <tbody id="sizes">
-<tr><th scope="row">8 GB, 8 cores</th><td data-l="Vite app">1</td><td data-l="Large web app">1, just</td><td data-l="Huge type-check">none</td></tr>
-<tr><th scope="row">16 GB, 10 cores</th><td data-l="Vite app">2</td><td data-l="Large web app">1</td><td data-l="Huge type-check">1, just</td></tr>
-<tr><th scope="row">24 GB, 12 cores</th><td data-l="Vite app">4</td><td data-l="Large web app">3</td><td data-l="Huge type-check">1</td></tr>
-<tr><th scope="row">32 GB, 10 cores</th><td data-l="Vite app">4</td><td data-l="Large web app">4</td><td data-l="Huge type-check">2</td></tr>
-<tr><th scope="row">48 GB, 16 cores</th><td data-l="Vite app">6</td><td data-l="Large web app">6</td><td data-l="Huge type-check">4</td></tr>
-<tr><th scope="row">64 GB, 18 cores</th><td data-l="Vite app">7</td><td data-l="Large web app">7</td><td data-l="Huge type-check">6</td></tr>
-<tr><th scope="row">128 GB, 18 cores</th><td data-l="Vite app">7</td><td data-l="Large web app">7</td><td data-l="Huge type-check">6</td></tr>
+<tr><th scope="row">8 GB, 8 cores</th><td data-l="Vite app">1</td><td data-l="Large web app">1, just</td><td data-l="Swift package">none</td><td data-l="Huge type-check">none</td></tr>
+<tr><th scope="row">16 GB, 10 cores</th><td data-l="Vite app">2</td><td data-l="Large web app">1</td><td data-l="Swift package">1</td><td data-l="Huge type-check">1, just</td></tr>
+<tr><th scope="row">24 GB, 12 cores</th><td data-l="Vite app">4</td><td data-l="Large web app">3</td><td data-l="Swift package">2</td><td data-l="Huge type-check">1</td></tr>
+<tr><th scope="row">32 GB, 10 cores</th><td data-l="Vite app">4, cores</td><td data-l="Large web app">4, cores</td><td data-l="Swift package">4</td><td data-l="Huge type-check">2</td></tr>
+<tr><th scope="row">48 GB, 16 cores</th><td data-l="Vite app">6, cores</td><td data-l="Large web app">6, cores</td><td data-l="Swift package">6, cores</td><td data-l="Huge type-check">4</td></tr>
+<tr><th scope="row">64 GB, 18 cores</th><td data-l="Vite app">7, cores</td><td data-l="Large web app">7, cores</td><td data-l="Swift package">6, cores</td><td data-l="Huge type-check">6</td></tr>
+<tr><th scope="row">128 GB, 18 cores</th><td data-l="Vite app">7, cores</td><td data-l="Large web app">7, cores</td><td data-l="Swift package">6, cores</td><td data-l="Huge type-check">6, cores</td></tr>
 </tbody></table></div>
-<p>“1, just” means that one build fits only if it uses what should stay free. On the larger computers the cores are the limit, and there the numbers are upper bounds: with more cores, many tools start more workers and take more of both.</p>
+<p>“1, just” means that one build fits only if it uses what should stay free. “4, cores” means that the cores run out first; everywhere else memory does. All of them are upper bounds: we measured the builds on 3 and 4 cores, and with more cores, many tools start more workers and take more of both.</p>
 
 <h2 id="sources">Where each number comes from</h2>
 <div class="tablewrap"><table>
@@ -196,12 +196,12 @@
   </ul>
 </div></footer>
 <script>
-// GB and busy cores of one build, measured (see "Where each number comes from"); own builds are typed in.
+// GB and busy cores of one build, measured on a computer with so many cores (see "Where each number comes from"); own builds are typed in.
 const JOBS = {
-  vite: { gb: 2.5, busy: 2.7, cmd: 'yarn build' },
-  large: { gb: 3.7, busy: 2.8, cmd: 'pnpm run build' },
-  swift: { gb: 4.2, busy: 3, cmd: 'swift build' },
-  types: { gb: 7.5, busy: 3.5, cmd: 'pnpm run typecheck-client' },
+  vite: { gb: 2.5, busy: 2.7, on: 3, cmd: 'yarn build' },
+  large: { gb: 3.7, busy: 2.8, on: 4, cmd: 'pnpm run build' },
+  swift: { gb: 4.2, busy: 3, on: 3, cmd: 'swift build' },
+  types: { gb: 7.5, busy: 3.5, on: 4, cmd: 'pnpm run typecheck-client' },
 };
 const tenth = (x) => Math.round(x * 10) / 10;
 const guess = (ram) => tenth(Math.min(ram / 2, 8));
@@ -250,10 +250,14 @@ function draw() {
   if (ram) $('used').placeholder = guess(ram) + ' (guess)';
   const guessed = $('used').value === '' && !$('used').validity.badInput;
   const used = guessed ? guess(ram) : num('used');
-  if (![ram, cores, agents, job.gb, job.busy, used].every(Number.isFinite)) {
+  const known = [ram, cores, agents, job.gb, job.busy, used].every(Number.isFinite);
+  for (const el of document.querySelectorAll('.memory, .share')) el.style.visibility = known ? '' : 'hidden';
+  if (!known) {
     $('big').textContent = 'A number is missing';
     $('say').textContent = 'One of the fields is empty or holds something that is not a possible number.';
-    $('why').textContent = $('beyond').textContent = '';
+    for (const id of ['why', 'beyond', 'help']) $(id).textContent = '';
+    $('need').firstChild.textContent = '';
+    for (const tr of document.querySelectorAll('.near')) tr.classList.remove('near');
     return;
   }
   const r = fit(ram, cores, used, job.gb, job.busy);
@@ -265,12 +269,13 @@ function draw() {
   $('big').textContent = r.n ? builds(r.n) + ' at once' + (r.just ? ', just' : '') : 'Not even one build fits';
   $('say').textContent = agents <= r.n ? `${all} can build ${agents === 1 ? 'at any time' : 'at the same moment'}. You do not need a queue.`
     : enough ? `There is memory for all ${agents}. More than ${r.n} at once are hardly done sooner, but nothing is killed for it.`
-    : r.n ? `With ${agents} agents, ${r.n} can build while the others wait. More open agents are fine: one that only thinks or writes code costs the computer little.`
+    : r.n ? `With ${agents} agents, ${r.n} can build while the others wait. An open agent that builds nothing takes far less: an almost empty one took 141 MB. Count those as in use.`
     : 'One build alone needs more than is free. Close something, make the build smaller, or run it on another machine.';
   const sum = `${ram} GB minus ${used} in use${guessed ? ' (our guess)' : ''} and ${keep(ram)} kept free leaves ${Math.max(0, r.spare)} GB, and one build takes ${job.gb}.`;
   $('why').textContent = used >= ram ? 'The memory in use is all there is. Check the two numbers.'
     : r.memory <= r.processor ? 'Memory is the limit. ' + sum + (r.just ? ' So it needs part of what should stay free.' : '')
     : 'The cores are the limit. ' + (r.n === 1 ? 'One build already keeps all of them busy.' : `One build keeps about ${job.busy} busy, so ${r.n} fill all ${cores}.`) + ` There is memory for ${r.memory}.`;
+  if (used < ram && cores > job.on) $('why').textContent += ` The build was measured on ${job.on} cores. With ${cores}, its tools may start more workers and need more memory and more cores.`;
   const [row, text] = need > r.free ? closest(form.elements.os.value, need / Math.max(r.free, 0.1)) : ['', ''];
   $('beyond').textContent = enough || agents === 1 ? ''
     : need > r.free ? `If all ${agents} build at once, they need ${need} GB and ${Math.max(0, r.free)} are free. ${need > 2.5 * r.free ? 'That is further beyond the limit than anything we measured. ' : ''}${text}`
@@ -278,10 +283,15 @@ function draw() {
   for (const tr of document.querySelectorAll('tr[id^="m-"]')) tr.classList.toggle('near', tr.id === row && !!$('beyond').textContent);
 
   const more = tenth((r.memory + 1) * job.gb - r.spare);
-  $('help').textContent = enough ? 'With your numbers every build fits in memory, so you can skip this part.'
-    : (r.spare > 0 ? `For ${agents === 1 ? 'it' : 'all ' + agents} to fit, one build may take at most ${Math.floor(r.spare / agents * 10 + 1e-9) / 10} GB.` : '')
-      + (r.memory > r.processor ? '' : `${r.spare > 0 ? ' Or free' : 'Free'} ${more} GB, and ${r.memory ? 'one more fits' : 'one fits with room to spare'}.`);
-  $('need').firstChild.textContent = enough ? 'With your numbers you do not need it. It helps when builds do not fit: '
+  const most = Math.floor(r.spare / agents * 10 + 1e-9) / 10;      // GB one build may take for all to fit
+  const coresFirst = r.memory > r.processor && agents > r.n;
+  $('help').textContent = coresFirst ? (enough ? `Memory is enough for all ${agents}, so more of it changes nothing. The cores run out first: with more than ${builds(r.n)} at once each one takes longer, and tests with a time limit can fail. Take turns, or let each build use fewer cores.`
+      : `The cores run out first, so more memory changes nothing. Take turns, ${builds(r.n)} at a time, or let each build use fewer cores.`)
+    : enough ? 'With your numbers every build fits in memory, so you can skip this part.'
+    : (most > 0 ? `For ${agents === 1 ? 'it' : 'all ' + agents} to fit, one build may take at most ${most} GB.` : '')
+      + `${most > 0 ? ' Or free' : 'Free'} ${more} GB, and ${r.memory ? 'one more fits' + (r.memory === r.processor ? ' in memory, but the cores are full already' : '') : 'one fits with room to spare'}.`;
+  $('need').firstChild.textContent = enough && agents > r.n ? 'With your numbers memory needs no queue. Turns would only keep too many builds from sharing the cores. '
+    : agents <= r.n ? 'With your numbers you do not need it. It helps when builds do not fit: '
     : !r.n ? 'With your numbers not even one build fits, and no queue can change that. When one does: '
     : r.n > 1 ? `Your numbers call for turns: ${builds(r.n)} at a time. ` : 'Your numbers call for one build at a time. ';
   $('cmd').textContent = `loadcap run --cpu ${Math.max(1, Math.round(job.busy))} --ram ${job.gb} -- ${job.cmd}`;
