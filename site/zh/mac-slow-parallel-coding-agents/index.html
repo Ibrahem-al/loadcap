@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 同时跑多个 Codex 或 Claude Code，卡得动不了怎么办</title>
+<meta name="description" content="先查清占内存的是 Agent 本身，还是它启动的构建和测试。然后减少 worker 和子代理，或者让所有会话里耗资源的命令轮流运行。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/zh/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/mac-slow-parallel-coding-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/zh/mac-slow-parallel-coding-agents/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Mac 同时跑多个 Codex 或 Claude Code，卡得动不了怎么办">
+<meta property="og:description" content="先查清占内存的是 Agent 本身，还是它启动的构建和测试。然后减少 worker 和子代理，或者让所有会话里耗资源的命令轮流运行。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="同时启动五个构建，会超出内存上限；同样五个轮流运行，一直低于上限。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Mac 被 Codex 或 Claude Code 拖得很卡，怎么办",
+  "description": "先查清占内存的是 Agent 本身，还是它启动的构建和测试。然后减少 worker 和子代理，或者让所有会话里耗资源的命令轮流运行。",
+  "url": "https://ibrahem-al.github.io/loadcap/zh/mac-slow-parallel-coding-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "zh-Hans",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/zh/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="主导航">
+    <a href="/loadcap/zh/#install">安装</a>
+    <a href="/loadcap/zh/#limits">局限</a>
+    <a href="/loadcap/zh/#guides">指南</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Mac 被 Codex 或 Claude Code 拖得很卡，怎么办</h1>
+<div class="answer">
+<p>通常是两个原因之一。要么是 <strong>Agent 自己的进程</strong>变得太大：退出，再恢复会话。要么是 <strong>Agent 启动的构建和测试</strong>都挤在一起运行：减少它们的 worker，或者让它们轮流运行。下面的命令列出占用内存最多的 15 个进程：</p>
+<div class="code"><pre tabindex="0"><code>top -l 1 -o mem -n 15 -stats pid,ppid,mem,command</code></pre></div>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">本页内容</h2>
+<ul>
+<li><a href="#find-out-which-one-it-is">先查清是哪一种</a></li>
+<li><a href="#if-the-agent-itself-is-large">如果是 Agent 本身太大</a></li>
+<li><a href="#if-it-is-the-builds-and">如果是构建和测试</a></li>
+<li><a href="#where-loadcap-fits">loadcap 能帮上什么</a></li>
+</ul>
+</nav>
+<div class="text">
+<p>文中的链接大多指向英文页面。</p>
+<h2 id="find-out-which-one-it-is">先查清是哪一种</h2>
+<p>在 Mac 正卡的时候运行上面的命令，而且要在你自己的终端里运行：Codex 的沙盒不允许使用 <code>top</code> 和 <code>ps</code>。如果排在最前面的是 <code>claude</code>、<code>codex</code> 或 Agent 的桌面应用，问题就在 Agent 本身。旧版 Claude Code 的进程名可能是版本号，例如 <code>2.1.233</code>。如果排在前面的是 <code>node</code>、<code>rustc</code>、<code>python</code>、<code>clang</code> 或浏览器，就用 <code>PPID</code> 一列的数字，查是谁启动了它们：</p>
+<div class="code"><pre tabindex="0"><code>ps -ww -o pid,ppid,command -p 12345</code></pre></div>
+<p>对查到的父进程重复这一步，直到找到 Agent。如果占用最多的是别的东西，例如浏览器标签页，先把它关掉。更多查看方法见<a href="/loadcap/see-what-is-using-memory-mac/" hreflang="en">怎样查看 Mac 上是什么在占用内存</a>。</p>
+<p>如果没有哪个进程占用很多内存，就看处理器。100 表示用满一个核心：</p>
+<div class="code"><pre tabindex="0"><code>top -l 2 -o cpu -n 5 -stats pid,ppid,cpu,command | tail -5</code></pre></div>
+
+<h2 id="if-the-agent-itself-is-large">如果是 Agent 本身太大</h2>
+<ul>
+<li><strong>重启它，接着原来的进度继续。</strong>Claude Code：退出后，在同一个目录里运行 <code>claude --continue</code>，或者用 <code>claude --resume</code> 选择一个会话。Codex：退出后运行 <code>codex resume</code>。如果辅助进程和子代理越积越多，见<a href="/loadcap/codex-subagents-memory-mac/" hreflang="en">Codex 的内存被什么占满</a>。</li>
+<li><strong>在 Claude Code 里，时不时运行一次 <code>/compact</code>。</strong>再用 <code>claude --safe-mode</code> 启动一次，看看是不是某个插件、MCP 服务器或 hook 引起的。Anthropic 的<a href="https://code.claude.com/docs/zh-CN/troubleshooting" hreflang="zh-Hans">故障排查页面</a>有说明。如果要提交错误报告，<code>/heapdump</code> 会在桌面上生成两个文件。只附上以 <code>-diagnostics.json</code> 结尾的那个：另一个里面有你的对话内容和凭据。</li>
+<li><strong>关掉不用的会话。</strong>每个会话都有自己的进程，往往还有自己的 MCP 服务器。</li>
+</ul>
+
+<h2 id="if-it-is-the-builds-and">如果是构建和测试</h2>
+<p>多数测试工具和编译器会按整台电脑的规模来决定开多少 worker。只跑一个时没有问题。但在 10 核的 Mac 上，三个会话都运行 <code>pytest -n auto</code>，就会启动 30 个 worker，而且它们互不知情。分成不同的 <a href="/loadcap/zh/git-worktrees-parallel-agents/">git worktree</a> 也改变不了这一点。</p>
+
+<h3>减少 worker</h3>
+<p>在 shell 的配置文件里设置一个较小的数字，然后打开新的终端，重新启动 Agent。它们在里面运行的命令，通常会继承这个设置：</p>
+<div class="code"><pre tabindex="0"><code>export PYTEST_XDIST_AUTO_NUM_WORKERS=3
+export CARGO_BUILD_JOBS=3</code></pre></div>
+<p>Playwright、Next.js、Vitest 和 Jest 要<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">在工具里设置 worker 数量</a>。如果 <code>cargo test</code> 启动的工作还是太多，<a href="/loadcap/cargo-build-directory-lock/#linker" hreflang="en">先看它正处在哪个阶段</a>。</p>
+
+<p>如果 Mac 只是处理器很忙，内存并不紧张，也可以<a href="/loadcap/limit-cpu-of-a-build-macos/" hreflang="en">把构建放到后台优先级运行</a>。</p>
+
+<h3>减少子代理</h3>
+<p>Claude Code：在启动之前设置一个环境变量。Codex：修改 <code>~/.codex/config.toml</code>。</p>
+<div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3</code></pre></div>
+<div class="code"><pre tabindex="0"><code>[agents]
+max_concurrent_threads_per_session = 3</code></pre></div>
+<p>这两个上限都只管一个会话，所以三个会话加起来，仍然可能有三倍那么多。<a href="/loadcap/zh/claude-code-subagents-memory/">Claude Code 的子代理要占多少资源，怎样不让它们构建</a>。参考文档：<a href="https://code.claude.com/docs/zh-CN/env-vars" hreflang="zh-Hans">Claude Code</a>、<a href="https://learn.chatgpt.com/docs/config-file/config-reference" hreflang="en">Codex</a>。</p>
+
+<h3 id="lock">一次只运行一个耗资源的命令</h3>
+<p>macOS 27 自带 <code>lockf</code>：它先锁住一个文件，再运行命令，命令结束后才释放。第二个命令如果用同一个锁，就会等第一个结束。把下面的内容保存为 <code>heavy</code>，放在 <code>PATH</code> 里的某个目录，再用 <code>chmod +x</code> 加上可执行权限：</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+exec lockf -k "/tmp/heavy-$(id -u).lock" "$@"</code></pre></div>
+<p>这样，一个会话里的 <code>heavy npm run build</code> 就会等另一个会话里的 <code>heavy cargo test</code>，退出码也会原样返回。在 Linux 上，把 <code>lockf -k</code> 换成 <code>flock</code>。锁文件放在 <code>/tmp</code>，是因为 Codex 的默认沙盒不允许命令写入你的主目录。不要在已经用 <code>heavy</code> 启动的命令里再调用 <code>heavy</code>：里面那个会永远等下去。</p>
+<p>如果两个构建同时运行也放得下，可以<a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">比较八种让构建排队的办法</a>，其中也写明了哪些能在 Codex 里用。什么时候值得排队，可以看实测：<a href="/loadcap/four-agents-build-at-once/" hreflang="en">四个构建同时运行时，两台电脑发生了什么</a>。</p>
+
+<h3>告诉 Agent</h3>
+<p>只有写进指令里，Agent 才会这样做。Claude Code 写在 <code>~/.claude/CLAUDE.md</code>，Codex 写在 <code>~/.codex/AGENTS.md</code>：</p>
+<div class="code"><pre tabindex="0"><code>有几个 Agent 共用这台 Mac。每次构建、运行测试套件或浏览器测试，
+都要在命令前加上 `heavy`，例如 `heavy npm run build`。
+把这条规则也告诉子代理。</code></pre></div>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcap 能帮上什么</h2>
+<p>锁一次只放行一个任务，哪怕三个小任务同时运行也放得下。<a href="/loadcap/zh/">loadcap</a>（我们的开源工具）也是让命令排队，但会看数字：每个命令说明自己需要几个核心、多少内存，资源一空出来就开始运行。</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "build" -- npm run build</code></pre></div>
+<p>也可以规定：你在用这台 Mac 的时候，Agent 通过 loadcap 启动的所有任务，合计最多只能申请一半资源（用 <code>loadcap limits when active off</code> 取消）：</p>
+<div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
+<p><code>loadcap agents install --codex --claude --hooks</code> 会把规则告诉 Agent，它们忘记时，还会自动在耗资源的命令前加上 <code>loadcap run</code>。如果内存还是不够，loadcap 会停掉它自己的一个任务。Agent 本身的进程变得太大时，它帮不上忙。</p>
+</section>
+<p class="meta">命令于 2026 年 12 月 25 日和 29 日在搭载 Apple 芯片的 Mac 上检查过，系统是 macOS 27.2.1；锁脚本于 12 月 28 日在 Codex 的沙盒里检查过。Agent 自己的命令来自上面链接的文档。写给 Agent 的中文规则没有实际试过。本页由 AI 根据<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap 是开源软件，采用 Apache-2.0 许可证。本站没有跟踪器。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">源代码</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">常见问题（英文）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">报告问题</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

@@ -128,10 +128,10 @@ test:
 
 <h2 id="limits">できないこと</h2>
 <ul>
-<li><strong>ルールはお願いにすぎません。</strong>Claude Codeなら、<a href="/loadcap/claude-code-subagents-memory/#enforce" hreflang="en">フックで2つ目のビルドを拒否できます（英語）</a>。</li>
+<li><strong>ルールはお願いにすぎません。</strong>Claude Codeなら、<a href="/loadcap/ja/claude-code-subagents-memory/#enforce">フックで2つ目のビルドを拒否できます</a>。</li>
 <li><strong>キューが把握できるのは、キューを通ったコマンドだけです。</strong>エージェントが<code>make test</code>ではなく<code>npx vitest</code>を実行すると、待たずに始まります。</li>
 <li><strong>待てば時間がかかります。</strong>2つのテストが同時にメモリに収まるなら、<a href="/loadcap/four-agents-build-at-once/" hreflang="en">順番に実行するほうが遅くなることもあります（英語）</a>。</li>
-<li><strong>エージェント自体もメモリを使います。</strong>ビルドのルールでは、これは変わりません。<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">どちらがメモリを使っているのか、見分ける方法（英語）</a>があります。</li>
+<li><strong>エージェント自体もメモリを使います。</strong>ビルドのルールでは、これは変わりません。<a href="/loadcap/ja/mac-slow-parallel-coding-agents/">どちらがメモリを使っているのか、見分ける方法</a>があります。</li>
 </ul>
 <p class="meta">2026年12月30日に、macOSとloadcap 0.5.1で、テストの代わりになる簡単なコマンドを使って試しました。Makefileの行は、loadcapがない場合、ある場合、あるが接続できない場合、別のジョブを待つ場合、別の<code>loadcap run</code>の中で動かす場合を確認しました。シェルの行は<code>sh</code>、bash、zshで確認しました。どの場合も、コマンドは1回だけ実行されました。コマンドが失敗すると、loadcapの有無にかかわらず<code>make</code>も失敗しました。CodexとClaude Codeが読むファイルについては、同じ日のドキュメントによります。エージェントがこうしたルールをどのくらい守るかは、測定していません。</p>
 <p class="meta">この日本語版は、<a href="/loadcap/agents-md-builds-and-tests/" hreflang="en">英語の原文</a>をもとにClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>
