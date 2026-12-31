@@ -1,7 +1,11 @@
 """scripts/together.py: the pages in site/run-two-at-once/ say what bench/together/ says, and a wrong entry is named."""
 import copy
 import importlib.util
+import json
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -66,3 +70,41 @@ def test_the_sitemap_keeps_the_other_pages(families):
     others = [line for line in old.split("\n") if together.PATH not in line]
     assert [line for line in new.split("\n") if together.PATH not in line] == others
     assert new.count(together.PATH) == 1 and "<lastmod>2027-01-01</lastmod>" in new
+
+
+def test_a_family_measured_elsewhere_says_where(families):
+    pages = {f["slug"]: together.family_page(f) for f in families}
+    assert "on one Mac that was busy with other work, with small projects." in pages["rails-laravel"]
+    assert "one Mac" not in pages["docker-build-compose"] and "Nothing here was tried on Docker Desktop, macOS or Windows." in pages["docker-build-compose"]
+
+
+CASES = '''
+from pairs import BASE, Run, case, main, read, write
+
+@case
+def lost_line(r):
+    """two programs that read a file, wait and write it with a line more"""
+    write(BASE + "/list", "")
+    add = "import sys, time; t = open(sys.argv[1]).read(); time.sleep(0.5); open(sys.argv[1], 'w').write(t + 'x')"
+    r.two(*(Run([%r, "-c", add, BASE + "/list"]) for _ in "ab"))
+    if r.damaged:
+        write(BASE + "/list", "x")
+    r.bad("a line is missing", read(BASE + "/list") != "xx")
+
+@case
+def blind(r):
+    r.two(Run("true"), Run("true"))
+
+main("")
+'''
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the measuring scripts are for macOS and Linux")
+def test_the_measuring_scripts_tell_a_lost_result_and_a_check_that_sees_nothing(tmp_path):
+    (tmp_path / "cases.py").write_text(CASES % sys.executable)
+    env = dict(os.environ, PYTHONPATH=str(together.DATA / "scripts"), TMPDIR=str(tmp_path))
+    out = subprocess.run([sys.executable, str(tmp_path / "cases.py"), "--all", "--rounds", "1"], env=env, stdout=subprocess.PIPE, timeout=120, check=True).stdout
+    lost, blind = [json.loads(line) for line in out.decode().splitlines()]
+    assert (lost["bad"], lost["control_after"], lost["check_can_fail"]) == (1, "0 of 2 rounds bad", True)
+    assert (blind["bad"], blind["check_can_fail"]) == (0, False)
+    assert [p.name for p in tmp_path.iterdir()] == ["cases.py"]           # nothing stays behind

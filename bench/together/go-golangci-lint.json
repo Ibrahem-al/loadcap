@@ -1,5 +1,5 @@
 {
- "name": "Go, golangci-lint, gopls",
+ "name": "Go, golangci-lint, gopls, buf",
  "title": "Two go build or go test runs at once, and golangci-lint",
  "heading": "Can two Go commands run at the same time?",
  "description": "go build, go test and gopls share their cache safely. Two runs with one -coverprofile file damage it, and golangci-lint gives up after 5 seconds.",
@@ -285,6 +285,55 @@
     "scripts/go-twice.py"
    ],
    "system": "macOS 27.2.1, M5 Pro"
+  },
+  {
+   "tool": "buf generate",
+   "version": "1.76.0 (protoc 37.1)",
+   "command": "buf generate",
+   "do": "Nothing to do: we saw no trouble, with 150 files and the Python and C++ generators.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "The generated files were the same as after a run alone.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same, with and without `clean: true` in `buf.gen.yaml`.",
+    "rounds": 20,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "a program that reads the generated files, such as a test run",
+     "verdict": "safe",
+     "says": "It found all 150 modules, with and without `clean: true`. A program that looked for one file without a pause never saw it gone.",
+     "rounds": 50,
+     "bad": 0
+    },
+    {
+     "with": "`buf dep update` and `buf build` in two folders, buf's cache empty",
+     "verdict": "safe",
+     "says": "Both fetched the module and got the same result.",
+     "rounds": 10,
+     "bad": 0
+    }
+   ],
+   "shares": [
+    "the output folder in one project",
+    "buf's cache (`~/.cache/buf`)"
+   ],
+   "read": [
+    "The documentation says that `clean: true` deletes the output folders before the code is generated.",
+    "Not tried: plugins that run on buf.build, the Go plugin, larger projects."
+   ],
+   "docs": [
+    "https://buf.build/docs/configuration/v2/buf-gen-yaml/"
+   ],
+   "scripts": [
+    "scripts/alembic-piptools-buf-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
   }
  ]
 }

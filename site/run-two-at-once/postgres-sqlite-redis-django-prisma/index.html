@@ -68,6 +68,7 @@
 <li><a href="#postgresql">PostgreSQL</a></li>
 <li><a href="#redis">Redis</a></li>
 <li><a href="#django">Django</a></li>
+<li><a href="#alembic">Alembic</a></li>
 <li><a href="#prisma">Prisma</a></li>
 <li><a href="#how-to-read">How to read this</a></li>
 <li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
@@ -195,6 +196,35 @@ Failed listening on port 6379 (tcp), aborting.</code></pre>
 <p><strong>Tried a second time:</strong> Data migration ran twice in 5 of 5 rounds, with the lock 0 of 5; test <code class="flag">--noinput</code>: 5 of 5; SQLite with <code class="flag">--parallel</code>: 5 of 5.</p>
 <p><strong>Documentation and source:</strong> <a href="https://docs.djangoproject.com/en/6.1/ref/settings/">docs.djangoproject.com/en/6.1/ref/settings</a>, <a href="https://docs.djangoproject.com/en/6.1/topics/testing/overview/">docs.djangoproject.com/en/6.1/topics/testing/overview</a>, <a href="https://docs.djangoproject.com/en/6.1/ref/django-admin/">docs.djangoproject.com/en/6.1/ref/django-admin</a>, <a href="https://code.djangoproject.com/ticket/30490">code.djangoproject.com/ticket/30490</a>, <a href="https://code.djangoproject.com/ticket/36946">code.djangoproject.com/ticket/36946</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/data-together.py">data-together.py</a>.</p>
+</details>
+
+<h2 id="alembic">Alembic</h2>
+<p class="meta"><code>alembic upgrade head</code>, version 1.20.1 (SQLAlchemy 2.1.10, psycopg 3.3.11, Python 3.13)</p>
+<p><strong>What to do.</strong> Let one process migrate, or take a lock in <code>env.py</code>. After a merge of two branches run <code>alembic heads</code>; if it names two, <code>alembic merge -m "both" heads</code>.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>7 of 10 rounds bad</span></td><td>One PostgreSQL database, the same new migration: both start it, and one fails. The other one’s work is complete, nothing ran twice.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>7 of 10 rounds bad</span></td><td>The same with SQLite.</td></tr>
+<tr><th scope="row">Beside it: <code>alembic revision</code> twice in one folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>2 of 10 rounds bad</span></td><td>Both are made on top of the same revision, so there are two heads, and the next <code>alembic upgrade head</code> refuses.</td></tr>
+<tr><th scope="row">Beside it: <code>alembic revision</code> in two folders, then both files in one branch</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>10 of 10 rounds bad</span></td><td>The same, always: each worktree only knows its own revision. That is so one after the other, too.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Multiple head revisions are present for given argument 'head'; please specify a specific target revision</code></pre>
+<pre class="says"><code>sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key value violates unique constraint "pg_type_typname_nsp_index"</code></pre>
+<pre class="says"><code>sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) table tags already exists</code></pre>
+<h3>What helped, tried by us</h3>
+<p><code>SELECT pg_advisory_xact_lock(4711)</code> on the connection in <code>env.py</code>, inside <code>context.begin_transaction()</code> and before <code>context.run_migrations()</code>: 0 of 10 rounds bad. <code>alembic merge heads</code> repaired every case with two heads.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the database and its table alembic_version.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Alembic’s documentation describes two heads after a merge of source trees as normal, and <code>alembic merge</code> as the way out.</li>
+<li>Not tried: MySQL, <code class="flag">--autogenerate</code>.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://alembic.sqlalchemy.org/en/latest/branches.html">alembic.sqlalchemy.org/en/latest/branches.html</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/alembic-piptools-buf-together.py">alembic-piptools-buf-together.py</a>.</p>
 </details>
 
 <h2 id="prisma">Prisma</h2>

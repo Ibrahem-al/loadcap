@@ -419,42 +419,6 @@
     "scripts/infra-together.py"
    ],
    "system": "macOS 27.2.1, M5 Pro"
-  },
-  {
-   "tool": "Docker Compose",
-   "version": "not run",
-   "command": "docker compose up",
-   "do": "Give each worktree its own project name (`-p` or `COMPOSE_PROJECT_NAME`), don't set `container_name`, and publish only the container port so that Docker picks a free host port.",
-   "two_folders": {
-    "verdict": "unknown",
-    "says": "Not measured. By the documentation, the project name comes from the folder name, so two worktrees with different folder names are separate projects."
-   },
-   "same_folder": {
-    "verdict": "unknown",
-    "says": "Not measured."
-   },
-   "tried": "None: Docker was not run for this entry.",
-   "shares": [
-    "fixed host ports such as 8000:8000",
-    "`container_name`",
-    "the project name, if the Compose file sets name:"
-   ],
-   "read": [
-    "Order of the project name: `-p`, `COMPOSE_PROJECT_NAME`, name: in the file, folder name.",
-    "up on existing containers whose configuration or image changed stops and recreates them.",
-    "With only the container port given, a free host port is allocated automatically.",
-    "Cache mounts: `sharing=locked` makes parallel builds wait for each other, `sharing=private` gives each its own.",
-    "`max-parallelism` in `buildkitd.toml` limits the parallel steps of a builder."
-   ],
-   "docs": [
-    "https://docs.docker.com/compose/how-tos/project-name/",
-    "https://docs.docker.com/reference/compose-file/services/",
-    "https://docs.docker.com/reference/compose-file/workload-spec/",
-    "https://docs.docker.com/reference/cli/docker/compose/up/",
-    "https://docs.docker.com/reference/dockerfile/",
-    "https://docs.docker.com/build/buildkit/configure/"
-   ],
-   "system": "macOS 27.2.1, M5 Pro"
   }
  ]
 }

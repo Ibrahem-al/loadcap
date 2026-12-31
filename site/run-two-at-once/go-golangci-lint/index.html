@@ -69,6 +69,7 @@
 <li><a href="#go-get-go-mod-tidy">go get, go mod tidy</a></li>
 <li><a href="#golangci-lint">golangci-lint</a></li>
 <li><a href="#gopls">gopls</a></li>
+<li><a href="#buf-generate">buf generate</a></li>
 <li><a href="#how-to-read">How to read this</a></li>
 <li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
 </ul>
@@ -197,6 +198,29 @@
 <p><strong>About the measurement:</strong> Driven by a small script that speaks the editor protocol, not by a real editor. Each gopls was held to one core (<code>GOMAXPROCS=1</code>).</p>
 <p><strong>Documentation and source:</strong> <a href="https://go.dev/gopls/daemon">go.dev/gopls/daemon</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/go-twice.py">go-twice.py</a>.</p>
+</details>
+
+<h2 id="buf-generate">buf generate</h2>
+<p class="meta"><code>buf generate</code>, version 1.76.0 (protoc 37.1)</p>
+<p><strong>What to do.</strong> Nothing to do: we saw no trouble, with 150 files and the Python and C++ generators.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>The generated files were the same as after a run alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 20 rounds bad</span></td><td>The same, with and without <code>clean: true</code> in <code>buf.gen.yaml</code>.</td></tr>
+<tr><th scope="row">Beside it: a program that reads the generated files, such as a test run</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 50 rounds bad</span></td><td>It found all 150 modules, with and without <code>clean: true</code>. A program that looked for one file without a pause never saw it gone.</td></tr>
+<tr><th scope="row">Beside it: <code>buf dep update</code> and <code>buf build</code> in two folders, buf’s cache empty</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both fetched the module and got the same result.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the output folder in one project; buf’s cache (<code>~/.cache/buf</code>).</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>The documentation says that <code>clean: true</code> deletes the output folders before the code is generated.</li>
+<li>Not tried: plugins that run on buf.build, the Go plugin, larger projects.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://buf.build/docs/configuration/v2/buf-gen-yaml/">buf.build/docs/configuration/v2/buf-gen-yaml</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/alembic-piptools-buf-together.py">alembic-piptools-buf-together.py</a>.</p>
 </details>
 
 <h2 id="how-to-read">How to read this</h2>

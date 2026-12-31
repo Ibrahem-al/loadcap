@@ -21,9 +21,9 @@ IMAGE = ROOT + PATH + "og.png"
 
 # the order of the families in the table, and of what goes wrong
 FAMILIES = ["npm-pnpm-yarn-bun", "vite-next-webpack", "jest-vitest-mocha", "playwright-puppeteer-cypress", "tsc-eslint-turbo-nx",
-            "uv-pip-pytest-poetry", "cargo-nextest-sccache", "go-golangci-lint", "gradle-maven-sbt", "make-ninja-cmake-bazel",
-            "swift-build-swiftlint", "dotnet-nuget", "bundler-composer-mix-deno-zig", "postgres-sqlite-redis-django-prisma",
-            "git-hooks-lfs", "terraform-helm-ansible"]
+            "storybook-angular", "uv-pip-pytest-poetry", "docker-build-compose", "cargo-nextest-sccache", "go-golangci-lint", "gradle-maven-sbt",
+            "flutter-dart", "make-ninja-cmake-bazel", "swift-build-swiftlint", "dotnet-nuget", "rails-laravel", "bundler-composer-mix-deno-zig",
+            "postgres-sqlite-redis-django-prisma", "git-hooks-lfs", "terraform-helm-ansible"]
 VERDICTS = {
     "safe": ("Works", "no failed command and no wrong result in our rounds"),
     "waits": ("Waits", "the second one waits for the first, then goes on"),
@@ -239,9 +239,10 @@ def family_page(family):
     titles = {slug: re.search(r"<h1>(.*?)</h1>", (SITE / slug / "index.html").read_text(encoding="utf-8")).group(1) for slug in related}
     text_ = [section(t) for t in family["tools"]]
     text_.append("""<h2 id="how-to-read">How to read this</h2>
-<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p>Each round started two commands at the same moment or shortly after each other, on %(machine)s, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on %(elsewhere)s.</p>
 <p><a href="%(path)s">All tools in one table</a>, with <a href="%(path)s#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="%(source)s%(slug)s.json">%(slug)s.json</a>. If one is wrong, or your version behaves differently, <a href="%(source)sREADME.md">change it there</a>.</p>"""
-                 % {"path": PATH, "source": SOURCE, "slug": family["slug"]})
+                 % {"path": PATH, "source": SOURCE, "slug": family["slug"], "machine": html.escape(family.get("machine", "one Mac that was busy with other work")),
+                    "elsewhere": html.escape(family.get("elsewhere", "Linux or Windows"))})
     if related:
         text_.append("<p>More on this: %s.</p>" % ", ".join('<a href="/loadcap/%s/">%s</a>' % (s, titles[s]) for s in related))
     text_.append("""<section class="with">
