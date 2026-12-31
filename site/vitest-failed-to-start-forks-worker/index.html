@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitest “Failed to start forks worker”: that file was never tested</title>
+<meta name="description" content="One test file did not run, and the JSON report still says success. What the 60 seconds cover, how slow a computer must be for that, and what makes starts cheaper.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Vitest “Failed to start forks worker”: that file was never tested">
+<meta property="og:description" content="One test file did not run, and the JSON report still says success. What the 60 seconds cover, how slow a computer must be for that, and what makes starts cheaper.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Vitest: “Failed to start forks worker” and “Timeout waiting for worker to respond”",
+  "description": "One test file did not run, and the JSON report still says success. What the 60 seconds cover, how slow a computer must be for that, and what makes starts cheaper.",
+  "url": "https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Vitest: “Failed to start forks worker” and “Timeout waiting for worker to respond”</h1>
+<div class="answer">
+<p>A worker process didn’t get ready within 60 seconds, so <strong>the test file in the message never ran</strong>. Nothing is known to be wrong with your code. Run that file alone:</p>
+<div class="code"><pre tabindex="0"><code>npx vitest run src/cart.test.ts</code></pre></div>
+<p>If it passes, the computer was too busy, or the start of a worker is too expensive. The time limit can’t be changed. Before anything else, check that your CI <a href="#green">doesn’t take such a run for green</a>.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#green">A missing file can look like success</a></li>
+<li><a href="#start">What happens in those 60 seconds</a></li>
+<li><a href="#cheaper">Make starts cheaper</a></li>
+<li><a href="#setting">Is there a setting for the 60 seconds?</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="green">A missing file can look like success</h2>
+<p>We stopped one of 12 workers, so that it never answered. After 60 seconds Vitest 5.1.2 printed this:</p>
+<div class="code"><pre tabindex="0"><code>Error: [vitest-pool]: Failed to start forks worker
+  for test files …/f0.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting
+  for worker to respond
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error</code></pre></div>
+<p>Eleven of eleven, although there are twelve. What tells the truth, and what doesn’t:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Where you look</th><th scope="col">What it says</th></tr></thead>
+<tbody>
+<tr><th scope="row">Exit code</th><td data-l="What it says">1, right</td></tr>
+<tr><th scope="row">Exit code with <code>dangerouslyIgnoreUnhandledErrors</code></th><td data-l="What it says"><strong>0</strong></td></tr>
+<tr><th scope="row">JSON report</th><td data-l="What it says"><strong><code>"success": true</code></strong>, the file is not in it</td></tr>
+<tr><th scope="row">JUnit report</th><td data-l="What it says"><code>errors="1"</code>, right</td></tr>
+</tbody></table></div>
+<p>So a script that reads only the JSON report, or an agent that reads only the line with “passed”, misses it. It <a href="https://github.com/caidish/qdevBot/issues/120">happened in a real project</a> in October: the check was green, and four tests had not run. Use the exit code. If you need the JSON, compare its number of files with this one:</p>
+<div class="code"><pre tabindex="0"><code>npx vitest list --filesOnly | wc -l</code></pre></div>
+<p>More ways in which this goes wrong: <a href="/loadcap/tests-pass-but-none-ran/">“all tests pass”, and no test ran</a>.</p>
+
+<h2 id="start">What happens in those 60 seconds</h2>
+<p>Vitest starts a new process for every test file. The process loads the test environment, such as jsdom, and only then says that it is ready. Your setup files and tests come later and don’t count. In our small project with jsdom one start took about 0.4 seconds on an idle computer. It has to become more than a hundred times slower to fail.</p>
+<p>We tried how much it takes, with 12 files on 4 cores and other processes that keep the cores busy:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Busy processes beside it</th><th scope="col">Files that ran</th><th scope="col">Seconds</th></tr></thead>
+<tbody>
+<tr><th scope="row">None</th><td data-l="Files that ran">12 of 12</td><td data-l="Seconds">3</td></tr>
+<tr><th scope="row">50</th><td data-l="Files that ran">12</td><td data-l="Seconds">33</td></tr>
+<tr><th scope="row">200</th><td data-l="Files that ran">12</td><td data-l="Seconds">126</td></tr>
+<tr><th scope="row">300</th><td data-l="Files that ran">12</td><td data-l="Seconds">193</td></tr>
+<tr><th scope="row">400</th><td data-l="Files that ran"><strong>0</strong></td><td data-l="Seconds">287</td></tr>
+</tbody></table></div>
+<p>That is far more than two or three agents. Up to 32 runs of this suite at once all passed, too, and so did a run that had to swap two thirds of its memory to a fast disk. <strong>So if you see the error on a computer that is only fairly busy, your starts are slow in themselves</strong>: a large environment, a slow or network disk, a virus scanner that reads every file, or a computer that has run out of memory altogether. The reports that we read had <a href="https://github.com/ashugaev/spur/issues/1361">a computer with several times more work than cores</a>, <a href="https://github.com/Singularityszn/pubmax/issues/5806">database tests in the same job</a>, or <a href="https://github.com/jakubbohm/RevolutReader/issues/99">22 cores and one worker on almost each</a>. None of them had proof of the cause.</p>
+
+<h2 id="cheaper">Make starts cheaper</h2>
+<p>With the 300 busy processes we compared the options that people recommend:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Option</th><th scope="col">Seconds</th><th scope="col">What it means</th></tr></thead>
+<tbody>
+<tr><th scope="row">None</th><td data-l="Seconds">193</td><td data-l="What it means"></td></tr>
+<tr><th scope="row"><code>--no-isolate</code></th><td data-l="Seconds"><strong>67</strong></td><td data-l="What it means">Processes are used again, the environment is loaded once in each</td></tr>
+<tr><th scope="row"><code>--environment=node</code></th><td data-l="Seconds">63</td><td data-l="What it means">No jsdom. Tests that need a page fail</td></tr>
+<tr><th scope="row"><code>--pool=threads</code></th><td data-l="Seconds">190</td><td data-l="What it means">No difference here</td></tr>
+<tr><th scope="row"><code>--maxWorkers=1</code></th><td data-l="Seconds">516</td><td data-l="What it means">One start at a time: each is faster, all together slower</td></tr>
+</tbody></table></div>
+<p>Good first steps, in this order:</p>
+<ol>
+<li><strong>No jsdom for files that need no page.</strong> Put this at the top of the file, or set <code>node</code> as the default and name jsdom where it is needed:
+<div class="code"><pre tabindex="0"><code>// @vitest-environment node</code></pre></div></li>
+<li><strong><code>--no-isolate</code></strong>, if your files don’t disturb each other through global variables or mocks. Run the whole suite with it a few times before you trust it.</li>
+<li><strong>Fewer workers</strong>, if something heavy runs beside it. This works for a single terminal or agent, without a change in the project:
+<div class="code"><pre tabindex="0"><code>VITEST_MAX_WORKERS=2 npx vitest run</code></pre></div></li>
+</ol>
+<p>With the 400 processes neither <code>--pool=threads</code> nor <code>--no-isolate</code> saved the run. An overloaded computer needs less work, not another option.</p>
+
+<h2 id="setting">Is there a setting for the 60 seconds?</h2>
+<p>No. In version 5.1.2 the limits are fixed numbers in the source: 60 seconds for the answer, and 90 for <code>Timeout starting forks runner</code>, a message for the same trouble. <code>testTimeout</code>, <code>hookTimeout</code> and <code>teardownTimeout</code> are for other things. If a worker was killed or ran out of memory, the message is <a href="/loadcap/jest-vitest-worker-memory/">Worker exited unexpectedly</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>When several heavy things run at once. <a href="/loadcap/">loadcap</a>, our open-source tool, lets a test run wait until cores and memory are free, also behind the builds of other agents:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 4 -- npx vitest run</code></pre></div>
+<p>It doesn’t make small suites faster: 16 runs of ours took 40 seconds all at once and 42 one after the other. And it can’t help if the start itself is slow.</p>
+</section>
+<p class="meta">Run on 31 December 2026 on GitHub’s Ubuntu 24.04 (4 cores, 16 GB) with Vitest 5.1.2, Node 22.23 and jsdom, and the stopped worker also on macOS 26.7.3 with Node 24.24. The busy processes were empty loops. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/vitest-start.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/vitest-start.txt">its output</a>. Each load was tried once or twice. That the environment counts and setup files don’t is from Vitest’s source. Not tried: Windows, Vitest 4, large projects. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

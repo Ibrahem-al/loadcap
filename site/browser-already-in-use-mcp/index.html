@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“Browser is already in use”, use --isolated: Playwright MCP</title>
+<meta name="description" content="Playwright MCP and Chrome DevTools MCP keep one browser profile on disk, and only one browser can use it. Who holds it, which fix keeps your login, measured.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="“Browser is already in use”, use --isolated: Playwright MCP">
+<meta property="og:description" content="Playwright MCP and Chrome DevTools MCP keep one browser profile on disk, and only one browser can use it. Who holds it, which fix keeps your login, measured.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "“Browser is already in use for … use --isolated”: two agents, one browser profile",
+  "description": "Playwright MCP and Chrome DevTools MCP keep one browser profile on disk, and only one browser can use it. Who holds it, which fix keeps your login, measured.",
+  "url": "https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>“Browser is already in use for … use --isolated”: two agents, one browser profile</h1>
+<div class="answer">
+<p>The browser that your agent wants to open would use the same profile folder as one that is already open, and Chrome allows only one per folder. The other one belongs to <strong>another session, a subagent or a second program with the same MCP server</strong>. If the agents needn’t share a login, start the server with <code>--isolated</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  "mcpServers": {
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--isolated"]
+    }
+  }
+}</code></pre></div>
+<p>Then restart the sessions: a server that already runs keeps its old settings.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#who">Who has the browser?</a></li>
+<li><a href="#folders">Two worktrees: it depends on the server</a></li>
+<li><a href="#login">Keep the login</a></li>
+<li><a href="#memory">What several browsers cost</a></li>
+<li><a href="#wrong">What not to do</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="who">Who has the browser?</h2>
+<p>The lock in the profile folder is a link that names the process. The folder is in the message:</p>
+<div class="code"><pre tabindex="0"><code>readlink ~/.cache/ms-playwright-mcp/mcp-chrome-*/SingletonLock</code></pre></div>
+<p>That prints something like <code>my-computer-2594</code>. The number at the end is the browser, its parent is the MCP server, and the parent of that is usually the agent:</p>
+<div class="code"><pre tabindex="0"><code>ps -o pid,ppid,etime,args -p 2594</code></pre></div>
+<p>On a Mac the folder is <code>~/Library/Caches/ms-playwright-mcp</code>. Before you end anything, look whether an agent is working with it. Often it only forgot to close: once the first agent had called <code>browser_close</code>, or its session had ended, the second one could open the browser at once. Nothing needed to be deleted.</p>
+
+<h2 id="folders">Two worktrees: it depends on the server</h2>
+<p>We started two servers beside each other and let both open a page:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Second server</th><th scope="col">Playwright MCP 0.0.88</th><th scope="col">Chrome DevTools MCP 1.17.0</th></tr></thead>
+<tbody>
+<tr><th scope="row">In the same folder</th><td data-l="Playwright MCP 0.0.88"><strong>Fails</strong> after 5 seconds</td><td data-l="Chrome DevTools MCP 1.17.0"><strong>Fails</strong> at once</td></tr>
+<tr><th scope="row">In another folder</th><td data-l="Playwright MCP 0.0.88">Works</td><td data-l="Chrome DevTools MCP 1.17.0"><strong>Fails</strong></td></tr>
+<tr><th scope="row">Same folder, both with <code>--isolated</code></th><td data-l="Playwright MCP 0.0.88">Works</td><td data-l="Chrome DevTools MCP 1.17.0">Works</td></tr>
+<tr><th scope="row">Same folder, each with its own <code>--user-data-dir</code></th><td data-l="Playwright MCP 0.0.88">Works</td><td data-l="Chrome DevTools MCP 1.17.0">Works</td></tr>
+<tr><th scope="row">First server ended, also with <code>kill -9</code></th><td data-l="Playwright MCP 0.0.88">Works</td><td data-l="Chrome DevTools MCP 1.17.0">Works</td></tr>
+</tbody></table></div>
+<p>Playwright MCP makes a profile for every folder it is started in; the letters at the end of <code>mcp-chrome-a48f1ff</code> stand for that folder. So agents in separate worktrees don’t meet, but two sessions or subagents in one do. So do all sessions of a program that starts its servers in one fixed place, as <a href="https://github.com/ClickHouse/nerve/issues/743">one report</a> describes.</p>
+<p>Chrome DevTools MCP has a single profile for everything you do, <code>~/.cache/chrome-devtools-mcp/chrome-profile</code>. Its message is <code>The browser is already running for … Use --isolated to run multiple browser instances</code>. With several agents it practically always needs the option.</p>
+
+<h2 id="login">Keep the login</h2>
+<p><code>--isolated</code> starts empty each time and forgets everything at the end, logins too. Three ways around that:</p>
+<ul>
+<li><strong>A saved login for all of them.</strong> Playwright MCP loads cookies from a file into each isolated browser. In our test two at once were both logged in:
+<div class="code"><pre tabindex="0"><code>npx @playwright/mcp@latest --isolated \
+  --storage-state=/path/to/login.json</code></pre></div>
+Playwright’s documentation shows <a href="https://playwright.dev/docs/auth">how to write that file</a>. It holds your session, so keep it out of Git.</li>
+<li><strong>A profile for each agent</strong> with <code>--user-data-dir=/path/for/this/agent</code>. Each has to log in once, and stays logged in.</li>
+<li><strong>Take turns.</strong> Tell the agents to call <code>browser_close</code> when they are done. In the default profile the next one found the login of the last: our second server had the cookie that the first had been given.</li>
+</ul>
+<p>That last point is also a reason <em>for</em> <code>--isolated</code>: without it an agent starts with whatever the one before left behind, and a test of the login page may pass or fail because of that.</p>
+
+<h2 id="memory">What several browsers cost</h2>
+<p>Two of them with one small page each were 24 processes and about 1.9 GB, counted with <code>ps</code>. That number counts shared memory more than once, so the real one is lower; your app’s pages come on top. If the agents only need to run the project’s own end-to-end tests, those need no MCP server at all: <code>npx playwright test</code> uses a fresh profile for each test and has no such lock.</p>
+
+<h2 id="wrong">What not to do</h2>
+<ul>
+<li><strong>Don’t delete <code>SingletonLock</code>.</strong> If its browser still runs, two of them could then write into one profile. If it doesn’t, the lock isn’t your problem: after <code>kill -9</code> on the server, the browser and the lock were both gone in our test.</li>
+<li><strong>Don’t end every Chrome.</strong> <code>pkill chrome</code> also ends your own browser and those of other agents.</li>
+</ul>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Not here: an MCP server lives as long as the agent’s session, and <a href="/loadcap/">loadcap</a>, our open-source tool, queues commands that end. It helps if the end-to-end tests of several agents make the computer slow: <a href="/loadcap/playwright-workers-flaky-timeouts/">Playwright tests that time out when many run at once</a>.</p>
+</section>
+<p class="meta">Run twice on 31 December 2026 on GitHub’s Ubuntu 24.04 with Node 22.23 and Chrome 158 without a window. The servers were driven by <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/browser-profile.mjs">a small program</a>, not by an agent; <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/browser-profile.txt">its output</a>. The place on a Mac is from the <a href="https://github.com/microsoft/playwright-mcp#user-profile">README of Playwright MCP</a>. Not tried: macOS, Windows, one shared server over HTTP, the browser extension. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

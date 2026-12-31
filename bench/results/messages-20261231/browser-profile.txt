@@ -1,0 +1,68 @@
+==== second run ====
+linux 7.0.0-1018-aws v22.23.5 Google Chrome 158.0.8127.88 @playwright/mcp 0.0.88 chrome-devtools-mcp 1.17.0
+
+# playwright
+same folder, first opens and logs in: 5.6 s: cookie: none
+same folder, second: 5.0 s: ### Error Error: Browser is already in use for /home/.cache/ms-playwright-mcp/mcp-chrome-6fa9cbc, use --isolated to run multiple instances of the same browser
+holder: ./.cache/ms-playwright-mcp/mcp-chrome-6fa9cbc/SingletonLock -> ip-10-0-138-40-2154
+browsers: 2154 parent 2134
+other folder: 0.3 s: cookie: none
+holders: ./.cache/ms-playwright-mcp/mcp-chrome-6fa9cbc/SingletonLock -> ip-10-0-138-40-2154
+./.cache/ms-playwright-mcp/mcp-chrome-34ce495/SingletonLock -> ip-10-0-138-40-2304
+second, after browser_close in the first: 0.3 s: cookie: who=ada
+first again: 0.2 s: cookie: who=ada
+second, after the first server ended: 0.3 s: cookie: who=ada
+browsers left: none
+first: 0.3 s: cookie: who=ada
+first server killed with -9; browsers left: none holder:
+second then: 0.3 s: cookie: who=ada
+--isolated, first logs in: 0.3 s: cookie: none
+--isolated, second: 0.3 s: cookie: none
+processes and MB for two browsers: 24 1933
+own --user-data-dir: 0.3 s: cookie: none | 0.3 s: cookie: none
+
+# devtools
+same folder, first opens and logs in: 0.8 s: cookie: none
+same folder, second: 0.2 s: The browser is already running for /home/.cache/chrome-devtools-mcp/chrome-profile. Use --isolated to run multiple browser instances. Cause: The browser is already running for /home/.cache/chrome-devtools-mcp/chrome-profile. Use a different `userDataDir` or stop the running browser first.
+holder: ./.cache/chrome-devtools-mcp/chrome-profile/SingletonLock -> ip-10-0-138-40-3715
+browsers: 3715 parent 3667
+other folder: 0.2 s: The browser is already running for /home/.cache/chrome-devtools-mcp/chrome-profile. Use --isolated to run multiple browser instances. Cause: The browser is already running for /home/.cache/chrome-devtools-mcp/chrome-profile. Use a different `userDataDir` or stop the running browser first.
+holders: ./.cache/chrome-devtools-mcp/chrome-profile/SingletonLock -> ip-10-0-138-40-3715
+second, after the first server ended: 0.3 s: cookie: who=ada
+browsers left: none
+first: 0.5 s: cookie: who=ada
+first server killed with -9; browsers left: none holder:
+second then: 0.5 s: cookie: who=ada
+--isolated, first logs in: 0.5 s: cookie: none
+--isolated, second: 0.6 s: cookie: none
+processes and MB for two browsers: 24 2050
+own --user-data-dir: 0.5 s: cookie: who=ada | 0.5 s: cookie: none
+
+# playwright --isolated with --storage-state
+0.3 s: cookie: who=ada
+0.3 s: cookie: who=ada
+
+==== first run: the calls to Chrome DevTools MCP lacked an argument, so only the part for Playwright counts ====
+linux 7.0.0-1020-azure v22.23.5 Google Chrome 158.0.8127.88 @playwright/mcp 0.0.88 chrome-devtools-mcp 1.17.0
+
+# playwright
+same folder, first opens and logs in: 0.7 s: cookie: none
+same folder, second: 5.0 s: ### Error Error: Browser is already in use for /home/.cache/ms-playwright-mcp/mcp-chrome-a48f1ff, use --isolated to run multiple instances of the same browser
+holder: ./.cache/ms-playwright-mcp/mcp-chrome-a48f1ff/SingletonLock -> runnervmdxvd2-2594
+browsers: 2594 parent 2574
+other folder: 0.4 s: cookie: none
+holders: ./.cache/ms-playwright-mcp/mcp-chrome-541f715/SingletonLock -> runnervmdxvd2-2743
+./.cache/ms-playwright-mcp/mcp-chrome-a48f1ff/SingletonLock -> runnervmdxvd2-2594
+second, after browser_close in the first: 0.3 s: cookie: who=ada
+first again: 0.3 s: cookie: who=ada
+second, after the first server ended: 0.3 s: cookie: who=ada
+browsers left: none
+first: 0.3 s: cookie: who=ada
+first server killed with -9; browsers left: none holder:
+second then: 0.3 s: cookie: who=ada
+--isolated, first logs in: 0.4 s: cookie: none
+--isolated, second: 0.3 s: cookie: none
+processes and MB for two browsers: 24 1934
+own --user-data-dir: 0.4 s: cookie: none | 0.4 s: cookie: none
+
+

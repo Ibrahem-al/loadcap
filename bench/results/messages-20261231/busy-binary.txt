@@ -1,0 +1,103 @@
+==== GitHub's Ubuntu 24.04, 5 seconds for each case ====
+system: Linux 7.0.0-1020-azure cores 4
+rustc 1.100.1 (20ddd0171 2026-11-25)
+
+go version go1.26.11 linux/amd64
+
+rust Text file busy (os error 26)
+plain: starts 28660 busy 895 other 0 retries 0
+rust Text file busy (os error 26)
+plain: starts 28907 busy 928 other 0 retries 0
+rust Text file busy (os error 26)
+plain: starts 28760 busy 897 other 0 retries 0
+rust Text file busy (os error 26)
+rename: starts 28034 busy 634 other 0 retries 0
+rust Text file busy (os error 26)
+rename: starts 27905 busy 596 other 0 retries 0
+rust Text file busy (os error 26)
+rename: starts 27937 busy 675 other 0 retries 0
+rust copy: starts 10392 busy 0 other 0 retries 0
+rust copy: starts 9939 busy 0 other 0 retries 0
+rust copy: starts 9267 busy 0 other 0 retries 0
+rust shell: starts 27787 busy 0 other 0 retries 0
+rust shell: starts 27922 busy 0 other 0 retries 0
+rust shell: starts 27912 busy 0 other 0 retries 0
+rust retry: starts 27875 busy 0 other 0 retries 901
+rust retry: starts 27788 busy 0 other 0 retries 868
+rust retry: starts 27667 busy 0 other 0 retries 849
+rust lock: starts 22593 busy 0 other 0 retries 0
+rust lock: starts 22483 busy 0 other 0 retries 0
+rust lock: starts 22946 busy 0 other 0 retries 0
+rust one-thread: starts 10570 busy 0 other 0 retries 0
+rust one-thread: starts 10589 busy 0 other 0 retries 0
+rust one-thread: starts 10581 busy 0 other 0 retries 0
+go fork/exec /tmp/tmp_8hpvmqa/tmpmbfo5clo/6-9: text file busy
+plain: starts 23773 busy 971 other 0 retries 0
+go fork/exec /tmp/tmp_8hpvmqa/tmpmbfo5clo/7-1: text file busy
+plain: starts 23764 busy 961 other 0 retries 0
+go fork/exec /tmp/tmp_8hpvmqa/tmpmbfo5clo/5-2: text file busy
+plain: starts 23787 busy 947 other 0 retries 0
+go fork/exec /tmp/tmp_8hpvmqa/tmpbbojart0/6-1: text file busy
+rename: starts 23024 busy 909 other 0 retries 0
+go fork/exec /tmp/tmp_8hpvmqa/tmpbbojart0/4-4: text file busy
+rename: starts 23262 busy 852 other 0 retries 0
+go fork/exec /tmp/tmp_8hpvmqa/tmpbbojart0/2-2: text file busy
+rename: starts 23435 busy 932 other 0 retries 0
+go copy: starts 9076 busy 0 other 0 retries 0
+go copy: starts 9074 busy 0 other 0 retries 0
+go copy: starts 8967 busy 0 other 0 retries 0
+go shell: starts 22483 busy 0 other 0 retries 0
+go shell: starts 22842 busy 0 other 0 retries 0
+go shell: starts 22809 busy 0 other 0 retries 0
+go retry: starts 22666 busy 0 other 0 retries 884
+go retry: starts 22803 busy 0 other 0 retries 932
+go retry: starts 22708 busy 0 other 0 retries 930
+go lock: starts 20001 busy 0 other 0 retries 0
+go lock: starts 20097 busy 0 other 0 retries 0
+go lock: starts 20081 busy 0 other 0 retries 0
+go one-thread: starts 9808 busy 0 other 0 retries 0
+go one-thread: starts 9726 busy 0 other 0 retries 0
+go one-thread: starts 9805 busy 0 other 0 retries 0
+
+overwrite a running program with {"how": "cp", "exit": 1, "said": "cp: cannot create regular file '/tmp/tmp_8hpvmqa/tool': Text file busy", "still runs": true}
+                     USER        PID ACCESS COMMAND
+/tmp/tmp_8hpvmqa/tool:
+                     runner    926061 ...e. tool
+
+ls: lrwxrwxrwx 1 runner          runner          0 Dec 31 17:53 /proc/926061/exe -> /tmp/tmp_8hpvmqa/tool
+overwrite a running program with {"how": "cp --remove-destination", "exit": 0, "said": "", "still runs": true}
+overwrite a running program with {"how": "install", "exit": 0, "said": "", "still runs": true}
+overwrite a running program with {"how": "mv", "exit": 0, "said": "", "still runs": true}
+overwrite a running program with {"how": "cc -o", "exit": 0, "said": "", "still runs": true}
+overwrite a running program with {"how": "go build -o", "exit": 0, "said": "", "still runs": true}
+overwrite a running program with {"how": "curl -o", "exit": 23, "said": "curl: (23) Failure writing output to destination", "still runs": true}
+overwrite a running program with {"how": "tar x", "exit": 0, "said": "", "still runs": true}
+overwrite a running program with {"how": "shell >", "exit": 2, "said": "sh: 1: cannot create /tmp/tmp_8hpvmqa/tool: Text file busy", "still runs": true}
+
+==== GitHub's macOS 26, 3 seconds for each case, no Go ====
+system: Darwin 25.6.0 cores 3
+rustc 1.100.1 (20ddd0171 2026-11-25)
+
+rust plain: starts 1848 busy 0 other 0 retries 0
+rust plain: starts 1838 busy 0 other 0 retries 0
+rust plain: starts 1963 busy 0 other 0 retries 0
+rust rename: starts 1802 busy 0 other 0 retries 0
+rust rename: starts 2196 busy 0 other 0 retries 0
+rust rename: starts 1890 busy 0 other 0 retries 0
+rust copy: starts 1365 busy 0 other 0 retries 0
+rust copy: starts 1317 busy 0 other 0 retries 0
+rust copy: starts 1373 busy 0 other 0 retries 0
+rust shell: starts 2167 busy 0 other 0 retries 0
+rust shell: starts 2063 busy 0 other 0 retries 0
+rust shell: starts 1981 busy 0 other 0 retries 0
+rust retry: starts 2060 busy 0 other 0 retries 0
+rust retry: starts 2005 busy 0 other 0 retries 0
+rust retry: starts 2203 busy 0 other 0 retries 0
+rust lock: starts 1749 busy 0 other 0 retries 0
+rust lock: starts 1379 busy 0 other 0 retries 0
+rust lock: starts 1624 busy 0 other 0 retries 0
+rust one-thread: starts 568 busy 0 other 0 retries 0
+rust one-thread: starts 563 busy 0 other 0 retries 0
+rust one-thread: starts 572 busy 0 other 0 retries 0
+
+

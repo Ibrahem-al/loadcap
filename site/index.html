@@ -260,6 +260,7 @@
     <li><a href="/loadcap/pytest-xdist-worker-crashed/">Why pytest-xdist workers crash or run out of memory</a><p>What “node down” tells you, and why a session fixture can run more than once.</p></li>
     <li><a href="/loadcap/playwright-workers-flaky-timeouts/">Playwright tests time out or crash when many run at once</a><p>Slow a page down on purpose, pick a worker count and retry failures alone at the end.</p></li>
     <li><a href="/loadcap/jest-vitest-worker-memory/">Jest worker killed or Vitest out of memory</a><p>Separate parallel files, concurrent tests in one file and two suites running at once.</p></li>
+    <li><a href="/loadcap/vitest-failed-to-start-forks-worker/">Vitest: “Failed to start forks worker”</a><p>The file in the message was never tested, and the JSON report still says success. What makes starts cheaper, measured.</p></li>
     </ul>
     <h3 class="group">See and limit what a process uses</h3>
     <ul class="guides">
@@ -281,6 +282,11 @@
     <li><a href="/loadcap/cargo-build-directory-lock/">Why Cargo waits for a file lock on the build directory</a><p>How to find the other build and when a separate target directory can make memory use worse.</p></li>
     <li><a href="/loadcap/go-test-parallel-packages/">Why go test -parallel 1 still runs packages in parallel</a><p>How to tell whether a build, several test packages or tests inside one package are competing for memory.</p></li>
     <li><a href="/loadcap/address-already-in-use-parallel-tests/">Tests fail with “address already in use” when two runs overlap</a><p>Free ports, one database for each checkout, and how Playwright can test the wrong one.</p></li>
+    <li><a href="/loadcap/browser-already-in-use-mcp/">“Browser is already in use”: two agents, one browser profile</a><p>Playwright MCP and Chrome DevTools MCP tried in one folder and in two, and how to keep the login.</p></li>
+    <li><a href="/loadcap/too-many-clients-already-parallel-tests/">PostgreSQL: “sorry, too many clients already”</a><p>One test run can take 70 of 100 connections. Who holds them, and what a smaller pool or a higher limit costs.</p></li>
+    <li><a href="/loadcap/docker-address-pools-fully-subnetted/">Docker: “all predefined address pools have been fully subnetted”</a><p>About 30 networks fit. Whose they are, what <code>network prune</code> breaks, and why one shared network mixes up databases.</p></li>
+    <li><a href="/loadcap/eaddrnotavail-tests-mac/">“connect EADDRNOTAVAIL 127.0.0.1”: the Mac has run out of ports</a><p>All test runs share 16,384 of them. One line to check it, and the supertest call that really keeps connections.</p></li>
+    <li><a href="/loadcap/text-file-busy-tests/">“Text file busy” in tests that pass the next time</a><p>Why it hits one start in 30, why renaming the file does nothing, and what does. Measured in Rust and Go.</p></li>
     <li><a href="/loadcap/stop-a-build-lost-signals-macos/">You stop a build, and one process runs on</a><p>For people who write build tools: signals that macOS loses, job slots that nobody gives back, and exit codes.</p></li>
     </ul>
 </div></section>

@@ -1,0 +1,517 @@
+==== a stopped worker, Ubuntu 24.04 ====
+vitest 5.1.2 node v22.23.5 cores 4
+
+# quiet computer
+{"exit": 0, "seconds": 2.8, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  2.49s (environment 94%, transform 2%, import 2%, worker 1%, tests 1%)
+
+#  stopped worker 2276 after 0.25 s
+exit 1 seconds 60.8 {"numTotalTestSuites": 11, "numPassedTestSuites": 11, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 11, "numPassedTests": 11, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "startTime": 1798743331942, "success": true} files in json 11
+
+ RUN  v5.1.2 /tmp/tmpoiqn7mw1
+
+ ✓ f10.test.js (1 test) 2ms
+ ✓ f5.test.js (1 test) 3ms
+ ✓ f11.test.js (1 test) 3ms
+ ✓ f2.test.js (1 test) 3ms
+ ✓ f6.test.js (1 test) 3ms
+ ✓ f4.test.js (1 test) 3ms
+ ✓ f8.test.js (1 test) 3ms
+ ✓ f1.test.js (1 test) 3ms
+ ✓ f7.test.js (1 test) 3ms
+ ✓ f3.test.js (1 test) 2ms
+ ✓ f9.test.js (1 test) 2ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpoiqn7mw1/f0.test.js.
+ ❯ node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.6pLw0FLK.js:5477:58
+ ❯ listOnTimeout node:internal/timers:585:17
+ ❯ process.processTimers node:internal/timers:521:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error
+   Start at  18:55:31
+   Duration  60.07s (environment 96%, import 2%, worker 1%, tests 1%, transform 1%)
+
+JSON report written to /tmp/tmpoiqn7mw1/out.json
+
+
+# --reporter=junit --outputFile=junit.xml stopped worker 2441 after 0.24 s
+exit 1 seconds 60.8 {"numTotalTestSuites": 11, "numPassedTestSuites": 11, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 11, "numPassedTests": 11, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "startTime": 1798743331942, "success": true} files in json 11
+
+ RUN  v5.1.2 /tmp/tmpoiqn7mw1
+
+ ✓ f2.test.js (1 test) 3ms
+ ✓ f4.test.js (1 test) 3ms
+ ✓ f6.test.js (1 test) 3ms
+ ✓ f5.test.js (1 test) 3ms
+ ✓ f1.test.js (1 test) 3ms
+ ✓ f7.test.js (1 test) 3ms
+ ✓ f11.test.js (1 test) 3ms
+ ✓ f8.test.js (1 test) 3ms
+ ✓ f10.test.js (1 test) 3ms
+ ✓ f3.test.js (1 test) 3ms
+ ✓ f9.test.js (1 test) 3ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpoiqn7mw1/f0.test.js.
+ ❯ node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.6pLw0FLK.js:5477:58
+ ❯ listOnTimeout node:internal/timers:585:17
+ ❯ process.processTimers node:internal/timers:521:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error
+   Start at  18:56:32
+   Duration  60.07s (environment 95%, import 2%, worker 1%, tests 1%, transform 1%)
+
+JUNIT report written to /tmp/tmpoiqn7mw1/junit.xml
+
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="12" failures="0" errors="1" time="0.032061819">
+    <testsuite name="f1.test.js" timestamp="2026-12-31T18:57:33.255Z" hostname="ip-10-0-139-99" tests="1" failures="0" errors="0" skipped="0" time="0.002944517">
+        <testcase classname="f1.test.js" name="t1" time="0.001751331">
+        </testcase>
+    </testsuite>
+    <testsuite name="f10.test.js" timestamp="2026-12-31T18:57:33.256Z" hostname="ip-10-0-139-99" tests="1" failures="0" errors="0" skipped="0" time="0.002893912">
+        <testcase classname="f10.test.js
+
+# --dangerouslyIgnoreUnhandledErrors stopped worker 2624 after 0.26 s
+exit 0 seconds 60.8 {"numTotalTestSuites": 11, "numPassedTestSuites": 11, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 11, "numPassedTests": 11, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "startTime": 1798743331942, "success": true} files in json 11
+
+ RUN  v5.1.2 /tmp/tmpoiqn7mw1
+
+ ✓ f3.test.js (1 test) 2ms
+ ✓ f8.test.js (1 test) 2ms
+ ✓ f6.test.js (1 test) 3ms
+ ✓ f11.test.js (1 test) 3ms
+ ✓ f9.test.js (1 test) 3ms
+ ✓ f1.test.js (1 test) 3ms
+ ✓ f2.test.js (1 test) 3ms
+ ✓ f10.test.js (1 test) 2ms
+ ✓ f7.test.js (1 test) 2ms
+ ✓ f5.test.js (1 test) 3ms
+ ✓ f4.test.js (1 test) 2ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpoiqn7mw1/f0.test.js.
+ ❯ node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.6pLw0FLK.js:5477:58
+ ❯ listOnTimeout node:internal/timers:585:17
+ ❯ process.processTimers node:internal/timers:521:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error
+   Start at  18:57:33
+   Duration  60.05s (environment 96%, import 2%, worker 1%, tests 1%, transform 1%)
+
+
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="12" failures="0" errors="1" time="0.032061819">
+    <testsuite name="f1.test.js" timestamp="2026-12-31T18:57:33.255Z" hostname="ip-10-0-139-99" tests="1" failures="0" errors="0" skipped="0" time="0.002944517">
+        <testcase classname="f1.test.js" name="t1" time="0.001751331">
+        </testcase>
+    </testsuite>
+    <testsuite name="f10.test.js" timestamp="2026-12-31T18:57:33.256Z" hostname="ip-10-0-139-99" tests="1" failures="0" errors="0" skipped="0" time="0.002893912">
+        <testcase classname="f10.test.js
+
+==== a stopped worker, macOS ====
+vitest 5.1.2 node v24.24.0 cores 3
+
+# quiet computer
+{"exit": 0, "seconds": 5.5, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  5.03s (environment 96%, import 2%, transform 2%, worker 1%)
+
+#  stopped worker 1355 after 0.53 s
+exit 1 seconds 61.0 {"numTotalTestSuites": 11, "numPassedTestSuites": 11, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 11, "numPassedTests": 11, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "startTime": 1798743337886, "success": true} files in json 11
+
+ RUN  v5.1.2 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y
+
+ ✓ f8.test.js (1 test) 5ms
+ ✓ f10.test.js (1 test) 3ms
+ ✓ f3.test.js (1 test) 3ms
+ ✓ f11.test.js (1 test) 2ms
+ ✓ f5.test.js (1 test) 7ms
+ ✓ f6.test.js (1 test) 3ms
+ ✓ f4.test.js (1 test) 2ms
+ ✓ f0.test.js (1 test) 2ms
+ ✓ f9.test.js (1 test) 2ms
+ ✓ f7.test.js (1 test) 6ms
+ ✓ f2.test.js (1 test) 2ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y/f1.test.js.
+ ❯ node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.6pLw0FLK.js:5477:58
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ process.processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error
+   Start at  18:55:37
+   Duration  60.03s (environment 96%, import 2%, worker 1%, transform 1%, tests 1%)
+
+    Isolate  11 workers spawned · ~701ms startup each (spawn + environment, per file)
+             at least ~3.15s faster with isolate: false — reuses workers across files instead of one per file
+
+JSON report written to /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y/out.json
+
+
+# --reporter=junit --outputFile=junit.xml stopped worker 2040 after 0.64 s
+exit 1 seconds 61.2 {"numTotalTestSuites": 11, "numPassedTestSuites": 11, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 11, "numPassedTests": 11, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "startTime": 1798743337886, "success": true} files in json 11
+
+ RUN  v5.1.2 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y
+
+ ✓ f7.test.js (1 test) 3ms
+ ✓ f8.test.js (1 test) 5ms
+ ✓ f1.test.js (1 test) 2ms
+ ✓ f10.test.js (1 test) 11ms
+ ✓ f3.test.js (1 test) 2ms
+ ✓ f6.test.js (1 test) 6ms
+ ✓ f0.test.js (1 test) 2ms
+ ✓ f2.test.js (1 test) 2ms
+ ✓ f11.test.js (1 test) 4ms
+ ✓ f9.test.js (1 test) 2ms
+ ✓ f4.test.js (1 test) 2ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y/f5.test.js.
+ ❯ node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.6pLw0FLK.js:5477:58
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ process.processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error
+   Start at  18:56:39
+   Duration  60.07s (environment 96%, transform 1%, import 1%, worker 1%, tests 1%)
+
+    Isolate  11 workers spawned · ~717ms startup each (spawn + environment, per file)
+             at least ~3.23s faster with isolate: false — reuses workers across files instead of one per file
+
+JUNIT report written to /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y/junit.xml
+
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="12" failures="0" errors="1" time="0.042371121">
+    <testsuite name="f0.test.js" timestamp="2026-12-31T18:57:39.197Z" hostname="sjc22-bt143-4e33bf03-066a-417f-a127-9ca325023d17-96DFA854CBFC.local" tests="1" failures="0" errors="0" skipped="0" time="0.0024005">
+        <testcase classname="f0.test.js" name="t0" time="0.001363417">
+        </testcase>
+    </testsuite>
+    <testsuite name="f1.test.js" timestamp="2026-12-31T18:57:39.198Z" hostname="sjc22-bt143-4e33bf03-066a-417f-a127-9ca325023d17-96DFA854CBFC.local" tes
+
+# --dangerouslyIgnoreUnhandledErrors stopped worker 3244 after 0.84 s
+exit 0 seconds 61.3 {"numTotalTestSuites": 11, "numPassedTestSuites": 11, "numFailedTestSuites": 0, "numPendingTestSuites": 0, "numTotalTests": 11, "numPassedTests": 11, "numFailedTests": 0, "numPendingTests": 0, "numTodoTests": 0, "startTime": 1798743337886, "success": true} files in json 11
+
+ RUN  v5.1.2 /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y
+
+ ✓ f5.test.js (1 test) 7ms
+ ✓ f6.test.js (1 test) 5ms
+ ✓ f8.test.js (1 test) 3ms
+ ✓ f11.test.js (1 test) 2ms
+ ✓ f7.test.js (1 test) 2ms
+ ✓ f0.test.js (1 test) 2ms
+ ✓ f9.test.js (1 test) 4ms
+ ✓ f4.test.js (1 test) 2ms
+ ✓ f2.test.js (1 test) 3ms
+ ✓ f1.test.js (1 test) 3ms
+ ✓ f3.test.js (1 test) 7ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/tmprp1pr87y/f10.test.js.
+ ❯ node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:94
+ ❯ Pool.schedule node_modules/vitest/dist/chunks/index.6pLw0FLK.js:6039:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ ❯ Timeout.<anonymous> node_modules/vitest/dist/chunks/index.6pLw0FLK.js:5477:58
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ process.processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  11 passed (11)
+      Tests  11 passed (11)
+     Errors  1 error
+   Start at  18:57:40
+   Duration  60.04s (environment 96%, import 2%, transform 1%, worker 1%, tests 1%)
+
+    Isolate  11 workers spawned · ~696ms startup each (spawn + environment, per file)
+             at least ~3.13s faster with isolate: false — reuses workers across files instead of one per file
+
+
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="12" failures="0" errors="1" time="0.042371121">
+    <testsuite name="f0.test.js" timestamp="2026-12-31T18:57:39.197Z" hostname="sjc22-bt143-4e33bf03-066a-417f-a127-9ca325023d17-96DFA854CBFC.local" tests="1" failures="0" errors="0" skipped="0" time="0.0024005">
+        <testcase classname="f0.test.js" name="t0" time="0.001363417">
+        </testcase>
+    </testsuite>
+    <testsuite name="f1.test.js" timestamp="2026-12-31T18:57:39.198Z" hostname="sjc22-bt143-4e33bf03-066a-417f-a127-9ca325023d17-96DFA854CBFC.local" tes
+
+==== several runs at once ====
+vitest 5.1.2 node v22.23.5 cores 4
+
+# quiet computer
+{"exit": 0, "seconds": 2.8, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  2.53s (environment 95%, import 2%, transform 2%, worker 1%, tests 1%)
+4 runs at once : 10.1 s, failed 0, with worker errors 0, files that never ran 0
+8 runs at once : 19.8 s, failed 0, with worker errors 0, files that never ran 0
+16 runs at once : 39.6 s, failed 0, with worker errors 0, files that never ran 0
+16 runs at once --maxWorkers=1: 40.4 s, failed 0, with worker errors 0, files that never ran 0
+32 runs at once : 81.0 s, failed 0, with worker errors 0, files that never ran 0
+16 runs one after the other: failed 0 in 42.3 s
+
+==== busy processes, second run ====
+#### 50 busy processes, load 6.47
+
+# 50 busy
+{"exit": 0, "seconds": 33.1, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  29.07s (environment 97%, import 1%, worker 1%, transform 1%)
+
+#### 200 busy processes, load 42.07
+
+# 200 busy
+{"exit": 0, "seconds": 126.2, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  110.09s (environment 97%, import 1%, worker 1%, transform 1%)
+
+#### 300 busy processes, load 192.31
+
+# 300 busy
+{"exit": 0, "seconds": 192.7, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  169.09s (environment 97%, import 1%, worker 1%, transform 1%)
+
+# 300 busy --environment=node
+{"exit": 1, "seconds": 63.0, "worker errors": 0, "timeouts starting": 0, "json": {"success": false, "numTotalTestSuites": 12, "numPassedTests": 0, "numFailedTests": 12, "numTotalTests": 12}, "files in json": 12}
+⎯⎯⎯⎯⎯⎯ Failed Tests 12 ⎯⎯⎯⎯⎯⎯⎯
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+ReferenceError: document is not defined
+Test Files  12 failed (12)
+
+# 300 busy --maxWorkers=1
+{"exit": 0, "seconds": 515.7, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  491.38s (environment 97%, import 1%, worker 1%, transform 1%)
+
+# 300 busy --pool=threads
+{"exit": 0, "seconds": 189.6, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  166.38s (environment 97%, import 1%, worker 1%, transform 1%)
+
+# 300 busy --no-isolate
+{"exit": 0, "seconds": 66.7, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  42.62s (environment 98%, transform 1%, import 1%)
+
+==== busy processes, first run ====
+#### 50 busy processes, load 3.85
+
+# 50 busy
+{"exit": 0, "seconds": 42.8, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  38.11s (environment 97%, import 1%, worker 1%, tests 1%)
+
+#### 150 busy processes, load 41.99
+
+# 150 busy
+{"exit": 0, "seconds": 131.7, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+Test Files  12 passed (12)
+Tests  12 passed (12)
+Duration  116.66s (environment 97%, import 1%, transform 1%, worker 1%)
+
+#### 400 busy processes, load 172.36
+
+# 400 busy
+{"exit": 1, "seconds": 287.2, "worker errors": 12, "timeouts starting": 0, "json": {"success": false, "numTotalTestSuites": 0, "numPassedTests": 0, "numFailedTests": 0, "numTotalTests": 0}, "files in json": 0}
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f11.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f5.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f9.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f10.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+
+# 400 busy --maxWorkers=1
+{"exit": -9, "seconds": 601.3, "worker errors": 0, "timeouts starting": 0, "json": {"success": null, "numTotalTestSuites": null, "numPassedTests": null, "numFailedTests": null, "numTotalTests": null}, "files in json": 0}
+
+
+# 400 busy --pool=threads
+{"exit": 1, "seconds": 285.6, "worker errors": 12, "timeouts starting": 0, "json": {"success": false, "numTotalTestSuites": 0, "numPassedTests": 0, "numFailedTests": 0, "numTotalTests": 0}, "files in json": 0}
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start threads worker for test files /tmp/tmpk4dsdfrt/f11.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start threads worker for test files /tmp/tmpk4dsdfrt/f5.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start threads worker for test files /tmp/tmpk4dsdfrt/f9.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start threads worker for test files /tmp/tmpk4dsdfrt/f10.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+
+# 400 busy --no-isolate
+{"exit": 1, "seconds": 287.2, "worker errors": 12, "timeouts starting": 0, "json": {"success": false, "numTotalTestSuites": 0, "numPassedTests": 0, "numFailedTests": 0, "numTotalTests": 0}, "files in json": 0}
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f11.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f5.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f9.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-pool]: Failed to start forks worker for test files /tmp/tmpk4dsdfrt/f10.test.js.
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+
+#### 4 runs at once: 11.8 s, failed 0, with worker errors 0
+
+==== less memory than it needs, swap on the disk ====
+Filename				Type		Size		Used		Priority
+/swapfile2                              file		6291452		0		-1
+
+# at most 4000 MB, the rest is swapped
+{"exit": 0, "seconds": 2.8, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  2.54s (environment 96%, import 2%, worker 1%, tests 1%)
+PEAK MB 301 held back high 0 swap out pswpout 0
+
+# at most 300 MB, the rest is swapped
+{"exit": 0, "seconds": 2.8, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  2.59s (environment 96%, import 2%, worker 1%, tests 1%)
+PEAK MB 246 held back high 0 swap out pswpout 0
+
+# at most 200 MB, the rest is swapped
+{"exit": 0, "seconds": 3.0, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  2.76s (environment 96%, import 2%, worker 1%, transform 1%, tests 1%)
+PEAK MB 200 held back high 144 swap out pswpout 17877
+
+# at most 150 MB, the rest is swapped
+{"exit": 0, "seconds": 3.9, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  3.56s (environment 88%, import 6%, transform 5%, worker 1%, tests 1%)
+PEAK MB 153 held back high 728 swap out pswpout 96121
+
+# the same --maxWorkers=1
+{"exit": 0, "seconds": 5.4, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  5.16s (environment 96%, import 2%, worker 1%, tests 1%)
+PEAK MB 130 held back high 0 swap out pswpout 0
+
+# at most 100 MB, the rest is swapped
+{"exit": 0, "seconds": 5.3, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  4.99s (environment 84%, import 8%, transform 4%, worker 2%, tests 1%)
+PEAK MB 102 held back high 2945 swap out pswpout 219086
+
+# the same --maxWorkers=1
+{"exit": 0, "seconds": 5.5, "worker errors": 0, "timeouts starting": 0, "json": {"success": true, "numTotalTestSuites": 12, "numPassedTests": 12, "numFailedTests": 0, "numTotalTests": 12}, "files in json": 12}
+ Test Files  12 passed (12)
+      Tests  12 passed (12)
+   Duration  5.20s (environment 96%, import 2%, worker 1%, tests 1%, transform 1%)
+PEAK MB 100 held back high 37 swap out pswpout 4608
+

@@ -1,0 +1,186 @@
+==== GitHub's Ubuntu 24.04, fourth run; it stops at 60 networks where the ranges are smaller ====
+## versions
+28.0.4
+Docker Compose version v2.38.2
+NETWORK ID     NAME      DRIVER    SCOPE
+3655ba0a6a7c   bridge    bridge    local
+14308fdd8d0b   host      host      local
+257eaa957d6b   none      null      local
+default via 10.1.0.1 dev eth0 proto dhcp src 10.1.0.38 metric 100
+10.1.0.0/20 dev eth0 proto kernel scope link src 10.1.0.38 metric 100
+10.1.0.1 dev eth0 proto dhcp scope link src 10.1.0.38 metric 100
+168.63.129.16 via 10.1.0.1 dev eth0 proto dhcp src 10.1.0.38 metric 100
+169.254.169.254 via 10.1.0.1 dev eth0 proto dhcp src 10.1.0.38 metric 100
+172.17.0.0/16 dev docker0 proto kernel scope link src 172.17.0.1 linkdown
+docker.io/library/busybox:1.37
+
+## networks until it fails
+created 30, then: Error response from daemon: all predefined address pools have been fully subnetted
+172.18.0.0/16 172.19.0.0/16 172.20.0.0/16 172.21.0.0/16 172.22.0.0/16 172.23.0.0/16 172.24.0.0/16 172.25.0.0/16 172.26.0.0/16 172.27.0.0/16 172.28.0.0/16 172.29.0.0/16 172.30.0.0/16 172.31.0.0/16 192.168.0.0/20 192.168.16.0/20 192.168.32.0/20 192.168.48.0/20 192.168.64.0/20 192.168.80.0/20 192.168.96.0/20 192.168.112.0/20 192.168.128.0/20 192.168.144.0/20 192.168.160.0/20 192.168.176.0/20 192.168.192.0/20 192.168.208.0/20 192.168.224.0/20 192.168.240.0/20 with 192.168.1.0/24 and 172.20.0.0/16 in use by other network cards:
+created 28, then: Error response from daemon: all predefined address pools have been fully subnetted
+created 30, then: Error response from daemon: all predefined address pools have been fully subnetted
+
+## a compose project when nothing is free
+ Network full_default  Creating
+ Network full_default  Error
+failed to create network full_default: Error response from daemon: all predefined address pools have been fully subnetted
+exit 1
+
+## network prune frees the empty ones
+fill-13
+
+1
+ Network full_default  Creating
+ Network full_default  Created
+ Container full-db-1  Creating
+ Container full-db-1  Created
+ Container full-db-1  Starting
+ Container full-db-1  Started
+exit 0
+ Container full-db-1  Stopping
+ Container full-db-1  Stopped
+ Container full-db-1  Removing
+ Container full-db-1  Removed
+ Network full_default  Removing
+ Network full_default  Removed
+
+## what each way of ending a project leaves: container, network
+ Container stopped-db-1  Started
+ Container killed-db-1  Started
+ Container downed-db-1  Started
+ Container gone-db-1  Started
+stopped: containers 1, networks 1
+killed: containers 1, networks 1
+downed: containers 0, networks 0
+gone: containers 1, networks 1
+
+## network prune with stopped, killed and running projects there
+Deleted Networks:
+stopped_default
+killed_default
+
+stopped: containers 1, networks 0
+killed: containers 1, networks 0
+gone: containers 1, networks 1
+
+## a stopped project whose network was pruned
+ Container stopped-db-1  Starting
+Error response from daemon: failed to set up container networking: network 3dd7e20dd542125fbbf700a6d6fc206d9fdce0f877f4f5b749b17a90f0353a32 not found
+start: exit 1
+ Network stopped_default  Creating
+ Network stopped_default  Created
+ Container stopped-db-1  Starting
+Error response from daemon: failed to set up container networking: network 3dd7e20dd542125fbbf700a6d6fc206d9fdce0f877f4f5b749b17a90f0353a32 not found
+up: exit 1
+ Container stopped-db-1  Recreate
+ Container stopped-db-1  Recreated
+ Container stopped-db-1  Starting
+ Container stopped-db-1  Started
+up --force-recreate: exit 0
+ Container stopped-db-1  Stopping
+ Container stopped-db-1  Stopped
+ Container killed-db-1  Stopping
+ Container killed-db-1  Stopped
+ Container killed-db-1  Removing
+ Container killed-db-1  Removed
+ Network killed_default  Creating
+ Network killed_default  Created
+ Container killed-db-1  Creating
+ Container killed-db-1  Created
+ Container killed-db-1  Starting
+ Container killed-db-1  Started
+down, up: exit 0
+ Container killed-db-1  Killing
+ Container killed-db-1  Killed
+
+## container prune, then network prune
+Total reclaimed space: 15B
+Deleted Networks:
+killed_default
+stopped_default
+
+stopped: containers 0, networks 0
+killed: containers 0, networks 0
+gone: containers 1, networks 1
+
+## the list with folders
+gone	running	/tmp/tmp.yjB66cT3RQ/gone
+here	running	/tmp/tmp.yjB66cT3RQ/here
+gone	gone_default
+here	here_default
+after compose run --rm:
+once: containers 0, networks 1
+
+## networks without a container
+0 bridge
+0 once_default
+1 gone_default
+1 here_default
+
+## down by name, folder gone
+ Container gone-db-1  Stopping
+ Container gone-db-1  Stopped
+ Container gone-db-1  Removing
+ Container gone-db-1  Removed
+ Network gone_default  Removing
+ Network gone_default  Removed
+exit 0
+gone: containers 0, networks 0
+NAME                STATUS              CONFIG FILES
+here                running(1)          /tmp/tmp.yjB66cT3RQ/here/compose.yaml
+
+## one shared network for two projects: whose db is it?
+2
+which db answers the web service of project one, 40 times:  21 one 19 two
+/one-db-1 172.20.0.2
+/two-db-1 172.20.0.4
+shared
+the same with a network of their own:
+ 40 one
+
+## network_mode: bridge, no network of its own
+ Container plain-db-1  Creating
+ Container plain-db-1  Created
+ Container plain-db-1  Starting
+ Container plain-db-1  Started
+plain: containers 1, networks 0
+
+## smaller networks: daemon.json with size 24
+before: 172.20.0.0/16
+{
+  "default-address-pools": [
+    {
+      "base": "172.17.0.0/12",
+      "size": 24
+    },
+    {
+      "base": "192.168.0.0/16",
+      "size": 24
+    }
+  ]
+}restart: exit 0; running before 1, after 0
+before: 172.20.0.0/16
+bridge: 172.16.0.0/24
+created 60, then: 8dbe29f6a889b308860054eabdc76968b3a2fa450ce658f0b8245b21b308c9b4
+3 s
+
+==== the end of the first run, which went on to 3,000 networks ====
+## smaller networks: daemon.json with size 24
+before: 172.19.0.0/16
+{
+  "default-address-pools": [
+    {
+      "base": "172.17.0.0/12",
+      "size": 24
+    },
+    {
+      "base": "192.168.0.0/16",
+      "size": 24
+    }
+  ]
+}restart: exit 0; running before 1, after 0
+before: 172.19.0.0/16
+bridge: 172.16.0.0/24
+created 3000, then: 02c053692e071a1fd9885058b93fb5ebd3e4ae6c3a28b04b580ae2c93e28a338
+433 s
+

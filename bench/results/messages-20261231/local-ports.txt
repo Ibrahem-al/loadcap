@@ -1,0 +1,131 @@
+==== macOS, second run ====
+system: darwin 25.6.0, Node v24.24.0, 26.7.3
+settings: net.inet.ip.portrange.first: 49152
+net.inet.ip.portrange.last: 65535
+net.inet.tcp.msl: 15000
+one server, a new connection for each request: {"done":80000,"failed":0,"first_failure_after":null,"errors":{},"seconds":14.344,"time_wait":16883}
+  seconds until fewer than 200 are left: 31
+a new server and connection for each request: {"done":32565,"failed":26785,"first_failure_after":16250,"errors":{"connect EADDRNOTAVAIL 127.0.0.1:PORT - Local (0.0.0.0:PORT)":26259,"listen EADDRNOTAVAIL: address not available 127.0.0.1":526},"seconds":40.02,"time_wait":16318}
+  a new server on port 0 now: works
+  the same request again now: works
+  python connects now: works
+  curl now: ok
+  sockets by state: 17 ESTABLISHED
+   3 LISTEN
+16321 TIME_WAIT
+  seconds until it works again: 0
+  seconds until fewer than 200 are left: 26
+the same a second time: {"done":32510,"failed":28240,"first_failure_after":16150,"errors":{"connect EADDRNOTAVAIL 127.0.0.1:PORT - Local (0.0.0.0:PORT)":25545,"listen EADDRNOTAVAIL: address not available 127.0.0.1":2695},"seconds":40.052,"time_wait":16285}
+  a new server on port 0 now: works
+  the same request again now: works
+  python connects now: works
+  curl now: ok
+  sockets by state: 11 ESTABLISHED
+   3 LISTEN
+16288 TIME_WAIT
+  seconds until it works again: 0
+  seconds until fewer than 200 are left: 26
+the same, a failed request tried again after 0.1 s, up to 5 times: {"done":32697,"failed":2203,"first_failure_after":16264,"errors":{"connect EADDRNOTAVAIL 127.0.0.1:PORT - Local (0.0.0.0:PORT)":2203},"seconds":40.228,"time_wait":16384}
+  a new server on port 0 now: works
+  the same request again now: connect EADDRNOTAVAIL 127.0.0.1:56191 - Local (0.0.0.0:0)
+  python connects now: works
+  curl now: curl: (7) Failed to connect to 127.0.0.1 port 49178 after 0 ms: Couldn't connect to server
+  sockets by state: 19 ESTABLISHED
+   3 LISTEN
+16385 TIME_WAIT
+  seconds until it works again: 22
+  seconds until fewer than 200 are left: 4
+the same, server on all addresses, as app.listen(0) does: {"done":80000,"failed":0,"first_failure_after":null,"errors":{},"seconds":29.436,"time_wait":10076}
+  seconds until fewer than 200 are left: 31
+one server, connections kept: {"done":80000,"failed":0,"first_failure_after":null,"errors":{},"seconds":3.643,"time_wait":1}
+  seconds until fewer than 200 are left: 0
+one server, fetch: {"done":80000,"failed":0,"first_failure_after":null,"errors":{},"seconds":7.561,"time_wait":51}
+  seconds until fewer than 200 are left: 0
+listen on an address of another computer: listen EADDRNOTAVAIL: address not available 192.0.2.1
+supertest(app), 500 requests, new TIME_WAIT: 499
+supertest(server that listens), 500 requests, new TIME_WAIT: 502
+supertest.agent(server that listens), 500 requests, new TIME_WAIT: 500
+supertest(server that listens) with .agent(keepAlive agent), 500 requests, new TIME_WAIT: 1
+
+==== macOS, first run: each case ended at its first failure ====
+system: darwin 25.6.0, Node v24.24.0, 26.7.3
+settings: net.inet.ip.portrange.first: 49152
+net.inet.ip.portrange.last: 65535
+net.inet.tcp.msl: 15000
+one server, a new connection for each request: {"done":80000,"error":null,"seconds":14.17,"time_wait":16840}
+  seconds until fewer than 200 are left: 31
+a new server and connection for each request: {"done":16269,"error":"connect EADDRNOTAVAIL 127.0.0.1:58286 - Local (0.0.0.0:0) (EADDRNOTAVAIL)","seconds":3.112,"time_wait":16282}
+  a new server on port 0 now: works
+  the same request again now: works
+  python connects now: works
+  curl now: ok
+  sockets by state: 31 ESTABLISHED
+   3 LISTEN
+16285 TIME_WAIT
+  seconds until it works again: 0
+  seconds until fewer than 200 are left: 30
+the same, server on all addresses, as app.listen(0) does: {"done":80000,"error":null,"seconds":34.453,"time_wait":9545}
+  seconds until fewer than 200 are left: 31
+one server, connections kept: {"done":80000,"error":null,"seconds":5.662,"time_wait":0}
+  seconds until fewer than 200 are left: 0
+one server, fetch: {"done":80000,"error":null,"seconds":6.654,"time_wait":50}
+  seconds until fewer than 200 are left: 0
+listen on an address of another computer: listen EADDRNOTAVAIL: address not available 192.0.2.1
+supertest(app), 500 requests, new TIME_WAIT: 500
+supertest(app), 500 requests with Connection: keep-alive, new TIME_WAIT: 856
+supertest(server that listens), 500 requests, new TIME_WAIT: 500
+supertest(server that listens), 500 requests with Connection: keep-alive, new TIME_WAIT: 500
+supertest.agent(server that listens), 500 requests, new TIME_WAIT: 500
+supertest.agent(server that listens), 500 requests with Connection: keep-alive, new TIME_WAIT: 500
+
+==== Ubuntu 24.04, first run ====
+system: linux 7.0.0-1018-aws, Node v22.23.5, Ubuntu 24.04.5 LTS
+settings: net.ipv4.ip_local_port_range = 32768	60999
+net.ipv4.tcp_tw_reuse = 2
+net.ipv4.tcp_fin_timeout = 60
+one server, a new connection for each request: {"done":80000,"error":null,"seconds":5.571,"time_wait":14099}
+  seconds until fewer than 200 are left: 64
+a new server and connection for each request: {"done":28216,"error":"listen EADDRINUSE: address already in use 127.0.0.1 (EADDRINUSE)","seconds":26.37,"time_wait":28217}
+  a new server on port 0 now: works
+  the same request again now: works
+  python connects now: works
+  curl now: ok
+  sockets by state: Total: 196
+TCP:   28230 (estab 5, closed 28220, orphaned 0, timewait 28220)
+
+Transport Total     IP        IPv6
+RAW	  1         0         1
+UDP	  5         4         1
+TCP	  10        5         5
+INET	  16        9         7
+FRAG	  0         0         0
+  seconds until it works again: 0
+  seconds until fewer than 200 are left: 64
+the same, server on all addresses, as app.listen(0) does: {"done":28214,"error":"listen EADDRINUSE: address already in use :: (EADDRINUSE)","seconds":33.515,"time_wait":28214}
+  a new server on port 0 now: works
+  the same request again now: works
+  python connects now: works
+  curl now: ok
+  sockets by state: Total: 197
+TCP:   28228 (estab 6, closed 28217, orphaned 0, timewait 28217)
+
+Transport Total     IP        IPv6
+RAW	  1         0         1
+UDP	  5         4         1
+TCP	  11        6         5
+INET	  17        10        7
+FRAG	  0         0         0
+  seconds until it works again: 0
+  seconds until fewer than 200 are left: 60
+one server, connections kept: {"done":80000,"error":null,"seconds":2.854,"time_wait":68}
+  seconds until fewer than 200 are left: 0
+one server, fetch: {"done":80000,"error":null,"seconds":5.716,"time_wait":0}
+  seconds until fewer than 200 are left: 0
+listen on an address of another computer: listen EADDRNOTAVAIL: address not available 192.0.2.1
+supertest(app), 500 requests, new TIME_WAIT: 500
+supertest(app), 500 requests with Connection: keep-alive, new TIME_WAIT: 500
+supertest(server that listens), 500 requests, new TIME_WAIT: 500
+supertest(server that listens), 500 requests with Connection: keep-alive, new TIME_WAIT: 500
+supertest.agent(server that listens), 500 requests, new TIME_WAIT: 500
+supertest.agent(server that listens), 500 requests with Connection: keep-alive, new TIME_WAIT: 500
+

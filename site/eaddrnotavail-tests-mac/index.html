@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EADDRNOTAVAIL in tests on a Mac: “can’t assign requested address”</title>
+<meta name="description" content="A closed connection keeps its port for 30 seconds, and a Mac has 16,384 of them for all test runs together. How to check it in one line, and which repair works.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="EADDRNOTAVAIL in tests on a Mac: “can’t assign requested address”">
+<meta property="og:description" content="A closed connection keeps its port for 30 seconds, and a Mac has 16,384 of them for all test runs together. How to check it in one line, and which repair works.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "“connect EADDRNOTAVAIL 127.0.0.1” in tests: the Mac has run out of ports",
+  "description": "A closed connection keeps its port for 30 seconds, and a Mac has 16,384 of them for all test runs together. How to check it in one line, and which repair works.",
+  "url": "https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>“connect EADDRNOTAVAIL 127.0.0.1” in tests: the Mac has run out of ports</h1>
+<div class="answer">
+<p>Every connection that a test opens keeps a local port, for another 30 seconds after it is closed. A Mac has 16,384 of them, <strong>for all programs together</strong>. A few test runs with thousands of requests can use them up. Count them while the tests fail, or right after:</p>
+<div class="code"><pre tabindex="0"><code>netstat -an | grep -c TIME_WAIT</code></pre></div>
+<p>Around 16,000: that is it. <a href="#repair">Reuse connections</a>, and the number falls to almost nothing. A few hundred: it is <a href="#other">the other cause</a>, an address that your computer doesn’t have.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#signs">How it looks</a></li>
+<li><a href="#which">Which tests use up the ports?</a></li>
+<li><a href="#repair">Repair it: keep connections</a></li>
+<li><a href="#wait">If you can’t change the tests</a></li>
+<li><a href="#linux">On Linux the message is a different one</a></li>
+<li><a href="#other">The other cause: not your address</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="signs">How it looks</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Where</th><th scope="col">Message</th></tr></thead>
+<tbody>
+<tr><th scope="row">Node, as client</th><td data-l="Message"><code>connect EADDRNOTAVAIL 127.0.0.1:58286 - Local (0.0.0.0:0)</code></td></tr>
+<tr><th scope="row">Node, as server</th><td data-l="Message"><code>listen EADDRNOTAVAIL: address not available 127.0.0.1</code></td></tr>
+<tr><th scope="row">Other programs</th><td data-l="Message"><code>Can't assign requested address</code></td></tr>
+<tr><th scope="row">Linux</th><td data-l="Message"><code>listen EADDRINUSE: address already in use 127.0.0.1</code>, <a href="#linux">without a port number</a></td></tr>
+</tbody></table></div>
+<p>Many tests fail together, not the same ones each time, and half a minute later everything passes. In our trial even the very next request often worked while the count was at its highest, so “it worked when I tried it by hand” proves nothing.</p>
+
+<h2 id="which">Which tests use up the ports?</h2>
+<p>Fewer than you’d think. We sent up to 80,000 small requests on a Mac, 50 at a time, for at most 40 seconds:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">How the test makes its requests</th><th scope="col">Failed</th><th scope="col">Waiting ports afterwards</th></tr></thead>
+<tbody>
+<tr><th scope="row">One server, connections kept open</th><td data-l="Failed">0 of 80,000</td><td data-l="Waiting ports afterwards">1</td></tr>
+<tr><th scope="row">One server, <code>fetch</code></th><td data-l="Failed">0 of 80,000</td><td data-l="Waiting ports afterwards">51</td></tr>
+<tr><th scope="row">One server, a new connection each time</th><td data-l="Failed">0 of 80,000</td><td data-l="Waiting ports afterwards">16,883</td></tr>
+<tr><th scope="row">A new server on <code>127.0.0.1</code> for each request</th><td data-l="Failed"><strong>26,785 of 59,350</strong></td><td data-l="Waiting ports afterwards">16,318</td></tr>
+<tr><th scope="row">A new server on all addresses for each request</th><td data-l="Failed">0 of 80,000</td><td data-l="Waiting ports afterwards">10,076</td></tr>
+</tbody></table></div>
+<p>In the fourth line the first failure came after about 16,000 requests, in all four attempts. So look for tests that call <code>listen(0, '127.0.0.1')</code> again and again, for every request or every test. The third line filled the ports too. It didn’t fail in our trial, but those ports are missing for whatever runs beside it.</p>
+<p>That is how several agents can meet this when a single run doesn’t. <a href="https://github.com/auzroz/ynab-mcp/issues/126">One project measured</a> about 4,250 waiting ports for each full run of its tests. Four such runs within half a minute are 17,000, no matter in which worktree.</p>
+
+<h2 id="repair">Repair it: keep connections</h2>
+<p>Start the server once for each test file and send all requests through an agent that keeps connections open. With supertest, this is easy to get wrong. After 500 requests we counted the new waiting ports:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Call</th><th scope="col">New waiting ports</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>request(app).get('/')</code></th><td data-l="New waiting ports">499</td></tr>
+<tr><th scope="row"><code>request(server).get('/')</code> with a server that already listens</th><td data-l="New waiting ports">502</td></tr>
+<tr><th scope="row"><code>request.agent(server).get('/')</code></th><td data-l="New waiting ports">500</td></tr>
+<tr><th scope="row"><code>request(server).get('/').agent(keep)</code></th><td data-l="New waiting ports"><strong>1</strong></td></tr>
+</tbody></table></div>
+<p>The third one keeps cookies, not connections. The last one needs both parts, one server and Node’s own agent:</p>
+<div class="code"><pre tabindex="0"><code>import http from 'node:http'
+import request from 'supertest'
+
+const keep = new http.Agent({ keepAlive: true })
+let server
+beforeAll(() =&gt; new Promise(ok =&gt; {
+  server = app.listen(0, '127.0.0.1', ok)
+}))
+afterAll(() =&gt; new Promise(ok =&gt; { keep.destroy(); server.close(ok) }))
+
+test('home', () =&gt; request(server).get('/').agent(keep).expect(200))</code></pre></div>
+<p>Node’s own <code>fetch</code> keeps connections by itself. For a database, use one pool instead of a new connection for each query.</p>
+<p><strong>Trying again is not enough.</strong> With up to 5 more attempts, 0.1 s apart, 2,203 of 34,900 requests still failed. The ports need up to 30 seconds, and the attempts use new ones.</p>
+
+<h2 id="wait">If you can’t change the tests</h2>
+<p>Wait before the next run until most ports are free again. It took 26 to 31 seconds:</p>
+<div class="code"><pre tabindex="0"><code>while [ "$(netstat -an | grep -c TIME_WAIT)" -gt 2000 ]
+do sleep 2; done</code></pre></div>
+<p>Older answers advise a shorter waiting time or a larger range with <code>sudo sysctl</code> (<code>net.inet.tcp.msl</code>, <code>net.inet.ip.portrange.first</code>). Both change the whole computer, and we didn’t try them. These show what you have; the time is in milliseconds and counts twice:</p>
+<div class="code"><pre tabindex="0"><code>sysctl net.inet.ip.portrange.first \
+  net.inet.ip.portrange.last net.inet.tcp.msl</code></pre></div>
+
+<h2 id="linux">On Linux the message is a different one</h2>
+<p>There are more ports, 28,232, and they wait for 60 seconds. When the same test had used 28,216, Node said <code>listen EADDRINUSE: address already in use 127.0.0.1</code>. If you read that <em>without a port number</em>, nobody has taken your port: there is none left. The usual meaning, with a number, is in <a href="/loadcap/address-already-in-use-parallel-tests/">address already in use when two runs overlap</a>.</p>
+
+<h2 id="other">The other cause: not your address</h2>
+<p>A server can only listen on an address of its own computer. <code>listen(3000, '192.0.2.1')</code> gives <code>listen EADDRNOTAVAIL: address not available 192.0.2.1</code>, every time and with free ports. Typical reasons are a <code>HOST</code> in <code>.env</code> from another computer, the VPN that is off, or <code>::1</code> in a container without IPv6. Listen on <code>127.0.0.1</code>, or on <code>0.0.0.0</code> if others must reach it.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Hardly. <a href="/loadcap/">loadcap</a>, our open-source tool, can let the test runs of several agents take turns, so that fewer connections fall into the same half minute:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --slot http-tests -- npm test</code></pre></div>
+<p>But it doesn’t count ports, and the next run starts at once when the last one ends. Repair the tests first.</p>
+</section>
+<p class="meta">Run on 31 December 2026 on GitHub’s computers: macOS 26.7.3 with Node 24.24 (two runs; the tables show the second, with more detail) and Ubuntu 24.04 with Node 22.23. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/local-ports.mjs">The program</a>, which you shouldn’t start on a computer in use, and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/local-ports.txt">its output</a>. Why a new server for each request fails on <code>127.0.0.1</code> and not on all addresses, we measured but can’t explain. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

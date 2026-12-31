@@ -16,6 +16,30 @@
 <summary>How a failing test looks green, why TMPDIR alone does not help, and what goes wrong with mktemp on a Mac. With a rule for AGENTS.md and a hook, both short.</summary>
 </entry>
 <entry>
+<title>“Browser is already in use for … use --isolated”: two agents, one browser profile</title>
+<id>https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/</id>
+<link href="https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>Playwright MCP and Chrome DevTools MCP keep one browser profile on disk, and only one browser can use it. Who holds it, which fix keeps your login, measured.</summary>
+</entry>
+<entry>
+<title>Docker: “all predefined address pools have been fully subnetted”</title>
+<id>https://ibrahem-al.github.io/loadcap/docker-address-pools-fully-subnetted/</id>
+<link href="https://ibrahem-al.github.io/loadcap/docker-address-pools-fully-subnetted/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>Docker has room for about 30 networks, and every Compose project in every worktree takes one. How to see whose they are, free them and make room for more.</summary>
+</entry>
+<entry>
+<title>“connect EADDRNOTAVAIL 127.0.0.1” in tests: the Mac has run out of ports</title>
+<id>https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/</id>
+<link href="https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>A closed connection keeps its port for 30 seconds, and a Mac has 16,384 of them for all test runs together. How to check it in one line, and which repair works.</summary>
+</entry>
+<entry>
 <title>Dozens of git fsmonitor--daemon processes: what they are and how to stop them</title>
 <id>https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/</id>
 <link href="https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/"/>
@@ -54,6 +78,30 @@
 <published>2026-12-31T00:00:00Z</published>
 <updated>2026-12-31T00:00:00Z</updated>
 <summary>A short script for any test command: it skips the run if exactly these files have already passed. What Git notices, what it misses, and what it costs.</summary>
+</entry>
+<entry>
+<title>“Text file busy” (ETXTBSY, os error 26) in tests that pass the next time</title>
+<id>https://ibrahem-al.github.io/loadcap/text-file-busy-tests/</id>
+<link href="https://ibrahem-al.github.io/loadcap/text-file-busy-tests/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>A test writes a small program, starts it, and Linux says Text file busy, once in 30 starts. What happens, which popular repairs do nothing, and what helps.</summary>
+</entry>
+<entry>
+<title>PostgreSQL: “sorry, too many clients already” when two test runs overlap</title>
+<id>https://ibrahem-al.github.io/loadcap/too-many-clients-already-parallel-tests/</id>
+<link href="https://ibrahem-al.github.io/loadcap/too-many-clients-already-parallel-tests/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>One test run with 7 workers can take 70 of PostgreSQL’s 100 connections, so a second one fails. See who holds them, and what a smaller pool or a higher limit costs.</summary>
+</entry>
+<entry>
+<title>Vitest: “Failed to start forks worker” and “Timeout waiting for worker to respond”</title>
+<id>https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/</id>
+<link href="https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>One test file did not run, and the JSON report still says success. What the 60 seconds cover, how slow a computer must be for that, and what makes starts cheaper.</summary>
 </entry>
 <entry>
 <title>What to write in AGENTS.md about builds and tests</title>
@@ -204,7 +252,7 @@
 <id>https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/</id>
 <link href="https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/"/>
 <published>2026-12-28T00:00:00Z</published>
-<updated>2026-12-30T00:00:00Z</updated>
+<updated>2026-12-31T00:00:00Z</updated>
 <summary>Tests in two worktrees fight over one port or database. Let the system pick the port, give each checkout its own database, and avoid testing the wrong code.</summary>
 </entry>
 <entry>
@@ -308,7 +356,7 @@
 <id>https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/</id>
 <link href="https://ibrahem-al.github.io/loadcap/jest-vitest-worker-memory/"/>
 <published>2026-12-26T00:00:00Z</published>
-<updated>2026-12-30T00:00:00Z</updated>
+<updated>2026-12-31T00:00:00Z</updated>
 <summary>“A jest worker process was terminated by another process: signal=SIGKILL”, or a Vitest worker that exited: what killed it, and how to run one file at a time.</summary>
 </entry>
 <entry>

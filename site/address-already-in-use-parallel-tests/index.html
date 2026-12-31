@@ -30,7 +30,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/address-already-in-use-parallel-tests/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-28",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -92,7 +92,7 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <div class="code"><pre tabindex="0"><code>server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 port = server.server_address[1]</code></pre></div>
 <p>With <a href="https://github.com/forwardemail/supertest#readme">supertest</a>, pass the app without calling <code>listen</code>, and it does this for you.</p>
-<p>Avoid finding a free port first, closing it and passing the number on. Another run can take it in between. If the server is a separate program, let <em>it</em> open port 0 and print the number.</p>
+<p>Avoid finding a free port first, closing it and passing the number on. Another run can take it in between. If the server is a separate program, let <em>it</em> open port 0 and print the number. Start it once for each file, not for each request: a Mac can <a href="/loadcap/eaddrnotavail-tests-mac/">run out of ports</a> (<code>EADDRNOTAVAIL</code>).</p>
 
 <h2 id="playwright">Playwright can test the wrong checkout</h2>
 <p>The usual <a href="https://playwright.dev/docs/test-webserver">Playwright setting</a> <code>reuseExistingServer: !process.env.CI</code> avoids the error on your computer by using whatever server is already there. We started the server of checkout A and ran the tests of checkout B. They passed, against the code of A:</p>
@@ -138,6 +138,7 @@ export TEST_PORT_BASE=$((20000 + n % 1000 * 10))</code></pre></div>
 <div class="code"><pre tabindex="0"><code>createdb "app_test_$n"
 export DATABASE_URL="postgres://localhost/app_test_$n"</code></pre></div>
 <p>Avoid the branch name. PostgreSQL <a href="https://www.postgresql.org/docs/current/sql-syntax-lexical.html">cuts names after 63 bytes</a>, so two long ones can become the same database. If migrations are slow, copy a prepared database with <code>createdb -T app_template</code>. This <a href="https://www.postgresql.org/docs/current/manage-ag-templatedbs.html">fails while anyone is connected to the template</a>. For containers, see <a href="/loadcap/git-worktrees-parallel-agents/#ports">ports in Docker Compose</a>.</p>
+<p>With a database each, two runs still share the server’s 100 connections. If the second one stops with <code>too many clients already</code>, <a href="/loadcap/too-many-clients-already-parallel-tests/">make the pools smaller</a>.</p>
 
 <h2 id="turns">Or let the test runs take turns</h2>
 <p>If you cannot change the tests, a lock in the Git folder that all worktrees share is enough. The second run waits for the first and keeps its own exit code. On macOS:</p>

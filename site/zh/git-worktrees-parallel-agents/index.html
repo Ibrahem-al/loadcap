@@ -157,6 +157,7 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <p>Compose 用<a href="https://docs.docker.com/compose/how-tos/project-name/">配置文件所在的目录名</a>作为项目名。目录名不同的 worktree 因此有各自的容器，但写死的端口仍然会冲突：<code>port is already allocated</code>。在 <code>compose.yml</code> 里把端口改成变量：</p>
 <div class="code"><pre tabindex="0"><code>ports: ["${WEB_PORT:-8080}:80"]</code></pre></div>
 <div class="code"><pre tabindex="0"><code>WEB_PORT=8081 docker compose up -d</code></pre></div>
+<p>删除 worktree 之前，先运行 <code>docker compose down</code>。否则它的网络会留下来，积累到大约 30 个时，Docker 就<a href="/loadcap/docker-address-pools-fully-subnetted/" hreflang="en">没有可用的地址段了</a>（英文）。</p>
 <p>如果这个文件在 <code>docker/</code> 之类的子目录里，或者开头写了 <code>name:</code>，那么所有 worktree 的项目名都一样，操作的也是同一批容器。这时还要设置 <code>COMPOSE_PROJECT_NAME</code>。如果测试会写入本地数据库，给每个 worktree 用不同的数据库名。更多内容见<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">并行测试时的“address already in use”</a>。</p>
 
 <h2 id="builds">不要同时构建</h2>

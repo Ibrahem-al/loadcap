@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“All predefined address pools have been fully subnetted”: the fix</title>
+<meta name="description" content="Docker has room for about 30 networks, and every Compose project in every worktree takes one. How to see whose they are, free them and make room for more.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/docker-address-pools-fully-subnetted/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/docker-address-pools-fully-subnetted/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="“All predefined address pools have been fully subnetted”: the fix">
+<meta property="og:description" content="Docker has room for about 30 networks, and every Compose project in every worktree takes one. How to see whose they are, free them and make room for more.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Docker: “all predefined address pools have been fully subnetted”",
+  "description": "Docker has room for about 30 networks, and every Compose project in every worktree takes one. How to see whose they are, free them and make room for more.",
+  "url": "https://ibrahem-al.github.io/loadcap/docker-address-pools-fully-subnetted/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Docker: “all predefined address pools have been fully subnetted”</h1>
+<div class="answer">
+<p>Docker has given away all its address ranges. It has room for <strong>about 30 networks</strong>, and every Compose project takes one: each worktree, each scratch copy. Many of them usually belong to folders that nobody uses any more. This lists each network with the number of <em>running</em> containers in it:</p>
+<div class="code"><pre tabindex="0"><code>docker network ls -q --filter driver=bridge |
+  xargs docker network inspect \
+    --format '{{len .Containers}} {{.Name}}' | sort -n</code></pre></div>
+<p>Lines with 0 are the ones to look at. If you don’t need the stopped containers of any project, <code>docker network prune</code> removes them all. If you do, <a href="#prune">read this first</a>.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#whose">Whose networks are they?</a></li>
+<li><a href="#free">Free them</a></li>
+<li><a href="#prune">What <code>docker network prune</code> breaks</a></li>
+<li><a href="#fewer">Need fewer networks</a></li>
+<li><a href="#more">Make room for more</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="whose">Whose networks are they?</h2>
+<p>Compose names a project after its folder and the network after the project: <code>shop-login_default</code> comes from a folder <code>shop-login</code>. This shows the folder of every project that still has containers, stopped ones too:</p>
+<div class="code"><pre tabindex="0"><code>c=com.docker.compose.project
+docker ps -a --format "{{.Label \"$c\"}} {{.State}} \
+{{.Label \"$c.working_dir\"}}" | sort -u</code></pre></div>
+<p>We looked at what each way of ending a project leaves behind:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">What we did</th><th scope="col">Containers left</th><th scope="col">Network left</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>docker compose down</code></th><td data-l="Containers left">0</td><td data-l="Network left">0</td></tr>
+<tr><th scope="row"><code>docker compose stop</code> or <code>kill</code></th><td data-l="Containers left">1, stopped</td><td data-l="Network left">1</td></tr>
+<tr><th scope="row"><code>docker compose run --rm</code></th><td data-l="Containers left">0</td><td data-l="Network left">1</td></tr>
+<tr><th scope="row">Deleted the folder</th><td data-l="Containers left">1, <strong>still running</strong></td><td data-l="Network left">1</td></tr>
+</tbody></table></div>
+<p>The third line surprises people: <code>--rm</code> removes the container, never the network. In <a href="https://github.com/s0enke/todd/issues/904">one report</a>, 17 of 33 networks came from scratch copies of the repository in which exactly that had been run.</p>
+
+<h2 id="free">Free them</h2>
+<p>If the folder is gone, the project’s name is enough. This removes its containers and its network, and keeps named volumes:</p>
+<div class="code"><pre tabindex="0"><code>docker compose -p shop-login down</code></pre></div>
+<p>So that it doesn’t come back, run <code>docker compose down</code> in a worktree <em>before</em> <code>git worktree remove</code>. That sentence also belongs into the <a href="/loadcap/agents-md-builds-and-tests/">rules for your agents</a>.</p>
+
+<h2 id="prune">What <code>docker network prune</code> breaks</h2>
+<p>It removes every network without a <em>running</em> container. That includes the networks of projects that you only stopped. Afterwards such a project didn’t start any more, neither with <code>docker compose start</code> nor with <code>docker compose up -d</code>:</p>
+<div class="code"><pre tabindex="0"><code>failed to set up container networking: network 1e90… not found</code></pre></div>
+<p>The container still remembers the old network. <code>docker compose up -d --force-recreate</code> repaired it, and so did <code>down</code> followed by <code>up -d</code>. Both make a new container: what is in volumes stays, what was only in the container is lost.</p>
+
+<h2 id="fewer">Need fewer networks</h2>
+<p><strong>A project with a single service</strong>, such as a test database, needs no network of its own. With this line it uses Docker’s built-in one, and we counted no new network:</p>
+<div class="code"><pre tabindex="0"><code>services:
+  db:
+    image: postgres:18
+    network_mode: bridge</code></pre></div>
+<p>Published ports still work as before. Services can’t find each other by name there, so it doesn’t suit a project with several.</p>
+<p><strong>Don’t put all projects into one shared network.</strong> It is often advised, and it does save addresses. But a service is found by its name, and then every worktree’s <code>db</code> has the same one. We started two projects with a <code>web</code> and a <code>db</code> each and asked <code>http://db:8000</code> 40 times from the first <code>web</code>:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Network</th><th scope="col">The own <code>db</code> answered</th><th scope="col">The other project’s</th></tr></thead>
+<tbody>
+<tr><th scope="row">One shared by both</th><td data-l="The own db answered">21 times</td><td data-l="The other project's"><strong>19 times</strong></td></tr>
+<tr><th scope="row">One for each project</th><td data-l="The own db answered">40 times</td><td data-l="The other project's">0</td></tr>
+</tbody></table></div>
+<p>Nothing reports an error. Tests then read and write the database of another agent.</p>
+
+<h2 id="more">Make room for more</h2>
+<p>The default ranges are large: 14 free ones with 65,534 addresses and 16 with 4,094. On a clean Ubuntu machine we could create 30 networks. Ranges that your office network, home network or VPN uses are left out: with <code>192.168.1.0/24</code> and <code>172.20.0.0/16</code> on other network cards it was 28.</p>
+<p>Smaller ranges give many more. With this in <code>/etc/docker/daemon.json</code> we created 3,000 networks and stopped there:</p>
+<div class="code"><pre tabindex="0"><code>{
+  "default-address-pools": [
+    { "base": "172.16.0.0/12", "size": 24 },
+    { "base": "192.168.0.0/16", "size": 24 }
+  ]
+}</code></pre></div>
+<p>Each network then has 254 addresses, enough for a test setup. If the file exists, add the entry to what is there. Leave out a range that your VPN uses. Then <code>sudo systemctl restart docker</code>. Know before you do it:</p>
+<ul>
+<li><strong>The restart ends running containers.</strong> Ours had no restart policy and stayed stopped.</li>
+<li><strong>Networks that exist keep their large range</strong> until you remove and create them again.</li>
+</ul>
+<p>In Docker Desktop the same text goes into Settings, Docker Engine. The setting is described in <a href="https://docs.docker.com/engine/network/#automatic-subnet-allocation">Docker’s documentation</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>It doesn’t. <a href="/loadcap/">loadcap</a>, our open-source tool, lets heavy builds and tests wait for each other, but it neither counts nor removes networks. What else worktrees share: <a href="/loadcap/git-worktrees-parallel-agents/">ports, <code>.env</code> files and more</a>, and <a href="/loadcap/run-two-at-once/docker-build-compose/">two Docker builds or Compose projects at once</a>.</p>
+</section>
+<p class="meta">Run on 31 December 2026 on GitHub’s Ubuntu 24.04 with Docker 28.0.4 and Compose 2.38.2, a fresh machine for each of four runs. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/docker-networks.sh">The script</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/docker-networks.txt">its output</a>. We tried the ranges with the base written as <code>172.17.0.0/12</code>, which Docker reads as the one above. Not tried: Docker Desktop, Podman, rootless Docker. People who had this in December: <a href="https://github.com/prumod/prumod/issues/355">a test wrapper</a>, <a href="https://github.com/ehmpathy/declapract-typescript-ehmpathy/issues/1055">one database per worktree</a>. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
