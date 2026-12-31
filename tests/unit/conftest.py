@@ -1,6 +1,7 @@
 """Unit tests run with HOME and LOADCAP_HOME in temp folders: nothing here touches the real home folder,
 the real agent instruction files, launchd/systemd or a coordinator on port 7777."""
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -30,6 +31,10 @@ sys.path[:0] = [os.path.dirname(_TESTS), _TESTS]       # (loadcap itself; instan
 import pytest  # noqa: E402
 
 import parts  # noqa: E402
+
+# Some tests run `echo` or `sh`. On Windows these are programs of Git, and its installer leaves their folder out of the PATH.
+if os.name == "nt" and not (shutil.which("echo") and shutil.which("sh")) and shutil.which("git"):
+    os.environ["PATH"] += os.pathsep + os.path.join(os.path.dirname(os.path.dirname(shutil.which("git"))), "usr", "bin")
 
 # What does not apply on Windows (experimental, docs/faq.md), by file or test, and why. test_windows.py has the
 # counterparts with real commands.
