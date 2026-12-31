@@ -610,6 +610,17 @@ class NoLimit(Exception):
     """The command can't be held to its memory limit (str() says why), so it was not started."""
 
 
+def low_priority():
+    """This process, and with it all that it starts from now on: programs of the usual priority go before them. (Any `job_nice`: Windows
+    has only this step between the usual priority and one that gets nothing while others work.)"""
+    try:
+        me = psutil.Process()
+        if me.nice() != psutil.IDLE_PRIORITY_CLASS:
+            me.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+    except psutil.Error:
+        pass
+
+
 def start(cmd, env=None, own_group=True, max_bytes=None, max_cpu=None):
     """Start a command in a new job. (own_group makes no difference: it always gets one, so that it ends with us.)
     If Windows does not allow the job, the command still runs, as it would without loadcap, and it says what is missing.
