@@ -130,7 +130,7 @@ loadcap agents install --claude</code></pre></div>
 <p>エージェントがルールを忘れたときのために、<code>cargo test</code>や<code>next build</code>などの前に自動で<code>loadcap run</code>を付けるフックも使えます（Windowsでは実験的）。</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks
 loadcap init</code></pre></div>
-<p><code>loadcap init</code>は、ログイン時にloadcapを自動で起動する設定です（解除は<code>loadcap uninstall</code>）。フックも、止まっているloadcapを最初の重いコマンドのときに起動しますが、<code>loadcap shutdown</code>のあとは起動しません。Codexのサンドボックス内の<code>loadcap run</code>はloadcapを起動できず、止まっているとコマンドはキューを通らずに実行されます。Codexでは、次の起動時にフックの内容を確認して許可してください。詳しくは<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">エージェント連携の説明（英語）</a>にあります。</p>
+<p><code>loadcap init</code>は、ログイン時にloadcapを自動で起動する設定です（解除は<code>loadcap uninstall</code>）。フックも、止まっているloadcapを最初の重いコマンドのときに起動しますが、<code>loadcap shutdown</code>のあとは起動しません。Codexのサンドボックス内の<code>loadcap run</code>はloadcapを起動できず、止まっているとコマンドはキューを通らずに実行されます。Codexは次の起動時にフックの確認を求めます。「Review hooks」を選び、<code>PreToolUse</code>を開いて、コマンドにloadcapを含むフックの上で<code>t</code>キーを押してください。Enterを押すだけでは有効になりません。詳しくは<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">エージェント連携の説明（英語）</a>にあります。</p>
 
 <h2 id="limits">できないこと</h2>
 <ul>
