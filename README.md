@@ -211,9 +211,9 @@ uv tool install git+https://github.com/Ibrahem-al/loadcap
 With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/loadcap`
 (it offers a new release after 24 hours).
 
-**Upgrade** with `brew update` and `brew upgrade loadcap`, `pipx upgrade loadcap`, `uv tool upgrade loadcap` or
-`mise upgrade pypi:Ibrahem-al/loadcap`. On Windows, run `loadcap shutdown` first and let running commands finish. Then check `loadcap --version`
-([still the old one?](docs/faq.md#the-version-did-not-change-after-an-upgrade)), and run `loadcap doctor`: it says how to restart the coordinator.
+**Upgrade** with `brew update` and `brew upgrade loadcap`, `pipx upgrade loadcap`, `uv tool upgrade loadcap`,
+`mise upgrade pypi:Ibrahem-al/loadcap` or `scoop update loadcap`. On macOS and Linux, jobs that run or wait go on. On Windows, run
+`loadcap shutdown` first and let running commands finish. Then check `loadcap --version` ([still the old one?](docs/faq.md#the-version-did-not-change-after-an-upgrade)), and run `loadcap doctor`: it says how to restart the coordinator.
 
 ### Uninstall
 
@@ -227,7 +227,7 @@ With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/
    - shims: `loadcap shims remove`, and take their folder out of `PATH` where you added it
 2. End the agents' open sessions: a `loadcap run` there would start loadcap again.
 3. `loadcap uninstall` removes the service, with `--purge` also history and settings, for good.
-4. `brew uninstall loadcap`, `pipx uninstall loadcap`, `uv tool uninstall loadcap` or `mise unuse -g pypi:Ibrahem-al/loadcap`.
+4. `brew uninstall loadcap`, `pipx uninstall loadcap`, `uv tool uninstall loadcap`, `mise unuse -g pypi:Ibrahem-al/loadcap` or `scoop uninstall loadcap`.
 
 <a id="faq"></a>
 

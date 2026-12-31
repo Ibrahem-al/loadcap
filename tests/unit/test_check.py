@@ -278,7 +278,7 @@ def test_without_the_coordinator_the_hook_is_not_blamed(home, monkeypatch):
     install("claude")
     level, words = check.agent("codex", up=False)
     assert level == check.TODO and words.startswith("the hook is installed, but Codex skips it")
-    assert check.agent("claude", up=False) == (check.NOTE, "the hook is installed. It can only be tried while loadcap runs")
+    assert check.agent("claude", up=False) == (check.NOTE, "the hook is installed. It can only be tried while this version of loadcap runs")
 
 
 @pytest.mark.parametrize("old", [False, True])

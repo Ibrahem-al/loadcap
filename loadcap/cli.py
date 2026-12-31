@@ -1086,7 +1086,9 @@ def _other_name(word):
             ("config settings", "did you mean `loadcap limits`?"), ("setup enable on", "did you mean `loadcap init`?"),
             ("version", "did you mean `loadcap --version`?"), ("disable off quit exit", "did you mean `loadcap shutdown`?"),
             ("restart", "`loadcap shutdown`, then `loadcap start`."),
-            ("update upgrade", "upgrade it the way you installed it: `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.")):
+            ("update upgrade", "first `loadcap shutdown`, as Windows replaces no program in use. Then the way you installed it: `uv tool upgrade loadcap`, "
+                               "`scoop update loadcap` or `pipx upgrade loadcap`. Then `loadcap start`." if system.WINDOWS else
+             "upgrade it the way you installed it: `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`. Then `loadcap doctor`.")):
         if word in words.split():
             return answer
     return "the dashboard is at %s while loadcap runs." % service.url() if word in ("dashboard", "ui", "web") else None

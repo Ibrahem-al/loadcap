@@ -27,6 +27,7 @@ Push the tag `v` and the version. [The workflow](../.github/workflows/release.ym
 ## After the tag
 
 1. Replace the workflow's one-line release notes: what to repair or do first, then what is new, who helped, and how to upgrade.
+   On Windows `loadcap shutdown` comes before the upgrade: while a job runs, uv ends with an error there.
 2. Install it the way the [README](../README.md#install) says and run `loadcap doctor`.
 3. If the release repairs a security problem, publish its advisory at the same time: who is affected, what can happen, what to do, and who found it.
    Put a line that points to the repaired version on top of the notes of each release that has the problem.
