@@ -11,6 +11,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `loadcap limits --start-below 70`: new jobs wait [while other programs use more than 70% of the CPU](docs/run.md#while-other-programs-keep-the-computer-busy). If that lasts, one job starts every five minutes. Off unless you set it.
 - `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs is ended and its place is free again. Waiting doesn't count. Off unless you set it.
+- `loadcap report` answers "Did the queue help?": which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share` prints only those sums, without names, commands or folders.
 
 ### Fixed
 
