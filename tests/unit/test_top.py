@@ -11,7 +11,7 @@ import urllib.error
 
 import pytest
 
-from loadcap import cli, top
+from loadcap import cli, service, top
 
 NOW = 1.9e9
 
@@ -401,7 +401,7 @@ def test_coordinator_down_and_in_a_sandbox(monkeypatch, capsys):
     assert "`loadcap start`" in top.cut(t.foot(err.err.strip(), 79), 79)
     monkeypatch.setenv("CODEX_SANDBOX_NETWORK_DISABLED", "1")
     assert run_top(monkeypatch, down) == 1
-    assert "`loadcap status` and `loadcap limits` (without options) work in here" in capsys.readouterr().err
+    assert service.works_in_a_sandbox() in capsys.readouterr().err
 
 
 # (in a terminal of its own: every way out has to put the terminal back)
