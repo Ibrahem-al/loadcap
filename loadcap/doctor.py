@@ -139,7 +139,7 @@ def check_helpers():
         src, dst = os.path.join(install.SRC, h + ".swift"), os.path.join(install.bin_dir(), h)
         if not install.runnable(dst):
             gone.append(h)
-        elif os.path.exists(src) and os.path.getmtime(dst) < os.path.getmtime(src):
+        elif os.path.exists(src) and not install.helper_current(src, dst):
             old.append(h)
     if not gone and not old:
         return OK, name, "the helpers for sleep and fan speed are installed"

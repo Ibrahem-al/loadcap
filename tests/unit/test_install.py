@@ -173,7 +173,7 @@ def test_uninstall_says_that_it_stopped_the_coordinator_and_what_comes_next(home
     monkeypatch.setattr(service, "stop", lambda **_: up.__setitem__(0, False))
     assert install.uninstall(say=said.append)
     assert ("stopped the coordinator" in said) is ran
-    assert "loadcap agents uninstall --all" in said[-1] and "brew uninstall loadcap" in said[-1] and "pipx uninstall loadcap" in said[-1]
+    assert "loadcap agents uninstall --all" in said[-1] and ("scoop" if install.system.WINDOWS else "brew") + " uninstall loadcap" in said[-1] and "pipx uninstall loadcap" in said[-1]
     assert "`pip uninstall loadcap`" in said[-1]
     assert "open sessions" in said[-1]          # (one that ran `loadcap run` now would start it again, and it outlived the package)
 
@@ -349,6 +349,47 @@ def test_uninstall_asks_only_a_person_for_the_reason(data, monkeypatch, capsys, 
     with pytest.raises(SystemExit) as exited:
         cli.main(["uninstall"])
     assert exited.value.code == 0 and (report.TELL in capsys.readouterr().out) is person
+
+
+def test_an_upgrade_with_the_same_helpers_builds_nothing(home, tmp_path, monkeypatch):
+    """Each upgrade writes the Swift sources anew. By their dates, `loadcap doctor` asked for `loadcap init` after every one."""
+    from loadcap import doctor
+    src = tmp_path / "helpers"
+    src.mkdir()
+    for h in install.HELPERS:
+        (src / (h + ".swift")).write_text("// 1")
+    ran = []
+
+    class Swiftc:
+        returncode = 0
+
+        def __init__(self, argv, **_):
+            ran.append(argv[-1])
+            with open(argv[3], "w") as f:
+                f.write("built")
+            os.chmod(argv[3], 0o755)
+
+        def communicate(self, timeout=None):
+            return "", None
+
+    def upgrade(text):
+        for h in install.HELPERS:
+            (src / (h + ".swift")).write_text(text)
+            os.utime(src / (h + ".swift"), (2e9, 2e9))         # (newer than what was built)
+    monkeypatch.setattr(install.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(install, "find_swiftc", lambda: "/usr/bin/swiftc")
+    monkeypatch.setattr(install.subprocess, "Popen", Swiftc)
+    monkeypatch.setattr(install, "SRC", str(src))
+    monkeypatch.setattr(doctor, "ISOLATED", False)
+    install.make_home()
+    assert set(install.compile_helpers().values()) == {"built"}
+    upgrade("// 1")
+    assert doctor.check_helpers()[0] == doctor.OK
+    assert set(install.compile_helpers().values()) == {"up to date"} and len(ran) == 2
+    upgrade("// 2")
+    assert doctor.check_helpers()[0] == doctor.TODO
+    assert set(install.compile_helpers().values()) == {"built"} and len(ran) == 4
+    assert doctor.check_helpers()[0] == doctor.OK
 
 
 def test_the_swiftc_stub_is_not_run(home, monkeypatch):
