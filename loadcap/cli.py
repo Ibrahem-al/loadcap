@@ -144,7 +144,7 @@ def _about(j, state, position, reason, st):
         out += [run_wait.needs(dict(l, reason=reason)) for l in st.get("leases") or [] if l.get("job_id") == j["id"]]
     slots = next((l["slots"] for l in st.get("leases") or [] if l.get("job_id") == j["id"] and l.get("status") == "granted" and l.get("slots")), None)
     if slots and not paused:
-        out.append("holds %s" % slots_cmd.words(list(slots)))
+        out.append("holds %s" % slots_cmd.held(slots))
     return [x for x in out if x]
 
 
