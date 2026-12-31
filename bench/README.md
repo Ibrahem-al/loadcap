@@ -63,6 +63,7 @@ use up something of the whole computer, and those belong on a throwaway machine 
 | `browser-profile.mjs` | [Browser is already in use](https://ibrahem-al.github.io/loadcap/browser-already-in-use-mcp/) |
 | `busy-binary.py` with `.rs` and `.go` | [Text file busy](https://ibrahem-al.github.io/loadcap/text-file-busy-tests/) |
 | `local-ports.mjs` | [EADDRNOTAVAIL](https://ibrahem-al.github.io/loadcap/eaddrnotavail-tests-mac/) |
+| `page-commands.sh` | five of the pages: runs commands as they stand there |
 | `vitest-start.py` | [Failed to start forks worker](https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/) |
 
 ## Exit codes, lost signals, lost job slots

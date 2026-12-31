@@ -59,7 +59,7 @@
 <div class="code"><pre tabindex="0"><code>docker network ls -q --filter driver=bridge |
   xargs docker network inspect \
     --format '{{len .Containers}} {{.Name}}' | sort -n</code></pre></div>
-<p>Lines with 0 are the ones to look at. If you don’t need the stopped containers of any project, <code>docker network prune</code> removes them all. If you do, <a href="#prune">read this first</a>.</p>
+<p>Lines with 0 are the ones to look at (<code>bridge</code> is Docker’s own and stays). <code>docker network prune</code> removes all the others with 0 at once. Projects that you only stopped <a href="#prune">don’t start any more after that</a>, so read on if you still need one.</p>
 </div>
 </div></div>
 <div class="wrap cols">
@@ -137,7 +137,7 @@ docker ps -a --format "{{.Label \"$c\"}} {{.State}} \
 <h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>It doesn’t. <a href="/loadcap/">loadcap</a>, our open-source tool, lets heavy builds and tests wait for each other, but it neither counts nor removes networks. What else worktrees share: <a href="/loadcap/git-worktrees-parallel-agents/">ports, <code>.env</code> files and more</a>, and <a href="/loadcap/run-two-at-once/docker-build-compose/">two Docker builds or Compose projects at once</a>.</p>
 </section>
-<p class="meta">Run on 31 December 2026 on GitHub’s Ubuntu 24.04 with Docker 28.0.4 and Compose 2.38.2, a fresh machine for each of four runs. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/docker-networks.sh">The script</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/docker-networks.txt">its output</a>. We tried the ranges with the base written as <code>172.17.0.0/12</code>, which Docker reads as the one above. Not tried: Docker Desktop, Podman, rootless Docker. People who had this in December: <a href="https://github.com/prumod/prumod/issues/355">a test wrapper</a>, <a href="https://github.com/ehmpathy/declapract-typescript-ehmpathy/issues/1055">one database per worktree</a>. AI helped research and write this guide.</p>
+<p class="meta">Run on 31 December 2026 on GitHub’s Ubuntu 24.04 with Docker 28.0.4 and Compose 2.38.2, a fresh machine for each of five runs. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/docker-networks.sh">The script</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/docker-networks.txt">its output</a>. The 3,000 networks were made with the base written as <code>172.17.0.0/12</code>, which Docker reads as the one above; with the text above we made 60. In a second try, the shared network answered 20 to 20. Not tried: Docker Desktop, Podman, rootless Docker. People who had this in December: <a href="https://github.com/prumod/prumod/issues/355">a test wrapper</a>, <a href="https://github.com/ehmpathy/declapract-typescript-ehmpathy/issues/1055">one database per worktree</a>. AI helped research and write this guide.</p>
 </div>
 </div>
 </article></main>

@@ -107,7 +107,7 @@ Caused by: Error: [vitest-pool-runner]: Timeout waiting
 <tr><th scope="row">300</th><td data-l="Files that ran">12</td><td data-l="Seconds">193</td></tr>
 <tr><th scope="row">400</th><td data-l="Files that ran"><strong>0</strong></td><td data-l="Seconds">287</td></tr>
 </tbody></table></div>
-<p>That is far more than two or three agents. Up to 32 runs of this suite at once all passed, too, and so did a run that had to swap two thirds of its memory to a fast disk. <strong>So if you see the error on a computer that is only fairly busy, your starts are slow in themselves</strong>: a large environment, a slow or network disk, a virus scanner that reads every file, or a computer that has run out of memory altogether. The reports that we read had <a href="https://github.com/ashugaev/spur/issues/1361">a computer with several times more work than cores</a>, <a href="https://github.com/Singularityszn/pubmax/issues/5806">database tests in the same job</a>, or <a href="https://github.com/jakubbohm/RevolutReader/issues/99">22 cores and one worker on almost each</a>. None of them had proof of the cause.</p>
+<p>That is far more than two or three agents. Up to 32 runs of this suite at once all passed, too, and so did a run that had to swap two thirds of its memory to a fast disk. <strong>So if you see the error on a computer that is only fairly busy, your starts are slow in themselves</strong>: a large environment, a slow or network disk, a virus scanner that reads every file, or a computer that has run out of memory altogether. The reports that we read had <a href="https://github.com/ashugaev/spur/issues/1361">a computer with several times more work than cores</a>, <a href="https://github.com/Singularityszn/pubmax/issues/5806">database tests in the same job</a>, or <a href="https://github.com/jakubbohm/RevolutReader/issues/99">about 21 workers that a stress test slowed down on purpose</a>; there, 12 files never started, and with 8 workers all did. The first two had no proof of the cause.</p>
 
 <h2 id="cheaper">Make starts cheaper</h2>
 <p>With the 300 busy processes we compared the options that people recommend:</p>
@@ -128,7 +128,7 @@ Caused by: Error: [vitest-pool-runner]: Timeout waiting
 <li><strong>Fewer workers</strong>, if something heavy runs beside it. This works for a single terminal or agent, without a change in the project:
 <div class="code"><pre tabindex="0"><code>VITEST_MAX_WORKERS=2 npx vitest run</code></pre></div></li>
 </ol>
-<p>With the 400 processes neither <code>--pool=threads</code> nor <code>--no-isolate</code> saved the run. An overloaded computer needs less work, not another option.</p>
+<p>With the 400 processes neither <code>--pool=threads</code> nor <code>--no-isolate</code> saved the run, and with <code>--maxWorkers=1</code> it wasn’t finished after 10 minutes. An overloaded computer needs less work, not another option.</p>
 
 <h2 id="setting">Is there a setting for the 60 seconds?</h2>
 <p>No. In version 5.1.2 the limits are fixed numbers in the source: 60 seconds for the answer, and 90 for <code>Timeout starting forks runner</code>, a message for the same trouble. <code>testTimeout</code>, <code>hookTimeout</code> and <code>teardownTimeout</code> are for other things. If a worker was killed or ran out of memory, the message is <a href="/loadcap/jest-vitest-worker-memory/">Worker exited unexpectedly</a>.</p>

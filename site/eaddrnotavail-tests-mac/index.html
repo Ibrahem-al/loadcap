@@ -68,7 +68,7 @@
 <li><a href="#which">Which tests use up the ports?</a></li>
 <li><a href="#repair">Repair it: keep connections</a></li>
 <li><a href="#wait">If you can’t change the tests</a></li>
-<li><a href="#linux">On Linux the message is a different one</a></li>
+<li><a href="#linux">On Linux the message is often a different one</a></li>
 <li><a href="#other">The other cause: not your address</a></li>
 <li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
 </ul>
@@ -96,7 +96,7 @@
 <tr><th scope="row">A new server on <code>127.0.0.1</code> for each request</th><td data-l="Failed"><strong>26,785 of 59,350</strong></td><td data-l="Waiting ports afterwards">16,318</td></tr>
 <tr><th scope="row">A new server on all addresses for each request</th><td data-l="Failed">0 of 80,000</td><td data-l="Waiting ports afterwards">10,076</td></tr>
 </tbody></table></div>
-<p>In the fourth line the first failure came after about 16,000 requests, in all four attempts. So look for tests that call <code>listen(0, '127.0.0.1')</code> again and again, for every request or every test. The third line filled the ports too. It didn’t fail in our trial, but those ports are missing for whatever runs beside it.</p>
+<p>In the fourth line the first failure came after about 16,000 requests, in all seven attempts. So look for tests that call <code>listen(0, '127.0.0.1')</code> again and again, for every request or every test. The third line filled the ports too. It didn’t fail in our trial, but those ports are missing for whatever runs beside it.</p>
 <p>That is how several agents can meet this when a single run doesn’t. <a href="https://github.com/auzroz/ynab-mcp/issues/126">One project measured</a> about 4,250 waiting ports for each full run of its tests. Four such runs within half a minute are 17,000, no matter in which worktree.</p>
 
 <h2 id="repair">Repair it: keep connections</h2>
@@ -125,15 +125,16 @@ test('home', () =&gt; request(server).get('/').agent(keep).expect(200))</code></
 <p><strong>Trying again is not enough.</strong> With up to 5 more attempts, 0.1 s apart, 2,203 of 34,900 requests still failed. The ports need up to 30 seconds, and the attempts use new ones.</p>
 
 <h2 id="wait">If you can’t change the tests</h2>
-<p>Wait before the next run until most ports are free again. It took 26 to 31 seconds:</p>
+<p>Wait before the next run until most ports are free again. It took 26 to 33 seconds:</p>
 <div class="code"><pre tabindex="0"><code>while [ "$(netstat -an | grep -c TIME_WAIT)" -gt 2000 ]
 do sleep 2; done</code></pre></div>
 <p>Older answers advise a shorter waiting time or a larger range with <code>sudo sysctl</code> (<code>net.inet.tcp.msl</code>, <code>net.inet.ip.portrange.first</code>). Both change the whole computer, and we didn’t try them. These show what you have; the time is in milliseconds and counts twice:</p>
 <div class="code"><pre tabindex="0"><code>sysctl net.inet.ip.portrange.first \
   net.inet.ip.portrange.last net.inet.tcp.msl</code></pre></div>
 
-<h2 id="linux">On Linux the message is a different one</h2>
+<h2 id="linux">On Linux the message is often a different one</h2>
 <p>There are more ports, 28,232, and they wait for 60 seconds. When the same test had used 28,216, Node said <code>listen EADDRINUSE: address already in use 127.0.0.1</code>. If you read that <em>without a port number</em>, nobody has taken your port: there is none left. The usual meaning, with a number, is in <a href="/loadcap/address-already-in-use-parallel-tests/">address already in use when two runs overlap</a>.</p>
+<p><code>connect EADDRNOTAVAIL</code> exists on Linux too. We got it when all ports were in use <em>at the same moment</em> for connections to one server: with room for 1,000 ports, the 1,001st open connection failed. Then something opens connections and doesn’t close them, and <code>ss -s</code> shows a high number behind <code>estab</code>.</p>
 
 <h2 id="other">The other cause: not your address</h2>
 <p>A server can only listen on an address of its own computer. <code>listen(3000, '192.0.2.1')</code> gives <code>listen EADDRNOTAVAIL: address not available 192.0.2.1</code>, every time and with free ports. Typical reasons are a <code>HOST</code> in <code>.env</code> from another computer, the VPN that is off, or <code>::1</code> in a container without IPv6. Listen on <code>127.0.0.1</code>, or on <code>0.0.0.0</code> if others must reach it.</p>
@@ -144,7 +145,7 @@ do sleep 2; done</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap run --slot http-tests -- npm test</code></pre></div>
 <p>But it doesn’t count ports, and the next run starts at once when the last one ends. Repair the tests first.</p>
 </section>
-<p class="meta">Run on 31 December 2026 on GitHub’s computers: macOS 26.7.3 with Node 24.24 (two runs; the tables show the second, with more detail) and Ubuntu 24.04 with Node 22.23. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/local-ports.mjs">The program</a>, which you shouldn’t start on a computer in use, and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/local-ports.txt">its output</a>. Why a new server for each request fails on <code>127.0.0.1</code> and not on all addresses, we measured but can’t explain. AI helped research and write this guide.</p>
+<p class="meta">Run on 31 December 2026 on GitHub’s computers: macOS 26.7.3 with Node 24.24 (three runs; the tables show the second) and Ubuntu 24.04 with Node 22.23. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/local-ports.mjs">The program</a>, which you shouldn’t start on a computer in use, and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/local-ports.txt">its output</a>. Why a new server for each request fails on <code>127.0.0.1</code> and not on all addresses, we measured but can’t explain. AI helped research and write this guide.</p>
 </div>
 </div>
 </article></main>

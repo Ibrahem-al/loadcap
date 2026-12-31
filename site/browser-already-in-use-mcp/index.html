@@ -64,7 +64,7 @@
     }
   }
 }</code></pre></div>
-<p>Then restart the sessions: a server that already runs keeps its old settings.</p>
+<p>In Codex, add <code>"--isolated"</code> to <code>args</code> under <code>[mcp_servers.playwright]</code> in <code>~/.codex/config.toml</code>. Then restart the sessions: a server that already runs keeps its old settings.</p>
 </div>
 </div></div>
 <div class="wrap cols">
@@ -85,7 +85,7 @@
 <div class="code"><pre tabindex="0"><code>readlink ~/.cache/ms-playwright-mcp/mcp-chrome-*/SingletonLock</code></pre></div>
 <p>That prints something like <code>my-computer-2594</code>. The number at the end is the browser, its parent is the MCP server, and the parent of that is usually the agent:</p>
 <div class="code"><pre tabindex="0"><code>ps -o pid,ppid,etime,args -p 2594</code></pre></div>
-<p>On a Mac the folder is <code>~/Library/Caches/ms-playwright-mcp</code>. Before you end anything, look whether an agent is working with it. Often it only forgot to close: once the first agent had called <code>browser_close</code>, or its session had ended, the second one could open the browser at once. Nothing needed to be deleted.</p>
+<p>On a Mac the folder is <code>~/Library/Caches/ms-playwright-mcp</code>, and for Chrome DevTools MCP it is <a href="#folders">another one</a>. Before you end anything, look whether an agent is working with it. Often it only forgot to close: once the first agent had called <code>browser_close</code> (a tool of Playwright MCP), or its session had ended, the second one could open the browser at once. Nothing needed to be deleted.</p>
 
 <h2 id="folders">Two worktrees: it depends on the server</h2>
 <p>We started two servers beside each other and let both open a page:</p>
@@ -109,12 +109,12 @@
   --storage-state=/path/to/login.json</code></pre></div>
 Playwright’s documentation shows <a href="https://playwright.dev/docs/auth">how to write that file</a>. It holds your session, so keep it out of Git.</li>
 <li><strong>A profile for each agent</strong> with <code>--user-data-dir=/path/for/this/agent</code>. Each has to log in once, and stays logged in.</li>
-<li><strong>Take turns.</strong> Tell the agents to call <code>browser_close</code> when they are done. In the default profile the next one found the login of the last: our second server had the cookie that the first had been given.</li>
+<li><strong>Take turns</strong>, with Playwright MCP. Tell the agents to call <code>browser_close</code> when they are done. In the default profile the next one found the login of the last: our second server had the cookie that the first had been given.</li>
 </ul>
 <p>That last point is also a reason <em>for</em> <code>--isolated</code>: without it an agent starts with whatever the one before left behind, and a test of the login page may pass or fail because of that.</p>
 
 <h2 id="memory">What several browsers cost</h2>
-<p>Two of them with one small page each were 24 processes and about 1.9 GB, counted with <code>ps</code>. That number counts shared memory more than once, so the real one is lower; your app’s pages come on top. If the agents only need to run the project’s own end-to-end tests, those need no MCP server at all: <code>npx playwright test</code> uses a fresh profile for each test and has no such lock.</p>
+<p>Two of them with one small page each were 24 processes and about 1.9 GB on Linux, 16 and 1.3 GB on a Mac, counted with <code>ps</code>. That number counts shared memory more than once, so the real one is lower; your app’s pages come on top. If the agents only need to run the project’s own end-to-end tests, those need no MCP server at all: <code>npx playwright test</code> uses a fresh profile for each test and has no such lock.</p>
 
 <h2 id="wrong">What not to do</h2>
 <ul>
@@ -126,7 +126,7 @@ Playwright’s documentation shows <a href="https://playwright.dev/docs/auth">ho
 <h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>Not here: an MCP server lives as long as the agent’s session, and <a href="/loadcap/">loadcap</a>, our open-source tool, queues commands that end. It helps if the end-to-end tests of several agents make the computer slow: <a href="/loadcap/playwright-workers-flaky-timeouts/">Playwright tests that time out when many run at once</a>.</p>
 </section>
-<p class="meta">Run twice on 31 December 2026 on GitHub’s Ubuntu 24.04 with Node 22.23 and Chrome 158 without a window. The servers were driven by <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/browser-profile.mjs">a small program</a>, not by an agent; <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/browser-profile.txt">its output</a>. The place on a Mac is from the <a href="https://github.com/microsoft/playwright-mcp#user-profile">README of Playwright MCP</a>. Not tried: macOS, Windows, one shared server over HTTP, the browser extension. AI helped research and write this guide.</p>
+<p class="meta">Run on 31 December 2026, twice on GitHub’s Ubuntu 24.04 with Node 22.23 and Chrome 158, and once on macOS 26.7.3 with Node 24.24, always without a window. All answers in the table were the same on both. The servers were driven by <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/browser-profile.mjs">a small program</a>, not by an agent; <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/browser-profile.txt">its output</a>. The place for Codex is from the <a href="https://github.com/microsoft/playwright-mcp">README of Playwright MCP</a>. Not tried: Windows, one shared server over HTTP, the browser extension. AI helped research and write this guide.</p>
 </div>
 </div>
 </article></main>
