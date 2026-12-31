@@ -16,7 +16,7 @@ const banned = ['/pause-all', '/resume-all', '/resume', '/pause', '/settings', '
   'stop-after-save', 'Stop after next save', 'Live CPU target', 'cpu_cap_pct',
   // the limits, rules by situation, asked and used, slots, disk, and how to start a first job (limits.js, limits.jsx)
   'limit_rules', 'Change limits', 'Queue totals', 'Rules by situation', 'at the computer', 'used_cpu_cores', 'over_cpu_cores', 'max_cpu', 'max_ram',
-  'kept free (in', 'Held by “', 'keep_disk_gb', 'disk_gb', 'slot:', '.slots', 'Locked in config', 'over_ram_gb', 'A command shows up here', 'loadcap agents install',
+  'kept free (in', 'Held by “', 'keep_disk_gb', 'start_below_pct', 'disk_gb', 'slot:', '.slots', 'Locked in config', 'over_ram_gb', 'A command shows up here', 'loadcap agents install',
   'NOT held now', 'max_cpu_problem', 'max_ram_problem', 'the guard stops such jobs', '/jobs?state=',
   // the limits of one job, and the free disk space
   'Limit this job', '/limits', 'lim-job"', 'disk_free_gb'];

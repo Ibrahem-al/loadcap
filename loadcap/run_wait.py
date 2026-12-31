@@ -9,6 +9,7 @@ import time
 EVERY_S = 30.0
 DISK = "waiting for disk space"        # how such a reason begins (core/disk.py); GET /leases has no other mark for it
 DISK_TIP = "free some space: it may not come back by itself. `loadcap disk` shows what takes most"
+BUSY = "waiting for a less busy computer"        # ...and one for core/calm.py
 NEVER = "waiting can't help"        # ...and how it ends when the whole volume is too small
 ASK_LESS, KEEP_LESS = "ask for less with --disk", "keep less free with `loadcap limits --keep-disk`"
 CLOSE_SOME = "Close some of them (an agent asks its user first), or ask for less RAM if the command needs less"
@@ -180,6 +181,7 @@ def needs(lease):
 MOST_AT_ONCE = re.compile(r"(?:(one)|at most (\d+)) (?:Mac )?jobs? at a time( \(your setting\))?")      # (core/scheduler.py; a rule by the clock goes on with its hours)
 # (how a reason begins, or what is in it, and what the wait was for, for `loadcap report`)
 KINDS = ((r"waiting$", "the jobs ahead of it"), (r"paused; ", "its own Resume: it was paused"), (DISK + "|looking how much disk", "disk space"),
+         (BUSY, "a less busy computer"),
          (r"waiting for the (slot [\w-]+)", "the \\1"), (r"waiting for CPU cores", "CPU cores"), (r"waiting for RAM|would leave |needs .* leave ", "memory"),
          (r"swap/RAM guard", "the memory guard, which was active"), (r"fans over", "the fans, which were over your limit"), (r".*GPU is (?:in use|kept)", "the GPU"),
          (r"[\w ]+ at a time \(your setting", "a running job to end, at your limit of jobs at once"))
@@ -241,6 +243,8 @@ def describe(lease, now):
         return "loadcap run: %s" % "; ".join(parts)
     if disk_tip(reason):
         return "loadcap run: %s; %s" % (parts[0], disk_tip(reason))
+    if reason.startswith(BUSY):
+        return "loadcap run: %s" % parts[0]
     if short_of(reason) is not None:        # (the reason names the sizes)
         parts.append(ends(reason) + ". Ctrl-C ends the wait")
         return "loadcap run: %s" % "; ".join(parts)

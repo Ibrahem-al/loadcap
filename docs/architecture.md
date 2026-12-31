@@ -52,7 +52,7 @@ and psutil.
 
 | Subject | In `loadcap/core/` |
 |---|---|
-| Who starts, and when | `scheduler.py`, `waiting.py` (the reasons shown), `order.py`, `places.py`, `slots.py`, `disk.py`, `alone.py`, `when.py` (limits by situation) |
+| Who starts, and when | `scheduler.py`, `waiting.py` (the reasons shown), `order.py`, `places.py`, `slots.py`, `disk.py`, `alone.py`, `calm.py` (`--start-below`), `when.py` (limits by situation) |
 | Jobs and their states | `jobs.py`, `records.py`, `sessions.py`, `paused.py`, `held.py` (paused before it started), `relaunch.py`, `progress.py`, `sleep.py`, `nested.py`, `unwaited.py` |
 | Memory | `guard.py`, `over_use.py` (which job to stop), `real_use.py`, `learned.py` (sizes from earlier runs) |
 | Slowing | `throttle.py`, `fans.py`, `job_limits.py` (the CPU limit of one job) |
@@ -241,7 +241,7 @@ The order of the queue (`core/order.py`):
 **Nobody overtakes.** If the first one waits for 8 cores, a small job behind it waits too, even if it would fit. Otherwise a big job might never start.
 
 Passed over, until what they wait for is there, are only jobs that wait for something other than cores and memory: their own Resume, a slot, the GPU, disk
-space, or the end of a limit by situation. For the last, the others may go first for 10 minutes; after that, room is kept for it, unless it is by itself bigger than that
+space, [a less busy computer](run.md#while-other-programs-keep-the-computer-busy), or the end of a limit by situation. For the last, the others may go first for 10 minutes; after that, room is kept for it, unless it is by itself bigger than that
 limit allows. While no job of loadcap's runs, also one whose size is too much next to your other programs: the end of no job makes room for it.
 
 An agent is known by its conversation, by `--session`, or by its process. A job whose agent isn't known goes by age. `python tests/order_sim.py` plays mixes

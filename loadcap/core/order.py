@@ -17,12 +17,12 @@ import heapq
 import re
 
 from .. import leftover_kinds, process_id
-from . import alone, disk, held, slots, when
+from . import alone, calm, disk, held, slots, when
 from .procs import PROC_ERRORS
 from .validate import _Local
 
 # functions why_not(core, lease, granted) -> a sentence, or None: it doesn't hold this lease back
-HOLDS = [held.why_not, when.too_big, disk.why_not, alone.why_not]       # (the first one also for a lease in the cloud)
+HOLDS = [held.why_not, when.too_big, disk.why_not, calm.why_not, alone.why_not]       # (the first one also for a lease in the cloud)
 
 
 class OrderMixin(object):

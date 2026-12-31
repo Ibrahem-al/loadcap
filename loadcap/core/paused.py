@@ -31,7 +31,7 @@ class PausedMixin(object):
         # what the end of each gives back: a job may hold more than it asked for
         back = {g["id"]: {"cpu_cores": g["cpu_cores"] or 0, "ram_gb": max(g["ram_gb"] or 0, self._lease_held_gb(g) or 0)} for g in held}
         for q in line:
-            if self.lease_held(q) or (q["reason"] or "").startswith(run_wait.DISK):
+            if self.lease_held(q) or (q["reason"] or "").startswith((run_wait.DISK, run_wait.BUSY)):
                 continue
             mine = list(dict.fromkeys(of[g["id"]] for g in self._paused_holders(q, held, of, free, back, st)))
             if not q["held_back"]:

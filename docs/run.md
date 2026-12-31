@@ -352,6 +352,27 @@ for space holds up nobody.
 The number is the one of `df -h`. The Finder shows more: it counts space that macOS could clear.
 [What fills the disk: `loadcap disk`](look.md#what-takes-the-space-loadcap-disk)
 
+### While other programs keep the computer busy
+
+loadcap adds up what its own jobs ask for. A game, a video call or a build that somebody started without it isn't in that sum, so a job starts beside them,
+and everything gets slower. With this setting new jobs wait while other programs use more than 70% of the CPU, on average over half a minute:
+
+```console
+$ loadcap limits --start-below 70
+$ loadcap run -- npm test
+loadcap run: queued, number 1 in the queue (waiting for a less busy computer: other programs use 82% of the CPU, your limit is 70%; if it stays so, one job starts every 5 min)
+```
+
+It is off unless you set it, and `off` takes it back.
+
+- **loadcap's own jobs don't count**, unlike in the system's load average: there the first build would hold up the second one.
+- **It doesn't wait for ever.** If the computer stays busy, a job starts after 5 minutes. The next one starts when that one has ended, or 5 minutes later.
+- When all cores are in use, half of your limit is enough to wait: the running jobs take cores from the other programs, which then seem to need less.
+- What a job hands to a daemon, such as Docker's or Gradle's, counts as another program's.
+- While a [training that reports by itself](training-client.md) runs, loadcap can't tell its use from that of other programs. After 5 minutes of that nothing waits for the load any more.
+- It is a check before the start. To slow jobs that run: [`loadcap cap`](control.md#only-slow-the-jobs-without-a-limit-on-what-they-ask-for).
+- An agent that ends commands after 2 minutes may give up before the job starts: [`--max-wait`](#giving-up-after-a-while---max-wait).
+
 ## How a run can end
 
 You get the command's own exit code. The bold ones come from loadcap, always with a message on stderr: a command can also return 1, 69, 75 or 122 by itself.

@@ -25,7 +25,7 @@ def _live(caps):
 
 def _load(st):
     """{name: how much it lets through}, for the settings that limit something. More is looser."""
-    out = _live({k: st[k] or NONE for k in CAPS})           # (0: no limit)
+    out = _live({k: st[k] or NONE for k in CAPS + ("start_below_pct",)})           # (0: no limit)
     out.update({k: st[k] for k in ("mac_gpu_slots", "swap_growth_mb")})     # (0: none at all)
     out.update(ram_headroom_gb=-st["ram_headroom_gb"], keep_disk_gb=-st["keep_disk_gb"], fan_limit=_fan(st), guard_mode=st["guard_mode"] != "strict",
                backends=bool(st["backends"].get("mac", True)),

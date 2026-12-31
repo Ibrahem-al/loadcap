@@ -45,7 +45,7 @@ def held_by(c, lid):
 
 
 @pytest.mark.parametrize("settings", [
-    {}, {"max_cpu_cores": 6, "max_ram_gb": 24, "max_mac_jobs": 3}, {"max_cpu_cores": 30, "max_ram_gb": 63},
+    {}, {"max_cpu_cores": 6, "max_ram_gb": 24, "max_mac_jobs": 3, "start_below_pct": 70}, {"max_cpu_cores": 30, "max_ram_gb": 63},
     {"max_cpu_cores": 8, "limit_rules": {"active": {"max_cpu_cores": 4, "max_ram_gb": 16}, "battery": {"max_mac_jobs": 1}}}])
 def test_the_card_has_the_numbers_of_loadcap_limits(core, settings):
     core.update_settings(settings)
@@ -56,7 +56,7 @@ def test_the_card_has_the_numbers_of_loadcap_limits(core, settings):
         if key in limits_cmd.LIVE_CAPS:         # (no total of the queue)
             continue
         said = cli_row(st)
-        if key == "keep_disk_gb" and not said["limit"]:
+        if key in ("keep_disk_gb", "start_below_pct") and not said["limit"]:
             assert key not in rows          # (off, as it is by default: no line on the page)
             continue
         assert (rows[key]["limit"], rows[key]["asked"], rows[key]["what"]) == (said["limit"], said["asked"], said["what"])

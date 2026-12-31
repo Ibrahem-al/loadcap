@@ -33,6 +33,7 @@ Have you got a hook of your own that refuses builds outside the script? Remove i
 | gives up waiting after a while | [`--max-wait 90`](run.md#giving-up-after-a-while---max-wait): exit code 75, never started |
 | ends a command that hangs | `loadcap run -- timeout 40m npm test`: the 40 minutes begin when the command starts, not while it waits. Exit code 124, and the place is free again. macOS 27 and Linux have `timeout` |
 | ends a command that takes too much memory | [`--max-ram 8`](run.md#a-hard-memory-limit): exit code 122 |
+| waits while the load average is high | [`loadcap limits --start-below 70`](run.md#while-other-programs-keep-the-computer-busy): counts what other programs use, without loadcap's own jobs |
 | `nice` | [`"job_nice": 10`](configuration.md#low-priority-for-every-run-job_nice), for every job |
 | a benchmark alone on the machine | [`--cpu all`](run.md#alone) |
 | says who holds the lock | the message while waiting, `loadcap status` and `loadcap top` |
@@ -41,7 +42,6 @@ Have you got a hook of your own that refuses builds outside the script? Remove i
 
 ## What your script may do better
 
-- **It waits while the load average is high.** loadcap looks at free memory, whoever uses it, but not at how busy other programs keep the cores.
 - **It says no.** Some hooks refuse the whole test suite and tell the agent to run one file. loadcap only makes it wait.
 - **It lets a quick check pass a large build that waits.** In loadcap a small job behind a large waiting one waits too, unless it has a
   [higher priority](run.md#who-goes-first).
