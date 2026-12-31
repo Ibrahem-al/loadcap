@@ -146,7 +146,7 @@ def main():
     now = plan(found, old, time.strftime("%Y-%m-%d"))
     todo = steps(number, old, now, body(now, found, a.run), a.run)
     if not todo:
-        print("Nothing fails, and no issue is open.")
+        print("Nothing that was tried fails, and no issue is open.")
     for args, text in todo:
         print("%s: gh issue %s\n%s" % ("Now" if a.go else "Only printed", " ".join(args), text), flush=True)
         if a.go and args[-1] == "--body-file":
