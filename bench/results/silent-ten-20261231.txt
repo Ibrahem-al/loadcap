@@ -1,0 +1,28 @@
+python3 bench/silent_ten.py --rounds 20; python3 bench/silent_ten.py --rounds 10 --control
+31 December 2026, macOS 27.2.1, M5 Pro, busy with other work. Cargo 1.99.1, git 2.56.1, Node 24.22.2 with npm 11.19.1, turbo 2.11.19,
+@playwright/test 1.66.1, OpenTofu 1.13.14, c8 12.0.0, Prettier 3.10.3, pytest 9.2.0, isort 9.0.2
+
+cargo       as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 0 to 1 s
+git-stash   as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 0 to 0 s
+npm         as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 1 to 1 s
+turborepo   as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 6 to 6 s
+playwright  as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 3 to 4 s
+terraform   as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 0 to 0 s
+c8          as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 5 to 7 s
+prettier    as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 5 to 8 s
+pytest      as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 0 to 1 s
+isort       as printed: 20 wrong, 0 right, 0 unclear of 20 rounds, 0 to 0 s
+cargo       control: 0 wrong, 10 right, 0 unclear of 10 rounds, 1 to 1 s
+git-stash   control: 0 wrong, 10 right, 0 unclear of 10 rounds, 0 to 0 s
+npm         control: 0 wrong, 10 right, 0 unclear of 10 rounds, 1 to 1 s
+turborepo   control: 0 wrong, 10 right, 0 unclear of 10 rounds, 6 to 7 s
+playwright  control: 0 wrong, 10 right, 0 unclear of 10 rounds, 2 to 4 s
+terraform   control: 0 wrong, 10 right, 0 unclear of 10 rounds, 0 to 0 s
+c8          control: 0 wrong, 10 right, 0 unclear of 10 rounds, 5 to 6 s
+prettier    control: 0 wrong, 10 right, 0 unclear of 10 rounds, 6 to 8 s
+pytest      control: 0 wrong, 10 right, 0 unclear of 10 rounds, 0 to 1 s
+isort       control: 0 wrong, 10 right, 0 unclear of 10 rounds, 0 to 1 s
+
+The same lines with other versions: npm 12.2.3 20 of 20 wrong, Terraform 1.17.3 10 of 10, Apple's git 2.54.0 10 of 10
+
+The same lines again later that day: --rounds 5: isort 4 wrong, 1 right, the other nine 5 of 5 wrong; isort --rounds 20: 20 wrong; --rounds 2 --control: all right
