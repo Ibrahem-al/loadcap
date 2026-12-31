@@ -1,5 +1,6 @@
 """Unit tests run with HOME and LOADCAP_HOME in temp folders: nothing here touches the real home folder,
 the real agent instruction files, launchd/systemd or a coordinator on port 7777."""
+import gc
 import os
 import shutil
 import signal
@@ -174,6 +175,17 @@ def pytest_collection_modifyitems(config, items):
         why = WINDOWS_SKIPS.get(file) or WINDOWS_SKIPS.get("%s::%s" % (file, getattr(item, "originalname", None) or item.name))
         if why:
             item.add_marker(pytest.mark.skip(reason="Windows: " + why))
+
+
+_ended = [0]
+
+
+def pytest_runtest_logfinish():
+    """A coordinator's core that a test made keeps its database open (5 files) until Python looks for objects that refer to each other.
+    With Python 3.14 that came too late: all tests in one process went over the 1024 open files that Linux allows."""
+    _ended[0] += 1
+    if _ended[0] % 50 == 0:
+        gc.collect()
 
 
 @pytest.fixture
