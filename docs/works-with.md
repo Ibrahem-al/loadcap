@@ -32,8 +32,8 @@ otherwise. *Read* means only its source or documentation.
 - **Waiting counts** where an agent ends commands after a time. <a id="time-limits"></a>`export LOADCAP_MAX_WAIT=90` before you start the agent makes a command
   [give up in time and keep its place](run.md#giving-up-after-a-while---max-wait) for 10 minutes. The build's own time counts too, so let the agent ask for a longer limit.
 - **Silence counts** in some agents. While it waits, `loadcap run` prints a line about every 30 seconds, but nothing behind a pipe such as `| tail`.
-- **Containers, other machines and cloud agents** don't reach your loadcap: commands there run without the queue. Limit the container instead. With
-  `docker run --network host` they do wait in your queue, but Pause, Stop and `--max-cpu` don't reach them.
+- **Containers** don't reach your loadcap by themselves. On Linux they do if you [show them one folder](containers.md); on a Mac they can share a queue among
+  themselves. **Other machines and cloud agents** can't: commands there run without the queue.
 - **Setup scripts and buttons** of an app don't go through an agent. Write `loadcap run -- npm ci` there, but not for a dev server, which would keep its place.
   If it says `loadcap: command not found`, put `export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"` at the beginning.
 - **A second account or settings folder** (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) has no hook yet. Run `loadcap agents install` again with that variable set.
@@ -393,7 +393,7 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 - **Codex wants your trust once more** in three of them, which move or add hooks. Agent of Empires: start Codex in it and trust the hook there. Emdash: `loadcap doctor`
   says when. Paradev: install the hook, quit and open Paradev, then trust it in an ordinary terminal.
 - **Codex in cmux** runs the hook without your trust, although `loadcap doctor` says `TO DO`. Not after `cmux hooks setup` (read).
-- **Containers:** Agent of Empires' sandbox is one: set `cpu_limit` and `memory_limit` under `[sandbox]` (read).
+- **Containers:** Agent of Empires' sandbox is one: set `cpu_limit` and `memory_limit` under `[sandbox]` (read). [One queue for several](containers.md)
 - **Other `LOADCAP_*` variables** often don't reach the agents from your shell. Claude Squad, cao and herdr keep those of the moment when their server or tmux started.
   Sculptor reads `~/.sculptor/.env`, Emdash its Project Settings (read).
 - **Closing a tab or session** ends the builds in cmux, Emdash (not with its tmux setting, read), Orca, workmux and Worktrunk. They go on after `c` in Claude Squad, Cmd-Q in Orca (read), and

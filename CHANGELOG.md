@@ -14,6 +14,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap report` answers "Did the queue help?": which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share` prints only those sums, without names, commands or folders.
 - [For makers of tools that start agents or builds](docs/for-tool-makers.md): how to offer loadcap, with code for shell, TypeScript, Go, Rust and Python. For it `loadcap status --json` has the folder of each job (`cwd`) and the 20 newest that ended (`ended`), with `started`: whether the command ran at all (`null`: not known).
 - `loadcap hook crush --write` and `loadcap hook pi --write` queue heavy commands in Crush and Pi, on macOS and Linux (tried on macOS).
+- Linux: agents in Docker, Podman or dev containers can wait in the computer's queue, through one read-only folder and without an open port. [How](docs/containers.md)
+- `loadcap status` says which value of a slot a job holds, such as `gpu=1`. Docs: training runs on one or two graphics cards, and when another queue fits better.
 - For people who work on loadcap: the steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
 
 ### Fixed
@@ -24,6 +26,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap hook cursor --write` says when Cursor's old line stays, because the file has other hooks too.
 - A job no longer stays open when its process number has gone to another program, and a `loadcap run` that is killed while the coordinator hangs no longer says "running" for 10 minutes.
 - A setting changed at the moment when the disk fills up is kept, and after a full disk the history is written back within about 6 seconds instead of a minute.
+- NixOS: loadcap's login service finds `nvidia-smi`, `gdbus` and `systemd-inhibit`, so jobs pause before sleep there too (run `loadcap init` once). The FAQ says what works on nine Linux systems, and how to install with Nix.
 
 ## [0.7.1] - 2026-12-31
 

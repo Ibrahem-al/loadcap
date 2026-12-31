@@ -250,6 +250,9 @@ def settings_started():
         return None                         # (somebody else's, never used here, or `loadcap shutdown`: it stays off)
     if env.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1" or env.get("SANDBOX_RUNTIME") == "1":
         raise NotRunning("sandbox")
+    st = settings_outside(run)
+    if st:
+        return st
     import subprocess
     import time
     tried, end, p = os.path.join(run, "hook-start"), time.time() + START_S, None
@@ -278,6 +281,26 @@ def settings_started():
     raise NotRunning("starting")
 
 
+def settings_outside(run):
+    """The agent and this hook are in a container that is shown the `run` folder of a loadcap outside (Linux): `loadcap run` reaches that
+    one through files (loadcap/sandbox_queue.py), and its short status has the numbers that are needed here. None: it isn't so."""
+    try:
+        with open(os.path.join(run, "network")) as f:
+            if int(f.read(40)) == os.stat("/proc/self/ns/net").st_ino:
+                return None
+        with open(os.path.join(run, "sandbox-%s" % (os.environ.get("LOADCAP_PORT") or 7777), "status.json")) as f:
+            doc = json.load(f)
+        import time
+        if not -5 < time.time() - doc["at"] < STALE_S:
+            return None                     # (left behind by one that is gone)
+        now = doc["limits"]
+        return {"max_cpu_cores": now["cores_limit"], "max_ram_gb": now["ram_limit"], "ram_total_gb": now["ram_gb"],
+                "ram_headroom_gb": now["keep_free_gb"], "finds_sizes": True}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+STALE_S = 60                                # as in loadcap/sandbox_status.py
 START_S, START_AGAIN_S = 2.0, 300.0
 CONNECT_S = 0.1                             # as in loadcap/service.py
 NO_WINDOW = 0x08000000                      # (subprocess.CREATE_NO_WINDOW, which only Windows has)
