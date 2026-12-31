@@ -7,8 +7,8 @@ Two or more self-hosted runners on one Mac or Linux server each take a job, and 
 jobs came from a [local stand-in](https://github.com/ChristopherHX/runner.server) for GitHub's server, not from GitHub. For the other runners our tests do
 to real processes what the runners' source code does. [Tell us](https://github.com/Ibrahem-al/loadcap/issues) how it goes.
 
-On that Ubuntu machine with 16 GB and no swap, two builds of 10 GB each at the same moment: without loadcap the kernel killed one of them, and its
-runner went offline with it. With loadcap the second waited 29 s, and both ended well.
+On that Ubuntu machine with 16 GB and no swap, two builds of 10 GB each at the same moment: without loadcap the kernel killed one of them (in one of
+three tries both), and its runner went offline with it. With loadcap the second waited 29 s, and both ended well.
 
 **Try this first:** if every job is heavy, use one runner, or give one runner a label of its own and send the heavy jobs there
 (`runs-on: [self-hosted, heavy]`). They then wait before `timeout-minutes` begins to count. [All ways compared, also those without
@@ -70,8 +70,8 @@ the queue until then. `loadcap run ... &` goes on until the end of the job.
   start it with `-P ubuntu-latest=-self-hosted`: then its steps queue (tried on macOS).
 - **Runners that don't trust each other.** loadcap has no password.
 - **`--ram 12` as a limit.** It only reserves memory. [`--max-ram 12`](run.md#a-hard-memory-limit) holds the build to it. For a runner that is
-  a systemd service, loadcap measures the build and ends it, as the kernel's own limit can't be set from there: a build that grows very fast can get past it
-  for a moment.
+  a systemd service the kernel does that, if you ran `enable-linger` as above. If the runner's service has a memory or CPU limit itself, or is in a slice
+  that has one, loadcap measures the build and ends it: a build that grows very fast can then get past its limit for a moment.
 - **A runner that goes offline after "out of memory".** loadcap prevents it only for the steps that go through it. For all others,
   [set `OOMPolicy=continue`](https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/#oompolicy).
 - **Ending what a build leaves running**, such as a Gradle daemon. That is up to the runner's own clean-up.
