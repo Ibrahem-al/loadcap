@@ -2,6 +2,7 @@ What the scripts in bench/gpu-queues/ printed on 31 December 2026 on GitHub's Ub
 to the headings, the result lines and the events. OOM: the stand-in training found its card taken, or no card at all ("visible -1" or empty).
 In the part "basic", GPU Task Spooler ran without -G 1 and so without a card, and the two queues of Task Spooler (tsp2) had a mistake of ours: the part "more" has both right.
 In "crash" it ran without -G 1 too. The last trial of "more", a restart of the computer, didn't work and is left out. loadcap: 0.7.1 plus later changes on its main branch.
+train.py had no lock then: two that started at the same moment could both find a card free. It has one since, and Pueue's two trials of six gave the same again on a Mac.
 
 ==== basic
 ######## control: three trainings at once without a queue
