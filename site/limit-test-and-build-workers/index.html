@@ -30,7 +30,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-25",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "en",
   "author": {
     "@type": "Person",
@@ -139,6 +139,17 @@ export default {
 <div class="code"><pre tabindex="0"><code>npx vitest run --maxWorkers=4
 npx jest --maxWorkers=50%</code></pre></div>
 
+<h3 id="jest-environment">For every Jest run, without changing the project</h3>
+<p>Both count the cores through Node. A small file that Node loads first can give a lower count. Save this as <code>fewer-cores.cjs</code> in your home folder:</p>
+<div class="code"><pre tabindex="0"><code>const os = require("node:os");
+const cpus = os.cpus().slice(0, 5);
+os.cpus = () =&gt; cpus;
+os.availableParallelism = () =&gt; cpus.length;
+require("node:module").syncBuiltinESMExports();</code></pre></div>
+<p>Then set this where your terminal or your agent gets its environment, with the full path:</p>
+<div class="code"><pre tabindex="0"><code>export NODE_OPTIONS=--require=/Users/you/fewer-cores.cjs</code></pre></div>
+<p>Five cores give four workers. On our Mac with 18 cores, a plain <code>npx jest</code> went from 17 workers to 4, and so did <code>npx vitest run</code>. A number given with <code class="flag">--maxWorkers</code> still wins. Every other Node program you start this way sees five cores too, and if you already use <code>NODE_OPTIONS</code>, put both options into it.</p>
+
 <p>If a test worker gets killed, <a href="/loadcap/jest-vitest-worker-memory/">try one file at a time</a>. The similar-sounding <code>maxConcurrency</code> controls concurrent tests inside a file.</p>
 
 <h2 id="when-a-coding-agent-runs-the">When a coding agent runs the tests</h2>
@@ -152,7 +163,7 @@ npx jest --maxWorkers=50%</code></pre></div>
 <p>With <code>--cpu 4</code>, loadcap also sets the limit for Cargo’s compiler processes, Go, Gradle, <code>dotnet build</code> and <code>pytest -n auto</code> to four, unless you set a number yourself. The threads of <code>cargo test</code> still need <code class="flag">--test-threads</code>. For Playwright, Next.js, Vitest and Jest you still need the settings above.</p>
 <p>If you only ever run one suite at a time, the settings above are all you need.</p>
 </section>
-<p class="meta">Defaults checked against project documentation or source on 25, 26 and 29 December 2026. On 29 December we also ran the test commands for pytest-xdist 3.9.0, Cargo 1.99.1, Go 1.27.5, Playwright 1.66.1, Vitest 5.1.2 and Jest 30.5.2 on a Mac with 18 cores.</p>
+<p class="meta">Defaults checked against project documentation or source on 25, 26 and 29 December 2026. On 29 December we also ran the test commands for pytest-xdist 3.9.0, Cargo 1.99.1, Go 1.27.5, Playwright 1.66.1, Vitest 5.1.2 and Jest 30.5.2 on a Mac with 18 cores. The file for <code>NODE_OPTIONS</code> ran there on 31 December with Node 24.22.2.</p>
 </div>
 </div>
 </article></main>
