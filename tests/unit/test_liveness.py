@@ -357,6 +357,16 @@ def test_a_worker_that_has_just_ended_does_not_switch_the_slowing_off(sim):
     assert sim.core._throttled[a.jid]["duty"] and sim.core._throttled[b.jid]["duty"]
 
 
+def test_after_a_clock_was_set_back_new_workers_are_slowed_too(sim):
+    a = _client(sim, "train", kids=1)
+    sim.core.update_settings({"cpu_cap_pct": 10})
+    ticks(sim, 5)
+    sim.op("clock_back", 0.5, 0, 0)
+    new = sim.w.spawn(a.jid, pgid=None, ppid=a.pid)
+    ticks(sim, 5)
+    assert new in [p for p, _started in sim.core._throttled[a.jid]["kids"]]
+
+
 def test_memory_a_job_took_since_the_last_sample_is_not_counted_twice(sim):
     a = _client(sim, ram=8.0, grow=0.0)
     a.proc.ram = 7.5                                    # it loads its model right after the 2 s sample...
@@ -605,6 +615,15 @@ def _slowed(sim, kind="run", **kw):
 def _let_go(sim):
     sim.core.update_settings({"cpu_cap_pct": 0, "fan_limit": "full"})
     ticks(sim, 3)
+
+
+def test_a_process_started_after_the_clock_was_set_back_is_at_normal_priority_afterwards(sim):
+    a = _slowed(sim)
+    sim.op("clock_back", 0.5, 0, 0)
+    new = sim.w.spawn(a.jid, pgid=a.pid, ppid=a.pid)
+    assert new in _in_background(sim)
+    _let_go(sim)
+    assert not _in_background(sim)
 
 
 @pytest.mark.parametrize("kind", ["run", "train"])

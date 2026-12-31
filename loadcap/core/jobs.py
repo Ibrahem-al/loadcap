@@ -468,8 +468,17 @@ class JobsMixin(object):
             self.db.update("jobs", "id", jid, {"resume_owed": 0})
         paused = {"state": "paused", "desired": "paused", "reason": reason, "paused_at": now()}
         gone = dict(paused, exited=1, relaunch_wait=0, relaunch_lease=None)
-        if reason == "user" and j["state"] != "needs_relaunch" and not j["exited"] and self._nobody_there(j) and \
+        # (a `loadcap run` that has its command still to start is there itself, however quiet its session was: after a sleep, say)
+        waits = self.reporterless(j) and j["waiter_pid"] is not None and not waiter_gone(j["waiter_pid"], j["waiter_birth"])
+        if reason == "user" and j["state"] != "needs_relaunch" and not j["exited"] and not waits and self._nobody_there(j) and \
                 (j["state"] != "paused" or (self._stops.get(jid) or {}).get("unconfirmed")):
+            if self._run_gone(j):
+                # Its `loadcap run` was killed a moment ago: _reap_waiters ends it. Marked paused, it would be spared from that, and
+                # a Resume would wait for somebody to relaunch it for good. (Had it started its command, that one is paused)
+                began = self._unheard(j)
+                if began is False and not self._take_ending(jid):
+                    self._end_unknown(j)
+                return self.request_pause(jid, reason) if began else self.control(self.job(jid))
             # Nothing would ever confirm this Pause: it completes at once, and the job is taken to be stopped, as check_silent
             # does. If it reports after all, it is asked to pause properly (_heard, progress).
             self._relaunch_why.pop(jid, None)
@@ -760,7 +769,12 @@ class JobsMixin(object):
     def nobody_waits(self, l):
         """Has the `loadcap run` that waits for this queued lease verifiably ended? Then _reap_waiters ends its job soon."""
         j = l["job_id"] and self.job(l["job_id"], must=False)
-        return bool(j and j["waiter_pid"] is not None and not (j["pid"] or j["state"] == "finished" or j["exited"] or j["relaunch_wait"])) and \
+        return bool(j) and self._run_gone(j)
+
+    @staticmethod
+    def _run_gone(j):
+        """No command is known, and the `loadcap run` that would start it has verifiably ended."""
+        return j["waiter_pid"] is not None and not (j["pid"] or j["state"] == "finished" or j["exited"] or j["relaunch_wait"]) and \
             waiter_gone(j["waiter_pid"], j["waiter_birth"])
 
     def _reap_waiters(self):

@@ -7,8 +7,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+**If you use Cursor, run `loadcap hook cursor --write` again after the upgrade.** The line that loadcap 0.6.0 to 0.7.0 wrote makes Cursor's agent refuse every command. `loadcap doctor` tells you if yours is the old one.
+
 ### Fixed
 
+- Cursor: after `loadcap hook cursor --write`, Cursor's agent refused every command with "syntax error", even `ls` (since 0.6.0).
+- In a sandbox without network, loadcap no longer only advises another data folder: it says that nothing is wrong.
+- A job whose size loadcap guessed no longer waits over a rounding error, while one of lower priority passes it.
+- After the clock is set back, new processes of a slowed job are limited and get their priority back, and cloud notebooks and the GPU display go on.
+- Pause right after a wake no longer makes a waiting or just killed `loadcap run` ask for a relaunch.
 - Windows: a command that got the process id of one that had just ended could, very rarely, not be paused or stopped. loadcap said "another program has taken the name".
 
 ## [0.7.0] - 2026-12-31

@@ -705,6 +705,7 @@ class Sim(object):
             for k in self.clients:
                 k.tick()
             c.finish_sleep(waiting)
+            self.check_grants()             # (after the wake the rules by situation are read anew)
             w.t += 30 + x * 4000
             w.mono += 1
             if y < 0.8:

@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from loadcap import agents, check, cli, doctor, install, service, system
+from loadcap import agents, check, cli, doctor, install, service, shims, system
 from loadcap.check import NOTE, OK, TODO
 
 
@@ -211,6 +211,19 @@ def test_an_old_cursor_rule_of_the_project_here_is_named(home, tmp_path, monkeyp
     assert state == NOTE and words.endswith(": loadcap agents install --cursor .")
     agents.install([], say=lambda _: None, cursor_dir=".")
     assert doctor.check_cursor() is None
+
+
+@pytest.mark.skipif(system.WINDOWS, reason="no `loadcap hook` there")
+def test_a_cursor_hook_that_blocks_every_command_is_named(home):
+    assert doctor.check_cursor_hook() is None
+    file = home / ".cursor" / "hooks.json"
+    file.parent.mkdir()
+    text = shims.other_agents().text("cursor")
+    file.write_text(text)
+    assert doctor.check_cursor_hook() is None
+    file.write_text(text.replace("\\u002a", "*"))
+    state, words = doctor.check_cursor_hook()
+    assert state == TODO and str(file) in words and "loadcap hook cursor --write" in words
 
 
 def test_a_check_that_fails_is_one_note_and_the_rest_is_printed(home, silent, monkeypatch, capsys):

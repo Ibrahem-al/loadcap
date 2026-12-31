@@ -43,6 +43,11 @@ def _down(x):
     return math.floor(x * 10 + 1e-6) / 10.0
 
 
+def _under(free, headroom):
+    """Is less than the headroom free? In floats 7.3 - 4.9 is less than 2.4: a guess that was cut to leave just the headroom did not fit."""
+    return round(free, 6) < headroom
+
+
 def least(data, name, similar=False):
     """The floor of a learned size. name: the program. similar: learned from the same tests with another filter, and three
     small filters say nothing about the whole suite."""

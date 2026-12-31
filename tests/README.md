@@ -73,6 +73,7 @@ code, no more at once than allowed, and with the right entry in the history. It 
 python tests/chaos.py --minutes 20
 python tests/chaos.py --seed 17                       # that trial again: the same choices, but real processes are never quite the same
 python tests/chaos.py --points                        # each signal at each step of `loadcap run` (40 seconds)
+python tests/chaos.py --minutes 20 --disk /mnt/small   # the loadcap home on a small disk of its own, which is really filled
 git archive --prefix=old/ v0.6.0 loadcap | tar x      # and with an upgrade in the middle
 python tests/chaos.py --minutes 20 --before old
 ```

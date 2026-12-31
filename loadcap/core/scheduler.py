@@ -10,7 +10,7 @@ from .config import (FLAG_COOLDOWN_MAX_S, FLAG_KEEP_DAYS, GB, HEARTBEAT_TIMEOUT_
     KAGGLE_FIRST_REPORT_S, LEASE_KEEP_DAYS, LOG, ONE_AT_A_TIME, OUTBOX_KEEP_DAYS, QUARANTINE_KEEP_DAYS, SILENT_S, SIZE_KEEP_DAYS, LOCAL, THE_MACHINE)
 from . import nested, slots as named_slots
 from .disk import LOOKS
-from .learned import _down
+from .learned import _down, _under
 from .procs import (group_members, group_others, now, one_look, proc_footprint)
 from . import when
 from .validate import (ApiError, _Local, _Short, fnum, lease_resources, new_id)
@@ -353,12 +353,12 @@ class SchedulerMixin(object):
             return False, "waiting for CPU cores (%g of %d asked for)" % (cores, self.mac["cores"])
         # RAM that granted leases stand for and their jobs have not allocated yet
         free_after = self._free_after(l, mine, not public)
-        if free_after >= st["ram_headroom_gb"] and not public and rules and self.ram_now is not None:
+        if not _under(free_after, st["ram_headroom_gb"]) and not public and rules and self.ram_now is not None:
             # It would be granted: looked at once more with numbers of this moment. The sample is up to 2 s old and what the jobs
             # use up to 5 s: memory a job took (or gave back) in between shows in one and not in the other.
             self._look_again(mine)
             free_after = self._free_after(l, mine)
-        if free_after < st["ram_headroom_gb"]:
+        if _under(free_after, st["ram_headroom_gb"]):
             return False, _Short("would leave %.1f GB free, under the %g GB headroom" % (_down(free_after), st["ram_headroom_gb"]))
         if l["gpu"] and sum(1 for g in mine if g["gpu"]) >= int(st["mac_gpu_slots"]):
             return False, "%sGPU is in use by another session" % (LOCAL or "the ")

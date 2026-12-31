@@ -34,7 +34,7 @@ Run `loadcap --version` first. If the command and the coordinator are both old, 
 - On Windows, `where.exe loadcap` lists the copies. The first one counts.
 - If you installed a Git tag such as `@v0.4.0`, pipx and uv keep that version when you ask them to upgrade.
   To follow the default branch, use the command for your installer.
-  To pin a newer release instead, add its tag at the end of the URL, for example `@v0.7.0`.
+  To pin a newer release instead, add its tag at the end of the URL, for example `@v0.7.1`.
 
   - pipx — `pipx install --force git+https://github.com/Ibrahem-al/loadcap`
   - uv — `uv tool install --force git+https://github.com/Ibrahem-al/loadcap`

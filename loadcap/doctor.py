@@ -226,6 +226,18 @@ def check_cursor():
     return None
 
 
+def check_cursor_hook():
+    """The file of `loadcap hook cursor --write` that 0.6.0 to 0.7.0 saved: with it, Cursor's agent can run no command at all."""
+    if system.WINDOWS:                      # (no `loadcap hook` there)
+        return None
+    other = shims.other_agents()
+    path = other.place("cursor")
+    if other.cursor_cut(agents._read(path) or ""):
+        return TODO, "Cursor refuses every command because of loadcap's line in %s: loadcap hook cursor --write (if you have hooks of your " \
+                     "own in that file, replace only that line, with the one of loadcap hook cursor --file)" % path
+    return None
+
+
 # ------------------------------------------------------------------------------------------------ all of it
 def installed():
     todo = [("coordinator", check_coordinator), ("login", check_service)]
@@ -233,7 +245,7 @@ def installed():
         todo += [("helpers", check_helpers), ("priority", check_priority)]
     if platform.system() == "Linux":
         todo.append(("memory", check_memory_pressure))
-    todo += [("settings", check_settings), ("relay", check_relay), ("shims", check_shims), ("Cursor", check_cursor)]
+    todo += [("settings", check_settings), ("relay", check_relay), ("shims", check_shims), ("Cursor", check_cursor), ("Cursor", check_cursor_hook)]
     for name, look in todo:
         yield from check.guarded(name, look, TODO if name == "coordinator" else NOTE)
 

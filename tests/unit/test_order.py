@@ -862,6 +862,14 @@ def test_a_guess_that_other_programs_leave_no_room_for_does_not_stop_the_queue(w
     assert w.runs(first) and w.row(first)["ram_gb"] == 4 and not w.runs(second)
 
 
+def test_a_guess_cut_to_leave_just_the_headroom_fits(w):
+    """In floats 7.3 - 4.9 is less than 2.4: the guess stood aside ("would leave 2.4 GB free, under the 2.4 GB headroom")."""
+    w.core.update_settings({"ram_headroom_gb": 2.4})
+    w.core.mac.update(ram_total_gb=16.0, ram_available_gb=7.3, pressure="warn")
+    guess = w.ask(1, ram_gb=6, guessed=["ram_gb"])
+    assert w.runs(guess) and w.row(guess)["ram_gb"] == 4.9
+
+
 def test_short_jobs_that_raise_the_memory_pressure_do_not_pass_a_job_for_ever(w, monkeypatch):
     """It fits alone with normal pressure. The last sample is from the time of the short job that has just ended, so it is raised each time."""
     later = {"at": 1000.0}

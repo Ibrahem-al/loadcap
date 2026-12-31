@@ -15,8 +15,9 @@ How to use loadcap in your coding agent, or in an app that runs several of them.
 *Rules* are a text that asks the agent to write `loadcap run` in front of heavy commands. *Shims* are small programs with the names of your
 build tools, which queue whoever calls them.
 
-**Tried or read:** checked on 28 and 29 December 2026. *Tried* means that the real program ran on macOS in an empty home folder, with canned answers instead of a
-model. *Read* means only its source or documentation.
+**Tried or read:** checked on 28 and 29 December 2026, and the agents with a hook again on 31 December with loadcap 0.7.0. *Tried* means that the real
+program ran on macOS in an empty home folder, with canned answers instead of a model. Those checked on 31 December ran on Linux (Ubuntu) too, unless their section says
+otherwise. *Read* means only its source or documentation.
 
 ## What is true for all of them
 
@@ -89,7 +90,8 @@ loadcap hook antigravity --write
 loadcap agents install --gemini
 ```
 
-The second line adds the rules. The app, the CLI (`agy`) and the IDE read the same files, and long commands go on in the background. Tried: the CLI 1.6.5. Read: the app and the IDE.
+The second line adds the rules. The app, the CLI (`agy`) and the IDE read the same files, and long commands go on in the background. Tried: the CLI 1.6.7,
+and the macOS sandbox of 1.6.5. Read: the app and the IDE.
 
 - **Its sandbox** is on by default for personal accounts, and commands in it run without the queue until you let them read one folder. In
   `~/.gemini/antigravity-cli/settings.json`, with the full path (`~` doesn't work); in the app under Settings > Permissions > File access rules (read):
@@ -106,7 +108,7 @@ The second line adds the rules. The app, the CLI (`agy`) and the IDE read the sa
 loadcap agents install --claude --hooks
 ```
 
-Tried with 2.1.358, also its sandbox; not the desktop app. [More about it](agent-integration.md#claude-code)
+Tried with 2.1.358, also its sandbox on macOS; not the desktop app. [More about it](agent-integration.md#claude-code)
 
 - **Not queued:** a build after ["Yes, and don't ask again"](agent-integration.md#a-rule-that-keeps-a-command-out), and `claude -p` unless it runs
   [without permission prompts](agent-integration.md#permission-prompts-timeouts).
@@ -145,9 +147,11 @@ loadcap hook cursor --write
 loadcap agents install --cursor .
 ```
 
-The second line adds the rules, in each project. The app is now called Grok Build. Tried without a model: the hook code and the macOS sandbox of `cursor-agent` 2026.12.23.
-Read: the app 3.36. Not tried: a whole session, Linux.
+The second line adds the rules, in each project. The app is now called Grok Build. Tried without a model: the hook code of `cursor-agent` 2026.12.29, on macOS and Linux, and
+the macOS sandbox of 2026.12.23. Read: the app 3.36. Not tried: a whole session, the sandbox on Linux.
 
+- **"Hook blocked with message: sh: ... syntax error" for every command?** Your `~/.cursor/hooks.json` is from loadcap 0.6.0 to 0.7.0, and Cursor cuts it in the middle.
+  Upgrade loadcap and run `loadcap hook cursor --write` again. `loadcap doctor` names it.
 - **The terminal program `grok`** doesn't use this hook and shows a "Hook Load Error" for it, which you can ignore. It has [only the rules](#agents-with-rules-only).
 - **Its sandbox** on macOS queues too. But with Read Access "Workspace" (the default is "System") a queued command *fails*: add the folders of loadcap, of its
   Python and `~/.loadcap` to the Read Allowlist.
@@ -195,6 +199,7 @@ Or the same hook as a [plugin](../packaging/kilo-plugin/README.md) (use one of t
 [Rules](#add-the-rules): `~/.config/kilo/AGENTS.md`. Tried: the CLI 7.11.3, also its macOS sandbox. The extension for VS Code starts the same program (read). Not for the preview of Kilo 2.
 
 - **Waiting:** it ends a command after 2 minutes (read): [set `LOADCAP_MAX_WAIT=90`](#time-limits).
+- **Its sandbox** (off by default) is without network on Linux: commands run there without the queue, a heavy one about 10 seconds later.
 - **`tsc`** is queued only when your settings have a rule for `"*"`: Kilo allows it by name otherwise.
 
 ### opencode
@@ -219,8 +224,8 @@ qwen extensions install Ibrahem-al/loadcap:loadcap
 ```
 
 The extension has the hook, the rules and the MCP server. If you want only the hook, use `loadcap hook qwen --write` instead and add the
-[rules](#add-the-rules) to `~/.qwen/QWEN.md`. Tried with `qwen -p`: the extension with 0.35.0, the hook alone
-with 0.34.0, that one also in the macOS sandbox. Not tried: the interactive screen.
+[rules](#add-the-rules) to `~/.qwen/QWEN.md`. Tried with `qwen -p` 0.35.1: the extension, and the hook alone, that one also in the macOS sandbox. Not tried: the
+interactive screen.
 
 - **Waiting:** it ends a command after 2 minutes. `"tools": {"shell": {"defaultTimeoutMs": 1800000}}` in `~/.qwen/settings.json` makes it 30.
 - **On Linux** `tools.executionSandbox` switches extensions off, and the hook with them (read).
