@@ -67,8 +67,8 @@ def test_the_sitemap_keeps_the_other_pages(families):
     pages = {together.PATH: '"dateModified": "2027-01-01"'}
     old = (together.SITE / "sitemap.xml").read_text(encoding="utf-8")
     new = together.sitemap(families, pages)
-    others = [line for line in old.split("\n") if together.PATH not in line]
-    assert [line for line in new.split("\n") if together.PATH not in line] == others
+    others = [line for line in old.split("\n") if "/run-two-at-once/" not in line]
+    assert [line for line in new.split("\n") if "/run-two-at-once/" not in line] == others and len(others) > 50
     assert new.count(together.PATH) == 1 and "<lastmod>2027-01-01</lastmod>" in new
 
 
@@ -76,6 +76,49 @@ def test_a_family_measured_elsewhere_says_where(families):
     pages = {f["slug"]: together.family_page(f) for f in families}
     assert "on one Mac that was busy with other work, with small projects." in pages["rails-laravel"]
     assert "one Mac" not in pages["docker-build-compose"] and "Nothing here was tried on Docker Desktop, macOS or Windows." in pages["docker-build-compose"]
+
+
+@pytest.fixture
+def chinese():
+    return next(tr for tr in together.languages() if tr.name == "zh")
+
+
+def test_translated_sections_have_the_verdicts_messages_and_links_of_the_english_ones(families):
+    assert len(together.languages()) >= 2
+    for tool in [t for f in families if f["slug"] in together.TRANSLATED for t in f["tools"]]:
+        for tr in together.languages():
+            for part in ('<pre class="says">.*?</pre>', '<b class="v (.*?)">', '<h2 id="(.*?)"', 'href="(.*?)"'):
+                assert re.findall(part, together.section(tool, tr), re.S) == re.findall(part, together.section(tool), re.S), (tool["tool"], tr.name)
+
+
+def test_a_new_count_changes_every_language(families, chinese):
+    npm = families[0]["tools"][0]
+    npm["same_folder"].update(rounds=97, bad=13)
+    assert "13 of 97 rounds bad" in together.family_page(families[0])
+    assert "97 轮中 13 轮" in together.family_page(families[0], chinese) and "97 轮中 13 轮" in together.overview(families, chinese)
+
+
+def test_a_changed_sentence_is_shown_in_english_until_it_is_translated(families, chinese):
+    old = families[0]["tools"][0]["same_folder"]["says"]
+    families[0]["tools"][0]["same_folder"]["says"] = new = "In 13 of 97 rounds one of the two failed."
+    page = together.family_page(families[0], chinese)
+    assert new in page and together.text(chinese.texts[old]) not in page
+    assert list(chinese.missing) == [new]
+
+
+@pytest.mark.parametrize("english, other, wrong", [
+    ("In 6 of 28 rounds `npm ci` failed.", "28 轮中有 6 轮 `npm ci` 失败。", []),
+    ("In 6 of 28 rounds `npm ci` failed.", "28 轮中有 7 轮 `npm ci` 失败。", ["numbers"]),
+    ("It took 3.9 s.", "用了 39 秒。", ["numbers"]),
+    ("Both ran on 30 December 2026.", "2026年12月30日に2つとも動きました。", []),
+    ("Both ran.", "3つとも動きました。", ["numbers"]),
+    ("Run `npm ci`.", "运行 `npm install`。", ["code"]),
+    ("Run `npm i <package>`.", "运行 `npm i <包>`。", []),
+    ('See <a href="/a/">a</a>.', '见 <a href="/b/">a</a>。', ["links"]),
+    ("%(bad)d of %(rounds)d rounds bad", "%(rounds)d 轮出问题", ["places"]),
+])
+def test_a_translation_with_other_facts_is_named(english, other, wrong):
+    assert together.mistranslated(english, other) == wrong
 
 
 CASES = '''

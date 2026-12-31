@@ -1,0 +1,165 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同时运行两个 docker build 或 docker compose up：实测结果</title>
+<meta name="description" content="docker build 可以，只要每个 worktree 用单独的标签。docker compose up 会因为端口、项目名和容器名而冲突。附实测结果和解决办法。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/docker-build-compose/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/docker-build-compose/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/docker-build-compose/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/docker-build-compose/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/docker-build-compose/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="同时运行两个 docker build 或 docker compose up：实测结果">
+<meta property="og:description" content="docker build 可以，只要每个 worktree 用单独的标签。docker compose up 会因为端口、项目名和容器名而冲突。附实测结果和解决办法。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="这个命令能同时运行两个吗？npm、cargo、pytest、git 等工具的实测结果：正常、等待、失败或结果错误。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "能同时运行两个 docker build 或 docker compose up 吗？",
+  "description": "docker build 可以，只要每个 worktree 用单独的标签。docker compose up 会因为端口、项目名和容器名而冲突。附实测结果和解决办法。",
+  "url": "https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/docker-build-compose/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "zh-Hans",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/zh/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="主导航">
+    <a href="/loadcap/zh/#install">安装</a>
+    <a href="/loadcap/zh/#limits">局限</a>
+    <a href="/loadcap/zh/#guides">指南</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>能同时运行两个 docker build 或 docker compose up 吗？</h1>
+<div class="answer">
+<p><code>docker build</code> 可以，只要每个目录用单独的标签。如果标签相同，一个目录可能运行另一个目录的镜像，而且没有任何提示。</p>
+<p>在两个 worktree 里运行 <code>docker compose up</code>，只要两边发布同一个端口就会失败。如果两边的项目名相同（因为写了 <code>name:</code>，或者两个目录同名），一方还会替换掉另一方的容器。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">本页内容</h2>
+<ul>
+<li><a href="#docker-build">docker build</a></li>
+<li><a href="#docker-compose">Docker Compose</a></li>
+<li><a href="#how-to-read">怎样看这些结果</a></li>
+<li><a href="#where-loadcap-fits">loadcap 能帮上什么</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="docker-build">docker build</h2>
+<p class="meta"><code>docker build</code>，版本 29.4.2, buildx 0.39.1</p>
+<p><strong>怎么做：</strong>给每个目录单独的标签（<code>-t shop-$(basename "$PWD")</code>），并在 apt 的缓存挂载上写明 <code>sharing=locked</code>。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>标签不同：每个目录运行的都是自己的镜像，两个构建同时进行所用的时间不到先后进行的一半。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>标签相同、文件也相同：两次构建和两次运行都正确。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的 <code>docker build -t shop . &amp;&amp; docker run shop</code>，标签相同</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 6 轮出问题</span></td><td>标签属于最后结束的那个构建。10 轮中有 6 轮，一个目录运行了另一个目录的镜像，而且没有任何提示。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的构建，两边都用 <code>RUN --mount=type=cache</code> 缓存 apt</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 9 轮出问题</span></td><td>缓存挂载由所有构建共用，apt 的锁也在里面：其中一个构建会失败。</td></tr>
+<tr><th scope="row">同时进行：在另一个终端里运行 <code>docker system prune -af</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 3 轮出问题</span></td><td>它会删除所有没有被容器使用的镜像。20 轮中有 3 轮，被删的正是刚构建好、还没启动的那个镜像。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>E: Could not get lock /var/lib/apt/lists/lock. It is held by process 0</code></pre>
+<pre class="says"><code>Unable to find image 'shop:latest' locally</code></pre>
+<h3>我们试过的有效办法</h3>
+<p>两个缓存挂载都加上 <code>sharing=locked</code>：10 轮中 0 轮出问题。第二个构建会等待，所以总时间与先后运行一样长。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong>镜像标签；BuildKit 的缓存和缓存挂载。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>Dockerfile 参考文档：不写 <code>sharing</code> 时默认是 <code>shared</code>；<code>private</code> 会另建一个缓存；<code>locked</code> 会等待。文档里 apt 的例子用的就是 <code>locked</code>。</li>
+<li><code>buildkitd.toml</code> 里的 <code>max-parallelism</code> 限制一个 builder 并行执行的步骤数。</li>
+</ul>
+<p><strong>文档和源代码：</strong><a href="https://docs.docker.com/reference/dockerfile/">docs.docker.com/reference/dockerfile</a>、<a href="https://docs.docker.com/reference/cli/docker/system/prune/">docs.docker.com/reference/cli/docker/system/prune</a>、<a href="https://docs.docker.com/build/buildkit/configure/">docs.docker.com/build/buildkit/configure</a>。</p>
+<p>测试环境：Ubuntu 26.04（GitHub 的 runner，4 核），ext4。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/docker-together.py">docker-together.py</a>。</p>
+</details>
+
+<h2 id="docker-compose">Docker Compose</h2>
+<p class="meta"><code>docker compose up -d</code>，版本 5.1.3, Docker 29.4.2</p>
+<p><strong>怎么做：</strong>只写容器的端口（<code>ports: ["80"]</code>），再用 <code>docker compose port web 80</code> 查询实际端口。在每个 worktree 里设置不同的 <code>COMPOSE_PROJECT_NAME</code>，并且不要写 <code>container_name</code>。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>两边都写死端口，例如“8080:80”：第二个在启动容器时失败。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出问题</span></td><td>在什么都还没有的时候，两边都会创建网络和容器：10 轮中有 6 轮，两条命令中的一条失败。</td></tr>
+<tr><th scope="row">同时进行：同一目录里的同一条命令，服务都已在运行</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两边都没有什么要做的。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的同一条命令，两个文件都写了 <code>name: shop</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>20 轮中 20 轮出问题</span></td><td>两边属于同一个项目。多数时候其中一条命令失败；20 轮中有 6 轮两边都报告成功，但一个目录的服务已经被另一个目录的替换了。</td></tr>
+<tr><th scope="row">同时进行：同样的命令，没有写 <code>name:</code>，但两个目录都叫 app（one/app、two/app）</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>项目名就是目录名，所以情况相同：7 轮有命令失败，3 轮没有任何提示，但服务是错的。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的同一条命令，两个文件都写了 <code>container_name</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>容器名在整个 Docker 里只能有一个。</td></tr>
+<tr><th scope="row">同时进行：用 <code>docker compose run</code> 跑测试，同时在同一目录里运行 <code>docker compose down</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>测试还在运行，服务就没有了。</td></tr>
+<tr><th scope="row">同时进行：用 <code>docker compose run</code> 跑测试，同时在另一个目录里运行 <code>down</code>，或运行 <code>docker system prune -af --volumes</code></th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两者都没有影响正在运行的项目和它的数据卷。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>Bind for 0.0.0.0:8080 failed: port is already allocated</code></pre>
+<pre class="says"><code>network with name shop_default already exists</code></pre>
+<pre class="says"><code>Conflict. The container name "/shop-web" is already in use by container</code></pre>
+<pre class="says"><code>wget: bad address 'web'</code></pre>
+<h3>我们试过的有效办法</h3>
+<p>只写容器的端口：10 轮中 0 轮出问题。每个目录用不同的 <code>COMPOSE_PROJECT_NAME</code>：20 轮中 0 轮出问题，尽管两个文件里仍然写着 <code>name: shop</code>。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong>主机端口；项目名，来自 <code>name:</code> 或目录名；<code>container_name</code>。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>项目名的优先顺序：<code class="flag">-p</code>、<code>COMPOSE_PROJECT_NAME</code>、文件里的 <code>name:</code>、目录名。</li>
+</ul>
+<p><strong>关于这次测试：</strong>测试时用的是 8891 端口，不是 8080。这些服务是小型 web 服务器，没有数据库。</p>
+<p><strong>文档和源代码：</strong><a href="https://docs.docker.com/compose/how-tos/project-name/">docs.docker.com/compose/how-tos/project-name</a>、<a href="https://docs.docker.com/reference/compose-file/services/">docs.docker.com/reference/compose-file/services</a>、<a href="https://docs.docker.com/reference/cli/docker/compose/up/">docs.docker.com/reference/cli/docker/compose/up</a>。</p>
+<p>测试环境：Ubuntu 26.04（GitHub 的 runner，4 核），ext4。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/docker-together.py">docker-together.py</a>。</p>
+</details>
+
+<h2 id="how-to-read">怎样看这些结果</h2>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试在一台 GitHub 的 Linux 机器（Ubuntu 26.04，4 核）上进行，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出问题”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Docker Desktop、macOS 或 Windows 上测过。</p>
+<p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/docker-build-compose.json">docker-build-compose.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
+
+<p>相关内容：<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">Tests fail with “address already in use” when two runs overlap</a>（英文）。</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcap 能帮上什么</h2>
+<p>这里大多用不着它：用单独的目录、端口或输出位置就能解决。如果两条命令必须共用一个目录，<a href="/loadcap/zh/run-two-at-once/#loadcap">loadcap 可以让它们轮流运行</a>，锁文件也可以。它不知道工具会共用什么，也拦不住没有通过它启动的命令。</p>
+</section>
+<p class="meta">本页由 Claude Code 根据<a href="/loadcap/run-two-at-once/docker-build-compose/">英文原文</a>翻译，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。文中的链接大多指向英文页面。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap 是开源软件，采用 Apache-2.0 许可证。本站没有跟踪器。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">源代码</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">常见问题（英文）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">报告问题</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

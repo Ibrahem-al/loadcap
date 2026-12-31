@@ -1,0 +1,348 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>uv、pip、pytest、Poetryを2つ同時に実行するとどうなる？ 実測結果</title>
+<meta name="description" content="uv sync、pip install、pytest、mypy、Ruffは、2つ同時でも問題ありませんでした。1つのプロジェクトでuv addやpoetry addを2つ動かすと、成功と報告しながら依存関係が1つ消えます。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/uv-pip-pytest-poetry/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/uv-pip-pytest-poetry/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/uv-pip-pytest-poetry/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/uv-pip-pytest-poetry/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/uv-pip-pytest-poetry/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="uv、pip、pytest、Poetryを2つ同時に実行するとどうなる？ 実測結果">
+<meta property="og:description" content="uv sync、pip install、pytest、mypy、Ruffは、2つ同時でも問題ありませんでした。1つのプロジェクトでuv addやpoetry addを2つ動かすと、成功と報告しながら依存関係が1つ消えます。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="このコマンド、2つ同時に実行できる？ npm、cargo、pytest、gitなどの実測結果。正常、待機、失敗、誤った結果。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "uv、pip、pytestのコマンドは2つ同時に実行できる？",
+  "description": "uv sync、pip install、pytest、mypy、Ruffは、2つ同時でも問題ありませんでした。1つのプロジェクトでuv addやpoetry addを2つ動かすと、成功と報告しながら依存関係が1つ消えます。",
+  "url": "https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/uv-pip-pytest-poetry/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "ja",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/ja/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="メイン">
+    <a href="/loadcap/ja/#install">インストール</a>
+    <a href="/loadcap/ja/#limits">できないこと</a>
+    <a href="/loadcap/ja/#guides">ガイド</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>uv、pip、pytestのコマンドは2つ同時に実行できる？</h1>
+<div class="answer">
+<p>ほとんどは、できます。<code>uv sync</code>、同じパッケージの<code>pip install</code>、<code>pytest</code>、<code>mypy</code>、<code>ruff check</code>は、2つのフォルダーでも同じフォルダーでも、一度も問題が起きませんでした。</p>
+<p>1つのプロジェクトで<code>uv add</code>や<code>poetry add</code>を2つ同時に実行するのは別です。どちらも成功と報告しますが、<code>uv add</code>では10回中6回、<code>poetry add</code>では10回中9回で、依存関係が1つ消えていました。また、テストが使っている仮想環境は、実行中に変更しないでください。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">このページの内容</h2>
+<ul>
+<li><a href="#uv">uv</a></li>
+<li><a href="#pip">pip</a></li>
+<li><a href="#pip-compile-pip-tools">pip-compile (pip-tools)</a></li>
+<li><a href="#pytest">pytest</a></li>
+<li><a href="#mypy">mypy</a></li>
+<li><a href="#dmypy">dmypy</a></li>
+<li><a href="#ruff">Ruff</a></li>
+<li><a href="#poetry">Poetry</a></li>
+<li><a href="#tox">tox</a></li>
+<li><a href="#nox">nox</a></li>
+<li><a href="#how-to-read">結果の見方</a></li>
+<li><a href="#where-loadcap-fits">loadcapが役立つ場面</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="uv">uv</h2>
+<p class="meta"><code>uv sync</code>、バージョン0.14.0</p>
+<p><strong>対処：</strong>1つのプロジェクトでは、<code>uv add</code>と<code>uv remove</code>を1つずつ実行します。テストと同時にsyncを動かすなら、専用の<code>UV_PROJECT_ENVIRONMENT</code>を指定してください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>uv add requests</code>と同時に<code>uv add rich</code>、同じプロジェクト</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中6回で問題</span></td><td>どちらのコマンドも成功しますが、10回中6回では、<code>pyproject.toml</code>に依存関係が片方しかありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>uv run pytest</code>と同時に<code>uv add django==5.2.*</code>、同じプロジェクト</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>パッケージを入れ替えている間に始まったテストは、インポートエラーで失敗します。</td></tr>
+<tr><th scope="row">同時に：<code>uv run pytest</code>と同時に<code>uv sync --no-dev</code>、同じプロジェクト</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中7回で問題</span></td><td>10回中7回でテストのコマンドが失敗しました。pytestは開発用の依存関係なので、syncが削除してしまいます。</td></tr>
+<tr><th scope="row">同時に：別のバージョンを入れる<code>uv pip install</code>、同じ仮想環境</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>ModuleNotFoundError: No module named 'django'</code></pre>
+<h3>試して効果があった方法</h3>
+<p>テストと同時に動かすsyncに<code>UV_PROJECT_ENVIRONMENT=.venv-two</code>を設定すると、問題は10回中7回から10回中0回になりました。2つの<code>uv add</code>は、順番に実行すれば2回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong>uvのキャッシュ / プロジェクトの<code>.venv</code>、<code>pyproject.toml</code>、<code>uv.lock</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>ドキュメントによると、同じ仮想環境に対しても、複数のuvコマンドを同時に実行できます。インストールするときは、環境にロックをかけます。</li>
+<li>0.14.0のソース（<code>crates/uv-project-commands/src/add.rs</code>）では、<code>uv add</code>はまず<code>pyproject.toml</code>を読み、そのあとでロックを取り、読んだ内容に自分の変更を加えて書き込みます。依存関係が消えるのはこのためです。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://docs.astral.sh/uv/concepts/cache/">docs.astral.sh/uv/concepts/cache</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="pip">pip</h2>
+<p class="meta"><code>pip install</code>、バージョン26.3.1</p>
+<p><strong>対処：</strong>実行ごとに別の仮想環境を、ビルドごとに別のソースのコピーを使います。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：同じパッケージの別のバージョンを入れる<code>pip install</code>、同じ仮想環境</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>どちらも成功します。しかしそのあと、djangoは10回中10回、urllib3は10回中7回で2つのバージョンが登録されていました。記録されたバージョンのものではないファイルも数百個ありました。</td></tr>
+<tr><th scope="row">同時に：pytest。使っているパッケージをpipが変更中</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>pipがパッケージを入れ替えている間は、テストが失敗します。</td></tr>
+<tr><th scope="row">同時に：1つのソースフォルダーを2つの仮想環境に入れる<code>pip install ./project</code>（setuptools）</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中7回で問題</span></td><td>どちらのビルドも、ソースの中のbuild/フォルダーを使います。10回中7回では、片方がコピーしているファイルをもう片方が削除しました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>error: [Errno 2] No such file or directory: 'build/lib/demo/m45.py'</code></pre>
+<h3>試して効果があった方法</h3>
+<p>ビルドごとにソースをコピーすると、問題は10回中7回から10回中0回になりました。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong>pipのキャッシュ / 仮想環境のsite-packages / ソースフォルダーのbuild/（setuptools）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>キャッシュについてのページには、2つ同時の実行についての記述がありません。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://pip.pypa.io/en/stable/topics/caching/">pip.pypa.io/en/stable/topics/caching</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="pip-compile-pip-tools">pip-compile (pip-tools)</h2>
+<p class="meta"><code>pip-compile requirements.in</code>、バージョン7.7.0 (pip 26.3.1, Python 3.13)</p>
+<p><strong>対処：</strong>1つのプロジェクトのファイルは、土台になるものから順番にコンパイルします。<code class="flag">--upgrade-package</code>が複数あるなら、1つのコマンドにまとめてください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>キャッシュが空のときも含め、2つのファイルは単独で実行したときと同じでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>同じコマンドを2つ同時に実行しても、ファイルは正しいものでした。</td></tr>
+<tr><th scope="row">同時に：requirements.inを変更したあとの<code>pip-compile dev.in</code>（<code>-c requirements.txt</code>を含む）</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>古いrequirements.txtを読んでいました。どちらも成功しますが、2つのファイルで同じパッケージのバージョンが食い違います。</td></tr>
+<tr><th scope="row">同時に：<code>pip-compile -P urllib3</code>と同時に<code>pip-compile -P rich</code>、同じファイル</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>どちらも成功しますが、2つのアップグレードの片方が消えます。</td></tr>
+</tbody></table></div>
+<p><strong>メッセージは出ません：</strong>バージョンが古くても、アップグレードが消えても、何も表示されません。気づくのは、ファイルを見たときか、<code>pip install</code>が2つのファイルを一緒に受け付けなかったときです。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>requirements.txt</code>（どの実行も、最初に読み、最後に置き換えます）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>ドキュメントには、<code class="flag">-c</code>でファイルを重ねる方法と、pip-compileが既存の出力ファイルを読むことが書かれています。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://pip-tools.readthedocs.io/en/stable/">pip-tools.readthedocs.io/en/stable</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。ほかの作業で混み合った状態。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/alembic-piptools-buf-together.py">alembic-piptools-buf-together.py</a>。</p>
+</details>
+
+<h2 id="pytest">pytest</h2>
+<p class="meta"><code>pytest</code>、バージョン9.2.0 (pytest-cov 7.1.0, coverage 7.18.1, pytest-xdist 3.9.0)</p>
+<p><strong>対処：</strong>実行ごとに、別の<code class="flag">--basetemp</code>と別の<code>-o cache_dir=...</code>を指定します。カバレッジを測るなら、<code>COVERAGE_FILE</code>も分けてください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：同じ<code class="flag">--basetemp</code>を指定したpytest</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>あとから始めた実行がフォルダーを空にするので、先に始めた側のテストが失敗したり、もう片方のファイルを読んだりします。</td></tr>
+<tr><th scope="row">同時に：残り半分のテストを動かすpytest。どちらの半分にも失敗が1つある</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>最後に終わった実行が失敗の一覧を上書きするので、<code>pytest --lf</code>はもう片方の失敗を忘れます。</td></tr>
+<tr><th scope="row">同時に：<code>pytest --cov</code>、同じフォルダー</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>pytest --cov -n 2</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中1回で問題</span></td><td>テストはすべて成功しますが、10回中1回では、カバレッジのファイルをまとめるときに片方が内部エラー（終了コード3）で終わりました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>coverage.exceptions.DataError: Couldn't use data file '.../.coverage': unable to open database</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code class="flag">--basetemp</code>を分けると、問題は10回中10回から10回中0回になりました。<code>-o cache_dir=...</code>を分けた場合も、10回中10回から10回中0回になりました。<code>COVERAGE_FILE</code>を分けた場合は、xdistありで10回中0回（分けないと10回中1回）、xdistなしで10回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.pytest_cache</code> / <code>.coverage</code> / <code class="flag">--basetemp</code>で指定したフォルダー。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>ドキュメントは、<code class="flag">--basetemp</code>のフォルダーは「will be cleared blindly before each test run」（テストのたびに、確認なしに空にされる）と注意しています。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://docs.pytest.org/en/stable/how-to/tmp_path.html">docs.pytest.org/en/stable/how-to/tmp_path.html</a>、<a href="https://coverage.readthedocs.io/en/latest/config.html">coverage.readthedocs.io/en/latest/config.html</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="mypy">mypy</h2>
+<p class="meta"><code>mypy</code>、バージョン2.5.0</p>
+<p><strong>対処：</strong>そのまま実行できます。正しい結果を得るために<code class="flag">--cache-dir</code>を分ける必要はありません。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：古いキャッシュと編集済みのファイルで、もう1つのmypy</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>mypy --strict</code>、同じフォルダー</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+</tbody></table></div>
+<h3>試して効果があった方法</h3>
+<p>必要ありません。<code class="flag">--cache-dir</code>を分けると、問題は10回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.mypy_cache</code>。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://mypy.readthedocs.io/en/stable/command_line.html">mypy.readthedocs.io/en/stable/command_line.html</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="dmypy">dmypy</h2>
+<p class="meta"><code>dmypy run</code>、バージョン2.5.0</p>
+<p><strong>対処：</strong>複数の場所から使う前に、デーモンを一度起動しておくか（<code>dmypy start</code>）、呼び出し側ごとに別の<code class="flag">--status-file</code>を指定します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中5回で問題</span></td><td>最初にデーモンがないと、2つの実行がそれぞれデーモンを起動することがあります。結果は正しいのですが、10回中5回で、<code>dmypy stop</code>では止められないデーモンが1つ残りました。</td></tr>
+<tr><th scope="row">同時に：<code>dmypy run</code>、デーモンは起動済み</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>dmypy run -- --strict</code>、デーモンは起動済み</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中1回で問題</span></td><td>オプションが違うと、デーモンは再起動します。10回中1回では、そのためにもう片方のコマンドが「Connection refused」で失敗しました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>[Errno 61] Connection refused</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code class="flag">--status-file</code>を分けると（2つ目は<code class="flag">--cache-dir</code>も指定）、問題は10回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.dmypy.json</code> / ステータスファイルごとに1つのデーモン。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li><code class="flag">--timeout</code>を指定しないと、残ったデーモンが自分で終わることはありません（ソースより）。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://mypy.readthedocs.io/en/stable/mypy_daemon.html">mypy.readthedocs.io/en/stable/mypy_daemon.html</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-dmypy-orphan.sh">python-dmypy-orphan.sh</a>。</p>
+</details>
+
+<h2 id="ruff">Ruff</h2>
+<p class="meta"><code>ruff check</code>、バージョン0.17.8</p>
+<p><strong>対処：</strong>先に<code>ruff check --fix</code>を、そのあとに<code>ruff format</code>を実行します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>ruff format</code>と同時に<code>ruff check --fix</code>、同じフォルダー（1,500個のファイル）</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>どちらも成功しますが、一部のファイルでは、もう片方が書いたばかりの内容を上書きします。その結果、修正かフォーマットのどちらかが消えます。</td></tr>
+</tbody></table></div>
+<h3>試して効果があった方法</h3>
+<p>順番に実行すると、問題は2回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong>ソースファイル / <code>.ruff_cache</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>ドキュメントでは、2つのコマンドを順番に実行しています。同時に実行しないようにという注意は、見つかりませんでした。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://docs.astral.sh/ruff/formatter/">docs.astral.sh/ruff/formatter</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="poetry">Poetry</h2>
+<p class="meta"><code>poetry install</code>、バージョン2.5.4</p>
+<p><strong>対処：</strong>パッケージは1つのコマンドでまとめて追加するか（<code>poetry add rich requests</code>）、1つずつ順番に追加します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>poetry add requests</code>と同時に<code>poetry add rich</code>、同じプロジェクト</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中9回で問題</span></td><td>どちらのコマンドも成功しますが、10回中9回では、<code>pyproject.toml</code>か<code>poetry.lock</code>に依存関係の片方がありませんでした。</td></tr>
+</tbody></table></div>
+<h3>試して効果があった方法</h3>
+<p>順番に実行すると、問題は2回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong>Poetryのキャッシュ / プロジェクトの<code>pyproject.toml</code>、<code>poetry.lock</code>、<code>.venv</code>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="tox">tox</h2>
+<p class="meta"><code>tox -e py</code>、バージョン4.71.1</p>
+<p><strong>対処：</strong>実行ごとに別の<code class="flag">--workdir</code>を指定します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>2つのフォルダーでは測っていません。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中8回で問題</span></td><td>どちらも同じ環境を作ります。10回中8回で、片方または両方が失敗しました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>No module named pip.__main__; 'pip' is a package and cannot be directly executed</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code class="flag">--workdir</code>を分けると、問題は10回中8回から10回中0回になりました。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.tox</code>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="nox">nox</h2>
+<p class="meta"><code>nox</code>、バージョン2026.12.24</p>
+<p><strong>対処：</strong>実行ごとに別の<code class="flag">--envdir</code>を指定します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>2つのフォルダーでは測っていません。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>どちらの実行も同じ環境を作り直すので、両方とも失敗します。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>No module named pip.__main__; 'pip' is a package and cannot be directly executed</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code class="flag">--envdir</code>を分けると、問題は10回中10回から10回中0回になりました。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.nox</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>noxでは、<code class="flag">--envdir</code>で環境の置き場所を変えられます。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://nox.thea.codes/en/stable/usage.html">nox.thea.codes/en/stable/usage.html</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro、Python 3.13.18。ほかの作業で混み合っていたため、時間はおおよその値。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>。</p>
+</details>
+
+<h2 id="how-to-read">結果の見方</h2>
+<p>1回の測定ごとに、2つのコマンドを同時に、または少しだけずらして始めました。使ったのはほかの作業で混み合った1台のMacと、小さなプロジェクトです。終了コードと結果を、単独で実行したときと比べました。「10回とも問題なし」は、失敗を見なかったという意味で、保証ではありません。平均して10回に1回起こる不具合でも、10回試して一度も現れないことが3回に1回はあります。このページの内容は、LinuxやWindowsでは試していません。</p>
+<p><a href="/loadcap/ja/run-two-at-once/">すべてのツールの一覧表</a>と、<a href="/loadcap/ja/run-two-at-once/#how-we-measured">測定の方法、測定していないこと</a>も見てください。このページの数字は<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/uv-pip-pytest-poetry.json">uv-pip-pytest-poetry.json</a>にあります。間違いがあるとき、またはお使いのバージョンで動作が違うときは、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">そこで訂正できます（英語）</a>。</p>
+
+<p>関連ページ：<a href="/loadcap/pytest-xdist-worker-crashed/" hreflang="en">Why pytest-xdist workers crash or run out of memory</a>（英語）、<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">Tests fail with “address already in use” when two runs overlap</a>（英語）。</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcapが役立つ場面</h2>
+<p>ここでは、ほとんどの場合loadcapは要りません。フォルダー、ポート、出力先のどれかを分ければ解決します。2つのコマンドが同じフォルダーを使うしかないなら、<a href="/loadcap/ja/run-two-at-once/#loadcap">loadcapで順番に実行できます</a>。ロックファイルでもかまいません。loadcapには、ツールが何を共有しているかは分かりません。loadcapを通さずに始まったコマンドを待たせることもできません。</p>
+</section>
+<p class="meta">この日本語版は、<a href="/loadcap/run-two-at-once/uv-pip-pytest-poetry/">英語の原文</a>をもとにClaude Codeが翻訳したもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues">Issue</a>で教えてください。リンク先のほとんどは英語のページです。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcapはApache-2.0ライセンスのオープンソースです。このサイトにトラッカーはありません。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">ソースコード</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ（英語）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">問題を報告する</a></li>
+    <li><a href="/loadcap/" lang="en" hreflang="en">English</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

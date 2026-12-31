@@ -21,7 +21,7 @@
 <option value="same">what goes wrong in one folder</option>
 <option value="fine">what works or waits in both</option>
 </select></p>
-<p id="found" role="status"></p>
+<p id="found" role="status" data-text="{n} of {all} commands"></p>
 </form>
 <div class="tablewrap"><table class="pairs all">
 <thead><tr><th scope="col">Command</th><th scope="col">Two folders</th><th scope="col">Same folder</th><th scope="col">What to do</th></tr></thead>
@@ -102,8 +102,8 @@ const fits = {
 };
 function find() {
   // a pasted message: paths and numbers are different on every computer
-  const all = q.value.toLowerCase().replace(/[`"'“”‘’]/g, ' ').split(/\s+/).map((w) => w.replace(/^[([]+|[)\].,:;!]+$/g, '')).filter(Boolean);
-  const words = all.length > 1 ? all.filter((w) => /[a-z]/.test(w) && !/[/\\]/.test(w)) : all;
+  const all = q.value.toLowerCase().replace(/[`"'“”‘’「」、。，；：（）]/g, ' ').split(/\s+/).map((w) => w.replace(/^[([]+|[)\].,:;!]+$/g, '')).filter(Boolean);
+  const words = all.length > 1 ? all.filter((w) => /\p{L}/u.test(w) && !/[/\\]/.test(w)) : all;
   let n = 0;
   for (const row of rows) {
     const yes = fits[show.value](row.dataset) && words.every((w) => row.dataset.q.includes(w));
@@ -111,7 +111,8 @@ function find() {
     n += yes;
   }
   for (const part of document.querySelectorAll('.pairs tbody')) part.hidden = !part.querySelector('tr[data-q]:not([hidden])');
-  document.getElementById('found').textContent = `${n} of ${rows.length} commands`;
+  const found = document.getElementById('found');
+  found.textContent = found.dataset.text.replace('{n}', n).replace('{all}', rows.length);
   document.getElementById('none').hidden = n > 0;
 }
 q.value = new URLSearchParams(location.search).get('q') || '';

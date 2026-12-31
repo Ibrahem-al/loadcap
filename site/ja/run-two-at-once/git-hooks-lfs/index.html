@@ -1,0 +1,373 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gitを2つ同時に実行するとどうなる？ 同じフォルダーとworktreeで実測</title>
+<meta name="description" content="worktreeを分ければ、stashとgcを除き、新しいgitでは大丈夫です。Xcodeに付属するgitでは、直前のコミットが失われました。同じフォルダーでは、コミットの内容が混ざります。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/git-hooks-lfs/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/git-hooks-lfs/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="gitを2つ同時に実行するとどうなる？ 同じフォルダーとworktreeで実測">
+<meta property="og:description" content="worktreeを分ければ、stashとgcを除き、新しいgitでは大丈夫です。Xcodeに付属するgitでは、直前のコミットが失われました。同じフォルダーでは、コミットの内容が混ざります。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="このコマンド、2つ同時に実行できる？ npm、cargo、pytest、gitなどの実測結果。正常、待機、失敗、誤った結果。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "gitのコマンドは2つ同時に実行できる？",
+  "description": "worktreeを分ければ、stashとgcを除き、新しいgitでは大丈夫です。Xcodeに付属するgitでは、直前のコミットが失われました。同じフォルダーでは、コミットの内容が混ざります。",
+  "url": "https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/git-hooks-lfs/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "ja",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/ja/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="メイン">
+    <a href="/loadcap/ja/#install">インストール</a>
+    <a href="/loadcap/ja/#limits">できないこと</a>
+    <a href="/loadcap/ja/#guides">ガイド</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>gitのコマンドは2つ同時に実行できる？</h1>
+<div class="answer">
+<p>2つのworktreeなら、新しいgitでは大丈夫です。それぞれで20回ずつコミットする測定を70回行い、何も失われませんでした。同じフォルダーでは、できません。完了したコミットに、相手側のファイルが入っていました。</p>
+<p>worktreeを分けても、影響が及ぶものが3つあります。<code>git stash</code>の一覧は、すべてのworktreeで1つです。<code>git gc</code>は、別のworktreeがコミットしたばかりの内容を消すことがあります。Xcodeに付属するgit 2.54.0では、60回中7回で、addまたはコミットしたばかりの内容が失われました。これは<code>git config --global maintenance.auto false</code>で防げました。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">このページの内容</h2>
+<ul>
+<li><a href="#git-commit">git commit</a></li>
+<li><a href="#git-commit-with-apple-s-git">Apple版gitでのgit commit</a></li>
+<li><a href="#git-gc">git gc</a></li>
+<li><a href="#git-fetch">git fetch</a></li>
+<li><a href="#git-worktree-add">git worktree add</a></li>
+<li><a href="#git-stash">git stash</a></li>
+<li><a href="#git-lfs">Git LFS</a></li>
+<li><a href="#pre-commit">pre-commit</a></li>
+<li><a href="#lefthook">lefthook</a></li>
+<li><a href="#husky">husky</a></li>
+<li><a href="#how-to-read">結果の見方</a></li>
+<li><a href="#where-loadcap-fits">loadcapが役立つ場面</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="git-commit">git commit</h2>
+<p class="meta"><code>git add + git commit</code>、バージョン2.98.0</p>
+<p><strong>対処：</strong>ターミナルやエージェントごとにgit worktreeを分けます。フォルダーを共有するなら、コミットするファイル名を指定し、拒否されたらaddとcommitをやり直してください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>70回とも問題なし</span></td><td>2つのworktreeでそれぞれ20回コミットしました。すべて残っていて、<code>git fsck</code>でも問題はありませんでした。時間は、順番に実行したときの約半分です。Xcodeに付属するgit 2.54.0では安全ではありません。次の項目を見てください。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td><code>index.lock</code>のためにコマンドが拒否されます（gitは待ちません）。さらに、完了したコミットに相手側のファイルが入ります。400回のコミットのうち、146個がそうでした。</td></tr>
+<tr><th scope="row">同時に：<code>git status</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中3回で問題</span></td><td><code>git status</code>はインデックスを更新するとき、短い間<code>index.lock</code>を取ります。そのため、<code>git add</code>や<code>git status</code>がときどき失敗します（762個のコマンドのうち4個）。</td></tr>
+<tr><th scope="row">同時に：<code>git rebase</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>毎回、リベースは開始を拒否されるか、途中で止まりました。2回は、完了したはずのコミットが、あとでブランチにありませんでした。</td></tr>
+<tr><th scope="row">同時に：別のworktreeで<code>git rebase</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>2つのworktreeでの2つのリベースは、どちらも最後まで終わりました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>fatal: Unable to create '&lt;folder&gt;/.git/index.lock': File exists.</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code>git commit -m ... -- FILE</code>を使うと、相手側のファイルが入ったのは10回中0回でしたが、800個のコマンドのうち222個はやはり拒否されました。さらに、0.1秒後にaddとcommitの両方をやり直すようにすると、誤りは10回中0回でした。<code>git status</code>に<code>GIT_OPTIONAL_LOCKS=0</code>を付けると、失敗は10回中3回から0回になりました。エージェントごとに<code>GIT_INDEX_FILE</code>を分けても役に立ちません。10回中10回で、順番に実行しても、先にコミットしたファイルが最後のコミットから抜けていました。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.git/index</code>（worktreeごと） / <code>.git/objects</code>、ブランチ、設定、stash（全worktreeで共有）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>git(1)によると、<code>GIT_OPTIONAL_LOCKS=0</code>を付けると、<code>git status</code>はインデックスを更新しません。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。Fedora 45（Btrfs、Git 2.56.1）では、2つのworktreeでのコミットで問題が起きたのは10回中0回でした。同じフォルダーでは10回中10回で、419個のコマンドが失敗し、相手側のファイルが入ったコミットが50件報告されました。</p>
+<p><strong>2度目の測定：</strong><code>GIT_INDEX_FILE</code>を分けると、5回中5回でファイルが抜けていました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>、<a href="https://git-scm.com/docs/git">git-scm.com/docs/git</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-commit-with-apple-s-git">Apple版gitでのgit commit</h2>
+<p class="meta"><code>git add + git commit</code>、バージョン2.54.0 (Apple Git-157)</p>
+<p><strong>対処：</strong>git 2.56以降をインストールするか、バックグラウンドのメンテナンスを切ります：<code>git config --global maintenance.auto false</code></p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>60回中7回で問題</span></td><td>2つのworktreeでそれぞれ20回コミットしました。60回中7回で、addまたはコミットしたばかりの内容がリポジトリから完全に失われ、そのうち2回ではブランチも読めなくなりました。順番に実行しても、60回中1回で起こりました。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>このバージョンでは測っていません。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>error: invalid object 100644 &lt;id&gt; for '&lt;file&gt;'</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code>maintenance.auto=false</code>では、問題は60回中0回でした。git 2.56.1でも60回中0回、git 2.98.0でも60回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.git/objects</code> / コミット後にgitがバックグラウンドで行うメンテナンス。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>2.55.0のリリースノートによると、以前はバックグラウンドのメンテナンスがロックファイルを使わず、複数が同時に動くことがありました。これは修正済みです。ここでの原因もこれだというのは推測で、測って確かめたものではありません。2.55自体は試していません。</li>
+<li>2.54.0のリリースノートによると、「geometric」方式が既定になりました。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。1、2秒の間に40回というコミットは、普段の作業よりずっと密です。</p>
+<p><strong>2度目の測定：</strong>2つのworktreeで、問題は40回中6回でした。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.55.0.adoc">github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.55.0.adoc</a>、<a href="https://github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.54.0.adoc">github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.54.0.adoc</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-gc">git gc</h2>
+<p class="meta"><code>git gc</code>、バージョン2.98.0</p>
+<p><strong>対処：</strong>どこかのworktreeで誰かが作業している間は、<code>git gc</code>を実行しないでください。代わりに<code>git maintenance run --task=gc</code>を使います。ほかの作業と同時に<code>--prune=now</code>を使うのは、絶対に避けてください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>同じリポジトリの別のworktreeで実行した2つ目の<code>git gc</code>は、すぐに止まります。リポジトリは壊れません。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>別には測っていません。どちらのworktreeも、<code>.git</code>にある同じロックを使います。</td></tr>
+<tr><th scope="row">同時に：別のworktreeで<code>git add + git commit</code>、gitは初期設定</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>40回中20回で問題</span></td><td>20回のコミットの横で<code>git gc</code>を繰り返すと、40回中20回でコマンドが失敗しました。40回中9回では、addまたはコミットしたばかりの内容がリポジトリから完全に失われました。</td></tr>
+<tr><th scope="row">同時に：同じ組み合わせで<code>git gc --prune=now</code></th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>20回中15回で問題</span></td><td>20回中15回でコミットが失敗しました。少なくとも7回では、オブジェクトが欠けているか、ブランチが壊れていました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>fatal: gc is already running on machine '&lt;name&gt;' pid &lt;n&gt; (use --force if not)</code></pre>
+<h3>試して効果があった方法</h3>
+<p><code>git maintenance run --task=gc</code>では、何かが失われたのは20回中0回でした（2回はコミットが拒否されました）。<code>maintenance.auto=false</code>を設定して普通の<code>git gc</code>を使った場合も、20回中0回でした（4回はコマンドが拒否されました）。<code>maintenance.auto=false</code>は、<code>--prune=now</code>には効きません（20回中17回で問題）。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.git/objects</code> / <code>.git/gc.pid</code> / <code>.git/objects/maintenance.lock</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>git-gc(1)によると、ほかのコマンドと同時に実行する人は「some risk of corruption」（ある程度の破損の危険）を受け入れなければなりません。</li>
+<li>git-maintenance(1)によると、<code>git gc</code>は、ロックの取り方が違うため、<code>git maintenance run</code>のコマンドと組み合わせるべきではありません。勧められているのは<code>git maintenance run --task=gc</code>です。gitは、コミットのあとに<code>git maintenance run --auto</code>を自動で始めます。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。<code>git gc</code>を繰り返し実行したので、実際の使い方よりずっと頻繁です。Fedora 45（Btrfs、git 2.56.1）では、10回中7回で、「packfile cannot be accessed」などのエラーによりコマンドが止まりましたが、完全に失われたものはありませんでした。メモリ上（tmpfs）では、10回中1回でオブジェクトが完全に失われました。</p>
+<p><strong>2度目の測定：</strong>コミットと同時の<code>git gc</code>では、問題は20回中8回で起き、そのうち4回で何かが完全に失われました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://git-scm.com/docs/git-gc">git-scm.com/docs/git-gc</a>、<a href="https://git-scm.com/docs/git-maintenance">git-scm.com/docs/git-maintenance</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-fetch">git fetch</h2>
+<p class="meta"><code>git fetch</code>、バージョン2.98.0</p>
+<p><strong>対処：</strong><code>git fetch</code>をもう一度実行するか、必要なブランチだけを取得します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>変更のあった同じ40個のブランチを両方が取得すると、片方がエラーで終わります。それでもブランチはすべて最新になり、次のfetchは成功します。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>測っていません。worktreeは同じリモートブランチを共有します。</td></tr>
+<tr><th scope="row">同時に：originから別のブランチを取得する<code>git fetch</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>別々の新しいブランチを2つ同時に取得すると、どちらも成功しました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>error: cannot lock ref 'refs/remotes/origin/topic-1': is at &lt;commit&gt; but expected &lt;commit&gt;</code></pre>
+<h3>試して効果があった方法</h3>
+<p>続けて単独でfetchすると、10回中10回とも成功しました。<code>core.filesRefLockTimeout=10000</code>は効果がありませんでした（10回中10回でエラー）。reftable形式も効果がありませんでした（10回中10回でエラー）。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>refs/remotes/origin/*</code>。</p>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。Fedora 45（Btrfs、Git 2.56.1）では、同時のfetchで10回中10回問題が起きました。10回のfetchすべてで、refのロックの衝突が報告されました。</p>
+<p><strong>2度目の測定：</strong>5回中5回で、fetchが1つ失敗しました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://git-scm.com/docs/git-fetch">git-scm.com/docs/git-fetch</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-worktree-add">git worktree add</h2>
+<p class="meta"><code>git worktree add -b NAME DIR origin/main</code>、バージョン2.98.0とAppleの2.54.0</p>
+<p><strong>対処：</strong>git 2.56以降を使います。それより古いgitでは、worktreeを1つずつ順番に追加してください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>git 2.98.0で8つ同時に追加すると、8つともでき、上流ブランチも設定されました。Xcodeに付属するgit 2.54.0では、80個中32個が失敗しました。失敗は10回の測定のすべてで起きました。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>上と同じ測定です。8つとも、メインのフォルダーから実行しました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>error: could not lock config file .git/config: File exists</code></pre>
+<h3>試して効果があった方法</h3>
+<p>2.54.0で<code class="flag">--no-track</code>を付けると（<code>.git/config</code>に何も書きません）、80個のうち失敗は32個から2個に減りました。メッセージも変わります（<code>.git/worktrees/&lt;name&gt;/commondir</code>を読めないという内容です）。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.git/config</code> / <code>.git/worktrees</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>2.56.0のリリースノートによると、設定ファイルをロックできないときは、短い間やり直します（<code>core.configLockTimeout</code>、1秒）。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。Fedora 45（Btrfs、Git 2.56.1）では、8つのworktreeを同時に追加すると、10回中1回で問題が起きました。コマンドが1つ失敗し、worktreeが1つ足りませんでした。</p>
+<p><strong>2度目の測定：</strong>Appleの2.54.0では、48個中15個が失敗しました。失敗は6回中5回の測定で起きました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>、<a href="https://git-scm.com/docs/git-config">git-scm.com/docs/git-config</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-stash">git stash</h2>
+<p class="meta"><code>git stash、続けてgit stash pop</code>、バージョン2.98.0</p>
+<p><strong>対処：</strong>worktreeでは、代わりに一時的なコミットを作ります。または、IDを控えておきます。<code>id=$(git stash create)</code>、<code>git reset --hard</code>の順に実行し、あとで<code>git stash apply $id</code>を実行します。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>stashの一覧は、すべてのworktreeで共有です。そのためpopは、エラーも出さずに別のworktreeの変更を取り出します。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>測っていません。</td></tr>
+</tbody></table></div>
+<h3>試して効果があった方法</h3>
+<p><code>git stash create</code>と<code>git stash apply ID</code>では、誤りは10回中0回でした。一時的なコミットは助言にとどまり、測っていません。（stash createは、追跡していないファイルを含みません。）</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>refs/stash</code>（全worktreeで共有）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>git-worktree(1)によると、refs/以下の参照は、少数の例外を除いて共有されます。<code>refs/stash</code>は例外に入っていません。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。Fedora 45（Btrfs、Git 2.56.1）では、stashを同時に使うと10回中10回で問題が起きました。どのworktreeにも、思っていたものと違う内容が戻りました。</p>
+<p><strong>2度目の測定：</strong>5回中5回で誤りがありました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://git-scm.com/docs/git-stash">git-scm.com/docs/git-stash</a>、<a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-lfs">Git LFS</h2>
+<p class="meta"><code>git lfs pull</code>、バージョン3.8.1</p>
+<p><strong>対処：</strong><code>git lfs track</code>は1つずつ順番に実行するか、すべてのパターンを1つのコマンドにまとめます。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>2つのworktreeで同じ60個のファイル（それぞれ0.4 MB）を同時にダウンロードしました。すべてそろい、<code>git lfs fsck</code>でも問題はありませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも正常に終わり、ファイルもすべてそろっていました。</td></tr>
+<tr><th scope="row">同時に：<code>git lfs track</code>を2つ、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>どちらも成功と報告しますが、<code>.gitattributes</code>にはパターンが片方しか残りません。1回の測定で5度ずつ試し、どの回でも少なくとも1つは消えました。</td></tr>
+<tr><th scope="row">同時に：あるworktreeで<code>git lfs prune</code>、別のworktreeで新しいLFSファイルをコミット</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>プッシュしていないファイルは、1つも失われませんでした。</td></tr>
+</tbody></table></div>
+<h3>試して効果があった方法</h3>
+<p>順番に実行すると、誤りは10回中0回でした。すべてのパターンを1つのコマンドにまとめる方法は、試していません。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.git/lfs</code> / <code>.gitattributes</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li><code>git lfs prune</code>は、ほかのworktreeがチェックアウトしているファイルを残します。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。サーバーの代わりに同じディスクのフォルダー（file://）を使い、gitは2.98.0です。</p>
+<p><strong>2度目の測定：</strong><code>git lfs track</code>を2つ動かすと、5回中5回でパターンが1つ消えました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-prune.adoc">github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-prune.adoc</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="pre-commit">pre-commit</h2>
+<p class="meta"><code>git commit（pre-commitのフックあり）</code>、バージョン4.7.0</p>
+<p><strong>対処：</strong>pre-commitを使うフォルダーで作業するのは、1人または1つのエージェントだけにします。worktreeをそれぞれに用意してください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>2つのworktreeで、一部だけステージしたファイルをコミットしました。コミットの内容は正しく、ステージしていない変更も元どおりでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中9回で問題</span></td><td>フックが動いている間、フォルダー全体のステージしていない変更は、一時的によけられます。その間に誰かがそのファイルを編集すると、編集した内容があとで消えます（10回中9回）。コミットもたいてい失敗します（10回中8回）。</td></tr>
+<tr><th scope="row">同時に：別のworktreeでの初回実行。フックの環境はまだない</th><td data-l="結果"><b class="v waits">待機</b> <span>10回とも問題なし</span></td><td>2つ目はその旨を表示して待ち、どちらも成功します。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>[WARNING] Unstaged files detected.</code></pre>
+<h3>試して効果があった方法</h3>
+<p>2つのworktreeでは、誤りは10回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>~/.cache/pre-commit</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>ドキュメントによると、ステージしていない変更は一時的によけられます。その間に編集した内容がどうなるかは、書かれていません。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。同じフォルダーの測定では、片方がコミットし、その0.6秒後にもう片方がファイルを編集します。フックの長さは0.4秒です。</p>
+<p><strong>2度目の測定：</strong>フックの実行中に編集した内容は、5回中5回で消えました。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://pre-commit.com/">pre-commit.com</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="lefthook">lefthook</h2>
+<p class="meta"><code>git commit（lefthookのフックあり）</code>、バージョン2.3.3</p>
+<p><strong>対処：</strong>コミットが拒否されたら、もう一度コミットします。<code>git stash list</code>を消す前に、「lefthook auto backup」がないか確かめてください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中2回で問題</span></td><td>2つのworktreeで、一部だけステージしたファイルをコミットしました。10回中2回でバックアップが<code>git stash list</code>に残り、そのうち1回ではコミットも失敗しました。ステージしていない変更は、10回とも正しく残りました。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>ステージしていない変更だけがあるファイルを、コミット開始の0.6秒後に別の誰かが編集しても、その内容は残りました（0.4秒のフックは、その時点で終わっていたかもしれません）。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>fatal: log for 'stash' only has 1 entries</code></pre>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>refs/stash</code>（全worktreeで共有）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>Issue #1619（オープン）とプルリクエスト#1626（オープン）が原因を説明しています。バックアップを、共有のstash一覧での位置を使って削除するためです。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。</p>
+<p><strong>2度目の測定：</strong>10回中3回でバックアップが<code>git stash list</code>に残りました。コミットの失敗はありませんでした。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://github.com/evilmartians/lefthook/issues/1619">github.com/evilmartians/lefthook/issues/1619</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="husky">husky</h2>
+<p class="meta"><code>husky（npm installから実行）</code>、バージョン9.1.7</p>
+<p><strong>対処：</strong>新しいworktreeでは、必ず<code>npm install</code>を実行します。2.56より古いgitでは、1つずつ順番に実行してください。そのあと、<code>.husky/_</code>があるか確かめます。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中8回で問題</span></td><td>Appleのgit 2.54.0で、6つのworktreeから同時に実行しました。huskyは成功で終わりますが、10回中8回では、少なくとも1つのworktreeにフックがなく、禁止されているはずのコミットが通りました。git 2.98.0では10回中0回でした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v unknown">未測定</b></td><td>測っていません。</td></tr>
+<tr><th scope="row">同時に：まだ<code>npm install</code>を実行していない新しいworktree</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>フックがまったく動かないまま、何の表示もなくコミットが通ります。横で何も動いていなくても同じです。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>error: could not lock config file &lt;folder&gt;/.git/config: File exists</code></pre>
+<h3>試して効果があった方法</h3>
+<p>git 2.54.0の代わりに2.98.0を使うと、フックがないworktreeは10回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>.git/config</code>（<code>core.hooksPath</code>）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li><code>git config</code>が失敗すると、<code>index.js</code>は<code>.husky/_</code>を書く前に戻ります。それでも<code>bin.js</code>は0で終わります。</li>
+</ul>
+<p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。</p>
+<p><strong>2度目の測定：</strong>Appleの2.54.0では、6回中6回でした。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://typicode.github.io/husky/how-to.html">typicode.github.io/husky/how-to.html</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="how-to-read">結果の見方</h2>
+<p>1回の測定ごとに、2つのコマンドを同時に、または少しだけずらして始めました。使ったのはほかの作業で混み合った1台のMacと、小さなプロジェクトです。終了コードと結果を、単独で実行したときと比べました。「10回とも問題なし」は、失敗を見なかったという意味で、保証ではありません。平均して10回に1回起こる不具合でも、10回試して一度も現れないことが3回に1回はあります。このページの内容は、LinuxやWindowsでは試していません。</p>
+<p><a href="/loadcap/ja/run-two-at-once/">すべてのツールの一覧表</a>と、<a href="/loadcap/ja/run-two-at-once/#how-we-measured">測定の方法、測定していないこと</a>も見てください。このページの数字は<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/git-hooks-lfs.json">git-hooks-lfs.json</a>にあります。間違いがあるとき、またはお使いのバージョンで動作が違うときは、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">そこで訂正できます（英語）</a>。</p>
+
+<p>関連ページ：<a href="/loadcap/ja/git-worktrees-parallel-agents/">git worktreeで複数のコーディングエージェントを動かす</a>、<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英語）。</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcapが役立つ場面</h2>
+<p>ここでは、ほとんどの場合loadcapは要りません。フォルダー、ポート、出力先のどれかを分ければ解決します。2つのコマンドが同じフォルダーを使うしかないなら、<a href="/loadcap/ja/run-two-at-once/#loadcap">loadcapで順番に実行できます</a>。ロックファイルでもかまいません。loadcapには、ツールが何を共有しているかは分かりません。loadcapを通さずに始まったコマンドを待たせることもできません。</p>
+</section>
+<p class="meta">この日本語版は、<a href="/loadcap/run-two-at-once/git-hooks-lfs/">英語の原文</a>をもとにClaude Codeが翻訳したもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues">Issue</a>で教えてください。リンク先のほとんどは英語のページです。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcapはApache-2.0ライセンスのオープンソースです。このサイトにトラッカーはありません。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">ソースコード</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ（英語）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">問題を報告する</a></li>
+    <li><a href="/loadcap/" lang="en" hreflang="en">English</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

@@ -5,6 +5,7 @@ The pages are at <https://ibrahem-al.github.io/loadcap/run-two-at-once/>. They h
 
 - `<family>.json`: the measurements, one entry for each command. The pages are made from them.
 - `overview.html`: the text around the big table.
+- `translations/`: the sentences of the pages in other languages.
 - `scripts/`: the programs that measured it.
 
 ## Correct an entry
@@ -55,6 +56,18 @@ measured and where not, if that wasn't the Mac below.
 
 What we ask of a measurement: at least 10 rounds, each compared with the same command run alone; the current stable version; a small project of your own
 that anybody can make again; a check that sees a wrong result, not only an exit code; and "not reproduced in 10 rounds" instead of "safe" if you expected a fault and saw none.
+
+## Chinese and Japanese
+
+The overview and four families are also in Chinese and Japanese. Their numbers, commands and messages come from the same JSON files;
+`translations/zh.json` and `translations/ja.json` hold only the sentences, each under its English one, letter for letter.
+
+You don't need to translate anything to correct an entry. A sentence without a translation stands there in English, and `together.py` names it at the end.
+To correct a translation, change it there and run `python3 scripts/together.py`. It refuses a translation in which a number, a command between backticks
+or a link differs from the English text. Corrections from native speakers are very welcome: nobody has checked these pages yet but the AI that wrote them.
+
+Another family gets its pages when its name is in `TRANSLATED` in `scripts/together.py` and its sentences are in both files.
+A new language is one more file; its home page in `site/` must be there already, because header and footer come from it.
 
 ## Run the scripts again
 

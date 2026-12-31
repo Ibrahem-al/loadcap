@@ -1,0 +1,372 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>能同时运行两个 git 命令吗？同一目录与 worktree 实测</title>
+<meta name="description" content="在不同的 worktree 里，用较新的 git 可以，但 stash 和 gc 除外。Xcode 自带的 git 丢失过刚完成的提交。在同一目录里，提交会混在一起。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/git-hooks-lfs/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/git-hooks-lfs/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="能同时运行两个 git 命令吗？同一目录与 worktree 实测">
+<meta property="og:description" content="在不同的 worktree 里，用较新的 git 可以，但 stash 和 gc 除外。Xcode 自带的 git 丢失过刚完成的提交。在同一目录里，提交会混在一起。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="这个命令能同时运行两个吗？npm、cargo、pytest、git 等工具的实测结果：正常、等待、失败或结果错误。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "能同时运行两个 git 命令吗？",
+  "description": "在不同的 worktree 里，用较新的 git 可以，但 stash 和 gc 除外。Xcode 自带的 git 丢失过刚完成的提交。在同一目录里，提交会混在一起。",
+  "url": "https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/git-hooks-lfs/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "zh-Hans",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/zh/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="主导航">
+    <a href="/loadcap/zh/#install">安装</a>
+    <a href="/loadcap/zh/#limits">局限</a>
+    <a href="/loadcap/zh/#guides">指南</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>能同时运行两个 git 命令吗？</h1>
+<div class="answer">
+<p>在两个 worktree 里，用较新的 git 可以：每边提交 20 次，共 70 轮，什么都没丢。在同一个目录里不行：已完成的提交里混入了对方的文件。</p>
+<p>有三件事会影响到其他 worktree。<code>git stash</code> 的列表由所有 worktree 共用。<code>git gc</code> 可能删除另一个 worktree 刚提交的内容。Xcode 自带的 git 2.54.0 在 60 轮中有 7 轮丢失了刚 add 或 commit 的内容；设置 <code>git config --global maintenance.auto false</code> 可以避免。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">本页内容</h2>
+<ul>
+<li><a href="#git-commit">git commit</a></li>
+<li><a href="#git-commit-with-apple-s-git">使用 Apple 版 git 的 git commit</a></li>
+<li><a href="#git-gc">git gc</a></li>
+<li><a href="#git-fetch">git fetch</a></li>
+<li><a href="#git-worktree-add">git worktree add</a></li>
+<li><a href="#git-stash">git stash</a></li>
+<li><a href="#git-lfs">Git LFS</a></li>
+<li><a href="#pre-commit">pre-commit</a></li>
+<li><a href="#lefthook">lefthook</a></li>
+<li><a href="#husky">husky</a></li>
+<li><a href="#how-to-read">怎样看这些结果</a></li>
+<li><a href="#where-loadcap-fits">loadcap 能帮上什么</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="git-commit">git commit</h2>
+<p class="meta"><code>git add + git commit</code>，版本 2.98.0</p>
+<p><strong>怎么做：</strong>给每个终端或 Agent 单独的 git worktree；如果必须共用目录，提交时写明文件名，被拒绝时把 add 和 commit 再执行一次。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>70 轮都没出问题</span></td><td>在两个 worktree 里各提交 20 次：全部都在，<code>git fsck</code> 没有报错；所用时间约为先后进行的一半。Xcode 自带的 git 2.54.0 不安全，见下一条。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>一些命令因为 <code>index.lock</code> 而被拒绝（git 不会等待），已完成的提交里还混入了对方的文件：400 次尝试中有 146 个这样的提交。</td></tr>
+<tr><th scope="row">同时进行：<code>git status</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 3 轮出问题</span></td><td><code>git status</code> 会刷新索引，短暂占用 <code>index.lock</code>，因此 <code>git add</code> 或 <code>git status</code> 偶尔会失败（762 条命令中 4 条）。</td></tr>
+<tr><th scope="row">同时进行：<code>git rebase</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>每一轮里，rebase 不是拒绝启动，就是中途停下；有 2 轮，一个已完成的提交之后不在分支上了。</td></tr>
+<tr><th scope="row">同时进行：另一个 worktree 里的 <code>git rebase</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两个 worktree 里的两次 rebase 都完整结束。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>fatal: Unable to create '&lt;folder&gt;/.git/index.lock': File exists.</code></pre>
+<h3>我们试过的有效办法</h3>
+<p><code>git commit -m ... -- FILE</code>：10 轮中 0 轮混入对方的文件，但 800 条命令中仍有 222 条被拒绝。同样的做法，再加上 0.1 秒后重试 add 和 commit：10 轮中 0 轮出错。给 <code>git status</code> 设置 <code>GIT_OPTIONAL_LOCKS=0</code>：10 轮中 0 轮失败，不设置时是 3 轮。给每个 Agent 单独的 <code>GIT_INDEX_FILE</code> 没有用：10 轮中有 10 轮，即使先后进行，最后一个提交里也缺少之前已提交的文件。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>.git/index</code>（每个 worktree 单独一份）；<code>.git/objects</code>、分支、配置、stash（所有 worktree 共用）。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>git(1) 说，<code>GIT_OPTIONAL_LOCKS=0</code> 可以让 <code>git status</code> 不刷新索引。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在 Fedora 45（Btrfs，Git 2.56.1）上：在两个 worktree 里提交，10 轮中 0 轮出问题；在同一目录里提交，10 轮中 10 轮出问题，有 419 条命令失败，50 次发现提交里含有对方的文件。</p>
+<p><strong>第二次测试：</strong>各用单独的 <code>GIT_INDEX_FILE</code>：5 轮中 5 轮缺少文件。</p>
+<p><strong>文档和源代码：</strong><a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>、<a href="https://git-scm.com/docs/git">git-scm.com/docs/git</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-commit-with-apple-s-git">使用 Apple 版 git 的 git commit</h2>
+<p class="meta"><code>git add + git commit</code>，版本 2.54.0 (Apple Git-157)</p>
+<p><strong>怎么做：</strong>安装 git 2.56 或更高版本，或者关闭后台维护：<code>git config --global maintenance.auto false</code>。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>60 轮中 7 轮出问题</span></td><td>在两个 worktree 里各提交 20 次：60 轮中有 7 轮，刚 add 或 commit 的内容从仓库里永久丢失，其中 2 轮连分支都无法读取。即使先后进行，60 轮中也有 1 轮如此。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>没有用这个版本测过。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>error: invalid object 100644 &lt;id&gt; for '&lt;file&gt;'</code></pre>
+<h3>我们试过的有效办法</h3>
+<p><code>maintenance.auto=false</code>：60 轮中 0 轮出问题。git 2.56.1：60 轮中 0 轮。git 2.98.0：60 轮中 0 轮。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>.git/objects</code>；提交之后 git 自己在后台进行的维护。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>2.55.0 的发行说明：以前后台维护没有使用自己的锁文件，所以几个维护可能同时运行，该版本已修复。这就是此处的原因，只是我们的推断，不是测出来的；2.55 本身没有测过。</li>
+<li>2.54.0 的发行说明：“geometric”策略成为默认值。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在一两秒内提交 40 次，比平时工作密集得多。</p>
+<p><strong>第二次测试：</strong>两个 worktree：40 轮中 6 轮出问题。</p>
+<p><strong>文档和源代码：</strong><a href="https://github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.55.0.adoc">github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.55.0.adoc</a>、<a href="https://github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.54.0.adoc">github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.54.0.adoc</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-gc">git gc</h2>
+<p class="meta"><code>git gc</code>，版本 2.98.0</p>
+<p><strong>怎么做：</strong>只要还有人在某个 worktree 里工作，就不要运行 <code>git gc</code>；改用 <code>git maintenance run --task=gc</code>，而且在有其他操作时绝不要用 <code>--prune=now</code>。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>在同一仓库的另一个 worktree 里，第二个 <code>git gc</code> 会立刻退出；仓库保持完整。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>没有单独测；两个 worktree 使用 <code>.git</code> 里的同一个锁。</td></tr>
+<tr><th scope="row">同时进行：另一个 worktree 里的 <code>git add + git commit</code>，git 默认设置</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>40 轮中 20 轮出问题</span></td><td>一边循环运行 <code>git gc</code>，一边提交 20 次：40 轮中有 20 轮出现命令失败，40 轮中有 9 轮，刚 add 或 commit 的内容从仓库里永久丢失。</td></tr>
+<tr><th scope="row">同时进行：同上，但用 <code>git gc --prune=now</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>20 轮中 15 轮出问题</span></td><td>20 轮中有 15 轮提交失败；至少 7 轮缺少对象，或者分支损坏。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>fatal: gc is already running on machine '&lt;name&gt;' pid &lt;n&gt; (use --force if not)</code></pre>
+<h3>我们试过的有效办法</h3>
+<p><code>git maintenance run --task=gc</code>：20 轮中 0 轮丢失内容（2 轮有提交被拒绝）。设置 <code>maintenance.auto=false</code>，再用普通的 <code>git gc</code>：20 轮中 0 轮丢失内容（4 轮有命令被拒绝）。对于 <code>--prune=now</code>，<code>maintenance.auto=false</code> 没有用（20 轮中 17 轮出问题）。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>.git/objects</code>；<code>.git/gc.pid</code>；<code>.git/objects/maintenance.lock</code>。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>git-gc(1) 说，在运行其他命令的同时运行它，就要接受“some risk of corruption”（一定的损坏风险）。</li>
+<li>git-maintenance(1) 说，<code>git gc</code> 不应与 <code>git maintenance run</code> 命令一起使用，因为它加锁的方式不同；文档推荐 <code>git maintenance run --task=gc</code>。提交之后，git 会自己启动 <code>git maintenance run --auto</code>。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。循环运行 <code>git gc</code>，比实际使用频繁得多。在 Fedora 45（Btrfs，git 2.56.1）上：10 轮中有 7 轮，某条命令因“packfile cannot be accessed”之类的错误而停止，但没有内容永久丢失。在内存（tmpfs）里，10 轮中有 1 轮永久丢失了一个对象。</p>
+<p><strong>第二次测试：</strong>一边运行 <code>git gc</code> 一边提交：20 轮中 8 轮出问题，其中 4 轮有内容永久丢失。</p>
+<p><strong>文档和源代码：</strong><a href="https://git-scm.com/docs/git-gc">git-scm.com/docs/git-gc</a>、<a href="https://git-scm.com/docs/git-maintenance">git-scm.com/docs/git-maintenance</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-fetch">git fetch</h2>
+<p class="meta"><code>git fetch</code>，版本 2.98.0</p>
+<p><strong>怎么做：</strong>再运行一次 <code>git fetch</code>，或者只获取需要的分支。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>如果两边要获取的是相同的 40 个有更新的分支，其中一个会以错误结束；但之后所有分支都是最新的，下一次 fetch 也正常。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测；各 worktree 共用同一批远程分支。</td></tr>
+<tr><th scope="row">同时进行：用 <code>git fetch</code> 从 origin 获取另一个分支</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>分别获取两个不同的新分支，两边都成功。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>error: cannot lock ref 'refs/remotes/origin/topic-1': is at &lt;commit&gt; but expected &lt;commit&gt;</code></pre>
+<h3>我们试过的有效办法</h3>
+<p>之后单独再 fetch 一次，10 轮中 10 轮成功。<code>core.filesRefLockTimeout=10000</code>：没有用（10 轮中 10 轮仍出错）。reftable 格式：没有用（10 轮中 10 轮仍出错）。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>refs/remotes/origin/*</code>。</p>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在 Fedora 45（Btrfs，Git 2.56.1）上：同时 fetch，10 轮中 10 轮出问题；10 次 fetch 都报告了 ref 锁冲突。</p>
+<p><strong>第二次测试：</strong>5 轮中 5 轮有一个 fetch 失败。</p>
+<p><strong>文档和源代码：</strong><a href="https://git-scm.com/docs/git-fetch">git-scm.com/docs/git-fetch</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-worktree-add">git worktree add</h2>
+<p class="meta"><code>git worktree add -b NAME DIR origin/main</code>，版本 2.98.0 和 Apple 的 2.54.0</p>
+<p><strong>怎么做：</strong>使用 git 2.56 或更高版本；如果版本较旧，就一个接一个地添加 worktree。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>用 git 2.98.0 同时添加八个：八个都在，也都有上游分支。用 Xcode 自带的 git 2.54.0：80 个中有 32 个失败，10 轮里每一轮都有。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>与上面是同一次测试：八个都是从主目录启动的。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>error: could not lock config file .git/config: File exists</code></pre>
+<h3>我们试过的有效办法</h3>
+<p>用 2.54.0 时加上 <code class="flag">--no-track</code>（不会写入 <code>.git/config</code>）：80 个中 2 个失败，不加时是 32 个；报错信息也不同（无法读取 <code>.git/worktrees/&lt;name&gt;/commondir</code>）。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>.git/config</code>；<code>.git/worktrees</code>。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>2.56.0 的发行说明：给配置文件加锁失败时，会在短时间内重试（<code>core.configLockTimeout</code>，1 秒）。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在 Fedora 45（Btrfs，Git 2.56.1）上：同时添加八个 worktree，10 轮中 1 轮出问题，有一条命令失败，少了一个 worktree。</p>
+<p><strong>第二次测试：</strong>Apple 的 2.54.0：48 个中 15 个失败，出现在 6 轮中的 5 轮。</p>
+<p><strong>文档和源代码：</strong><a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>、<a href="https://git-scm.com/docs/git-config">git-scm.com/docs/git-config</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-stash">git stash</h2>
+<p class="meta"><code>git stash，然后 git stash pop</code>，版本 2.98.0</p>
+<p><strong>怎么做：</strong>在 worktree 里改用临时提交，或者记下 ID：<code>id=$(git stash create)</code>、<code>git reset --hard</code>，之后再 <code>git stash apply $id</code>。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>所有 worktree 共用一个 stash 列表，所以 pop 取出的是另一个 worktree 的改动，而且不报错。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测。</td></tr>
+</tbody></table></div>
+<h3>我们试过的有效办法</h3>
+<p><code>git stash create</code> 加 <code>git stash apply ID</code>：10 轮中 0 轮出错。临时提交只是建议，没有测过。（stash create 不包括未跟踪的文件。）</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>refs/stash</code>（所有 worktree 共用）。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>git-worktree(1)：除少数例外，refs/ 下的引用都是共用的；<code>refs/stash</code> 不在例外之列。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在 Fedora 45（Btrfs，Git 2.56.1）上：同时使用 stash，10 轮中 10 轮出问题；每个 worktree 取回的内容都不是自己的预期。</p>
+<p><strong>第二次测试：</strong>5 轮中 5 轮出错。</p>
+<p><strong>文档和源代码：</strong><a href="https://git-scm.com/docs/git-stash">git-scm.com/docs/git-stash</a>、<a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="git-lfs">Git LFS</h2>
+<p class="meta"><code>git lfs pull</code>，版本 3.8.1</p>
+<p><strong>怎么做：</strong>一条接一条地运行 <code>git lfs track</code>，或者在一条命令里写上所有模式。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两个 worktree 同时下载相同的 60 个文件（每个 0.4 MB）：全部完整，<code>git lfs fsck</code> 没有报错。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都正常结束，所有文件都完整。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>git lfs track</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>两边都报告成功，但 <code>.gitattributes</code> 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。</td></tr>
+<tr><th scope="row">同时进行：在一个 worktree 里运行 <code>git lfs prune</code>，同时在另一个里提交新的 LFS 文件</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>没有丢失任何未推送的文件。</td></tr>
+</tbody></table></div>
+<h3>我们试过的有效办法</h3>
+<p>先后运行：10 轮中 0 轮出错。没有测在一条命令里写上所有模式。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>.git/lfs</code>；<code>.gitattributes</code>。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li><code>git lfs prune</code> 会保留其他 worktree 已检出的文件。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。服务器是同一块磁盘上的一个目录（file://），git 版本为 2.98.0。</p>
+<p><strong>第二次测试：</strong>两个 <code>git lfs track</code>：5 轮中 5 轮丢了一个模式。</p>
+<p><strong>文档和源代码：</strong><a href="https://github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-prune.adoc">github.com/git-lfs/git-lfs/blob/main/docs/man/git-lfs-prune.adoc</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="pre-commit">pre-commit</h2>
+<p class="meta"><code>git commit（带 pre-commit 的 hook）</code>，版本 4.7.0</p>
+<p><strong>怎么做：</strong>使用 pre-commit 时，一个目录里只让一个人或一个 Agent 工作；给每个单独的 worktree。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>在两个 worktree 里提交只暂存了一部分的文件：提交内容正确，未暂存的改动也恢复原样。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 9 轮出问题</span></td><td>hook 运行期间，整个目录里未暂存的改动都会被暂时收起。如果这时有人编辑了其中的文件，这次改动之后就没有了（10 轮中 9 轮），提交多半也会失败（10 轮中 8 轮）。</td></tr>
+<tr><th scope="row">同时进行：在另一个 worktree 里首次运行，hook 环境还没有创建</th><td data-l="结果"><b class="v waits">等待</b> <span>10 轮都没出问题</span></td><td>第二个会等待并给出提示，最后两边都成功。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>[WARNING] Unstaged files detected.</code></pre>
+<h3>我们试过的有效办法</h3>
+<p>两个 worktree：10 轮中 0 轮出错。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>~/.cache/pre-commit</code>。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>文档说，未暂存的改动会被临时存起来；但没有说在此期间所做的编辑会怎样。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在同一目录的测试里，一方提交，另一方在提交开始 0.6 秒后编辑一个文件，hook 用时 0.4 秒。</p>
+<p><strong>第二次测试：</strong>hook 运行期间的编辑：5 轮中 5 轮丢失。</p>
+<p><strong>文档和源代码：</strong><a href="https://pre-commit.com/">pre-commit.com</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="lefthook">lefthook</h2>
+<p class="meta"><code>git commit（带 lefthook 的 hook）</code>，版本 2.3.3</p>
+<p><strong>怎么做：</strong>如果提交被拒绝，再提交一次；清空 <code>git stash list</code> 之前，先看看里面有没有“lefthook auto backup”。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 2 轮出问题</span></td><td>在两个 worktree 里提交只暂存了一部分的文件：10 轮中有 2 轮，<code>git stash list</code> 里留下了一个备份，其中 1 轮还有一次提交失败。未暂存的改动在 10 轮里都正确。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>提交开始 0.6 秒后，另一方编辑了一个只有未暂存改动的文件，这次改动保留了下来（0.4 秒的 hook 这时可能已经结束）。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>fatal: log for 'stash' only has 1 entries</code></pre>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>refs/stash</code>（所有 worktree 共用）。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li>Issue #1619（未关闭）和 PR #1626（未关闭）说明了原因：删除备份时，用的是它在共用的 stash 列表中的位置。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。</p>
+<p><strong>第二次测试：</strong>10 轮中有 3 轮，<code>git stash list</code> 里留下了备份；没有提交失败。</p>
+<p><strong>文档和源代码：</strong><a href="https://github.com/evilmartians/lefthook/issues/1619">github.com/evilmartians/lefthook/issues/1619</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="husky">husky</h2>
+<p class="meta"><code>husky（由 npm install 运行）</code>，版本 9.1.7</p>
+<p><strong>怎么做：</strong>在每个新的 worktree 里都运行 <code>npm install</code>；git 低于 2.56 时要一个接一个地运行，并检查 <code>.husky/_</code> 是否存在。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
+<tbody>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 8 轮出问题</span></td><td>用 Apple 的 git 2.54.0，在六个 worktree 里同时运行：husky 显示成功，但 10 轮中有 8 轮，至少一个 worktree 没有 hook，本该被拦下的提交通过了。用 git 2.98.0：10 轮中 0 轮。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测。</td></tr>
+<tr><th scope="row">同时进行：还没有运行过 <code>npm install</code> 的新 worktree</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>提交不经过任何 hook，也没有任何提示；即使旁边什么都没运行也是如此。</td></tr>
+</tbody></table></div>
+<h3>报错信息</h3>
+<pre class="says"><code>error: could not lock config file &lt;folder&gt;/.git/config: File exists</code></pre>
+<h3>我们试过的有效办法</h3>
+<p>用 git 2.98.0 代替 2.54.0：10 轮中 0 轮缺少 hook。</p>
+<details>
+<summary>细节、局限和来源</summary>
+<p><strong>两次运行共用的东西：</strong><code>.git/config</code>（<code>core.hooksPath</code>）。</p>
+<p><strong>只是读到的，或没有测的：</strong></p>
+<ul>
+<li><code>git config</code> 失败时，<code>index.js</code> 还没写 <code>.husky/_</code> 就返回了，而 <code>bin.js</code> 仍然以 0 结束。</li>
+</ul>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。</p>
+<p><strong>第二次测试：</strong>Apple 的 2.54.0：6 轮中 6 轮。</p>
+<p><strong>文档和源代码：</strong><a href="https://typicode.github.io/husky/how-to.html">typicode.github.io/husky/how-to.html</a>。</p>
+<p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
+</details>
+
+<h2 id="how-to-read">怎样看这些结果</h2>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试在一台同时忙着其他工作的 Mac上进行，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出问题”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Linux 或 Windows 上测过。</p>
+<p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/git-hooks-lfs.json">git-hooks-lfs.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
+
+<p>相关内容：<a href="/loadcap/zh/git-worktrees-parallel-agents/">用 git worktree 同时运行多个编程 Agent</a>、<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英文）。</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcap 能帮上什么</h2>
+<p>这里大多用不着它：用单独的目录、端口或输出位置就能解决。如果两条命令必须共用一个目录，<a href="/loadcap/zh/run-two-at-once/#loadcap">loadcap 可以让它们轮流运行</a>，锁文件也可以。它不知道工具会共用什么，也拦不住没有通过它启动的命令。</p>
+</section>
+<p class="meta">本页由 Claude Code 根据<a href="/loadcap/run-two-at-once/git-hooks-lfs/">英文原文</a>翻译，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。文中的链接大多指向英文页面。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap 是开源软件，采用 Apache-2.0 许可证。本站没有跟踪器。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">源代码</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">常见问题（英文）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">报告问题</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
