@@ -189,6 +189,16 @@ else:
         except OSError:
             return False
 
+    def is_anothers(pid):
+        """Is this number that of another user's process? (Also of one that /proc hides.)"""
+        try:
+            os.kill(pid, 0)
+        except PermissionError:
+            return True
+        except (OSError, OverflowError):
+            pass
+        return False
+
     def is_mine(p):
         """Does psutil.Process p belong to this user?"""
         return p.uids().real == os.getuid()

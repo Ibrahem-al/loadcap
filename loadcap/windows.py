@@ -989,6 +989,10 @@ def pid_exists(pid):
     return psutil.pid_exists(pid)           # (never os.kill(pid, 0): 0 is CTRL_C_EVENT here)
 
 
+def is_anothers(_pid):
+    return False                            # (asked only where process_id.where() tells one numbering from another: not here)
+
+
 def is_mine(p):
     return p.username().lower() == psutil.Process().username().lower()
 

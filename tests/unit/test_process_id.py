@@ -140,12 +140,19 @@ def test_the_number_of_a_process_in_a_container_is_no_process_here():
         p.wait()
 
 
+@pytest.mark.skipif(os.name == "nt" or not os.getuid(), reason="everything may be signalled")
+def test_whose_number_it_is():
+    p = subprocess.Popen(["sleep", "0"])
+    p.wait()
+    assert [system.is_anothers(n) for n in (1, os.getpid(), p.pid, 2 ** 70)] == [True, False, False, False]
+
+
 def test_a_process_that_is_hidden_from_here_has_not_ended(monkeypatch):
     """Linux, /proc with hidepid=2: another user's process isn't to be seen, but there."""
     monkeypatch.setattr(process_id, "where", lambda: "here")
     who = {"pid": 4242, "birth": 7.0, "where": "here"}
     monkeypatch.setattr(process_id, "birth", lambda pid: None)
-    monkeypatch.setattr(process_id.os, "kill", lambda pid, sig: (_ for _ in ()).throw(PermissionError()))
+    monkeypatch.setattr(system, "is_anothers", lambda pid: True)
     assert process_id.seen_here(who) == (None, None) and process_id.elsewhere(who) == [4242, 7.0]
-    monkeypatch.setattr(process_id.os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError()))
+    monkeypatch.setattr(system, "is_anothers", lambda pid: False)
     assert process_id.seen_here(who) == (4242, 7.0) and process_id.elsewhere(who) is None

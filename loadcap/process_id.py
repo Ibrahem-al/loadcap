@@ -88,17 +88,8 @@ def _counts_here(who, pid):
 
 
 def _hidden(pid):
-    """Linux, /proc mounted with hidepid: another user's process can't be seen, and looks as if it had ended. Only a signal tells.
-    (Not asked on Windows, which has no where(): there os.kill would end it.)"""
-    if birth(pid) is not None:
-        return False
-    try:
-        os.kill(pid, 0)
-    except PermissionError:
-        return True
-    except (OSError, OverflowError):
-        pass
-    return False
+    """Linux, /proc mounted with hidepid: another user's process can't be seen, and looks as if it had ended."""
+    return birth(pid) is None and system.is_anothers(pid)
 
 
 def elsewhere(who):
