@@ -165,6 +165,22 @@ def test_a_slow_answer_about_the_gpu_holds_nothing_up(monkeypatch):
     assert sysmon._gpu_cache["v"] == 64
 
 
+def test_a_clock_that_is_set_back_stops_no_look_at_the_gpu_and_no_sign_of_life(monkeypatch):
+    """A cloud notebook that needs this computer waits when it hears nothing of it for some minutes."""
+    clock = [5000.0]
+    monkeypatch.setattr(sysmon.time, "time", lambda: clock[0])
+    monkeypatch.setattr(sysmon, "MAC", False)
+    monkeypatch.setattr(sysmon, "LINUX", True)
+    monkeypatch.setattr(sysmon, "_linux_nvidia_gpu_pct", lambda: None)
+    monkeypatch.setattr(sysmon, "_linux_amd_gpu_pct", lambda: 64)
+    monkeypatch.setattr(sysmon, "_gpu_cache", {"t": clock[0], "v": 31})
+    monkeypatch.setattr(app, "cloud_jobs_live", lambda: [{"state": "running", "needs_mac": True}])
+    monkeypatch.setitem(app._relay, "last_mac_push", clock[0])
+    assert sysmon.gpu_pct() == 31 and app._relay_mac(False) == (True, False)
+    clock[0] -= 3600
+    assert sysmon.gpu_pct() == 64 and app._relay_mac(False) == (True, True)
+
+
 def test_the_guard_gets_its_sample_when_no_thread_can_start(monkeypatch):
     """That happens when memory or the number of threads runs out."""
     def start(_thread):
