@@ -125,8 +125,9 @@
 <p><strong>Only read, or not tried:</strong></p>
 <ul>
 <li>In the source, setCachedLintResults() reads size and time (or hash) of the file after linting it; the main branch had the same code on 30 December 2026.</li>
+<li>Somebody else reported it in August 2026 (issue 21188); it was closed in September without a change, so expect it to stay.</li>
 </ul>
-<p><strong>Documentation and source:</strong> <a href="https://eslint.org/docs/latest/use/command-line-interface#--cache">eslint.org/docs/latest/use/command-line-interface#--cache</a>.</p>
+<p><strong>Documentation and source:</strong> <a href="https://eslint.org/docs/latest/use/command-line-interface#--cache">eslint.org/docs/latest/use/command-line-interface#--cache</a>, <a href="https://github.com/eslint/eslint/issues/21188">github.com/eslint/eslint/issues/21188</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro (18 cores, 64 GB), Node 24.22.2; the computer was busy with other work, so times are rough; GOMAXPROCS=2 for every tool. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-check-run.py">js-check-run.py</a>, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-check-eslint-repro.mjs">js-check-eslint-repro.mjs</a>.</p>
 </details>
 

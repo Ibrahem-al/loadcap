@@ -165,7 +165,7 @@
 <h3>The message</h3>
 <pre class="says"><code>unzip:  cannot find or open &lt;folder&gt;/vendor/composer/tmp-&lt;32 characters&gt;.zip.</code></pre>
 <h3>What helped, tried by us</h3>
-<p>A file lock around the command (PHP’s flock, in the script): failed commands 0 of 20 instead of 20 of 20, 2.1 s for both.</p>
+<p>A file lock around the command (PHP’s flock, in the script): failed commands 0 of 20 instead of 20 of 20, 2.1 s for both. Different names for the zip files are not enough: with that change to Composer only 2 of 20 commands failed, but in 4 of 10 rounds <code>vendor/</code> was not the same as after one install.</p>
 <details>
 <summary>Details, limits and sources</summary>
 <p><strong>What two runs share:</strong> <code>~/.composer/cache</code> or <code>~/.cache/composer</code>; vendor/ in the same folder.</p>
