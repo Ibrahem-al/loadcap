@@ -19,6 +19,9 @@ build tools, which queue whoever calls them.
 program ran on macOS in an empty home folder, with canned answers instead of a model. Those checked on 31 December ran on Linux (Ubuntu) too, unless their section says
 otherwise. *Read* means only its source or documentation.
 
+**Every Monday** [a workflow](https://github.com/Ibrahem-al/loadcap/actions/workflows/agents.yml) tries the newest version of each agent with a hook in the same way, on Ubuntu and macOS (of Cursor
+only its code for hooks): a heavy command waits, a light one doesn't, your deny rule holds, and without loadcap everything runs. What fails becomes an issue.
+
 ## What is true for all of them
 
 - **Where loadcap is missing or switched off,** commands run without the queue.
