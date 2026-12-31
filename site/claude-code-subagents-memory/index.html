@@ -6,6 +6,9 @@
 <title>Claude Code subagents: slow computer, high memory use</title>
 <meta name="description" content="What 16 subagents cost in memory, measured, and what to set: how many run at once, fewer build workers, and no builds or tests inside subagents.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/claude-code-subagents-memory/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/claude-code-subagents-memory/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
@@ -198,7 +201,7 @@ claude</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
 <p>It does not limit how many subagents start, and it does nothing about MCP servers or a <code>claude</code> process that has grown too large. On Windows the hook is experimental and changes only simple lines of the PowerShell tool. In <code>claude -p</code> it acts only with <code>bypassPermissions</code>.</p>
 </section>
-<p class="meta">Measured on 29 and 30 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. The heavy-only hook was fed the input that Anthropic’s documentation shows, with fifteen commands, not run in a live session. We did not run anything on Linux. AI helped run the tests and write this guide.</p>
+<p class="meta">Measured on 29 and 30 December 2026 with Claude Code 2.1.358 on macOS 27.2, in <code>claude -p</code> with a stand-in for the model, so no real task was run. Memory is the resident size from <code>ps</code>. The workflow limit, the change in a running session, the Linux settings, the three and ten minutes for background commands and the keyboard shortcut are from Anthropic’s documentation. The heavy-only hook was fed the input that Anthropic’s documentation shows, with fifteen commands, not run in a live session. We did not run anything on Linux. AI helped run the tests and write this guide. Also in <a href="/loadcap/zh/claude-code-subagents-memory/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a> · <a href="/loadcap/ja/claude-code-subagents-memory/" lang="ja" hreflang="ja">日本語</a>.</p>
 </div>
 </div>
 </article></main>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodexやClaude Codeを並列で動かすとMacが重いときの対処法</title>
+<meta name="description" content="メモリを使っているのがエージェント本体か、起動したビルドやテストかを調べます。そのうえで、ワーカーやサブエージェントを減らすか、重いコマンドを1つずつ実行します。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/ja/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/mac-slow-parallel-coding-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/ja/mac-slow-parallel-coding-agents/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="CodexやClaude Codeを並列で動かすとMacが重いときの対処法">
+<meta property="og:description" content="メモリを使っているのがエージェント本体か、起動したビルドやテストかを調べます。そのうえで、ワーカーやサブエージェントを減らすか、重いコマンドを1つずつ実行します。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="5つのビルドを同時に始めるとメモリの上限を超え、同じ5つを順番に実行すると上限内に収まる。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "CodexやClaude CodeでMacが極端に重くなったとき",
+  "description": "メモリを使っているのがエージェント本体か、起動したビルドやテストかを調べます。そのうえで、ワーカーやサブエージェントを減らすか、重いコマンドを1つずつ実行します。",
+  "url": "https://ibrahem-al.github.io/loadcap/ja/mac-slow-parallel-coding-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "ja",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/ja/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="メイン">
+    <a href="/loadcap/ja/#install">インストール</a>
+    <a href="/loadcap/ja/#limits">できないこと</a>
+    <a href="/loadcap/ja/#guides">ガイド</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>CodexやClaude CodeでMacが極端に重くなったとき</h1>
+<div class="answer">
+<p>考えられる原因は2つです。<strong>エージェント本体のプロセス</strong>が大きくなっているなら、終了してからセッションを再開します。<strong>エージェントが起動したビルドやテスト</strong>が一斉に動いているなら、ワーカーを減らすか、順番に実行させます。次のコマンドで、メモリ使用量の多い15個のプロセスがわかります。</p>
+<div class="code"><pre tabindex="0"><code>top -l 1 -o mem -n 15 -stats pid,ppid,mem,command</code></pre></div>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">このページの内容</h2>
+<ul>
+<li><a href="#find-out-which-one-it-is">どちらが原因かを調べる</a></li>
+<li><a href="#if-the-agent-itself-is-large">エージェント本体が大きい場合</a></li>
+<li><a href="#if-it-is-the-builds-and">ビルドやテストが原因の場合</a></li>
+<li><a href="#where-loadcap-fits">loadcapが役立つ場面</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="find-out-which-one-it-is">どちらが原因かを調べる</h2>
+<p>Macが重くなっている間に、上のコマンドを自分のターミナルで実行します。Codexのサンドボックス内では、<code>top</code>と<code>ps</code>は使えません。上位が<code>claude</code>、<code>codex</code>、またはエージェントのデスクトップアプリなら、原因はエージェント本体です。古いバージョンのClaude Codeは、<code>2.1.233</code>のようにバージョン番号で表示されることがあります。上位が<code>node</code>、<code>rustc</code>、<code>python</code>、<code>clang</code>、またはブラウザーなら、<code>PPID</code>列の番号を使って、どのプロセスが起動したのかを調べます。</p>
+<div class="code"><pre tabindex="0"><code>ps -ww -o pid,ppid,command -p 12345</code></pre></div>
+<p>エージェントに行き着くまで、親プロセスを順にたどります。ブラウザーのタブなど、別のものが上位を占めているなら、先にそれを閉じてください。ほかの調べ方は、<a href="/loadcap/see-what-is-using-memory-mac/" hreflang="en">Macで何がメモリを使っているかを調べる（英語）</a>にあります。</p>
+<p>メモリを大量に使っているプロセスがなければ、CPUを調べます。100が、コア1つを使い切っている状態です。</p>
+<div class="code"><pre tabindex="0"><code>top -l 2 -o cpu -n 5 -stats pid,ppid,cpu,command | tail -5</code></pre></div>
+
+<h2 id="if-the-agent-itself-is-large">エージェント本体が大きい場合</h2>
+<ul>
+<li><strong>再起動して、続きから始める。</strong>Claude Codeは、終了してから同じフォルダーで<code>claude --continue</code>を実行します。セッションを選ぶなら<code>claude --resume</code>です。Codexは、終了してから<code>codex resume</code>を実行します。補助プロセスやサブエージェントが溜まっていくときは、<a href="/loadcap/codex-subagents-memory-mac/" hreflang="en">Codexで何がメモリを使っているか（英語）</a>を見てください。</li>
+<li><strong>Claude Codeでは、ときどき<code>/compact</code>を実行する。</strong>また、一度<code>claude --safe-mode</code>で起動すると、プラグイン、MCPサーバー、フックが原因かどうかを確かめられます。詳しくはAnthropicの<a href="https://code.claude.com/docs/ja/troubleshooting">トラブルシューティング</a>にあります。不具合を報告するときは、<code>/heapdump</code>でデスクトップに2つのファイルを書き出せます。添付するのは、名前が<code>-diagnostics.json</code>で終わるほうだけにしてください。もう一方には、会話の内容と認証情報が含まれています。</li>
+<li><strong>使っていないセッションを閉じる。</strong>セッションごとに専用のプロセスがあり、多くの場合はMCPサーバーも別々に動いています。</li>
+</ul>
+
+<h2 id="if-it-is-the-builds-and">ビルドやテストが原因の場合</h2>
+<p>テストランナーやコンパイラの多くは、マシン全体を使う前提でワーカー数を決めます。1つだけなら問題ありません。しかし、10コアのMacで3つのセッションが<code>pytest -n auto</code>を実行すると、ワーカーは30個になります。しかも、互いの存在を知りません。<a href="/loadcap/ja/git-worktrees-parallel-agents/">git worktree</a>を分けても、これは変わりません。</p>
+
+<h3>ワーカーを減らす</h3>
+<p>シェルの設定ファイルに小さめの数を書き、新しいターミナルを開いて、エージェントを起動し直します。そこで実行されるコマンドには、通常この設定が引き継がれます。</p>
+<div class="code"><pre tabindex="0"><code>export PYTEST_XDIST_AUTO_NUM_WORKERS=3
+export CARGO_BUILD_JOBS=3</code></pre></div>
+<p>Playwright、Next.js、Vitest、Jestでは、<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">ツール側でワーカー数を指定します（英語）</a>。<code>cargo test</code>がそれでも多くの処理を始めるなら、<a href="/loadcap/cargo-build-directory-lock/#linker" hreflang="en">どの段階が動いているか（英語）</a>を確かめてください。</p>
+
+<p>メモリには余裕があり、CPUだけが忙しい場合は、<a href="/loadcap/limit-cpu-of-a-build-macos/" hreflang="en">ビルドをバックグラウンドの優先度で動かす（英語）</a>方法もあります。</p>
+
+<h3>サブエージェントを減らす</h3>
+<p>Claude Codeでは、起動する前に環境変数を設定します。Codexでは、<code>~/.codex/config.toml</code>を編集します。</p>
+<div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=3</code></pre></div>
+<div class="code"><pre tabindex="0"><code>[agents]
+max_concurrent_threads_per_session = 3</code></pre></div>
+<p>どちらの上限もセッションごとに数えるので、3つのセッションなら合計で3倍まで動きます。<a href="/loadcap/ja/claude-code-subagents-memory/">Claude Codeのサブエージェントが使うメモリと、ビルドをさせない方法</a>も見てください。公式の説明は<a href="https://code.claude.com/docs/ja/env-vars">Claude Code</a>と<a href="https://learn.chatgpt.com/docs/config-file/config-reference" hreflang="en">Codex（英語）</a>にあります。</p>
+
+<h3 id="lock">重いコマンドを1つずつ実行する</h3>
+<p>macOS 27には、ロックファイルを確保してからコマンドを実行する<code>lockf</code>が付属しています。同じロックを使う2つ目のコマンドは、1つ目が終わるまで待ちます。次の内容を<code>heavy</code>という名前で<code>PATH</code>の通った場所に保存し、<code>chmod +x</code>で実行できるようにします。</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+exec lockf -k "/tmp/heavy-$(id -u).lock" "$@"</code></pre></div>
+<p>これで、あるセッションの<code>heavy npm run build</code>は、別のセッションの<code>heavy cargo test</code>が終わるのを待ちます。終了コードもそのまま返ります。Linuxでは、<code>lockf -k</code>の代わりに<code>flock</code>を使います。ロックファイルを<code>/tmp</code>に置くのは、Codexの既定のサンドボックスが、ホームフォルダーへの書き込みをコマンドに許さないためです。<code>heavy</code>で始めたコマンドの中から、もう一度<code>heavy</code>を呼び出さないでください。内側のコマンドが永久に待ち続けます。</p>
+<p>2つのビルドが同時に収まるなら、<a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">ビルドを順番に動かす8つの方法の比較（英語）</a>を見てください。Codexの中で使えるものもわかります。順番に実行する価値があるのはどんなときかは、<a href="/loadcap/four-agents-build-at-once/" hreflang="en">4つのビルドを2台のコンピューターで同時に動かした測定結果（英語）</a>が参考になります。</p>
+
+<h3>エージェントに伝える</h3>
+<p>指示に書いておかなければ、エージェントはこのとおりに動きません。Claude Codeなら<code>~/.claude/CLAUDE.md</code>、Codexなら<code>~/.codex/AGENTS.md</code>に、次のように書き加えます。</p>
+<div class="code"><pre tabindex="0"><code>このMacは複数のエージェントで共有している。
+ビルド、テストスイート、ブラウザーテストは、必ず `heavy` を
+付けて実行すること。例: `heavy npm run build`
+サブエージェントにもこのルールを伝えること。</code></pre></div>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcapが役立つ場面</h2>
+<p>ロックでは、小さなジョブが3つ同時に収まる場合でも、1つずつしか動きません。私たちが作っているオープンソースの<a href="/loadcap/ja/">loadcap</a>も順番待ちをさせますが、数値で判断します。コマンドごとに必要なコア数とメモリを指定すると、その分が空きしだい実行されます。</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "build" -- npm run build</code></pre></div>
+<p>Macを使っている間、エージェントがloadcap経由で起動するジョブが要求できる量を、合計でMacの半分までに抑えることもできます（<code>loadcap limits when active off</code>で元に戻ります）。</p>
+<div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
+<p><code>loadcap agents install --codex --claude --hooks</code>を実行すると、使い方がエージェントに伝わり、付け忘れたときも重いコマンドの前に<code>loadcap run</code>が付きます。それでもメモリが足りなくなると、loadcapは自分が動かしているジョブを1つ止めます。大きくなりすぎたエージェント本体のプロセスには、何もしません。</p>
+</section>
+<p class="meta">コマンドは、2026年12月25日と29日に、Appleシリコン搭載のMac（macOS 27.2.1）で確認しました。ロックのスクリプトは、12月28日にCodexのサンドボックス内で確認しています。エージェントのコマンドは、リンク先のドキュメントによるものです。日本語で書いたエージェント向けのルールは、実際には試していません。</p>
+<p class="meta">この日本語版は、<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">英語の原文</a>をもとにClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcapはApache-2.0ライセンスのオープンソースです。このサイトにトラッカーはありません。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">ソースコード</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ（英語）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">問題を報告する</a></li>
+    <li><a href="/loadcap/" lang="en" hreflang="en">English</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

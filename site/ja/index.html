@@ -86,7 +86,7 @@
 <div class="text">
 <h2 id="part">なぜ重くなるのか</h2>
 <p>テストランナーやコンパイラの多くは、マシン全体を使える前提で並列数を決めます。たとえば10コアのMacで3つのセッションが<code>pytest -n auto</code>を実行すると、ワーカーは合計30個になります。git worktreeで分かれるのは作業ファイルだけで、CPUとメモリは共有したままです。</p>
-<p>重いコマンドを常に1つずつ実行すれば十分なら、loadcapは要りません。<a href="/loadcap/mac-slow-parallel-coding-agents/#lock" hreflang="en">ロックファイルを使う短いスクリプト（英語）</a>で足ります。loadcapが役立つのは、大きさの違うコマンドが別々のセッションから始まり、収まる分は同時に動かしたいときです。</p>
+<p>重いコマンドを常に1つずつ実行すれば十分なら、loadcapは要りません。<a href="/loadcap/ja/mac-slow-parallel-coding-agents/#lock">ロックファイルを使う短いスクリプト</a>で足ります。loadcapが役立つのは、大きさの違うコマンドが別々のセッションから始まり、収まる分は同時に動かしたいときです。</p>
 
 <h2 id="try">インストールせずに試す</h2>
 <p>macOSかLinuxで<a href="https://docs.astral.sh/uv/getting-started/installation/" hreflang="en">uv</a>を使っているなら、次のコマンドだけで、ジョブが順番を待つ様子を確かめられます。</p>
@@ -138,7 +138,7 @@ loadcap init</code></pre></div>
 <li><strong>キューを通らないコマンドは待たせられません。</strong>ルールは指示にすぎません。フックが対象にするのは決まった種類のコマンドだけで、エージェントの権限設定で個別に指定したコマンドにも手を加えません。</li>
 <li><strong>メモリが足りなくなると、実行中のジョブを止めることがあります。</strong>見積もりを大きく超えたジョブが先で、その次が優先度の低いジョブです。止められたコマンドは、もう一度実行する必要があります。</li>
 <li><strong>ビルドそのものは速くなりません。</strong>メモリ不足による失敗を減らせることはありますが、同時に動かせたはずのジョブまで待たせると、かえって時間がかかります。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">測定結果（英語）</a>には、遅くなった例も載せています。</li>
-<li><strong>エージェント自体のメモリは減りません。</strong>大きくなっているのが<code>claude</code>や<code>codex</code>のプロセスなら、<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">見分け方と対処（英語）</a>を見てください。</li>
+<li><strong>エージェント自体のメモリは減りません。</strong>大きくなっているのが<code>claude</code>や<code>codex</code>のプロセスなら、<a href="/loadcap/ja/mac-slow-parallel-coding-agents/">見分け方と対処</a>を見てください。</li>
 <li><strong>待ち時間も、エージェント側のタイムアウトに数えられます。</strong>長く待つと、始まる前にエージェントがコマンドを打ち切ることがあります。</li>
 <li><strong>Windowsでは一部の機能が使えません。</strong>フックが対象にするのは単純なPowerShellのコマンドだけで、<code>127.0.0.1</code>への接続を禁じるサンドボックスの中では順番待ちができません。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">対応状況（英語）</a></li>
 </ul>
@@ -147,6 +147,8 @@ loadcap init</code></pre></div>
 <h2 id="guides">日本語のガイド</h2>
 <p>loadcapを使わない人にも役立つ日本語のガイドです。</p>
 <ul>
+<li><a href="/loadcap/ja/mac-slow-parallel-coding-agents/">CodexやClaude CodeでMacが極端に重くなったとき</a></li>
+<li><a href="/loadcap/ja/claude-code-subagents-memory/">Claude Codeのサブエージェントが多くてコンピューターが重いとき</a></li>
 <li><a href="/loadcap/ja/how-many-coding-agents-at-once/">コーディングエージェントをいくつ同時に動かせるか、計算する</a></li>
 <li><a href="/loadcap/ja/git-worktrees-parallel-agents/">git worktreeで複数のエージェントを動かす</a></li>
 <li><a href="/loadcap/ja/agents-md-builds-and-tests/">AGENTS.mdに書いておきたい、ビルドとテストのルール</a></li>

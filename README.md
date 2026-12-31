@@ -153,7 +153,7 @@ from earlier runs if it can. Give `--ram` for anything big.
 | `loadcap pause ID`, `resume ID` | freezes a job, and lets it go on |
 | `loadcap stop ID`, `cancel ID` | ends a job; `cancel` also takes it off the list |
 | `loadcap priority ID 1` | puts a waiting job in front (3 is last) |
-| `loadcap report` | [looks back](docs/look.md#look-back-loadcap-report): long waits, wrong sizes, bad ends |
+| `loadcap report` | [looks back](docs/look.md#look-back-loadcap-report): did the queue help, long waits, wrong sizes, bad ends |
 | `loadcap disk` | shows [what takes the space](docs/look.md#what-takes-the-space-loadcap-disk); deletes nothing |
 | <a id="what-agents-left-running"></a>`loadcap leftovers` | lists dev servers, browsers and tests that [agents left running](docs/look.md#what-agents-left-running-loadcap-leftovers); `--stop` ends those that certainly are, after a question (macOS and Linux) |
 

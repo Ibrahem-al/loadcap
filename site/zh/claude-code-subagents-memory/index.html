@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code 子代理一多，电脑就卡、内存占用高怎么办</title>
+<meta name="description" content="实测 16 个子代理（subagent）占多少内存，以及该怎么设置：限制同时运行的数量，减少构建的 worker，不让子代理构建和测试。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/zh/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/claude-code-subagents-memory/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/zh/claude-code-subagents-memory/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Claude Code 子代理一多，电脑就卡、内存占用高怎么办">
+<meta property="og:description" content="实测 16 个子代理（subagent）占多少内存，以及该怎么设置：限制同时运行的数量，减少构建的 worker，不让子代理构建和测试。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="同时启动五个构建，会超出内存上限；同样五个轮流运行，一直低于上限。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Claude Code 开太多子代理，电脑变卡怎么办",
+  "description": "实测 16 个子代理（subagent）占多少内存，以及该怎么设置：限制同时运行的数量，减少构建的 worker，不让子代理构建和测试。",
+  "url": "https://ibrahem-al.github.io/loadcap/zh/claude-code-subagents-memory/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "zh-Hans",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/zh/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="主导航">
+    <a href="/loadcap/zh/#install">安装</a>
+    <a href="/loadcap/zh/#limits">局限</a>
+    <a href="/loadcap/zh/#guides">指南</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Claude Code 开太多子代理，电脑变卡怎么办</h1>
+<div class="answer">
+<p>子代理（subagent）本身占用很少：它们共用一个 <code>claude</code> 进程。<strong>占资源的是它们运行的命令。</strong>十个子代理可以启动十套测试。让同时运行的子代理少一些（默认最多 64 个）：</p>
+<div class="code"><pre tabindex="0"><code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=4 claude</code></pre></div>
+<p>想长期生效，或者在 Windows 上使用，就<a href="#limit">写进设置文件，并减少构建工具的 worker</a>。也可以<a href="#hook">只允许主对话构建</a>。如果 <code>claude</code> 自己就占了好几 GB，<a href="#claude">更新并重启它</a>。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">本页内容</h2>
+<ul>
+<li><a href="#what-one-more-subagent-costs">多一个子代理，多占多少内存</a></li>
+<li><a href="#see-what-yours-are-running">看看你的子代理在运行什么</a></li>
+<li><a href="#limit">减少同时运行的子代理和 worker</a></li>
+<li><a href="#hook">只允许主对话构建</a></li>
+<li><a href="#turns">让几个会话的构建轮流运行</a></li>
+<li><a href="#enforce">用 hook 强制一次只运行一个构建</a></li>
+<li><a href="#linux">在 Linux 和 WSL 上设置内存上限</a></li>
+<li><a href="#claude">claude 自己太大时怎么办</a></li>
+<li><a href="#where-loadcap-fits">loadcap 能帮上什么</a></li>
+</ul>
+</nav>
+<div class="text">
+<p>文中的链接大多指向英文页面，Claude Code 的文档除外。</p>
+<h2 id="what-one-more-subagent-costs">多一个子代理，多占多少内存</h2>
+<p>我们在 Mac 上启动 Claude Code 2.1.358，配一个很小的本地 MCP 服务器，让每个子代理运行一条 <code>sleep</code>。模型由同一台 Mac 上的一个脚本代替。</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">正在运行</th><th scope="col"><code>claude</code> 进程</th><th scope="col"><code>claude</code> 占用的内存</th><th scope="col">MCP 服务器</th><th scope="col">Shell</th></tr></thead>
+<tbody>
+<tr><th scope="row">没有子代理</th><td data-l="claude 进程">1</td><td data-l="claude 占用的内存">141 MB</td><td data-l="MCP 服务器">1</td><td data-l="Shell">1</td></tr>
+<tr><th scope="row">4 个子代理</th><td data-l="claude 进程">1</td><td data-l="claude 占用的内存">152 MB</td><td data-l="MCP 服务器">1</td><td data-l="Shell">4</td></tr>
+<tr><th scope="row">16 个子代理</th><td data-l="claude 进程">1</td><td data-l="claude 占用的内存">160 MB</td><td data-l="MCP 服务器">1</td><td data-l="Shell">16</td></tr>
+</tbody></table></div>
+<p>这些对话才开始几秒，几乎是空的，用得久了会占更多。重要的是规律：多一个子代理，只多一个 shell 和其中运行的命令；而<strong>多开一个会话，就多一个完整的 <code>claude</code> 进程和它自己的本地 MCP 服务器</strong>。<a href="https://code.claude.com/docs/zh-CN/agent-view#the-supervisor-process" hreflang="zh-Hans">后台会话</a>也是单独的进程。</p>
+
+<h2 id="see-what-yours-are-running">看看你的子代理在运行什么</h2>
+<p>在电脑正卡的时候，打开普通终端运行下面的命令，Mac 和 Linux 都可以。它会汇总每个 <code>claude</code> 下面的所有进程；<code>claude</code> 的进程名也可能是版本号：</p>
+<div class="code"><pre tabindex="0"><code>ps -axo pid=,ppid=,rss=,comm= | awk '
+  { p = $1; up[p] = $2; mem[p] = $3
+    $1 = $2 = $3 = ""; sub(/^ +/, ""); sub(/.*\//, "")
+    if (/^[0-9]+\.[0-9]+\.[0-9]+$/) $0 = "claude"
+    name[p] = $0 }
+  END {
+    for (p in up) {
+      for (q = p; q &gt; 1 &amp;&amp; name[q] != "claude";) q = up[q]
+      if (q &gt; 1) {
+        k = "claude " q ": " name[p]
+        n[k]++; kb[k] += mem[p]
+      }
+    }
+    for (k in n) printf "%s x%d, %d MB\n", k, n[k], kb[k]/1024
+  }' | sort</code></pre></div>
+<p>在上面的测试里开八个子代理时，它输出：</p>
+<pre tabindex="0"><code>claude 28239: Python x1, 10 MB
+claude 28239: claude x1, 151 MB
+claude 28239: sleep x8, 9 MB
+claude 28239: zsh x8, 23 MB</code></pre>
+<ul>
+<li><strong>占用最多的是 <code>node</code>、<code>rustc</code>、<code>clang</code>、<code>python</code> 或浏览器：</strong>原因是构建和测试，请看接下来的三节。</li>
+<li><strong>占用最多的是 <code>claude</code> 自己：</strong>请看<a href="#claude"><code>claude</code> 自己太大时怎么办</a>。</li>
+</ul>
+<p>这里的 MB 数只是粗略值，因为共享内存被重复计算了。在 Claude Code 里，<code>/tasks</code> 会列出正在运行的 shell 和子代理。连按两次 <kbd>Ctrl+X Ctrl+K</kbd>，可以<a href="https://code.claude.com/docs/zh-CN/interactive-mode" hreflang="zh-Hans">停止这个会话的所有后台子代理</a>。</p>
+
+<h2 id="limit">减少同时运行的子代理和 worker</h2>
+<p>把下面的内容写进 <code>~/.claude/settings.json</code>。如果文件里已经有 <code>env</code>，就把这几行加到里面。保存以后，正在运行的会话也会<a href="https://code.claude.com/docs/zh-CN/env-vars#in-settings-files" hreflang="zh-Hans">采用新的设置</a>：</p>
+<div class="code"><pre tabindex="0"><code>{
+  "env": {
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "4",
+    "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "4",
+    "CARGO_BUILD_JOBS": "2",
+    "PYTEST_XDIST_AUTO_NUM_WORKERS": "2"
+  }
+}</code></pre></div>
+<ul>
+<li>第一行需要 2.1.217 或更高版本，第二行需要 2.1.269 或更高版本。我们把上限设为 2 时，第三个子代理没有启动，Claude 收到的提示是：<code>Concurrent subagent limit reached: 2 are already running</code>。等有一个结束，它可以再试。</li>
+<li>这个上限管不到<a href="https://code.claude.com/docs/zh-CN/sub-agents#concurrent-subagent-limit" hreflang="zh-Hans">工作流、agent team 和 Ultracode 会话</a>。工作流有自己的上限，就是第二行：默认每次运行最多 16 个 Agent。</li>
+<li>另外两行对每条命令都有效，包括子代理运行的命令。它们分别用于 Cargo 和 <code>pytest -n auto</code>。<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">其他工具的设置在这里</a>。</li>
+</ul>
+<p>这些设置都只管一个会话。三个会话各有四个子代理，仍然可能同时运行十二个构建。</p>
+
+<h2 id="hook">只允许主对话构建</h2>
+<p>负责搜索、阅读和修改代码的子代理，很少需要各跑一遍完整测试。你可以在 <code>CLAUDE.md</code> 里这样要求，但要求可能被忘记，hook 不会。把下面的内容保存为 <code>~/.claude/hooks/no-subagent-builds</code>，再用 <code>chmod +x</code> 加上可执行权限。它需要 <code>jq</code>，macOS 27 自带。没有 <code>jq</code> 时 hook 会出错，命令仍然照常运行，除非你<a href="#on-failure">改掉这个行为</a>：</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+exec jq 'select(.agent_id and (.tool_input.command
+    | test("cargo (build|test)|pytest|npm (run )?(test|build)|xcodebuild")))
+  | {hookSpecificOutput: {hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "Subagents do not build or test. Say in your report what to run."}}'</code></pre></div>
+<p>然后把它加进 <code>~/.claude/settings.json</code>，和 <code>env</code> 并列，两者之间用逗号隔开：</p>
+<div class="code"><pre tabindex="0"><code>"hooks": {
+  "PreToolUse": [{
+    "matcher": "Bash",
+    "hooks": [{
+      "type": "command",
+      "command": "~/.claude/hooks/no-subagent-builds"
+    }]
+  }]
+}</code></pre></div>
+<p>它的原理是：只有当命令由子代理，或同一进程里的 agent team 成员运行时，Claude Code 才会传入 <a href="https://code.claude.com/docs/zh-CN/hooks#common-input-fields" hreflang="zh-Hans"><code>agent_id</code> 字段</a>。在我们的测试里，每个子代理运行 <code>cargo test</code> 都被拒绝，并收到上面那句英文作为理由；同一条命令在主对话里可以运行。请把你自己的命令加进列表。它只比较文字：换个名字的脚本能通过，而 <code>cat pytest.ini</code> 会被拒绝。</p>
+<p id="on-failure">从 2.1.295 版开始，可以让出错的 hook <a href="https://code.claude.com/docs/zh-CN/hooks#block-the-action-when-a-hook-fails" hreflang="zh-Hans">改为拒绝命令</a>：在 <code>"command"</code> 那一行后面加上 <code>"onFailure": "block"</code>，两行之间用逗号隔开。这样一来，如果没有 <code>jq</code>，所有 Bash 命令都会被拒绝，主对话里的也一样。</p>
+
+<h2 id="turns">让几个会话的构建轮流运行</h2>
+<p>这需要 Claude Code 以外的工具。最简单的是锁文件：<a href="/loadcap/zh/mac-slow-parallel-coding-agents/#lock">一个名为 <code>heavy</code> 的两行脚本</a>，让一个命令运行，下一个等待。</p>
+<p>等待也算运行时间。除非 Claude 申请了更长的时间，两分钟后 Claude Code 就会<a href="https://code.claude.com/docs/zh-CN/tools-reference#timeout-and-output-limits" hreflang="zh-Hans">把命令转到后台</a>。命令不会失去排队的位置，但 Claude 可能不等结果就继续往下做。在 <code>claude -p</code> 里，再过 10 分钟它会被停止。想先等满十分钟，就在 <code>env</code> 里加上 <code>"BASH_DEFAULT_TIMEOUT_MS": "600000"</code>。后台子代理的命令，仍然可能在三分钟后转到后台。</p>
+
+<h2 id="enforce">用 hook 强制一次只运行一个构建</h2>
+<p>Claude 可能忘记在构建命令前写 <code>heavy</code>。下面这个 hook 会在每个会话、每个子代理里，拒绝没有加 <code>heavy</code> 的耗资源命令。所有会话共用一个锁，所以即使在同一个代码目录里，第二个构建也要等。把它保存为 <code>~/.claude/hooks/heavy-only</code>，再用 <code>chmod +x</code> 加上可执行权限。它需要 <code>jq</code>：</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+jq 'select(.tool_input.command
+  | [splits("[;&amp;|\n]+")]
+  | any(test("cargo (build|test)|pytest|npm (run )?(test|build)|xcodebuild|playwright test")
+        and (test("^\\s*(\\w+=\\S+\\s+)*heavy ") | not)))
+  | {hookSpecificOutput: {hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "One build at a time: put heavy in front, for example: heavy npm test"}}' ||
+  { echo "heavy-only: could not check this command" &gt;&amp;2; exit 2; }</code></pre></div>
+<p>像上面的 hook 一样把它加进 <code>settings.json</code>，换成这个文件名。<code>cd app &amp;&amp; heavy npm test</code> 可以通过，<code>heavy true; npm test</code> 会被拒绝。如果两个步骤要在同一个锁里运行，就写成脚本：<code>heavy ./ci.sh</code>。</p>
+<p>它看不到这些：</p>
+<ul>
+<li><strong>命令又启动了什么。</strong>一条 Playwright 命令可能拉起一个 API、一个数据库和一个 Web 服务器。hook 只看到一行，锁也只算一个任务。所以还要限制<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">它的 worker</a>。</li>
+<li><strong>其他名字。</strong><code>./ci.sh</code> 或 <code>make all</code> 会通过，除非你把它们加进列表。<code>cat pytest.ini</code> 会被拒绝。</li>
+<li><strong>Claude 的 Bash 工具以外的一切：</strong>你自己终端里的构建、其他 Agent 里的构建，以及已经在运行的服务器。</li>
+<li><strong>内存。</strong>如果单个构建就放不进内存，这个办法帮不上忙。</li>
+</ul>
+
+<h2 id="linux">在 Linux 和 WSL 上设置内存上限</h2>
+<p>Claude Code 可以给一个会话的所有命令设一个总上限。超出时，内核终止的是其中一个命令，而不是你的桌面：</p>
+<div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_TOOL_MEMORY_LIMIT=8G
+export CLAUDE_CODE_WARN_MEMORY_FREE_GIB=4
+claude</code></pre></div>
+<p>第二行的作用是：可用内存低于 4 GiB 时提醒 Claude。它必须这样设置，写在 <code>settings.json</code> 里无效。Anthropic 的文档说明了<a href="https://code.claude.com/docs/zh-CN/tools-reference#memory-limit-on-linux-and-wsl" hreflang="zh-Hans">上限</a>和<a href="https://code.claude.com/docs/zh-CN/env-vars" hreflang="zh-Hans">提醒</a>。这两项我们没有试过。它们在 Mac 上不起作用。</p>
+
+<h2 id="claude"><code>claude</code> 自己太大时怎么办</h2>
+<ul>
+<li><strong>用 <code>claude update</code> 更新。</strong>2.1.314 和 2.1.323 版<a href="https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md" hreflang="en">减少了每个子代理留在内存里的内容</a>。2026 年夏天，有些使用多个子代理的人<a href="https://github.com/anthropics/claude-code/issues/74001" hreflang="en">报告说，单个进程占到 6 到 38 GB</a>。那是程序的 bug，调低上限解决不了。</li>
+<li><strong>重启后继续：</strong>运行 <code>claude --continue</code>。Anthropic 的<a href="https://code.claude.com/docs/zh-CN/troubleshooting#high-cpu-or-memory-usage" hreflang="zh-Hans">故障排查页面</a>建议在超过 2.5 GB 时这样做，并说明了 <code>/heapdump</code> 的用法。</li>
+<li><strong>不加载 MCP 服务器。</strong><code>claude --strict-mcp-config</code> 启动的会话，不带你配置的那些 MCP 服务器。</li>
+<li><strong>找找遗留的旧进程。</strong>早期版本在终端关闭以后，可能<a href="https://github.com/anthropics/claude-code/issues/20369" hreflang="en">让子代理继续运行</a>。停止之前，<a href="/loadcap/coding-agent-left-processes-running/" hreflang="en">先查清进程属于谁</a>。</li>
+</ul>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcap 能帮上什么</h2>
+<p>锁一次只运行一个命令，哪怕三个同时运行也放得下。<a href="/loadcap/zh/">loadcap</a>（我们的开源工具）是一个会看资源大小的队列。它对所有会话都有效，它的 hook 也会让子代理的构建和测试去排队。装好 loadcap 之后运行：</p>
+<div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
+<p>它不限制启动多少个子代理，也管不了 MCP 服务器，或变得太大的 <code>claude</code> 进程。在 Windows 上，这个 hook 还是实验性的，只会改写 PowerShell 工具里的简单命令。在 <code>claude -p</code> 里，它只在 <code>bypassPermissions</code> 模式下起作用。</p>
+</section>
+<p class="meta">2026 年 12 月 29 日和 30 日，在 macOS 27.2 上用 Claude Code 2.1.358 测量，使用 <code>claude -p</code>，模型由脚本代替，所以没有运行真实的任务。内存是 <code>ps</code> 显示的常驻内存大小。以下内容来自 Anthropic 的文档：工作流的上限、运行中的会话采用新设置、Linux 的设置、后台命令的三分钟和十分钟，以及键盘快捷键。heavy-only 这个 hook，是用 Anthropic 文档里的输入格式和十五条命令测试的，没有在真实会话里运行过。我们没有在 Linux 上运行任何东西。测试和英文原文都有 AI 协助。本页由 AI 根据<a href="/loadcap/claude-code-subagents-memory/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap 是开源软件，采用 Apache-2.0 许可证。本站没有跟踪器。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">源代码</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">常见问题（英文）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">报告问题</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

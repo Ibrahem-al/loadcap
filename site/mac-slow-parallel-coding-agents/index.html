@@ -6,6 +6,9 @@
 <title>Mac slows down with parallel Codex or Claude Code sessions</title>
 <meta name="description" content="Find out whether the agent or its builds are filling memory. Limit workers and subagents, or run one heavy command at a time across sessions.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/mac-slow-parallel-coding-agents/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/mac-slow-parallel-coding-agents/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/mac-slow-parallel-coding-agents/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
@@ -123,7 +126,7 @@ Pass this rule to subagents.</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
 <p><code>loadcap agents install --codex --claude --hooks</code> tells the agents, and puts <code>loadcap run</code> in front of heavy commands when they forget. If memory still runs short, loadcap stops one of its jobs. It does nothing about an agent process that has grown too large.</p>
 </section>
-<p class="meta">Commands checked on macOS 27.2.1 with Apple silicon on 25 and 29 December 2026, the lock script in Codex’s sandbox on 28 December. Agent commands are from the linked documentation.</p>
+<p class="meta">Commands checked on macOS 27.2.1 with Apple silicon on 25 and 29 December 2026, the lock script in Codex’s sandbox on 28 December. Agent commands are from the linked documentation. Also in <a href="/loadcap/zh/mac-slow-parallel-coding-agents/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a> · <a href="/loadcap/ja/mac-slow-parallel-coding-agents/" lang="ja" hreflang="ja">日本語</a>.</p>
 </div>
 </div>
 </article></main>
