@@ -571,6 +571,8 @@ def main():
     ap.add_argument("--disk", help="a folder on a small disk of its own, for the loadcap home: that disk is really filled")
     ap.add_argument("--folder", help="where the trials go, and stay (default: a temporary folder, kept if something is wrong)")
     a = ap.parse_args()
+    if a.disk and shutil.disk_usage(a.disk).total > 2 << 30:
+        ap.error("--disk fills the whole disk, and %s is on one of more than 2 GB: make a small one for it" % a.disk)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # (so that it doesn't leave a trial behind)
     if a.port == 7777:
         raise SystemExit("refusing: 7777 is the default (live) coordinator port")
