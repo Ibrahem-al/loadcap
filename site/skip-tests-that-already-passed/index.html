@@ -55,12 +55,12 @@
 <div class="head"><div class="wrap">
 <h1>The tests passed. Do they still count, or must the agent run them again?</h1>
 <div class="answer">
-<p>They still count if the same command passed on exactly the same files, with the same tools and settings. The commit number and <code>git status</code> can’t tell you that; a fingerprint of all files can, and it took 0.1 to 0.2 seconds in our test.</p>
+<p>They still count if the same command passed on exactly the same files, with the same tools and settings. Once there are uncommitted edits, the commit number and <code>git status</code> can’t tell you that; a fingerprint of all files can, and it took 0.1 to 0.2 seconds in our test.</p>
 <p>The <a href="#script">script below</a> does it for any command. The second call doesn’t run the tests:</p>
 <div class="code"><pre tabindex="0"><code>unless-passed npm test
 unless-passed npm test</code></pre></div>
 <pre tabindex="0"><code>unless-passed: passed on these files on 2026-12-31 at 06:51, not run again: npm test</code></pre>
-<p>It can’t see ignored files such as <code>.env</code>. Read <a href="#misses">what it misses</a> before you use it.</p>
+<p>It can’t see changes in ignored files such as <code>.env</code>. Read <a href="#misses">what it misses</a> before you use it.</p>
 </div>
 </div></div>
 <div class="wrap cols">
@@ -82,18 +82,19 @@ unless-passed npm test</code></pre></div>
 <p>If your tests take five seconds, let them run. This is for suites that take minutes, or that <a href="/loadcap/four-agents-build-at-once/">several agents start at once</a>.</p>
 
 <h2 id="notice">What the usual ways miss</h2>
-<p>We changed a small repository in different ways and asked before and after. “Same” means: this way says that nothing changed.</p>
+<p>We changed a small repository in different ways and asked before and after. The commit number is from <code>git rev-parse HEAD</code>, the status from <code>git status --short</code>. “Same” means: this way says that nothing changed.</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">Change</th><th scope="col"><code>git rev-parse HEAD</code></th><th scope="col"><code>git status --short</code></th><th scope="col">The script</th></tr></thead>
+<thead><tr><th scope="col">Change</th><th scope="col">Commit number</th><th scope="col"><code>git status</code></th><th scope="col">The script</th></tr></thead>
 <tbody>
-<tr><th scope="row">A file edited</th><td data-l="git rev-parse HEAD">Same (wrong)</td><td data-l="git status --short">Differs</td><td data-l="The script">Runs again</td></tr>
-<tr><th scope="row">A file edited that was already changed</th><td data-l="git rev-parse HEAD">Same (wrong)</td><td data-l="git status --short">Same (wrong)</td><td data-l="The script">Runs again</td></tr>
-<tr><th scope="row">A new file, edited again</th><td data-l="git rev-parse HEAD">Same (wrong)</td><td data-l="git status --short">Same (wrong)</td><td data-l="The script">Runs again</td></tr>
-<tr><th scope="row">A file deleted or made executable</th><td data-l="git rev-parse HEAD">Same (wrong)</td><td data-l="git status --short">Differs</td><td data-l="The script">Runs again</td></tr>
-<tr><th scope="row">The same edits, now committed</th><td data-l="git rev-parse HEAD">Differs</td><td data-l="git status --short">Differs</td><td data-l="The script">Skips, rightly</td></tr>
-<tr><th scope="row">An edit, then undone</th><td data-l="git rev-parse HEAD">Same</td><td data-l="git status --short">Same</td><td data-l="The script">Skips, rightly</td></tr>
-<tr><th scope="row">An edit inside a submodule</th><td data-l="git rev-parse HEAD">Same (wrong)</td><td data-l="git status --short">Differs</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
-<tr><th scope="row"><code>.env</code> or a package in <code>node_modules</code></th><td data-l="git rev-parse HEAD">Same (wrong)</td><td data-l="git status --short">Same (wrong)</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
+<tr><th scope="row">A file edited</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Differs</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">A file edited that was already changed</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">A new file, edited again</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">A file deleted or made executable</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Differs</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">The same edits, now committed</th><td data-l="Commit number">Differs</td><td data-l="git status">Differs</td><td data-l="The script">Skips, rightly</td></tr>
+<tr><th scope="row">An edit, then undone</th><td data-l="Commit number">Same</td><td data-l="git status">Same</td><td data-l="The script">Skips, rightly</td></tr>
+<tr><th scope="row">An edit inside a submodule</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Differs</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
+<tr><th scope="row">A file marked <code>skip-worktree</code></th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
+<tr><th scope="row"><code>.env</code> or a package in <code>node_modules</code></th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
 </tbody></table></div>
 <p>The second and third rows are what agents do all day: edit the same file again. The status still says <code> M file</code>, letter for letter.</p>
 
@@ -144,7 +145,9 @@ exit 0</code></pre></div>
 <li><strong>Ignored files:</strong> <code>.env</code>, installed packages, generated code.</li>
 <li><strong>Versions and variables:</strong> another Node or Python, <code>DATABASE_URL</code>.</li>
 <li><strong>Everything outside the folder:</strong> a database, a server, the date.</li>
-<li><strong>Uncommitted edits inside a submodule.</strong></li>
+<li><strong>Uncommitted edits in a submodule,</strong> or in another repository inside this one.</li>
+<li><strong>Files that Git was told to overlook,</strong> with <code>--skip-worktree</code> or <code>--assume-unchanged</code>. <code>git ls-files -v | grep '^[[:lower:]S]'</code> lists them.</li>
+<li><strong>Line endings,</strong> if Git converts them for you.</li>
 <li><strong>Tests that fail only sometimes.</strong> A lucky pass is kept. Run those directly.</li>
 </ul>
 <p>Whatever you name in <code>PASSED_ALSO</code> becomes part of the fingerprint. If one of these changes, the tests run again:</p>
@@ -175,7 +178,7 @@ unless-passed npm test</code></pre></div>
 <div class="code"><pre tabindex="0"><code>unless-passed loadcap run --cpu 4 --ram 4 -- npm test</code></pre></div>
 <p>loadcap itself doesn’t remember what passed.</p>
 </section>
-<p class="meta">Measured on 31 December 2026 on a MacBook Pro with an M5 Pro, macOS 27.2, with Git 2.56.1, in repositories of 200, 10,000 and 50,000 small files, and the table again with Apple’s Git 2.54.0. A first call, or many large changed files, takes longer. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/same_files.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/same-files-20261231.json">its results</a>. Not tried: Linux, Windows, Git LFS. What other tools do is from their documentation. AI helped research and write this guide.</p>
+<p class="meta">Measured on 31 December 2026 on a MacBook Pro with an M5 Pro, macOS 27.2.1, with Git 2.56.1, in repositories of 200, 10,000 and 50,000 small files, and the table again with Apple’s Git 2.54.0. A first call, or many large changed files, takes longer. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/same_files.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/same-files-20261231.json">its results</a>. Not tried: Linux, Windows, Git LFS. What other tools do is from their documentation. AI helped research and write this guide.</p>
 </div>
 </div>
 </article></main>

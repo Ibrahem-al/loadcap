@@ -1,5 +1,5 @@
 {
- "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+ "system": "macOS-27.2.1-arm64-arm-64bit",
  "git": "git version 2.56.1",
  "what is noticed": {
   "nothing": {
@@ -62,6 +62,21 @@
    "git status --short differs": false,
    "unless-passed.sh runs again": false
   },
+  "a file that Git was told to overlook (skip-worktree)": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "a file that Git was told to overlook (assume-unchanged)": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "an edit in a repository inside this one": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
   "an edit inside a submodule": {
    "HEAD differs": false,
    "git status --short differs": true,
@@ -108,32 +123,32 @@
  "cost": {
   "200 files": {
    "nothing changed": {
-    "seconds to say 'not run again', median of 5": 0.12,
-    "slowest": 0.13
+    "seconds to say 'not run again', median of 5": 0.13,
+    "slowest": 0.14
    },
    "10 files changed": {
-    "seconds to say 'not run again', median of 5": 0.12,
+    "seconds to say 'not run again', median of 5": 0.13,
     "slowest": 0.13
    }
   },
   "10000 files": {
    "nothing changed": {
-    "seconds to say 'not run again', median of 5": 0.11,
-    "slowest": 0.12
+    "seconds to say 'not run again', median of 5": 0.13,
+    "slowest": 0.14
    },
    "10 files changed": {
-    "seconds to say 'not run again', median of 5": 0.12,
-    "slowest": 0.13
+    "seconds to say 'not run again', median of 5": 0.14,
+    "slowest": 0.15
    }
   },
   "50000 files": {
    "nothing changed": {
-    "seconds to say 'not run again', median of 5": 0.18,
-    "slowest": 0.18
+    "seconds to say 'not run again', median of 5": 0.19,
+    "slowest": 0.19
    },
    "10 files changed": {
-    "seconds to say 'not run again', median of 5": 0.2,
-    "slowest": 0.21
+    "seconds to say 'not run again', median of 5": 0.22,
+    "slowest": 0.22
    }
   }
  }

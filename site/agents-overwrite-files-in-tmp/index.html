@@ -80,13 +80,13 @@
 <div class="code"><pre tabindex="0"><code>npm test &gt; /tmp/test.log 2&gt;&amp;1; tail -n 20 /tmp/test.log</code></pre></div>
 <p>Two agents that do this at the same time empty and fill the same file. We played that with two shells, one with passing and one with failing “tests” that took 0.2 to 0.4 seconds and overlapped, 40 times:</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">Where the log was</th><th scope="col">The failing one read “0 failed”</th><th scope="col">The passing one read “3 failed”</th><th scope="col">Read an unfinished log</th></tr></thead>
+<thead><tr><th scope="col">Where the log was</th><th scope="col">The failing one read “0 failed”</th><th scope="col">The passing one read “3 failed”</th><th scope="col">Read a damaged or unfinished log</th></tr></thead>
 <tbody>
-<tr><th scope="row">The same name</th><td data-l="The failing one read “0 failed”">9 of 40</td><td data-l="The passing one read “3 failed”">6 of 40</td><td data-l="Read an unfinished log">5</td></tr>
-<tr><th scope="row">A folder from <code>mktemp -d</code></th><td data-l="The failing one read “0 failed”">0 of 40</td><td data-l="The passing one read “3 failed”">0 of 40</td><td data-l="Read an unfinished log">0</td></tr>
+<tr><th scope="row">The same name</th><td data-l="The failing one read “0 failed”">9 of 40</td><td data-l="The passing one read “3 failed”">6 of 40</td><td data-l="Read a damaged or unfinished log">5</td></tr>
+<tr><th scope="row">A folder from <code>mktemp -d</code></th><td data-l="The failing one read “0 failed”">0 of 40</td><td data-l="The passing one read “3 failed”">0 of 40</td><td data-l="Read a damaged or unfinished log">0</td></tr>
 </tbody></table></div>
-<p>There was no error message in any of them. Your numbers will differ: it depends on how long the runs overlap. But the first column is the bad one, because the agent then reports that all tests pass.</p>
-<p>It isn’t only logs. One person saw an agent <a href="https://github.com/xpepper/gh-issue-loop/issues/41">copy source files to fixed names in <code>/tmp</code> and back again</a>. With a second agent, that can put the other’s code into your branch. In another project, two subagents <a href="https://github.com/NunoMotaRicardo/nmr-adlc-v2/issues/302">overwrote each other’s script</a>. And an agent that cleaned up with <code>rm -f /tmp/e*</code> <a href="https://github.com/anthropics/claude-code/issues/121042">deleted files of other programs</a>.</p>
+<p>There was no error message in any of them. A damaged log had zero bytes in front of the result, because both were writing to one file. Your numbers will differ: it depends on how long the runs overlap. But a failing run that reads “0 failed” is the bad case, because the agent then reports that all tests pass.</p>
+<p>It isn’t only logs. One person saw an agent <a href="https://github.com/xpepper/gh-issue-loop/issues/41">copy source files to fixed names in <code>/tmp</code> and back again</a>. With a second agent, that can put the other’s code into your branch. In another project, a subagent <a href="https://github.com/NunoMotaRicardo/nmr-adlc-v2/issues/302">overwrote the script of a second one</a> in the folder they shared. And an agent that cleaned up with <code>rm -f /tmp/e*</code> <a href="https://github.com/anthropics/claude-code/issues/121042">deleted files of other programs</a>, on Windows, where <code>/tmp</code> in Git Bash is the shared temporary folder.</p>
 
 <h2 id="rule">The rule for AGENTS.md or CLAUDE.md</h2>
 <div class="code"><pre tabindex="0"><code>Temporary files: run this once and note the path it prints:
@@ -115,7 +115,7 @@ Never use a wildcard in /tmp.</code></pre></div>
 <div class="code"><pre tabindex="0"><code>mktemp /tmp/review-XXXXXX.log</code></pre></div>
 <pre tabindex="0"><code>/tmp/review-XXXXXX.log
 mktemp: mkstemp failed on /tmp/review-XXXXXX.log: File exists</code></pre>
-<p>The first call really creates a file with six X’s, the second one fails. Somebody found this line in <a href="https://github.com/KingInYellows/yellow-plugins/issues/2149">a dozen prompts and skills</a> of one project. Make a folder with <code>mktemp -d</code> and use plain names in it.</p>
+<p>The first call really creates a file with six X’s, the second one fails. Somebody found this mistake in <a href="https://github.com/KingInYellows/yellow-plugins/issues/2149">a dozen prompts and skills</a> of one project. Make a folder with <code>mktemp -d</code> and use plain names in it.</p>
 
 <h2 id="claude">Claude Code: a folder for each session</h2>
 <p>Claude Code has <a href="https://code.claude.com/docs/en/claude-directory#session-scratchpad-directory">a scratchpad folder for each session</a> and tells Claude to use it instead of <code>/tmp</code>. You only have it if you are signed in with a claude.ai account, not with an API key. Subagents of one session can still meet in it, so keep the rule about them.</p>
@@ -130,7 +130,7 @@ mktemp: mkstemp failed on /tmp/review-XXXXXX.log: File exists</code></pre>
     }]
   }
 }</code></pre></div>
-<p>We started two sessions with it, and their commands had two different folders. With Claude Code’s sandbox on, we haven’t tried it. The folders stay until you delete them or the system does.</p>
+<p>We started two sessions with it, and their commands had two different folders. By its documentation, Claude Code runs such a hook again after a resume, <code>/clear</code> or a compaction, so a long session can get more than one. With Claude Code’s sandbox on, we haven’t tried it. The folders stay until you delete them or the system does.</p>
 
 <h2 id="codex">Codex and other agents</h2>
 <p>Start each one with a folder of its own:</p>

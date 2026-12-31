@@ -73,6 +73,9 @@ CHANGES = {
     "an edit and back again": (None, lambda r: (f(r).write_text("edit\n"), git(r, "checkout", "--", "d0/f1.txt"))),
     "an ignored file (.env)": (None, lambda r: (r / ".env").write_text("A=2\n")),
     "a package in node_modules": (None, lambda r: (r / "node_modules/x.js").write_text("2\n")),
+    "a file that Git was told to overlook (skip-worktree)": (lambda r: git(r, "update-index", "--skip-worktree", "d0/f1.txt"), edit_again),
+    "a file that Git was told to overlook (assume-unchanged)": (lambda r: git(r, "update-index", "--assume-unchanged", "d0/f1.txt"), edit_again),
+    "an edit in a repository inside this one": (lambda r: make(r, "inner"), lambda r: (r / "inner/d0/f1.txt").write_text("edit\n")),
     "an edit inside a submodule": ("submodule", lambda r: (r / "sub/d0/f1.txt").write_text("edit\n")),
     "a new commit in a submodule": ("submodule", lambda r: git(r / "sub", "commit", "--allow-empty", "-qm", "z")),
 }
