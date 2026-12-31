@@ -59,6 +59,7 @@
 <main id="main" class="page"><article>
 <div class="head"><div class="wrap">
 <h1>我的电脑能同时跑几个编程 Agent？</h1>
+<noscript><style>.share { display: none; }</style><p>这个表单需要 JavaScript。下面显示的只是一个例子，<a href="#typical">常见配置的表格</a>不需要 JavaScript。</p></noscript>
 <div class="calc">
 <form id="calc" autocomplete="off">
   <p><label for="ram">内存（GB）</label><input id="ram" type="number" inputmode="decimal" min="1" max="4096" step="any" value="16" required></p>
@@ -95,7 +96,6 @@
 <figcaption id="bar-c">整条代表 16 GB 内存。Agent 1 到 2 正在构建，每个 2.5 GB。虚线框表示正在等待。</figcaption>
 </figure>
 </div>
-<noscript><p>这个表单需要 JavaScript。上面显示的只是一个例子，<a href="#typical">常见配置的表格</a>不需要 JavaScript。</p></noscript>
 </div></div>
 <div class="wrap cols">
 <nav class="toc" aria-labelledby="toc-h">
@@ -139,17 +139,17 @@
 <h2 id="typical">常见配置</h2>
 <p>用同样的算法计算几种配置。这里假设构建之前已经占用了一半内存，但最多 8 GB。这只是估计，请在表单里填写你自己的数字。</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">电脑</th><th scope="col">Vite 应用，2.5 GB</th><th scope="col">大型 Web 应用，3.7 GB</th><th scope="col">超大型类型检查，7.5 GB</th></tr></thead>
+<thead><tr><th scope="col">电脑</th><th scope="col">Vite 应用，2.5 GB</th><th scope="col">大型 Web 应用，3.7 GB</th><th scope="col">Swift 包，4.2 GB</th><th scope="col">超大型类型检查，7.5 GB</th></tr></thead>
 <tbody id="sizes">
-<tr><th scope="row">8 GB，8 核</th><td data-l="Vite 应用">1</td><td data-l="大型 Web 应用">1，勉强</td><td data-l="超大型类型检查">放不下</td></tr>
-<tr><th scope="row">16 GB，10 核</th><td data-l="Vite 应用">2</td><td data-l="大型 Web 应用">1</td><td data-l="超大型类型检查">1，勉强</td></tr>
-<tr><th scope="row">24 GB，12 核</th><td data-l="Vite 应用">4</td><td data-l="大型 Web 应用">3</td><td data-l="超大型类型检查">1</td></tr>
-<tr><th scope="row">32 GB，10 核</th><td data-l="Vite 应用">4</td><td data-l="大型 Web 应用">4</td><td data-l="超大型类型检查">2</td></tr>
-<tr><th scope="row">48 GB，16 核</th><td data-l="Vite 应用">6</td><td data-l="大型 Web 应用">6</td><td data-l="超大型类型检查">4</td></tr>
-<tr><th scope="row">64 GB，18 核</th><td data-l="Vite 应用">7</td><td data-l="大型 Web 应用">7</td><td data-l="超大型类型检查">6</td></tr>
-<tr><th scope="row">128 GB，18 核</th><td data-l="Vite 应用">7</td><td data-l="大型 Web 应用">7</td><td data-l="超大型类型检查">6</td></tr>
+<tr><th scope="row">8 GB，8 核</th><td data-l="Vite 应用">1</td><td data-l="大型 Web 应用">1，勉强</td><td data-l="Swift 包">放不下</td><td data-l="超大型类型检查">放不下</td></tr>
+<tr><th scope="row">16 GB，10 核</th><td data-l="Vite 应用">2</td><td data-l="大型 Web 应用">1</td><td data-l="Swift 包">1</td><td data-l="超大型类型检查">1，勉强</td></tr>
+<tr><th scope="row">24 GB，12 核</th><td data-l="Vite 应用">4</td><td data-l="大型 Web 应用">3</td><td data-l="Swift 包">2</td><td data-l="超大型类型检查">1</td></tr>
+<tr><th scope="row">32 GB，10 核</th><td data-l="Vite 应用">4，核心</td><td data-l="大型 Web 应用">4，核心</td><td data-l="Swift 包">4</td><td data-l="超大型类型检查">2</td></tr>
+<tr><th scope="row">48 GB，16 核</th><td data-l="Vite 应用">6，核心</td><td data-l="大型 Web 应用">6，核心</td><td data-l="Swift 包">6，核心</td><td data-l="超大型类型检查">4</td></tr>
+<tr><th scope="row">64 GB，18 核</th><td data-l="Vite 应用">7，核心</td><td data-l="大型 Web 应用">7，核心</td><td data-l="Swift 包">6，核心</td><td data-l="超大型类型检查">6</td></tr>
+<tr><th scope="row">128 GB，18 核</th><td data-l="Vite 应用">7，核心</td><td data-l="大型 Web 应用">7，核心</td><td data-l="Swift 包">6，核心</td><td data-l="超大型类型检查">6，核心</td></tr>
 </tbody></table></div>
-<p>“1，勉强”表示只有动用本应保留的那部分内存，才放得下一个构建。在较大的电脑上，瓶颈是核心数，表中的数字是上限：核心越多，许多工具启动的 worker 也越多，两种资源都会用得更多。</p>
+<p>“1，勉强”表示只有动用本应保留的那部分内存，才放得下一个构建。“4，核心”表示先用完的是核心；其他格子里，先用完的都是内存。在较大的电脑上，瓶颈是核心数，表中的数字是上限：核心越多，许多工具启动的 worker 也越多，两种资源都会用得更多。</p>
 
 <h2 id="sources">每个数字的来源</h2>
 <div class="tablewrap"><table>
@@ -276,10 +276,14 @@ function draw() {
   for (const tr of document.querySelectorAll('tr[id^="m-"]')) tr.classList.toggle('near', tr.id === row && !!$('beyond').textContent);
 
   const more = tenth((r.memory + 1) * job.gb - r.spare);
-  $('help').textContent = enough ? '按你的数字，所有构建都放得下，可以跳过这一节。'
+  const coresFirst = r.memory > r.processor && agents > r.n;
+  $('help').textContent = coresFirst ? (enough ? `内存放得下全部 ${agents} 个构建，再加内存也没有用。先用完的是核心：同时超过 ${builds(r.n)}时，每个构建都会变慢，有时间限制的测试可能失败。可以轮流运行，或者让每个构建少用几个核心。`
+      : `先用完的是核心，再加内存也没有用。可以轮流运行，每次 ${builds(r.n)}，或者让每个构建少用几个核心。`)
+    : enough ? '按你的数字，所有构建都放得下，可以跳过这一节。'
     : (r.spare > 0 ? `要让${agents === 1 ? '它' : ` ${agents} 个都`}放得下，每个构建最多只能用 ${Math.floor(r.spare / agents * 10 + 1e-9) / 10} GB。` : '')
-      + (r.memory > r.processor ? '' : `${r.spare > 0 ? '或者再腾出' : '再腾出'} ${more} GB，${r.memory ? '就能多放一个' : '就能宽裕地放下一个'}。`);
-  $('need').firstChild.textContent = enough ? '按你的数字，你不需要它。它在构建放不下时才有用：'
+      + `${r.spare > 0 ? '或者再腾出' : '再腾出'} ${more} GB，${r.memory ? '就能多放一个' : '就能宽裕地放下一个'}。`;
+  $('need').firstChild.textContent = enough && agents > r.n ? '按你的数字，内存方面不需要队列。轮流运行只是避免太多构建争抢核心。'
+    : agents <= r.n ? '按你的数字，你不需要它。它在构建放不下时才有用：'
     : !r.n ? '按你的数字，连一个构建也放不下，任何队列都解决不了。等到放得下一个时：'
     : r.n > 1 ? `按你的数字，需要轮流运行，每次 ${builds(r.n)}。` : '按你的数字，每次只能运行一个构建。';
   $('cmd').textContent = `loadcap run --cpu ${Math.max(1, Math.round(job.busy))} --ram ${job.gb} -- ${job.cmd}`;

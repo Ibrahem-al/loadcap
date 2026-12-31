@@ -59,6 +59,7 @@
 <main id="main" class="page"><article>
 <div class="head"><div class="wrap">
 <h1>1台のコンピューターで、コーディングエージェントをいくつ同時に動かせるか</h1>
+<noscript><style>.share { display: none; }</style><p>この計算フォームにはJavaScriptが必要です。いま表示されているのは一例です。<a href="#typical">代表的な構成の表</a>は、JavaScriptなしでも見られます。</p></noscript>
 <div class="calc">
 <form id="calc" autocomplete="off">
   <p><label for="ram">メモリ（GB）</label><input id="ram" type="number" inputmode="decimal" min="1" max="4096" step="any" value="16" required></p>
@@ -95,7 +96,6 @@
 <figcaption id="bar-c">横棒の全体が16 GBです。1番から2番までがビルド中で、それぞれ2.5 GBを使います。破線は待機中です。</figcaption>
 </figure>
 </div>
-<noscript><p>この計算フォームにはJavaScriptが必要です。いま表示されているのは一例です。<a href="#typical">代表的な構成の表</a>は、JavaScriptなしでも見られます。</p></noscript>
 </div></div>
 <div class="wrap cols">
 <nav class="toc" aria-labelledby="toc-h">
@@ -139,17 +139,17 @@
 <h2 id="typical">代表的な構成</h2>
 <p>同じ計算を、いくつかの構成で行いました。ビルドを始める前に、メモリの半分（最大8 GB）が使用中だと仮定しています。これは推測なので、フォームに自分の数値を入れてください。</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">コンピューター</th><th scope="col">Viteアプリ、2.5 GB</th><th scope="col">大きなWebアプリ、3.7 GB</th><th scope="col">巨大な型チェック、7.5 GB</th></tr></thead>
+<thead><tr><th scope="col">コンピューター</th><th scope="col">Viteアプリ、2.5 GB</th><th scope="col">大きなWebアプリ、3.7 GB</th><th scope="col">Swiftパッケージ、4.2 GB</th><th scope="col">巨大な型チェック、7.5 GB</th></tr></thead>
 <tbody id="sizes">
-<tr><th scope="row">8 GB、8コア</th><td data-l="Viteアプリ">1</td><td data-l="大きなWebアプリ">1（ぎりぎり）</td><td data-l="巨大な型チェック">なし</td></tr>
-<tr><th scope="row">16 GB、10コア</th><td data-l="Viteアプリ">2</td><td data-l="大きなWebアプリ">1</td><td data-l="巨大な型チェック">1（ぎりぎり）</td></tr>
-<tr><th scope="row">24 GB、12コア</th><td data-l="Viteアプリ">4</td><td data-l="大きなWebアプリ">3</td><td data-l="巨大な型チェック">1</td></tr>
-<tr><th scope="row">32 GB、10コア</th><td data-l="Viteアプリ">4</td><td data-l="大きなWebアプリ">4</td><td data-l="巨大な型チェック">2</td></tr>
-<tr><th scope="row">48 GB、16コア</th><td data-l="Viteアプリ">6</td><td data-l="大きなWebアプリ">6</td><td data-l="巨大な型チェック">4</td></tr>
-<tr><th scope="row">64 GB、18コア</th><td data-l="Viteアプリ">7</td><td data-l="大きなWebアプリ">7</td><td data-l="巨大な型チェック">6</td></tr>
-<tr><th scope="row">128 GB、18コア</th><td data-l="Viteアプリ">7</td><td data-l="大きなWebアプリ">7</td><td data-l="巨大な型チェック">6</td></tr>
+<tr><th scope="row">8 GB、8コア</th><td data-l="Viteアプリ">1</td><td data-l="大きなWebアプリ">1（ぎりぎり）</td><td data-l="Swiftパッケージ">なし</td><td data-l="巨大な型チェック">なし</td></tr>
+<tr><th scope="row">16 GB、10コア</th><td data-l="Viteアプリ">2</td><td data-l="大きなWebアプリ">1</td><td data-l="Swiftパッケージ">1</td><td data-l="巨大な型チェック">1（ぎりぎり）</td></tr>
+<tr><th scope="row">24 GB、12コア</th><td data-l="Viteアプリ">4</td><td data-l="大きなWebアプリ">3</td><td data-l="Swiftパッケージ">2</td><td data-l="巨大な型チェック">1</td></tr>
+<tr><th scope="row">32 GB、10コア</th><td data-l="Viteアプリ">4（コア）</td><td data-l="大きなWebアプリ">4（コア）</td><td data-l="Swiftパッケージ">4</td><td data-l="巨大な型チェック">2</td></tr>
+<tr><th scope="row">48 GB、16コア</th><td data-l="Viteアプリ">6（コア）</td><td data-l="大きなWebアプリ">6（コア）</td><td data-l="Swiftパッケージ">6（コア）</td><td data-l="巨大な型チェック">4</td></tr>
+<tr><th scope="row">64 GB、18コア</th><td data-l="Viteアプリ">7（コア）</td><td data-l="大きなWebアプリ">7（コア）</td><td data-l="Swiftパッケージ">6（コア）</td><td data-l="巨大な型チェック">6</td></tr>
+<tr><th scope="row">128 GB、18コア</th><td data-l="Viteアプリ">7（コア）</td><td data-l="大きなWebアプリ">7（コア）</td><td data-l="Swiftパッケージ">6（コア）</td><td data-l="巨大な型チェック">6（コア）</td></tr>
 </tbody></table></div>
-<p>「1（ぎりぎり）」は、空けておくべきメモリまで使って、ようやく1ビルド収まるという意味です。大きなコンピューターではコア数が上限を決めます。そこでの数値は最大値と考えてください。コアが多いとワーカーも増やすツールが多く、CPUもメモリもさらに使うからです。</p>
+<p>「1（ぎりぎり）」は、空けておくべきメモリまで使って、ようやく1ビルド収まるという意味です。「4（コア）」は、先に足りなくなるのがコアだという意味です。それ以外の欄では、メモリが先に足りなくなります。大きなコンピューターではコア数が上限を決めます。そこでの数値は最大値と考えてください。コアが多いとワーカーも増やすツールが多く、CPUもメモリもさらに使うからです。</p>
 
 <h2 id="sources">それぞれの数値の根拠</h2>
 <div class="tablewrap"><table>
@@ -279,10 +279,14 @@ function draw() {
   for (const tr of document.querySelectorAll('tr[id^="m-"]')) tr.classList.toggle('near', tr.id === row && !!$('beyond').textContent);
 
   const more = tenth((r.memory + 1) * job.gb - r.spare);
-  $('help').textContent = enough ? '入力した数値ではすべてのビルドがメモリに収まるので、この節は読み飛ばして構いません。'
+  const coresFirst = r.memory > r.processor && agents > r.n;
+  $('help').textContent = coresFirst ? (enough ? `メモリは${agents}体分足りているので、増やしても変わりません。先に足りなくなるのはコアです。同時に${builds(r.n)}を超えると、1つ1つに時間がかかり、制限時間のあるテストが失敗することがあります。順番に実行するか、ビルド1回が使うコアを減らしてください。`
+      : `先に足りなくなるのはコアなので、メモリを増やしても変わりません。${builds(r.n)}ずつ順番に実行するか、ビルド1回が使うコアを減らしてください。`)
+    : enough ? '入力した数値ではすべてのビルドがメモリに収まるので、この節は読み飛ばして構いません。'
     : (r.spare > 0 ? `${agents === 1 ? '' : agents + '体分すべてを'}収めるには、ビルド1回を${Math.floor(r.spare / agents * 10 + 1e-9) / 10} GB以下にする必要があります。` : '')
-      + (r.memory > r.processor ? '' : `${r.spare > 0 ? 'または、' : ''}メモリをあと${more} GB空けると、${r.memory ? 'もう1ビルド収まります' : '1ビルドが余裕をもって収まります'}。`);
-  $('need').firstChild.textContent = enough ? '入力した数値では必要ありません。役立つのは、ビルドが収まらないときです。'
+      + `${r.spare > 0 ? 'または、' : ''}メモリをあと${more} GB空けると、${r.memory ? 'もう1ビルド収まります' : '1ビルドが余裕をもって収まります'}。`;
+  $('need').firstChild.textContent = enough && agents > r.n ? '入力した数値では、メモリのためのキューは必要ありません。順番に実行する意味は、多すぎるビルドがコアを取り合うのを防ぐことだけです。'
+    : agents <= r.n ? '入力した数値では必要ありません。役立つのは、ビルドが収まらないときです。'
     : !r.n ? '入力した数値では1ビルドも収まらず、これはどのキューでも変えられません。役立つのは、1ビルドが収まるようになってからです。'
     : r.n > 1 ? `入力した数値では、${builds(r.n)}ずつ順番に実行する必要があります。` : '入力した数値では、1ビルドずつ順番に実行する必要があります。';
   $('cmd').textContent = `loadcap run --cpu ${Math.max(1, Math.round(job.busy))} --ram ${job.gb} -- ${job.cmd}`;

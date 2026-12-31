@@ -57,6 +57,7 @@
 <main id="main" class="page"><article>
 <div class="head"><div class="wrap">
 <h1>How many coding agents can my computer run at once?</h1>
+<noscript><style>.share { display: none; }</style><p>The form needs JavaScript. What you see is one example, and <a href="#typical">the table of typical computers</a> works without it.</p></noscript>
 <div class="calc">
 <form id="calc" autocomplete="off">
   <p><label for="ram">Memory, GB</label><input id="ram" type="number" inputmode="decimal" min="1" max="4096" step="any" value="16" required></p>
@@ -93,7 +94,6 @@
 <figcaption id="bar-c">The bar is all 16 GB. Agents 1 to 2 build, 2.5 GB each. The dashed ones wait.</figcaption>
 </figure>
 </div>
-<noscript><p>The form needs JavaScript. What you see is one example, and <a href="#typical">the table of typical computers</a> works without it.</p></noscript>
 </div></div>
 <div class="wrap cols">
 <nav class="toc" aria-labelledby="toc-h">
@@ -137,17 +137,17 @@
 <h2 id="typical">Typical computers</h2>
 <p>The same sum for some sizes. It assumes that half the memory is in use before anything builds, but no more than 8 GB. That is a guess: put your own number into the form.</p>
 <div class="tablewrap"><table>
-<thead><tr><th scope="col">Computer</th><th scope="col">Vite app, 2.5 GB</th><th scope="col">Large web app, 3.7 GB</th><th scope="col">Huge type-check, 7.5 GB</th></tr></thead>
+<thead><tr><th scope="col">Computer</th><th scope="col">Vite app, 2.5 GB</th><th scope="col">Large web app, 3.7 GB</th><th scope="col">Swift package, 4.2 GB</th><th scope="col">Huge type-check, 7.5 GB</th></tr></thead>
 <tbody id="sizes">
-<tr><th scope="row">8 GB, 8 cores</th><td data-l="Vite app">1</td><td data-l="Large web app">1, just</td><td data-l="Huge type-check">none</td></tr>
-<tr><th scope="row">16 GB, 10 cores</th><td data-l="Vite app">2</td><td data-l="Large web app">1</td><td data-l="Huge type-check">1, just</td></tr>
-<tr><th scope="row">24 GB, 12 cores</th><td data-l="Vite app">4</td><td data-l="Large web app">3</td><td data-l="Huge type-check">1</td></tr>
-<tr><th scope="row">32 GB, 10 cores</th><td data-l="Vite app">4</td><td data-l="Large web app">4</td><td data-l="Huge type-check">2</td></tr>
-<tr><th scope="row">48 GB, 16 cores</th><td data-l="Vite app">6</td><td data-l="Large web app">6</td><td data-l="Huge type-check">4</td></tr>
-<tr><th scope="row">64 GB, 18 cores</th><td data-l="Vite app">7</td><td data-l="Large web app">7</td><td data-l="Huge type-check">6</td></tr>
-<tr><th scope="row">128 GB, 18 cores</th><td data-l="Vite app">7</td><td data-l="Large web app">7</td><td data-l="Huge type-check">6</td></tr>
+<tr><th scope="row">8 GB, 8 cores</th><td data-l="Vite app">1</td><td data-l="Large web app">1, just</td><td data-l="Swift package">none</td><td data-l="Huge type-check">none</td></tr>
+<tr><th scope="row">16 GB, 10 cores</th><td data-l="Vite app">2</td><td data-l="Large web app">1</td><td data-l="Swift package">1</td><td data-l="Huge type-check">1, just</td></tr>
+<tr><th scope="row">24 GB, 12 cores</th><td data-l="Vite app">4</td><td data-l="Large web app">3</td><td data-l="Swift package">2</td><td data-l="Huge type-check">1</td></tr>
+<tr><th scope="row">32 GB, 10 cores</th><td data-l="Vite app">4, cores</td><td data-l="Large web app">4, cores</td><td data-l="Swift package">4</td><td data-l="Huge type-check">2</td></tr>
+<tr><th scope="row">48 GB, 16 cores</th><td data-l="Vite app">6, cores</td><td data-l="Large web app">6, cores</td><td data-l="Swift package">6, cores</td><td data-l="Huge type-check">4</td></tr>
+<tr><th scope="row">64 GB, 18 cores</th><td data-l="Vite app">7, cores</td><td data-l="Large web app">7, cores</td><td data-l="Swift package">6, cores</td><td data-l="Huge type-check">6</td></tr>
+<tr><th scope="row">128 GB, 18 cores</th><td data-l="Vite app">7, cores</td><td data-l="Large web app">7, cores</td><td data-l="Swift package">6, cores</td><td data-l="Huge type-check">6, cores</td></tr>
 </tbody></table></div>
-<p>“1, just” means that one build fits only if it uses what should stay free. On the larger computers the cores are the limit, and there the numbers are upper bounds: with more cores, many tools start more workers and take more of both.</p>
+<p>“1, just” means that one build fits only if it uses what should stay free. “4, cores” means that the cores run out first; everywhere else memory does. On the larger computers the cores are the limit, and there the numbers are upper bounds: with more cores, many tools start more workers and take more of both.</p>
 
 <h2 id="sources">Where each number comes from</h2>
 <div class="tablewrap"><table>
@@ -278,10 +278,14 @@ function draw() {
   for (const tr of document.querySelectorAll('tr[id^="m-"]')) tr.classList.toggle('near', tr.id === row && !!$('beyond').textContent);
 
   const more = tenth((r.memory + 1) * job.gb - r.spare);
-  $('help').textContent = enough ? 'With your numbers every build fits in memory, so you can skip this part.'
+  const coresFirst = r.memory > r.processor && agents > r.n;
+  $('help').textContent = coresFirst ? (enough ? `Memory is enough for all ${agents}, so more of it changes nothing. The cores run out first: with more than ${builds(r.n)} at once each one takes longer, and tests with a time limit can fail. Take turns, or let each build use fewer cores.`
+      : `The cores run out first, so more memory changes nothing. Take turns, ${builds(r.n)} at a time, or let each build use fewer cores.`)
+    : enough ? 'With your numbers every build fits in memory, so you can skip this part.'
     : (r.spare > 0 ? `For ${agents === 1 ? 'it' : 'all ' + agents} to fit, one build may take at most ${Math.floor(r.spare / agents * 10 + 1e-9) / 10} GB.` : '')
-      + (r.memory > r.processor ? '' : `${r.spare > 0 ? ' Or free' : 'Free'} ${more} GB, and ${r.memory ? 'one more fits' : 'one fits with room to spare'}.`);
-  $('need').firstChild.textContent = enough ? 'With your numbers you do not need it. It helps when builds do not fit: '
+      + `${r.spare > 0 ? ' Or free' : 'Free'} ${more} GB, and ${r.memory ? 'one more fits' : 'one fits with room to spare'}.`;
+  $('need').firstChild.textContent = enough && agents > r.n ? 'With your numbers memory needs no queue. Turns would only keep too many builds from sharing the cores. '
+    : agents <= r.n ? 'With your numbers you do not need it. It helps when builds do not fit: '
     : !r.n ? 'With your numbers not even one build fits, and no queue can change that. When one does: '
     : r.n > 1 ? `Your numbers call for turns: ${builds(r.n)} at a time. ` : 'Your numbers call for one build at a time. ';
   $('cmd').textContent = `loadcap run --cpu ${Math.max(1, Math.round(job.busy))} --ram ${job.gb} -- ${job.cmd}`;

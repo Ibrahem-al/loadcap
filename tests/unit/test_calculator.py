@@ -41,10 +41,11 @@ def test_table_and_example_say_what_the_script_computes():
     rows = re.findall(r'<tr><th scope="row">(\d+) GB, (\d+) cores</th>(.*?)</tr>', PAGE)
     assert len(rows) == 7
     ask = [[int(ram), int(cores)] for ram, cores, _ in rows] + [[16, 8]]
-    script = SUM + "console.log(JSON.stringify(%s.map(([m, c]) => ['vite', 'large', 'types'].map((j) => fit(m, c, guess(m), JOBS[j].gb, JOBS[j].busy)))))" % json.dumps(ask)
+    script = SUM + "console.log(JSON.stringify(%s.map(([m, c]) => ['vite', 'large', 'swift', 'types'].map((j) => fit(m, c, guess(m), JOBS[j].gb, JOBS[j].busy)))))" % json.dumps(ask)
     out = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True, timeout=60).stdout)
     for (_, _, cells), fits in zip(rows, out):
-        assert re.findall(r"<td[^>]*>(.*?)</td>", cells) == ["1, just" if f["just"] else str(f["n"] or "none") for f in fits]
+        assert re.findall(r"<td[^>]*>(.*?)</td>", cells) == [
+            "1, just" if f["just"] else str(f["n"] or "none") + (", cores" if f["memory"] > f["processor"] else "") for f in fits]
     assert '<p class="big" id="big">%d builds at once</p>' % out[-1][0]["n"] in PAGE
 
 
@@ -60,5 +61,66 @@ def without_words(page):
 def test_translation_computes_and_shows_the_same(path):
     page = path.read_text(encoding="utf-8")
     assert without_words(page) == without_words(PAGE)
-    tables = [re.findall(r'<tr><th scope="row">(\d+) GB.*?</tr>|<td data-l="[^"]*">(\d+)', p[p.index('id="sizes"'):p.index('id="sources"')]) for p in (page, PAGE)]
-    assert tables[0] == tables[1]
+    tables = [re.findall(r'<th scope="row">(\d+) GB|<td data-l="[^"]*">(\d*)(, cores|，核心|（コア）)?', p[p.index('id="sizes"'):p.index('id="sources"')]) for p in (page, PAGE)]
+    assert [(ram, n, bool(cores)) for ram, n, cores in tables[0]] == [(ram, n, bool(cores)) for ram, n, cores in tables[1]]
+
+
+# As much of a page as the script touches. ask() fills in the form and gives back the texts; open() is a visit with a link.
+STAND_IN = """
+const vm = require('vm'), fs = require('fs');
+function open(hash, page) {
+  const els = {}, on = {}, all = [], defaults = { ram: '16', cores: '8', job: 'vite', gb: '4', busy: '3', agents: '4', used: '' };
+  const make = (id) => ({ id, value: defaults[id], textContent: '', placeholder: '', firstChild: {}, validity: {}, style: { setProperty() {} },
+    checkValidity() { return id === 'job' ? /^(vite|large|swift|types|own)$/.test(this.value) : this.value === '' || Number(this.value) >= 0; },
+    append() {}, replaceChildren() {}, querySelectorAll: () => [], elements: { os: { value: 'mac' } },
+    addEventListener(name, f) { on[id + ' ' + name] = f; } });
+  const world = { URLSearchParams, navigator: { userAgent: 'Macintosh' }, location: { hash }, setTimeout() {}, addEventListener() {},
+    history: { replaceState(a, b, url) { world.location.hash = url; } },
+    document: { getElementById: (id) => (els[id] ??= make(id)), createElement: make, querySelectorAll: () => [] } };
+  vm.runInNewContext(page, world);
+  const texts = () => ({ hash: world.location.hash, need: els.need.firstChild.textContent,
+    ...Object.fromEntries(['big', 'say', 'why', 'beyond', 'help', 'cmd', 'bar-c'].map((id) => [id, els[id].textContent])) });
+  return { texts, ask(values) {
+    for (const [id, v] of Object.entries(values)) id === 'os' ? (world.document.getElementById('calc').elements.os.value = v) : (world.document.getElementById(id).value = String(v));
+    on['calc input']();
+    return texts();
+  } };
+}
+const page = fs.readFileSync(process.argv[1], 'utf8').split('<script>').pop().split('</script>')[0];
+"""
+
+
+def in_page(path, script):
+    out = subprocess.run(["node", "-e", STAND_IN + script, str(path)], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_what_helps_fits_what_runs_out_first():
+    ask = [dict(ram=16, cores=8, agents=4), dict(ram=64, cores=8, agents=8), dict(ram=64, cores=8, agents=40),
+           dict(ram=8, cores=8, job="large", agents=1), dict(ram=64, cores=18, agents=2)]
+    memory, cores, both, one, all_fit = in_page(
+        REPO / "site/how-many-coding-agents-at-once/index.html", "console.log(JSON.stringify(%s.map((v) => open('', page).ask(v))))" % json.dumps(ask))
+    assert memory["why"].startswith("Memory is the limit") and "one more fits" in memory["help"] and "2 builds at a time" in memory["need"]
+    for r in cores, both:       # freeing memory would be the wrong advice
+        assert r["why"].startswith("The cores are the limit") and "more memory" in r["help"].replace("more of it", "more memory") and "Or free" not in r["help"]
+    assert one["big"] == "1 build at once, just" and "do not need a queue" in one["say"] and "you do not need it" in one["need"]
+    assert "skip this part" in all_fit["help"] and "you do not need it" in all_fit["need"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+@pytest.mark.parametrize("path", [REPO / "site/how-many-coding-agents-at-once/index.html"] + TRANSLATIONS, ids=lambda p: p.parts[-3])
+def test_a_link_opens_with_the_same_answer(path):
+    pairs, texts, junk = in_page(path, """
+const pairs = [], texts = [];
+for (const ram of [4, 16, 48, 128]) for (const cores of [1, 8, 64]) for (const job of ['vite', 'types', 'own'])
+  for (const agents of [1, 3, 20]) for (const used of ['', 0, 5.5, ram]) for (const os of ['mac', 'linux']) {
+    const sent = open('', page).ask({ ram, cores, job, gb: 0.5, busy: 9, agents, used, os }), got = open(sent.hash, page).texts();
+    texts.push(Object.values(sent).join(' '));
+    if (JSON.stringify(sent) !== JSON.stringify(got)) pairs.push([sent, got]);
+  }
+console.log(JSON.stringify([pairs, texts, open('#ram=lots&job=nothing&agents=-3&os=beos', page).texts()]));""")
+    assert pairs == []
+    assert len(texts) == 864 and not [t for t in texts if re.search(r"NaN|undefined|Infinity|null", t)]
+    assert "16" in junk["bar-c"] and "2" in junk["big"]     # what makes no sense in a link leaves the example
