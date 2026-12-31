@@ -223,8 +223,19 @@ back. Without the service, `loadcap run` starts loadcap when it is needed, and `
 ### Does it run on Linux?
 
 Yes: the queue, limits, pause, the memory guard, the dashboard and a systemd user service. Our tests run on GitHub's Ubuntu machines.
-In December 2026 we also ran them, and installed, used and removed loadcap, on Fedora 45, Arch Linux ARM and Alpine 3.25; on Debian 12 only the second.
-These ran as containers on an ARM computer. In a virtual machine with Fedora, SELinux blocked nothing. Not tried: WSL and a Linux desktop. What differs from macOS:
+On 31 December 2026 we installed loadcap 0.7.1 (some of the pipx trials: the code just after it) on new x86-64 systems as a new user.
+There one job waited for another, we paused, limited and stopped jobs, ran Claude Code's hook, and removed it all again:
+
+| | [One line with `curl`](../README.md#install) | pipx | Start at login | `--max-ram` is held by |
+|---|---|---|---|---|
+| Debian 13, Ubuntu 24.04 and 26.04, Fedora 45, Arch | works | works | yes | the kernel |
+| openSUSE Leap 16.1 and Tumbleweed | works | works | yes | loadcap; [the kernel, if you allow it](#opensuse) |
+| Alpine 3.25 (musl) | works | works; `pipx ensurepath` needs `apk add bash` | no systemd | loadcap |
+| NixOS 26.11 | no: NixOS doesn't start uv's program. [Use Nix](#nixos-and-nix) | not tried | yes | the kernel |
+
+NixOS was a virtual machine, the others were containers, those for pipx without systemd (so loadcap held the limit there). A minimal image may lack `curl`, and Tumbleweed's lacks `awk`, which uv's installer needs too.
+The hook ran in the real Claude Code with canned answers instead of a model; on NixOS we called it by hand. Earlier in December our tests also passed on Fedora, Arch Linux ARM and Alpine on an ARM computer, and in a virtual machine with Fedora SELinux blocked nothing.
+Not tried: WSL and a Linux desktop. What differs from macOS:
 
 | | On Linux |
 |---|---|
@@ -238,6 +249,29 @@ These ran as containers on an ARM computer. In a virtual machine with Fedora, SE
 | A server you reach by SSH | A build ends when the connection does, as without loadcap: start it in tmux. The login service stops once you are logged out and nothing of yours runs, and starts at the next login. For cron jobs or CI runners keep it on with `loginctl enable-linger` (`disable-linger` undoes it). [See the dashboard](#how-do-i-see-the-dashboard-of-a-computer-i-reach-by-ssh) |
 | A container | It has a queue of its own, except with `docker run --network host`. `loadcap init` installs no service there; `loadcap run` starts loadcap when needed. The container's memory limit is seen (cgroup v2), its CPU limit isn't: say `loadcap limits --cpu 2`. Docker's `-p 7777:7777` doesn't reach the dashboard; use `loadcap top` inside. |
 | WSL 2 | loadcap sees only the memory that WSL may use, by default half of the computer's. It shares no queue with a loadcap on Windows. If you use both, give one of them [another port](configuration.md#another-port), because Windows passes `127.0.0.1:7777` on to WSL. Without systemd (`systemctl --user status` fails) there is no service, as in a container. |
+
+#### openSUSE
+
+There systemd lets no user set limits for memory or CPU, so loadcap holds them itself. The kernel does it after
+
+```bash
+sudo mkdir -p /etc/systemd/system/user@.service.d
+printf '[Service]\nDelegate=cpu cpuset io memory pids\n' | sudo tee /etc/systemd/system/user@.service.d/delegate.conf
+sudo systemctl daemon-reload && systemctl --user daemon-reexec
+```
+
+openSUSE switched it off because it costs a little speed. To undo it, delete that file and restart.
+
+#### NixOS and Nix
+
+```bash
+nix --extra-experimental-features 'nix-command flakes' profile add github:Ibrahem-al/loadcap
+loadcap init
+```
+
+To upgrade, write `profile upgrade loadcap` instead, then `loadcap init` and `loadcap agents install --codex --claude --hooks` (name the agents you use).
+Do both each time: the login service and the hooks name a path in `/nix/store` that changes with every version. Once Nix has collected the old one, that hook does nothing. `loadcap doctor` says when it is out of date.
+To remove it, first [undo the setup](../README.md#uninstall), then `profile remove loadcap`.
 
 ### Does it run on Windows?
 
