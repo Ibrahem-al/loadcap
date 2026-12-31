@@ -2210,7 +2210,7 @@ class Controller(object):
                 except Exception:
                     return None
             self._deliver(post)
-        self._stop.set()
+        self._end_poller()
         self._finished = True
         self._write_jobfile()
         self._restore_sigterm()
@@ -2421,9 +2421,16 @@ class Controller(object):
                 pass
         # Kaggle: exiting the script ends the kernel session and stops quota use.
 
+    def _end_poller(self):
+        """Mostly the training script ends right after this. A thread that wakes up while Python ends can crash the process (system.leave):
+        SIGSEGV after a training that went well. (Not for long: it may wait for an answer.)"""
+        self._stop.set()
+        if self._thread.is_alive() and self._thread is not threading.current_thread():
+            self._thread.join(timeout=1)
+
     def _exit(self, why):
         sys.stderr.write("[loadcap] exiting: %s (step %d)\n" % (why, self.step_n))
-        self._stop.set()
+        self._end_poller()
         try:
             self._touch_owner(every=0, released=True)    # a clean exit: a relaunch may take the run over at once
         except Exception:
