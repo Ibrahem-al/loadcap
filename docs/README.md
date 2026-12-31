@@ -35,6 +35,7 @@ New here? [Install loadcap](../README.md#install), do the [quickstart](../README
 | You want to know | Page |
 |---|---|
 | what it gains and what it costs, measured | [Benchmark](benchmark.md) |
+| what changes if you already have a lock or script of your own | [You already have a script for this](own-queue.md) |
 | what other queues do | [Comparison](comparison.md) |
 | how it works, and what it does to your processes | [Architecture](architecture.md) |
 | what it protects against, and what it doesn't | [Security review](SECURITY_REVIEW.md) |
