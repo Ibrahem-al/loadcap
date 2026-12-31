@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Many git fsmonitor--daemon processes: what starts and stops them</title>
+<meta name="description" content="Who starts them, Claude Code or your Git settings, what they cost in memory, and why worktrees inside a repository make them grow. Measured on a Mac.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Many git fsmonitor--daemon processes: what starts and stops them">
+<meta property="og:description" content="Who starts them, Claude Code or your Git settings, what they cost in memory, and why worktrees inside a repository make them grow. Measured on a Mac.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Dozens of git fsmonitor--daemon processes: what they are and how to stop them",
+  "description": "Who starts them, Claude Code or your Git settings, what they cost in memory, and why worktrees inside a repository make them grow. Measured on a Mac.",
+  "url": "https://ibrahem-al.github.io/loadcap/git-fsmonitor-daemon-many-processes/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Dozens of git fsmonitor--daemon processes: what they are and how to stop them</h1>
+<div class="answer">
+<p>Each one watches a folder, so that <code>git status</code> doesn’t have to read all of it. They come from Claude Code or from your own Git setting <code>core.fsmonitor</code>, and are usually harmless: one took about 3 MB in our test. One that keeps growing probably watches a repository with busy worktrees <em>inside</em> it.</p>
+<p>See which kind you have:</p>
+<div class="code"><pre tabindex="0"><code>ps -Awwo pid,ppid,rss,etime,command | grep '[f]smonitor--daemon'</code></pre></div>
+<p>With <code>--detach</code> in the line, <a href="#setting">your Git setting</a> started it. Without it and with a <code>/bin/sh</code> process around it, <a href="#claude">it is probably Claude Code’s</a>. The third column is memory in KB; for a small watcher it says about 6,000 where Activity Monitor says 3 MB.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#claude">Started by Claude Code</a></li>
+<li><a href="#setting">Started by your Git setting</a></li>
+<li><a href="#grows">Why one grows to gigabytes</a></li>
+<li><a href="#worth">Is <code>core.fsmonitor</code> worth having?</a></li>
+<li><a href="#busy">A cleanup says that the worktree is in use</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="claude">Started by Claude Code</h2>
+<p>Claude Code can show <a href="https://code.claude.com/docs/en/hooks#bash">which files a Bash command changed</a>. If you set nothing, it does so only in auto mode and when permissions are bypassed. For this it starts a watcher of its own. A <a href="https://github.com/anthropics/claude-code/issues/120293">report from December</a> counted one for each worktree that a session’s commands ran in: 106 after some long sessions, or 318 processes with the shells around them. In that report’s tests, all were gone when the session ended.</p>
+<p>To see what one is watching on a Mac, put its number in place of 12345:</p>
+<div class="code"><pre tabindex="0"><code>ps -Eww -p 12345 -o command= | tr ' ' '\n' |
+  grep -E '^GIT_(DIR|WORK_TREE)='</code></pre></div>
+<p>A <code>GIT_DIR</code> with <code>bash-edit-diff</code> in it is Claude Code’s. <code>GIT_WORK_TREE</code> is the folder. A path with a space is cut off there.</p>
+<p><strong>To stop them, end the session.</strong> To get no new ones, put this into <code>.claude/settings.local.json</code> for one repository, or into <code>~/.claude/settings.json</code> for all, and start the session again:</p>
+<div class="code"><pre tabindex="0"><code>{
+  "bashEditDiffEnabled": false
+}</code></pre></div>
+<p>You lose the list of changed files after a command, also for your own <code>PostToolUse</code> hooks. In the tests of <a href="https://github.com/anthropics/claude-code/issues/120293">two</a> <a href="https://github.com/anthropics/claude-code/issues/120903">people</a>, no watcher started with this setting. Setting <code>core.fsmonitor</code> to <code>false</code> does not help here: <code>git fsmonitor--daemon run</code> ignores it, in our test too.</p>
+
+<h2 id="setting">Started by your Git setting</h2>
+<p>With <code>core.fsmonitor=true</code>, <code>git status</code> starts a watcher for the folder it runs in and leaves it running. Every worktree gets its own. We ran <code>git status</code> in eight worktrees:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">What we did next</th><th scope="col">Watchers left</th></tr></thead>
+<tbody>
+<tr><th scope="row">Nothing</th><td data-l="Watchers left">8</td></tr>
+<tr><th scope="row">Set <code>core.fsmonitor</code> to <code>false</code></th><td data-l="Watchers left">8</td></tr>
+<tr><th scope="row"><code>git fsmonitor--daemon stop</code> in one worktree</th><td data-l="Watchers left">7</td></tr>
+<tr><th scope="row"><code>git worktree remove</code> for another</th><td data-l="Watchers left">6</td></tr>
+<tr><th scope="row">Deleted the folder of a third</th><td data-l="Watchers left">5</td></tr>
+</tbody></table></div>
+<p>So the setting only prevents new ones. First see where it is set, then switch it off in that place, here for all repositories:</p>
+<div class="code"><pre tabindex="0"><code>git config --show-origin --show-scope --get core.fsmonitor
+git config --global core.fsmonitor false</code></pre></div>
+<p>Then stop those that run, for all worktrees of a repository:</p>
+<div class="code"><pre tabindex="0"><code>git worktree list --porcelain | sed -n 's/^worktree //p' |
+  while read -r d; do git -C "$d" fsmonitor--daemon stop; done</code></pre></div>
+<p>With <code>status</code> instead of <code>stop</code> it only tells you which folders are watched. If a tool of yours calls Git in many folders, <code>git -c core.fsmonitor=false status</code> starts none.</p>
+
+<h2 id="grows">Why one grows to gigabytes</h2>
+<p>One person found <a href="https://github.com/anthropics/claude-code/issues/120903">four watchers with 3.6 to 8.1 GB each</a>, all on a repository with many worktrees in an ignored folder inside it. Watchers of other folders had 3 to 6 MB.</p>
+<p>We tried the likely cause. A watcher notes every file that changes below its folder, <strong>including files that Git ignores</strong>. In a worktree we wrote 20,000 files with new names and deleted them, five times:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Where the worktree was</th><th scope="col">Watcher at the start</th><th scope="col">After 100,000 files</th></tr></thead>
+<tbody>
+<tr><th scope="row">Inside the repository, ignored</th><td data-l="Watcher at the start">2.5 MB</td><td data-l="After 100,000 files">19.3 MB</td></tr>
+<tr><th scope="row">Inside, the same names each time</th><td data-l="Watcher at the start">2.6 MB</td><td data-l="After 100,000 files">8.1 MB</td></tr>
+<tr><th scope="row">Beside the repository</th><td data-l="Watcher at the start">2.8 MB</td><td data-l="After 100,000 files">2.8 MB</td></tr>
+</tbody></table></div>
+<p>The memory did not come back when the files were deleted, nor after <code>git status</code>. After <code>stop</code>, a new watcher began at 2.7 MB. We did not run it up to gigabytes, so this explains the growth, not every byte of those 8 GB.</p>
+<p>What to do:</p>
+<ul>
+<li><strong>Put worktrees beside the repository</strong>, as in <code>git worktree add ../app-login</code>. That also keeps <a href="/loadcap/eslint-jest-git-worktrees/">ESLint, Jest and Vitest</a> out of them.</li>
+<li><strong>If they must be inside</strong>, as Claude Code’s own in <code>.claude/worktrees/</code>, switch the watcher off for that repository, with the setting for Claude Code above or with <code>git config core.fsmonitor false</code>.</li>
+<li><strong>Restart what has grown.</strong> Stop the watcher, or end the Claude Code session that owns it.</li>
+</ul>
+
+<h2 id="worth">Is <code>core.fsmonitor</code> worth having?</h2>
+<p>Only in a large repository. Time for one <code>git status</code>, the median of 15:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Tracked files</th><th scope="col">Without</th><th scope="col">With the watcher</th></tr></thead>
+<tbody>
+<tr><th scope="row">200</th><td data-l="Without">9 ms</td><td data-l="With the watcher">12 ms</td></tr>
+<tr><th scope="row">5,000</th><td data-l="Without">15 ms</td><td data-l="With the watcher">15 ms</td></tr>
+<tr><th scope="row">50,000</th><td data-l="Without">81 ms</td><td data-l="With the watcher">56 ms</td></tr>
+</tbody></table></div>
+<p>On a slower disk the gain can be larger. You can keep it for one repository: set it to <code>true</code> there, without <code>--global</code>.</p>
+
+<h2 id="busy">A cleanup says that the worktree is in use</h2>
+<p>Scripts that look for open files before they delete a worktree can take the watcher for an agent at work. The <a href="https://github.com/anthropics/claude-code/issues/120293">report from December</a> describes that. Leave out processes named <code>git</code> with <code>fsmonitor--daemon</code> in their command. For a watcher of your Git setting nothing else is needed: it ended by itself when we removed the worktree.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>It doesn’t. <a href="/loadcap/">loadcap</a>, our open-source tool, lets builds and tests wait for each other. It neither starts nor stops these watchers. If your computer is slow, first check that they are the reason: <a href="/loadcap/see-what-is-using-memory-mac/">see what is using memory on a Mac</a>.</p>
+</section>
+<p class="meta">Measured on 31 December 2026 on a MacBook Pro with an M5 Pro, macOS 27.2.1, with Git 2.56.1 and again with Apple’s Git 2.54.0, which gave the same counts and 17.1 instead of 19.3 MB. Memory is the footprint that Activity Monitor shows. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/fsmonitor_daemons.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/fsmonitor-daemons-20261231.json">its results</a>. We saw Claude Code’s watchers in running sessions of version 2.1.358, but none started in our trial with a stand-in model, so what its setting does is from the documentation and the two reports. Not tried: Windows, and Linux, where Git has this watcher <a href="https://github.com/git/git/blob/v2.98.0/Documentation/RelNotes/2.55.0.adoc">since 2.55</a>. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

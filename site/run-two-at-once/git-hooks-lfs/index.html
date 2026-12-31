@@ -248,7 +248,7 @@
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Two worktrees downloading the same 60 files (0.4 MB each) at once: complete, <code>git lfs fsck</code> clean.</td></tr>
 <tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both ended well and all files were complete.</td></tr>
-<tr><th scope="row">Beside it: <code>git lfs track</code> twice, same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>10 of 10 rounds bad</span></td><td>Both say success, but <code>.gitattributes</code> keeps only one of the two patterns: at least one lost in each round of 5 tries.</td></tr>
+<tr><th scope="row">Beside it: <code>git lfs track</code> twice, same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>10 of 10 rounds bad</span></td><td>Both say success, but <code>.gitattributes</code> keeps only one of the two patterns: at least one lost in each round of 5 tries. A pattern that was there before can go too: in 23 of 120 later single tries.</td></tr>
 <tr><th scope="row">Beside it: <code>git lfs prune</code> in one worktree, new LFS files committed in another</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>No unpushed file was lost.</td></tr>
 </tbody></table></div>
 <h3>What helped, tried by us</h3>

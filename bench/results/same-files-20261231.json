@@ -1,0 +1,155 @@
+{
+ "system": "macOS-27.2.1-arm64-arm-64bit",
+ "git": "git version 2.56.1",
+ "what is noticed": {
+  "nothing": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "a tracked file edited": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": true
+  },
+  "a file edited that was already changed": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": true
+  },
+  "a new file": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": true
+  },
+  "a new file edited again": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": true
+  },
+  "a file deleted": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": true
+  },
+  "a file made executable": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": true
+  },
+  "the same edits, now staged": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": false
+  },
+  "the same edits, now committed": {
+   "HEAD differs": true,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": false
+  },
+  "an edit and back again": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "an ignored file (.env)": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "a package in node_modules": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "a file that Git was told to overlook (skip-worktree)": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "a file that Git was told to overlook (assume-unchanged)": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "an edit in a repository inside this one": {
+   "HEAD differs": false,
+   "git status --short differs": false,
+   "unless-passed.sh runs again": false
+  },
+  "an edit inside a submodule": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": false
+  },
+  "a new commit in a submodule": {
+   "HEAD differs": false,
+   "git status --short differs": true,
+   "unless-passed.sh runs again": true
+  },
+  "another command": {
+   "unless-passed.sh runs again": true
+  },
+  "PASSED_ALSO set to another value": {
+   "unless-passed.sh runs again": true
+  },
+  "another worktree with the same files": {
+   "unless-passed.sh runs again": true
+  },
+  "twice in a folder that is no Git repository": {
+   "unless-passed.sh runs again": true
+  },
+  "a command that changes files itself": {
+   "unless-passed.sh runs again": true
+  }
+ },
+ "repository": {
+  "index and objects unchanged": true,
+  "exit codes of a command that fails with 7, twice": [
+   7,
+   7
+  ]
+ },
+ "an edit of the same length within a second of git add": {
+  "cp -p": {
+   "rounds": 40,
+   "edit missed": 0
+  },
+  "cp": {
+   "rounds": 40,
+   "edit missed": 40
+  }
+ },
+ "cost": {
+  "200 files": {
+   "nothing changed": {
+    "seconds to say 'not run again', median of 5": 0.13,
+    "slowest": 0.14
+   },
+   "10 files changed": {
+    "seconds to say 'not run again', median of 5": 0.13,
+    "slowest": 0.13
+   }
+  },
+  "10000 files": {
+   "nothing changed": {
+    "seconds to say 'not run again', median of 5": 0.13,
+    "slowest": 0.14
+   },
+   "10 files changed": {
+    "seconds to say 'not run again', median of 5": 0.14,
+    "slowest": 0.15
+   }
+  },
+  "50000 files": {
+   "nothing changed": {
+    "seconds to say 'not run again', median of 5": 0.19,
+    "slowest": 0.19
+   },
+   "10 files changed": {
+    "seconds to say 'not run again', median of 5": 0.22,
+    "slowest": 0.22
+   }
+  }
+ }
+}

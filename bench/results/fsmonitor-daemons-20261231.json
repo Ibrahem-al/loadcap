@@ -1,0 +1,80 @@
+{
+ "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+ "git": "git version 2.56.1",
+ "how long they live": {
+  "daemons before, and after git status in 8 worktrees": [
+   0,
+   8
+  ],
+  "MB each": [
+   2.6,
+   2.8,
+   2.8,
+   2.8,
+   2.9,
+   2.9,
+   3.0,
+   3.1
+  ],
+  "left after core.fsmonitor=false and git status": 8,
+  "left after git fsmonitor--daemon stop in one": 7,
+  "left after git worktree remove of another": 6,
+  "left after deleting a third folder": 5,
+  "fsmonitor--daemon run starts although core.fsmonitor=false": true
+ },
+ "growth": {
+  "worktree inside the repository, new paths each round": {
+   "files written and deleted per round": 20000,
+   "MB at the start and after each round": [
+    2.5,
+    6.7,
+    9.3,
+    14.0,
+    16.7,
+    19.3
+   ],
+   "MB after git status three times": 23.2,
+   "MB of a new daemon": 2.7
+  },
+  "worktree inside the repository, the same paths": {
+   "files written and deleted per round": 20000,
+   "MB at the start and after each round": [
+    2.6,
+    6.5,
+    7.0,
+    7.3,
+    7.8,
+    8.1
+   ],
+   "MB after git status three times": 9.8,
+   "MB of a new daemon": 2.7
+  },
+  "worktree beside the repository, new paths each round": {
+   "files written and deleted per round": 20000,
+   "MB at the start and after each round": [
+    2.8,
+    2.8,
+    2.8,
+    2.8,
+    2.8,
+    2.8
+   ],
+   "MB after git status three times": 3.0,
+   "MB of a new daemon": 2.6
+  }
+ },
+ "speed of git status": {
+  "200 files, ms, median of 15": {
+   "core.fsmonitor=false": 8.9,
+   "core.fsmonitor=true": 12.2
+  },
+  "5000 files, ms, median of 15": {
+   "core.fsmonitor=false": 14.8,
+   "core.fsmonitor=true": 14.7
+  },
+  "50000 files, ms, median of 15": {
+   "core.fsmonitor=false": 81.1,
+   "core.fsmonitor=true": 56.2
+  }
+ }
+}

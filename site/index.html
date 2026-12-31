@@ -229,6 +229,7 @@
     <li><a href="/loadcap/how-many-coding-agents-at-once/">How many coding agents can my computer run at once?</a><p>Enter memory, cores and what they build. The sum, with the source of each number.</p></li>
     <li><a href="/loadcap/four-agents-build-at-once/">Four agents build at once: what really happens</a><p>Measured second by second: when two of the builds get killed, when taking turns is faster, and when it is slower.</p></li>
     <li><a href="/loadcap/tests-pass-but-none-ran/">“All tests pass”, and no test ran</a><p>What 11 test runners return for a test that does not exist, how a pipe hides failures, and a rule for agents.</p></li>
+    <li><a href="/loadcap/skip-tests-that-already-passed/">The tests passed. Must the agent run them again?</a><p>A short script that skips a command if exactly these files have already passed, and what it can’t see.</p></li>
     <li><a href="/loadcap/build-queue-for-coding-agents/">Which build queue should coding agents share?</a><p>Eight tools tested with three jobs, a failed command and the Codex sandbox.</p></li>
     <li><a href="/loadcap/mac-slow-parallel-coding-agents/">Codex or Claude Code slows your Mac to a crawl</a><p>Is it the agent itself, or the builds it starts? They need different fixes.</p></li>
     <li><a href="/loadcap/coding-agent-left-processes-running/">Codex or Claude Code left a process running</a><p>Find what holds port 3000 and stop a server or watcher without closing another project.</p></li>
@@ -239,6 +240,7 @@
     <li><a href="/loadcap/codex-exit-code-137/">Exit code 137 in Codex: who killed the command?</a><p>Memory, a timeout or the sandbox, and why Codex cannot tell you.</p></li>
     <li><a href="/loadcap/run-two-at-once/">Can I run two of these at the same time?</a><p>npm, cargo, pytest, Gradle, git and many more, tried twice at once in two folders and in one. Search by tool or by message.</p></li>
     <li><a href="/loadcap/git-worktrees-parallel-agents/">Run several coding agents in git worktrees</a><p>Ports, <code>.env</code> files, <code>node_modules</code>, disk space and builds: what a worktree does not separate.</p></li>
+    <li><a href="/loadcap/agents-overwrite-files-in-tmp/">Two agents write to the same file in <code>/tmp</code></a><p>How a failing test looks green, a rule for <code>AGENTS.md</code>, and two traps with <code>mktemp</code> on a Mac.</p></li>
     <li><a href="/loadcap/eslint-jest-git-worktrees/">ESLint, Jest and Vitest also check your agents’ worktrees</a><p>Nine tools tried with worktrees in <code>.claude/worktrees/</code>, the setting for each, and a trap in Jest’s.</p></li>
     <li><a href="/loadcap/shared-build-cache-git-worktrees/">Share a build cache between git worktrees without wrong results</a><p>Turborepo, Nx, sccache, ccache, Gradle, uv and pnpm: what a second worktree saves, and when a test passes that must fail.</p></li>
     <li><a href="/loadcap/git-worktrees-disk-space/">Git worktrees fill the disk: what you can safely delete</a><p>Which worktrees still hold work, and how to clear <code>node_modules</code> and builds without losing <code>.env</code>.</p></li>
@@ -261,6 +263,7 @@
     <h3 class="group">See and limit what a process uses</h3>
     <ul class="guides">
     <li><a href="/loadcap/see-what-is-using-memory-mac/">See what is using memory on a Mac, from the terminal</a><p>Why <code>ps</code> and Activity Monitor disagree, and which number to believe.</p></li>
+    <li><a href="/loadcap/git-fsmonitor-daemon-many-processes/">Dozens of <code>git fsmonitor--daemon</code> processes</a><p>Who starts them, how to stop them, and why worktrees inside a repository make them grow.</p></li>
     <li><a href="/loadcap/mac-out-of-application-memory/">“Your system has run out of application memory” during a build</a><p>Full disk or too many workers, what to stop first, and why not to delete swap files.</p></li>
     <li><a href="/loadcap/limit-cpu-of-a-build-macos/">Limit the CPU usage of a process on macOS</a><p><code>taskpolicy</code>, <code>nice</code> and <code>cpulimit</code>, measured. Homebrew’s cpulimit does not work on Apple silicon.</p></li>
     <li><a href="/loadcap/limit-memory-of-a-process-macos/">Limit the memory of a process on macOS</a><p>Why <code>ulimit -v</code> fails, and what to use instead.</p></li>

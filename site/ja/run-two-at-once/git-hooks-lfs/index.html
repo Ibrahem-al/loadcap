@@ -250,7 +250,7 @@
 <tbody>
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>2つのworktreeで同じ60個のファイル（それぞれ0.4 MB）を同時にダウンロードしました。すべてそろい、<code>git lfs fsck</code>でも問題はありませんでした。</td></tr>
 <tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも正常に終わり、ファイルもすべてそろっていました。</td></tr>
-<tr><th scope="row">同時に：<code>git lfs track</code>を2つ、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>どちらも成功と報告しますが、<code>.gitattributes</code>にはパターンが片方しか残りません。1回の測定で5度ずつ試し、どの回でも少なくとも1つは消えました。</td></tr>
+<tr><th scope="row">同時に：<code>git lfs track</code>を2つ、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>どちらも成功と報告しますが、<code>.gitattributes</code>にはパターンが片方しか残りません。1回の測定で5度ずつ試し、どの回でも少なくとも1つは消えました。前からあったパターンが消えることもあります。後日の単発の試行では120回中23回でした。</td></tr>
 <tr><th scope="row">同時に：あるworktreeで<code>git lfs prune</code>、別のworktreeで新しいLFSファイルをコミット</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>プッシュしていないファイルは、1つも失われませんでした。</td></tr>
 </tbody></table></div>
 <h3>試して効果があった方法</h3>

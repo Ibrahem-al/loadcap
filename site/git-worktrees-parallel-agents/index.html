@@ -114,7 +114,7 @@ git worktree list</code></pre></div>
 <p>Run the install in every worktree before the agent starts. If you forget it, the result depends on where the worktree is:</p>
 <ul>
 <li><strong>Next to the repository</strong>, imports fail with <code>Cannot find module</code>. That is easy to notice.</li>
-<li><strong>Inside the repository</strong>, as in <code>.claude/worktrees/</code>, Node <a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders">looks in the parent folders</a> and quietly uses the packages of your main checkout. An agent that changes a dependency then tests the wrong version. The other way round, <a href="/loadcap/eslint-jest-git-worktrees/">ESLint, Jest and Vitest in the main checkout also check the worktrees</a>.</li>
+<li><strong>Inside the repository</strong>, as in <code>.claude/worktrees/</code>, Node <a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders">looks in the parent folders</a> and quietly uses the packages of your main checkout. An agent that changes a dependency then tests the wrong version. The other way round, <a href="/loadcap/eslint-jest-git-worktrees/">ESLint, Jest and Vitest in the main checkout also check the worktrees</a>, and <a href="/loadcap/git-fsmonitor-daemon-many-processes/">Git’s file watcher grows</a>.</li>
 </ul>
 <h3>What it costs on disk</h3>
 <p>We installed the same small Next.js 16 project twice and measured the extra space for the second copy:</p>

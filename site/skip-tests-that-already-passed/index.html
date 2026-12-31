@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents run the same tests again: skip them if no file changed</title>
+<meta name="description" content="A short script for any test command: it skips the run if exactly these files have already passed. What Git notices, what it misses, and what it costs.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Agents run the same tests again: skip them if no file changed">
+<meta property="og:description" content="A short script for any test command: it skips the run if exactly these files have already passed. What Git notices, what it misses, and what it costs.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "The tests passed. Do they still count, or must the agent run them again?",
+  "description": "A short script for any test command: it skips the run if exactly these files have already passed. What Git notices, what it misses, and what it costs.",
+  "url": "https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>The tests passed. Do they still count, or must the agent run them again?</h1>
+<div class="answer">
+<p>They still count if the same command passed on exactly the same files, with the same tools and settings. Once there are uncommitted edits, the commit number and <code>git status</code> can’t tell you that; a fingerprint of all files can, and it took 0.1 to 0.2 seconds in our test.</p>
+<p>The <a href="#script">script below</a> does it for any command. The second call doesn’t run the tests:</p>
+<div class="code"><pre tabindex="0"><code>unless-passed npm test
+unless-passed npm test</code></pre></div>
+<pre tabindex="0"><code>unless-passed: passed on these files on 2026-12-31 at 06:51, not run again: npm test</code></pre>
+<p>It can’t see changes in ignored files such as <code>.env</code>. Read <a href="#misses">what it misses</a> before you use it.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#why">Why agents run them again</a></li>
+<li><a href="#notice">What the usual ways miss</a></li>
+<li><a href="#script">The script</a></li>
+<li><a href="#misses">What it misses</a></li>
+<li><a href="#agents">Tell the agents, or use a hook</a></li>
+<li><a href="#tools">Tools that do this already</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="why">Why agents run them again</h2>
+<p>The agent runs the tests before it commits, a hook runs them at the commit or push, a second agent reviews and runs them once more. After a summary of a long chat, the agent may not know that they passed. The opposite is worse: it <a href="/loadcap/tests-pass-but-none-ran/#pipe">says that they pass, but has edited the code since</a>. One project counted <a href="https://github.com/ozgurulukir/kervan/issues/1553">up to four checks of the same files</a> before they reached the main branch. A Codex user asked for <a href="https://github.com/openai/codex/issues/71156">a way to know whether an earlier pass still applies</a>.</p>
+<p>If your tests take five seconds, let them run. This is for suites that take minutes, or that <a href="/loadcap/four-agents-build-at-once/">several agents start at once</a>.</p>
+
+<h2 id="notice">What the usual ways miss</h2>
+<p>We changed a small repository in different ways and asked before and after. The commit number is from <code>git rev-parse HEAD</code>, the status from <code>git status --short</code>. “Same” means: this way says that nothing changed.</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Change</th><th scope="col">Commit number</th><th scope="col"><code>git status</code></th><th scope="col">The script</th></tr></thead>
+<tbody>
+<tr><th scope="row">A file edited</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Differs</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">A file edited that was already changed</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">A new file, edited again</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">A file deleted or made executable</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Differs</td><td data-l="The script">Runs again</td></tr>
+<tr><th scope="row">The same edits, now committed</th><td data-l="Commit number">Differs</td><td data-l="git status">Differs</td><td data-l="The script">Skips, rightly</td></tr>
+<tr><th scope="row">An edit, then undone</th><td data-l="Commit number">Same</td><td data-l="git status">Same</td><td data-l="The script">Skips, rightly</td></tr>
+<tr><th scope="row">An edit inside a submodule</th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Differs</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
+<tr><th scope="row">A file marked <code>skip-worktree</code></th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
+<tr><th scope="row"><code>.env</code> or a package in <code>node_modules</code></th><td data-l="Commit number">Same (wrong)</td><td data-l="git status">Same (wrong)</td><td data-l="The script"><strong>Skips (wrong)</strong></td></tr>
+</tbody></table></div>
+<p>The second and third rows are what agents do all day: edit the same file again. The status still says <code> M file</code>, letter for letter.</p>
+
+<h2 id="script">The script</h2>
+<p>Save it as <code>unless-passed</code> in a folder on your <code>PATH</code> and run <code>chmod +x</code> on it. It needs Git 2.31 or newer. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/unless-passed.sh">The same file on GitHub</a>.</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+# unless-passed COMMAND ...: runs a command, unless it has already passed on exactly these files.
+# Wherever something here goes wrong, the command simply runs.
+top=$(git rev-parse --show-toplevel) || exec "$@"
+objects=$(git rev-parse --path-format=absolute --git-path objects)
+index=$(git rev-parse --path-format=absolute --git-path index)
+passed=$(git rev-parse --absolute-git-dir)/passed
+mkdir -p "$passed" || exec "$@"
+
+files() (   # one number for all files that Git doesn't ignore, committed or not
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/files.XXXXXX") || exit
+  trap 'rm -rf "$tmp"' EXIT
+  cp -p "$index" "$tmp/index" 2&gt;/dev/null     # without -p, Git can miss an edit
+  export GIT_INDEX_FILE="$tmp/index" GIT_OBJECT_DIRECTORY="$tmp" GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects"
+  cd "$top" &amp;&amp; git -c core.fsmonitor=false add -A 2&gt;/dev/null &amp;&amp; git write-tree
+)
+
+before=$(files) || exec "$@"
+key=$(printf '%s\n' "$before" "$(git rev-parse --show-prefix)" "$(uname -sm)" "$PASSED_ALSO" "$@" | git hash-object --stdin)
+if [ -s "$passed/$key" ]; then
+  echo "unless-passed: passed on these files $(cat "$passed/$key"), not run again: $*"
+  exit 0
+fi
+"$@" || exit
+if [ "$(files)" = "$before" ]; then
+  date '+on %Y-%m-%d at %H:%M' &gt; "$passed/$key"
+else
+  echo "unless-passed: files changed during the run, so this pass is not kept" &gt;&amp;2
+fi
+exit 0</code></pre></div>
+<ul>
+<li><strong>Your repository stays as it is.</strong> Git adds all files to a copy of its index in a temporary folder. The real index and the stored objects were the same afterwards.</li>
+<li><strong>Only a pass is kept.</strong> A failed command returns its own exit code and runs again next time.</li>
+<li><strong>If a file changes during the run, the pass isn’t kept.</strong> This matters when somebody else edits in the same folder. It also means: tests that write files which Git doesn’t ignore are never skipped.</li>
+<li><strong>Another command, folder or worktree counts separately.</strong> After <code>unless-passed npm test login</code>, a full <code>npm test</code> still runs.</li>
+<li><strong>Leave the <code>-p</code> in <code>cp -p</code>.</strong> Without it, the script missed an edit of the same length made in the same second as <code>git add</code>: 40 of 40 times. With it, 0 of 40.</li>
+</ul>
+<p>To forget all passes of a checkout, delete the folder that <code>echo "$(git rev-parse --git-dir)/passed"</code> prints.</p>
+
+<h2 id="misses">What it misses</h2>
+<p>A skipped test is worse than a slow one, so check this list for your project:</p>
+<ul>
+<li><strong>Ignored files:</strong> <code>.env</code>, installed packages, generated code.</li>
+<li><strong>Versions and variables:</strong> another Node or Python, <code>DATABASE_URL</code>.</li>
+<li><strong>Everything outside the folder:</strong> a database, a server, the date.</li>
+<li><strong>Uncommitted edits in a submodule,</strong> or in another repository inside this one.</li>
+<li><strong>Files that Git was told to overlook,</strong> with <code>--skip-worktree</code> or <code>--assume-unchanged</code>. <code>git ls-files -v | grep '^[[:lower:]S]'</code> lists them.</li>
+<li><strong>Line endings,</strong> if Git converts them for you.</li>
+<li><strong>Tests that fail only sometimes.</strong> A lucky pass is kept. Run those directly.</li>
+</ul>
+<p>Whatever you name in <code>PASSED_ALSO</code> becomes part of the fingerprint. If one of these changes, the tests run again:</p>
+<div class="code"><pre tabindex="0"><code>env=$(git hash-object .env)
+export PASSED_ALSO="$(node --version) $env $DATABASE_URL"
+unless-passed npm test</code></pre></div>
+<p>For installed packages, the lock file is enough as long as everybody installs after it changed. Before a release, and in CI, run the tests without the script.</p>
+
+<h2 id="agents">Tell the agents, or use a hook</h2>
+<p>For <code>AGENTS.md</code> or <code>CLAUDE.md</code>:</p>
+<div class="code"><pre tabindex="0"><code>Run the full test suite only with `unless-passed npm test`.
+If it says "not run again", these files have already passed.
+Report that, with the time it names.
+Never run the suite a second time to see more of its output.</code></pre></div>
+<p>In a Git hook, the check then costs almost nothing when the agent has just run the same command. We tried this with a commit and a push, also in a worktree:</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+# .git/hooks/pre-push
+unless-passed npm test</code></pre></div>
+<p>A push sends commits, but this looks at the files in the folder. If the folder has changes you haven’t committed, that is not what you push, with or without the script.</p>
+<p>If the command can’t write into <code>.git</code>, it runs every time. A sandbox may forbid that: Codex <a href="https://learn.chatgpt.com/docs/agent-approvals-security">keeps <code>.git</code> read-only</a> by default.</p>
+
+<h2 id="tools">Tools that do this already</h2>
+<p>Turborepo, Nx, Gradle and Bazel skip tests whose inputs didn’t change, for each package, and <code>go test</code> does it for packages you name. If you use one of them, use that. It knows your project better than a script that treats all files alike. <a href="/loadcap/shared-build-cache-git-worktrees/">When such a cache passes a test that must fail</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>It solves another part: the run that is needed. With <a href="/loadcap/">loadcap</a>, our open-source tool, it waits until other builds leave enough cores and memory. Put the script in front, so that a skipped run doesn’t wait in the queue:</p>
+<div class="code"><pre tabindex="0"><code>unless-passed loadcap run --cpu 4 --ram 4 -- npm test</code></pre></div>
+<p>loadcap itself doesn’t remember what passed.</p>
+</section>
+<p class="meta">Measured on 31 December 2026 on a MacBook Pro with an M5 Pro, macOS 27.2.1, with Git 2.56.1, in repositories of 200, 10,000 and 50,000 small files, and the table again with Apple’s Git 2.54.0. A first call, or many large changed files, takes longer. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/same_files.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/same-files-20261231.json">its results</a>. Not tried: Linux, Windows, Git LFS. What other tools do is from their documentation. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

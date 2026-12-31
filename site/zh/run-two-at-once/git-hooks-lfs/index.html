@@ -250,7 +250,7 @@
 <tbody>
 <tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两个 worktree 同时下载相同的 60 个文件（每个 0.4 MB）：全部完整，<code>git lfs fsck</code> 没有报错。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都正常结束，所有文件都完整。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>git lfs track</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>两边都报告成功，但 <code>.gitattributes</code> 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>git lfs track</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>两边都报告成功，但 <code>.gitattributes</code> 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。原来就有的规则也可能丢失：后来单独试了 120 次，有 23 次如此。</td></tr>
 <tr><th scope="row">同时进行：在一个 worktree 里运行 <code>git lfs prune</code>，同时在另一个里提交新的 LFS 文件</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>没有丢失任何未推送的文件。</td></tr>
 </tbody></table></div>
 <h3>我们试过的有效办法</h3>
