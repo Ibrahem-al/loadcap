@@ -877,6 +877,30 @@ def test_a_coordinator_inside_a_sandbox_is_not_ours(tmp_path, monkeypatch):
     assert not sq.other_network()
 
 
+def test_a_sandboxed_command_cannot_keep_the_network_file_from_the_coordinator(tmp_path, monkeypatch):
+    """It may read the file, so it may lock it too. The next coordinator then didn't get its lock, and nobody in a container found it."""
+    fcntl = pytest.importorskip("fcntl")
+    from loadcap import sandbox_queue as sq
+    monkeypatch.setenv("LOADCAP_HOME", str(tmp_path))
+    monkeypatch.setattr(sq, "network", lambda: 5)
+    monkeypatch.setattr(sq, "_network", None)
+    (tmp_path / "run").mkdir()
+    name = tmp_path / "run" / "network"
+    name.write_text("4")
+    code = "import fcntl, sys; f = open(sys.argv[1]); fcntl.lockf(f, fcntl.LOCK_SH); print('locked', flush=True); sys.stdin.read()"
+    p = subprocess.Popen([sys.executable, "-c", code, str(name)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert p.stdout.readline() == "locked\n"
+        sq.say_network()
+        look = "import sys; from loadcap import sandbox_queue as sq; f = open(sys.argv[1], 'rb'); print(f.read(), sq.getlk(f.fileno(), 0, 1)[2:])"
+        seen = subprocess.run([sys.executable, "-c", look, str(name)], capture_output=True, text=True,
+                              env=dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(sq.__file__))))
+        assert seen.stdout == "b'5' (%d, %d)\n" % (os.getpid(), fcntl.F_WRLCK), seen.stderr
+        assert [x.name for x in (tmp_path / "run").iterdir()] == ["network"]
+    finally:
+        p.communicate()
+
+
 def test_the_network_file_says_whether_the_coordinator_runs(tmp_path):
     """Locked as long as it runs, and never the number of an earlier one."""
     pytest.importorskip("fcntl")

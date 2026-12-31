@@ -190,14 +190,25 @@ _network = None         # the coordinator's, open and locked for as long as it r
 
 
 def say_network():
-    """The coordinator, once the data folder is its own: other_network() reads it."""
+    """The coordinator, once the data folder is its own: other_network() reads it. Always a new file that nobody else can open before it
+    is locked: a sandboxed command may read-lock the one that is there, and then nobody in a sandbox or container found us."""
     global _network
-    if network() is not None:
-        _network = open(network_file(), "a+")
-        _network.truncate(0)
-        _network.write(str(network()))
-        _network.flush()
-        fcntl.lockf(_network, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if network() is None:
+        return
+    new = network_file() + ".new"
+    if os.path.lexists(new):
+        os.unlink(new)
+    f = os.fdopen(os.open(new, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0), "w")
+    try:
+        f.write(str(network()))
+        f.flush()
+        fcntl.lockf(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.fchmod(f.fileno(), 0o600)
+        os.rename(new, network_file())
+    except OSError:
+        f.close()
+        raise
+    _network = f
 
 
 def other_network():
