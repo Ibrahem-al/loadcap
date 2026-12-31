@@ -20,6 +20,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - macOS: after an upgrade `loadcap doctor` no longer asks for `loadcap init` when the helpers are the same.
 - Windows: the instructions for an upgrade are right for uv and Scoop.
 - `loadcap hook cursor --write` says when Cursor's old line stays, because the file has other hooks too.
+- A job no longer stays open when its process number has gone to another program, and a `loadcap run` that is killed while the coordinator hangs no longer says "running" for 10 minutes.
+- A setting changed at the moment when the disk fills up is kept, and after a full disk the history is written back within about 6 seconds instead of a minute.
 
 ## [0.7.1] - 2026-12-31
 
