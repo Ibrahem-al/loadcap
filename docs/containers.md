@@ -41,6 +41,7 @@ If loadcap isn't running outside, commands start at once, without the queue. Wit
 ### In a dev container
 
 The same in `devcontainer.json`, for a Linux computer. VS Code and the `devcontainer` command give the container's user your number by themselves.
+Not if that user is root: then set `remoteUser` to another one of the image.
 
 ```json
 {

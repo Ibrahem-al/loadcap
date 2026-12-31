@@ -24,6 +24,7 @@ A request reserves room in the queue; it is not a limit on what the command uses
 - [README](%(docs)sREADME.md): install, first steps, commands
 - [Agents](%(docs)sdocs/agent-integration.md): rules and hooks for Codex, Claude Code and others
 - [FAQ](%(docs)sdocs/faq.md): problems, Linux, Windows
+- [Containers](%(docs)sdocs/containers.md): one queue for agents in Docker, Podman or dev containers
 - [Configuration](%(docs)sdocs/configuration.md): settings, variables, files
 - [Benchmark](%(docs)sdocs/benchmark.md): what it gains and what it costs, measured
 - [Comparison](%(docs)sdocs/comparison.md): other queues
