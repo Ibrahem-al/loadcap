@@ -8,6 +8,14 @@
 <updated>2026-12-31T00:00:00Z</updated>
 <author><name>Ibrahem-al</name><uri>https://github.com/Ibrahem-al</uri></author>
 <entry>
+<title>We ran 657 pairs of dev commands at once: 112 gave wrong results</title>
+<id>https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/</id>
+<link href="https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>npm, cargo, git, Playwright and more, two at a time. Ten cases that end with exit code 0 and a wrong result, each with commands to see it in under a minute.</summary>
+</entry>
+<entry>
 <title>Two agents write to the same file in /tmp, and one reads the other’s test result</title>
 <id>https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/</id>
 <link href="https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/"/>
