@@ -106,6 +106,7 @@ def test_what_helps_fits_what_runs_out_first():
     for r in cores, both:       # freeing memory would be the wrong advice
         assert r["why"].startswith("The cores are the limit") and "more memory" in r["help"].replace("more of it", "more memory") and "Or free" not in r["help"]
     assert one["big"] == "1 build at once, just" and "do not need a queue" in one["say"] and "you do not need it" in one["need"]
+    assert "measured on 3 cores. With 18," in all_fit["why"]
     assert "skip this part" in all_fit["help"] and "you do not need it" in all_fit["need"]
 
 
@@ -124,3 +125,26 @@ console.log(JSON.stringify([pairs, texts, open('#ram=lots&job=nothing&agents=-3&
     assert pairs == []
     assert len(texts) == 864 and not [t for t in texts if re.search(r"NaN|undefined|Infinity|null", t)]
     assert "16" in junk["bar-c"] and "2" in junk["big"]     # what makes no sense in a link leaves the example
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+@pytest.mark.parametrize("path", [REPO / "site/how-many-coding-agents-at-once/index.html"] + TRANSLATIONS, ids=lambda p: p.parts[-3])
+def test_example_without_the_script_is_what_the_script_writes(path):
+    page = path.read_text(encoding="utf-8")
+    texts = in_page(path, "console.log(JSON.stringify(open('', page).texts()))")
+    for name in "big", "say", "why", "beyond", "help":
+        assert re.search(r'<p[^>]* id="%s">(.*?)</p>' % name, page).group(1) == texts[name]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_very_small_and_very_large_numbers():
+    small, crowd, full, own, missing = in_page(REPO / "site/how-many-coding-agents-at-once/index.html", """
+const asks = [{ ram: 2, cores: 2, agents: 1 }, { ram: 16, agents: 999 }, { ram: 32, cores: 10, job: 'swift', agents: 9 },
+  { ram: 4096, cores: 1024, job: 'own', gb: 300, busy: 100, agents: 5 }, { ram: '' }];
+console.log(JSON.stringify(asks.map((v) => open('', page).ask(v))));""")
+    assert small["big"] == "Not even one build fits" and "measured on" not in small["why"]
+    assert "at most 0" not in crowd["help"] and crowd["help"].startswith("Free 1.9 GB")
+    assert "141 MB" in crowd["say"]             # hundreds of open agents are not free
+    assert "cores are full already" in full["help"]
+    assert "measured on" not in own["why"]      # their own number, not ours
+    assert missing["big"] == "A number is missing" and not missing["help"] and not missing["need"] and not missing["why"]

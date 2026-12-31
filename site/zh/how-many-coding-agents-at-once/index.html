@@ -84,8 +84,8 @@
 <div>
 <div class="answer" id="result" aria-live="polite">
 <p class="big" id="big">可同时运行 2 个构建</p>
-<p id="say">4 个 Agent 中，2 个可以构建，其余的等待。多开几个 Agent 没关系：只在思考或写代码的 Agent 几乎不占用电脑资源。</p>
-<p id="why">瓶颈是内存。16 GB 减去已占用的 8 GB（我们的估计）和保留的 2.4 GB，剩下 5.6 GB，而一个构建需要 2.5 GB。</p>
+<p id="say">4 个 Agent 中，2 个可以构建，其余的等待。打开着但不构建的 Agent 占用少得多：我们测过一个几乎空的会话，占 141 MB。请把它们算进已占用的内存。</p>
+<p id="why">瓶颈是内存。16 GB 减去已占用的 8 GB（我们的估计）和保留的 2.4 GB，剩下 5.6 GB，而一个构建需要 2.5 GB。这个构建是在 3 核电脑上测的。换成 8 核，工具可能会启动更多 worker，内存和核心都用得更多。</p>
 <p id="beyond">如果 4 个同时构建，共需 10 GB，而空闲的只有 8 GB。在 Mac 上，我们没有测过超出这么少的情况。macOS 会先压缩内存，所以更可能是变慢，而不是构建被终止。</p>
 </div>
 <p class="share"><button class="btn" type="button" id="link">复制这个结果的链接</button></p>
@@ -149,7 +149,7 @@
 <tr><th scope="row">64 GB，18 核</th><td data-l="Vite 应用">7，核心</td><td data-l="大型 Web 应用">7，核心</td><td data-l="Swift 包">6，核心</td><td data-l="超大型类型检查">6</td></tr>
 <tr><th scope="row">128 GB，18 核</th><td data-l="Vite 应用">7，核心</td><td data-l="大型 Web 应用">7，核心</td><td data-l="Swift 包">6，核心</td><td data-l="超大型类型检查">6，核心</td></tr>
 </tbody></table></div>
-<p>“1，勉强”表示只有动用本应保留的那部分内存，才放得下一个构建。“4，核心”表示先用完的是核心；其他格子里，先用完的都是内存。在较大的电脑上，瓶颈是核心数，表中的数字是上限：核心越多，许多工具启动的 worker 也越多，两种资源都会用得更多。</p>
+<p>“1，勉强”表示只有动用本应保留的那部分内存，才放得下一个构建。“4，核心”表示先用完的是核心；其他格子里，先用完的都是内存。表中的数字都是上限：这些构建是在 3 核和 4 核电脑上测的，而核心越多，许多工具启动的 worker 也越多，两种资源都会用得更多。</p>
 
 <h2 id="sources">每个数字的来源</h2>
 <div class="tablewrap"><table>
@@ -194,12 +194,12 @@
   </ul>
 </div></footer>
 <script>
-// GB and busy cores of one build, measured (see "Where each number comes from"); own builds are typed in.
+// GB and busy cores of one build, measured on a computer with so many cores (see "Where each number comes from"); own builds are typed in.
 const JOBS = {
-  vite: { gb: 2.5, busy: 2.7, cmd: 'yarn build' },
-  large: { gb: 3.7, busy: 2.8, cmd: 'pnpm run build' },
-  swift: { gb: 4.2, busy: 3, cmd: 'swift build' },
-  types: { gb: 7.5, busy: 3.5, cmd: 'pnpm run typecheck-client' },
+  vite: { gb: 2.5, busy: 2.7, on: 3, cmd: 'yarn build' },
+  large: { gb: 3.7, busy: 2.8, on: 4, cmd: 'pnpm run build' },
+  swift: { gb: 4.2, busy: 3, on: 3, cmd: 'swift build' },
+  types: { gb: 7.5, busy: 3.5, on: 4, cmd: 'pnpm run typecheck-client' },
 };
 const tenth = (x) => Math.round(x * 10) / 10;
 const guess = (ram) => tenth(Math.min(ram / 2, 8));
@@ -248,10 +248,14 @@ function draw() {
   if (ram) $('used').placeholder = guess(ram) + '（估计）';
   const guessed = $('used').value === '' && !$('used').validity.badInput;
   const used = guessed ? guess(ram) : num('used');
-  if (![ram, cores, agents, job.gb, job.busy, used].every(Number.isFinite)) {
+  const known = [ram, cores, agents, job.gb, job.busy, used].every(Number.isFinite);
+  for (const el of document.querySelectorAll('.memory, .share')) el.style.visibility = known ? '' : 'hidden';
+  if (!known) {
     $('big').textContent = '缺少一个数字';
     $('say').textContent = '有一项没有填写，或者填的数字不可用。';
-    $('why').textContent = $('beyond').textContent = '';
+    for (const id of ['why', 'beyond', 'help']) $(id).textContent = '';
+    $('need').firstChild.textContent = '';
+    for (const tr of document.querySelectorAll('.near')) tr.classList.remove('near');
     return;
   }
   const r = fit(ram, cores, used, job.gb, job.busy);
@@ -263,12 +267,13 @@ function draw() {
   $('big').textContent = r.n ? (r.just ? '勉强放得下 ' : '可同时运行 ') + builds(r.n) : '连一个构建也放不下';
   $('say').textContent = agents <= r.n ? `${all}可以${agents === 1 ? '随时' : '同时'}构建，不需要排队。`
     : enough ? `内存足够 ${agents} 个构建同时运行。超过 ${r.n} 个时，全部完成的时间几乎不会再提前，但也不会有构建因此被终止。`
-    : r.n ? `${agents} 个 Agent 中，${r.n} 个可以构建，其余的等待。多开几个 Agent 没关系：只在思考或写代码的 Agent 几乎不占用电脑资源。`
+    : r.n ? `${agents} 个 Agent 中，${r.n} 个可以构建，其余的等待。打开着但不构建的 Agent 占用少得多：我们测过一个几乎空的会话，占 141 MB。请把它们算进已占用的内存。`
     : '单独一个构建需要的内存就超过了空闲内存。请关掉一些程序，让构建占用更少，或者换一台机器运行。';
   const sum = `${ram} GB 减去已占用的 ${used} GB${guessed ? '（我们的估计）' : ' '}和保留的 ${keep(ram)} GB，剩下 ${Math.max(0, r.spare)} GB，而一个构建需要 ${job.gb} GB。`;
   $('why').textContent = used >= ram ? '已占用的内存达到或超过了总内存，请检查这两个数字。'
     : r.memory <= r.processor ? '瓶颈是内存。' + sum + (r.just ? '所以它要动用本应保留的一部分。' : '')
     : '瓶颈是核心数。' + (r.n === 1 ? '一个构建就能用满所有核心。' : `一个构建大约用满 ${job.busy} 个核心，所以 ${r.n} 个就能用满全部 ${cores} 个核心。`) + `内存放得下 ${r.memory} 个。`;
+  if (used < ram && cores > job.on) $('why').textContent += `这个构建是在 ${job.on} 核电脑上测的。换成 ${cores} 核，工具可能会启动更多 worker，内存和核心都用得更多。`;
   const [row, text] = need > r.free ? closest(form.elements.os.value, need / Math.max(r.free, 0.1)) : ['', ''];
   $('beyond').textContent = enough || agents === 1 ? ''
     : need > r.free ? `如果 ${agents} 个同时构建，共需 ${need} GB，而空闲的只有 ${Math.max(0, r.free)} GB。${need > 2.5 * r.free ? '超出的程度比我们测过的任何情况都大。' : ''}${text}`
@@ -276,12 +281,13 @@ function draw() {
   for (const tr of document.querySelectorAll('tr[id^="m-"]')) tr.classList.toggle('near', tr.id === row && !!$('beyond').textContent);
 
   const more = tenth((r.memory + 1) * job.gb - r.spare);
+  const most = Math.floor(r.spare / agents * 10 + 1e-9) / 10;      // GB one build may take for all to fit
   const coresFirst = r.memory > r.processor && agents > r.n;
   $('help').textContent = coresFirst ? (enough ? `内存放得下全部 ${agents} 个构建，再加内存也没有用。先用完的是核心：同时超过 ${builds(r.n)}时，每个构建都会变慢，有时间限制的测试可能失败。可以轮流运行，或者让每个构建少用几个核心。`
       : `先用完的是核心，再加内存也没有用。可以轮流运行，每次 ${builds(r.n)}，或者让每个构建少用几个核心。`)
     : enough ? '按你的数字，所有构建都放得下，可以跳过这一节。'
-    : (r.spare > 0 ? `要让${agents === 1 ? '它' : ` ${agents} 个都`}放得下，每个构建最多只能用 ${Math.floor(r.spare / agents * 10 + 1e-9) / 10} GB。` : '')
-      + `${r.spare > 0 ? '或者再腾出' : '再腾出'} ${more} GB，${r.memory ? '就能多放一个' : '就能宽裕地放下一个'}。`;
+    : (most > 0 ? `要让${agents === 1 ? '它' : ` ${agents} 个都`}放得下，每个构建最多只能用 ${most} GB。` : '')
+      + `${most > 0 ? '或者再腾出' : '再腾出'} ${more} GB，${r.memory ? '就能多放一个' + (r.memory === r.processor ? '，但核心已经用满' : '') : '就能宽裕地放下一个'}。`;
   $('need').firstChild.textContent = enough && agents > r.n ? '按你的数字，内存方面不需要队列。轮流运行只是避免太多构建争抢核心。'
     : agents <= r.n ? '按你的数字，你不需要它。它在构建放不下时才有用：'
     : !r.n ? '按你的数字，连一个构建也放不下，任何队列都解决不了。等到放得下一个时：'
