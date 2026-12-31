@@ -65,13 +65,18 @@ def build(core, days, short=False):
             names[what] = command_of(j), label_of(j)
         return dict({k: j.get(k) for k in FIELDS}, command=names[what][0], label=names[what][1])
     jobs, more = each(look, [j for j in jobs if j])
-    st, mac = core.settings(), core.mac
+    st, mac, known = core.settings(), core.mac, {j["id"] for j in jobs}
+    # (what else had a lease here: a training client, a program that uses the API, a job from before these days)
+    with core.rdb.read_tx() as db:
+        others = [[l["granted_at"], l["released_at"]] for l in db.q(
+            "SELECT job_id, granted_at, released_at FROM leases WHERE backend='mac' AND granted_at IS NOT NULL AND "
+            "(released_at > ? OR status='granted')", (t - days * 86400.0,)) if l["job_id"] not in known]
     return {"at": t, "days": days, "learning": bool(st["learn_sizes"]),
             # (what one job may ask for: more is refused, scheduler._refusal)
             "most": {"cpu_cores": min(mac["cores"], st["max_cpu_cores"] or mac["cores"]),
                      "ram_gb": min(mac["ram_total_gb"] - st["ram_headroom_gb"], st["max_ram_gb"] or mac["ram_total_gb"])},
             "machine": {"cpu_cores": mac["cores"], "ram_gb": mac["ram_total_gb"]},
-            "jobs": jobs, "unread": unread + more,
+            "others": others, "jobs": jobs, "unread": unread + more,
             "sizes": {s["key"]: s["data"] for s in sizes if isinstance(s["data"], dict)}}
 
 
@@ -259,7 +264,7 @@ def summary(doc):
             "open": len(jobs) - sum(ended.values()), "ended": ended,
             # (first what loadcap ended or never started, then what failed by itself, which tests do all day)
             "ended_badly": sorted((x[2] for x in seen if x[2]), key=lambda b: (b["how"] == "failed", -b["ended_at"])),
-            "worth": report_worth.judge(worth, doc["at"], doc.get("machine"), doc.get("most"), AT_ONCE_S),
+            "worth": report_worth.judge(worth, doc["at"], doc.get("machine"), doc.get("most"), AT_ONCE_S, doc.get("others") or ()),
             "waiting": _waiting(jobs, [(x[3], x[0]) for x in seen if x[3] is not None]),
             "not_measured": len(jobs) - sum(c["jobs"] for c in commands), "commands": commands,
             # (what matters most first: too little, and the furthest from what was used)

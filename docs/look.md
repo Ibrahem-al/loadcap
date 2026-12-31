@@ -95,9 +95,9 @@ Below that come the sums, and a table of what each command asked for and used.
 - **Did the queue help?** It compares what the commands used in earlier measured runs with what the computer has.
   A wait was needed if, at some moment of it, the jobs would have wanted more cores or memory at once than there are.
   It was for nothing if all of them would have fitted: then look at the sizes further down. If a command was never measured,
-  or its folder is gone, the report says that it doesn't know. It counts what commands used through loadcap, where a
+  its folder is gone, or the wait was for free memory, which other programs may have held, the report says that it doesn't know. It counts what commands used through loadcap, where a
   [worker limit](run.md#workers-inside-a-command) may have held them back.
-  If nothing waited, it says that the queue made no difference. It never claims saved time.
+  If nothing waited 3 seconds or more, it says that the queue made no difference. It never claims saved time.
 - **Longest waits:** from the request to the start, also while the computer slept. The reason is what the job waited for most of the time.
 - **Ended badly:** the newest ten, first what loadcap ended or never started, then the commands that failed by themselves. A command that
   ended the same way several times has one line, with the last time.
@@ -115,7 +115,7 @@ $ loadcap report --share
 loadcap, a queue for builds and tests: the last 7 days on a computer with 10 cores and 32 GB, 60 jobs
   26 of 60 jobs waited, 1h33m altogether, the longest 7m26s:
   - 25 (1h30m): without the wait, the jobs would have wanted more at once than this computer has: up to 22.1 cores of 10
-  - 1 (2m58s): not known if that was needed: too little was measured, or it was close
+  - 1 (2m58s): not known if that was needed: too little was measured, it was near the limits, or other programs may have held the memory
   Nobody measured whether the queue made anything faster.
 ```
 

@@ -124,3 +124,37 @@ def test_a_very_busy_week_is_judged_quickly():
               "ended_at": t - 600000 + n * 17 + 340, "waited_for": "CPU cores"}, 300.0, {"full": [[1, 4]]}, None) for n in range(35000)]
     r = report_worth.judge(jobs, t, {"cpu_cores": 10, "ram_gb": 32}, {"cpu_cores": 10, "ram_gb": 27}, 3.0)
     assert r["needed"]["jobs"] == 35000 and time.perf_counter() - at < 10
+
+
+def test_a_wait_for_memory_is_never_called_useless(core):  # noqa: F811
+    """It is judged by what is free, and nobody kept what other programs held then. Nor is that of a job behind such a one."""
+    pair(core, [[1, 2]], [[1, 2]], waited_for="memory")
+    assert kinds(core) == {"unknown": 1}
+    learned(core, "make c", [[1, 2]])
+    job(core, "make c", ago=3580, wait=40, waited_for="the jobs ahead of it")
+    assert kinds(core) == {"unknown": 2} and "for nothing" not in printed(made(core))
+    pair(core, [[40, 2]], [[30, 2]], waited_for="memory")
+    assert kinds(core)["needed"]
+
+
+@pytest.mark.parametrize("released, kind", [(3560, "unknown"), (None, "unknown"), (3595, "in_the_way")])
+def test_what_else_had_a_lease_counts(core, released, kind):  # noqa: F811
+    """A training client, for example: the report doesn't list it, and nobody knows what it used."""
+    pair(core, [[1, 2]], [[1, 2]])
+    core.db.insert("leases", {"id": "l_x", "backend": "mac", "cpu_cores": 16, "ram_gb": 8, "status": "released" if released else "granted",
+                              "created_at": now() - 9 * 86400, "granted_at": now() - 9 * 86400, "released_at": released and now() - released})
+    assert kinds(core) == {kind: 1}
+
+
+@pytest.mark.parametrize("runs, low", [([[1, 2], [50, None]], None), ([[1, 2]], [50, 0, 8])])
+def test_a_run_whose_cores_are_not_known_leaves_it_open(core, runs, low):  # noqa: F811
+    learned(core, "make a", runs, low=low)
+    pair(core, None, [[1, 2]])
+    assert kinds(core) == {"unknown": 1}
+
+
+def test_a_job_that_still_waits_is_not_no_difference(core):  # noqa: F811
+    job(core)
+    job(core, ran=None, state="running", end=None, exited=0, ended_at=None)
+    text = printed(made(core))
+    assert "  Not known yet: the only job that started didn't have to wait, but 1 still waits." in text and "no difference" not in text
