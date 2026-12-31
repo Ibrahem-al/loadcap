@@ -1,0 +1,59 @@
+{
+ "system": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+ "seed": 1,
+ "two agents, one log": {
+  "the same name": {
+   "rounds": 40,
+   "failing agent read a pass": 9,
+   "passing agent read a failure": 6,
+   "other wrong text": 5
+  },
+  "a folder from mktemp -d": {
+   "rounds": 40,
+   "failing agent read a pass": 0,
+   "passing agent read a failure": 0,
+   "other wrong text": 0
+  }
+ },
+ "with TMPDIR set to a folder of its own": {
+  "Python tempfile.gettempdir()": "follows TMPDIR",
+  "Node os.tmpdir()": "follows TMPDIR",
+  "Ruby Dir.tmpdir": "follows TMPDIR",
+  "Perl File::Spec->tmpdir": "follows TMPDIR",
+  "PHP sys_get_temp_dir()": "follows TMPDIR",
+  "Go os.TempDir()": "follows TMPDIR",
+  "Java java.io.tmpdir": "ignores TMPDIR",
+  "bash mktemp": "ignores TMPDIR",
+  "bash mktemp -d": "ignores TMPDIR",
+  "bash mktemp -t name": "ignores TMPDIR",
+  "bash mktemp \"${TMPDIR:-/tmp}/x.XXXXXX\"": "follows TMPDIR",
+  "GNU mktemp (coreutils)": "follows TMPDIR",
+  "GNU mktemp -t name (coreutils)": "follows TMPDIR"
+ },
+ "mktemp /tmp/name-XXXXXX.log, twice": {
+  "mktemp": [
+   {
+    "exit": 0,
+    "says": "/tmp/loadcap-bench-PID-XXXXXX.log",
+    "X left as they are": true
+   },
+   {
+    "exit": 1,
+    "says": "mktemp: mkstemp failed on /tmp/loadcap-bench-PID-XXXXXX.log: File exists",
+    "X left as they are": false
+   }
+  ],
+  "gmktemp": [
+   {
+    "exit": 0,
+    "says": "/tmp/loadcap-bench-PID-xKiL9T.log",
+    "X left as they are": false
+   },
+   {
+    "exit": 0,
+    "says": "/tmp/loadcap-bench-PID-PZsUaF.log",
+    "X left as they are": false
+   }
+  ]
+ }
+}

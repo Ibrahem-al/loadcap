@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding agents overwrite each other’s files in /tmp</title>
+<meta name="description" content="How a failing test looks green, why TMPDIR alone does not help, and what goes wrong with mktemp on a Mac. With a rule for AGENTS.md and a hook, both short.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Coding agents overwrite each other’s files in /tmp">
+<meta property="og:description" content="How a failing test looks green, why TMPDIR alone does not help, and what goes wrong with mktemp on a Mac. With a rule for AGENTS.md and a hook, both short.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Two agents write to the same file in /tmp, and one reads the other’s test result",
+  "description": "How a failing test looks green, why TMPDIR alone does not help, and what goes wrong with mktemp on a Mac. With a rule for AGENTS.md and a hook, both short.",
+  "url": "https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Two agents write to the same file in /tmp, and one reads the other’s test result</h1>
+<div class="answer">
+<p>Agents like short names such as <code>/tmp/test.log</code>, and <code>/tmp</code> is one folder for the whole computer, also with separate Git worktrees. Give each agent a folder of its own, made with <code>mktemp -d</code>, and tell it to write only there.</p>
+<p>This works on macOS and Linux:</p>
+<div class="code"><pre tabindex="0"><code>mktemp -d "${TMPDIR:-/tmp}/agent.XXXXXX"</code></pre></div>
+<p>Then put <a href="#rule">the rule</a> into your <code>AGENTS.md</code>. Setting <code>TMPDIR</code> alone isn’t enough: it changes nothing for a command that says <code>/tmp</code>, and <a href="#mktemp">on a Mac <code>mktemp</code> ignores it</a>.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#happens">What happens</a></li>
+<li><a href="#rule">The rule for AGENTS.md or CLAUDE.md</a></li>
+<li><a href="#mktemp">Two traps with mktemp on a Mac</a></li>
+<li><a href="#claude">Claude Code: a folder for each session</a></li>
+<li><a href="#codex">Codex and other agents</a></li>
+<li><a href="#without">Often no file is needed</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="happens">What happens</h2>
+<p>Agents often save long output and then read the end of it:</p>
+<div class="code"><pre tabindex="0"><code>npm test &gt; /tmp/test.log 2&gt;&amp;1; tail -n 20 /tmp/test.log</code></pre></div>
+<p>Two agents that do this at the same time empty and fill the same file. We played that with two shells, one with passing and one with failing “tests” that took 0.2 to 0.4 seconds and overlapped, 40 times:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Where the log was</th><th scope="col">The failing one read “0 failed”</th><th scope="col">The passing one read “3 failed”</th><th scope="col">Read a damaged or unfinished log</th></tr></thead>
+<tbody>
+<tr><th scope="row">The same name</th><td data-l="The failing one read “0 failed”">9 of 40</td><td data-l="The passing one read “3 failed”">6 of 40</td><td data-l="Read a damaged or unfinished log">5</td></tr>
+<tr><th scope="row">A folder from <code>mktemp -d</code></th><td data-l="The failing one read “0 failed”">0 of 40</td><td data-l="The passing one read “3 failed”">0 of 40</td><td data-l="Read a damaged or unfinished log">0</td></tr>
+</tbody></table></div>
+<p>There was no error message in any of them. A damaged log had zero bytes in front of the result, because both were writing to one file. Your numbers will differ: it depends on how long the runs overlap. But a failing run that reads “0 failed” is the bad case, because the agent then reports that all tests pass.</p>
+<p>It isn’t only logs. One person saw an agent <a href="https://github.com/xpepper/gh-issue-loop/issues/41">copy source files to fixed names in <code>/tmp</code> and back again</a>. With a second agent, that can put the other’s code into your branch. In another project, a subagent <a href="https://github.com/NunoMotaRicardo/nmr-adlc-v2/issues/302">overwrote the script of a second one</a> in the folder they shared. And an agent that cleaned up with <code>rm -f /tmp/e*</code> <a href="https://github.com/anthropics/claude-code/issues/121042">deleted files of other programs</a>, on Windows, where <code>/tmp</code> in Git Bash is the shared temporary folder.</p>
+
+<h2 id="rule">The rule for AGENTS.md or CLAUDE.md</h2>
+<div class="code"><pre tabindex="0"><code>Temporary files: run this once and note the path it prints:
+  mktemp -d "${TMPDIR:-/tmp}/agent.XXXXXX"
+Write temporary files only in that folder, also logs and backups.
+Never use a fixed name directly in /tmp.
+A subagent makes a folder of its own.
+To clean up, delete that folder by its full path.
+Never use a wildcard in /tmp.</code></pre></div>
+<p>“Note the path” is there because agents usually start a new shell for each command, and a variable is gone in the next one. An agent can miss a rule. To see whether it did, look for plain files with short names:</p>
+<div class="code"><pre tabindex="0"><code>ls -lt /tmp | head -n 20</code></pre></div>
+<p>Search your own scripts, skills and prompts too. They are easier to correct than an agent:</p>
+<div class="code"><pre tabindex="0"><code>git grep -n '/tmp/'</code></pre></div>
+
+<h2 id="mktemp">Two traps with mktemp on a Mac</h2>
+<p><strong>It ignores <code>TMPDIR</code>.</strong> We set <code>TMPDIR</code> to a folder of its own and asked what each program uses:</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Follows <code>TMPDIR</code></th><th scope="col">Ignores it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Python, Node, Ruby, Perl, PHP and Go, with their own functions for temporary files</th><td data-l="Ignores it">Java, unless you set <code>java.io.tmpdir</code></td></tr>
+<tr><th scope="row">GNU <code>mktemp</code>, as on most Linux systems</th><td data-l="Ignores it">The Mac’s <code>mktemp</code>, also with <code>-d</code> or <code>-t</code></td></tr>
+<tr><th scope="row"><code>mktemp "${TMPDIR:-/tmp}/x.XXXXXX"</code>, everywhere</th><td data-l="Ignores it">Any command with <code>/tmp</code> written in it</td></tr>
+</tbody></table></div>
+<p>The name is still unique, so <code>mktemp</code> without a path is safe against overwriting. But the file isn’t in the folder that you will look through and delete. Hence the longer line at the top.</p>
+<p><strong>The X’s must be at the end.</strong> This makes a new name on Linux each time, but not on a Mac:</p>
+<div class="code"><pre tabindex="0"><code>mktemp /tmp/review-XXXXXX.log</code></pre></div>
+<pre tabindex="0"><code>/tmp/review-XXXXXX.log
+mktemp: mkstemp failed on /tmp/review-XXXXXX.log: File exists</code></pre>
+<p>The first call really creates a file with six X’s, the second one fails. Somebody found this mistake in <a href="https://github.com/KingInYellows/yellow-plugins/issues/2149">a dozen prompts and skills</a> of one project. Make a folder with <code>mktemp -d</code> and use plain names in it.</p>
+
+<h2 id="claude">Claude Code: a folder for each session</h2>
+<p>Claude Code has <a href="https://code.claude.com/docs/en/claude-directory#session-scratchpad-directory">a scratchpad folder for each session</a> and tells Claude to use it instead of <code>/tmp</code>. You only have it if you are signed in with a claude.ai account, not with an API key. Subagents of one session can still meet in it, so keep the rule about them.</p>
+<p>To give the commands of each session a <code>TMPDIR</code> of their own as well, add this to <code>~/.claude/settings.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  "hooks": {
+    "SessionStart": [{
+      "hooks": [{
+        "type": "command",
+        "command": "d=$(mktemp -d /tmp/agent.XXXXXX) &amp;&amp; echo \"export TMPDIR=$d\" &gt;&gt; \"$CLAUDE_ENV_FILE\""
+      }]
+    }]
+  }
+}</code></pre></div>
+<p>We started two sessions with it, and their commands had two different folders. By its documentation, Claude Code runs such a hook again after a resume, <code>/clear</code> or a compaction, so a long session can get more than one. With Claude Code’s sandbox on, we haven’t tried it. The folders stay until you delete them or the system does.</p>
+
+<h2 id="codex">Codex and other agents</h2>
+<p>Start each one with a folder of its own:</p>
+<div class="code"><pre tabindex="0"><code>TMPDIR=$(mktemp -d /tmp/agent.XXXXXX) codex</code></pre></div>
+<p>Codex passed it on to its commands in our trial, without the sandbox. By default the sandbox lets commands write to <a href="https://learn.chatgpt.com/docs/config-file/config-advanced">the project, <code>/tmp</code> and <code>TMPDIR</code></a>. To make a literal <code>/tmp</code> fail instead of quietly sharing it, set this in <code>~/.codex/config.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code>[sandbox_workspace_write]
+exclude_slash_tmp = true</code></pre></div>
+<p>We haven’t tried that setting together with the start line above.</p>
+<p>Keep the path short, as here. Some programs put a socket into <code>TMPDIR</code>, and <a href="https://github.com/KettuAI/Kettu/issues/13801">those fail when the path is long</a>.</p>
+<p>On Ubuntu 26.04 and other new Linux systems <code>/tmp</code> is in memory. There, <a href="/loadcap/tmp-in-ram-ubuntu-coding-agents/">use <code>/var/tmp</code> for large files</a>.</p>
+
+<h2 id="without">Often no file is needed</h2>
+<p>If the agent only wants the end of the output, let it run the test command alone: most agents shorten long output themselves. A pipe into <code>tail</code> hides the exit code, and so does the line with <code>; tail</code> above. If you want a log, use <a href="/loadcap/tests-pass-but-none-ran/#pipe">our small script <code>quiet</code></a>: it makes a new file for each run, prints the end of it and returns the exit code of the tests. With that code, a failing run stays a failure whatever the log says.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>It doesn’t protect files. With <a href="/loadcap/">loadcap</a>, our open-source tool, heavy test runs of several agents can take turns, so they overlap less often. Two short ones still can, and an agent can still read a log that another one wrote a minute ago. Folders of their own solve it, with or without loadcap.</p>
+</section>
+<p class="meta">Measured on 31 December 2026 on a MacBook Pro with an M5 Pro, macOS 27.2.1. GNU <code>mktemp</code> is from coreutils, also run on the Mac. The hook ran in Claude Code 2.1.358 and the start line in Codex 0.180.0, each with a stand-in model that only asks for one command. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/shared_tmp.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/shared-tmp-20261231.json">its results</a>. Not tried: Linux itself, Windows, a real agent with the rule. AI helped research and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
