@@ -142,6 +142,7 @@
 <li>Two <code>c8 mocha</code> with different tests in one folder: the coverage is wrong. <a href="/loadcap/run-two-at-once/jest-vitest-mocha/#mocha">20 of 20 rounds</a></li>
 <li>Two <code>manage.py migrate</code> on one PostgreSQL database: the data migration ran twice. <a href="/loadcap/run-two-at-once/postgres-sqlite-redis-django-prisma/#django">10 of 10 rounds</a></li>
 </ul>
+<p><a href="/loadcap/657-pairs-of-commands-at-once/">Ten of them with commands to copy</a>: see each on your own computer in under a minute.</p>
 <p>The other 106 are <a href="#table" data-show="wrong-result">in the table</a>. Some are milder, such as stray files or a report that knows only one of two runs. In some, a part of the rounds ended with an error. And some, such as the shared <code>CARGO_TARGET_DIR</code>, need no overlap: the same happens one after the other. The opposite exists, too: a few pairs that count as “Fails” also had rounds with a wrong result and no message, such as <code>cypress install</code> twice. So 112 is not the exact number of silent cases.</p>
 
 <h2 id="limits">What the numbers can’t say</h2>

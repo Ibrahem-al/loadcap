@@ -51,6 +51,12 @@ commands. It is kept in the file; without it the median for the test is 13.4 s i
 or `CLAUDE.md`: [What 150 projects tell coding agents about tests](https://ibrahem-al.github.io/loadcap/what-150-projects-tell-coding-agents/). `--check` fetches the files again and compares every quote.
 The sorting was done by one reader, an AI model; method and gaps are on the page and in [the data](results/agent-files-20261230.json).
 
+## Ten wrong results to try yourself
+
+`silent_ten.py` runs the ten examples of [We ran 657 pairs of dev commands at once](https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/)
+exactly as they stand on the page, in bash and zsh. With `--control` it leaves the second command out, and nothing may go wrong.
+The measurements behind the page are in [`together/`](together/). [Output of 31 December 2026](results/silent-ten-20261231.txt).
+
 ## Six messages of busy computers
 
 `messages/` holds the trials behind six pages of the website. They don't test loadcap. Read the first lines of each before you start it: three of them
