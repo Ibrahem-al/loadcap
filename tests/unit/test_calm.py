@@ -98,6 +98,22 @@ def test_a_job_that_takes_cores_from_the_others_opens_no_door(m):  # noqa: F811
     assert not m.granted(b) and "all cores are in use, 50% by other programs" in reason(m, b)
 
 
+@pytest.mark.parametrize("seconds", [2, 4, 6])
+def test_jobs_too_short_to_be_measured_still_start_one_at_a_time(m, seconds):  # noqa: F811
+    busy(m)
+    jobs = [add(m) for _ in range(40)]
+    m.run(calm.CALM_WAIT_S - 10)
+    done = 0
+    for _ in range(20):
+        m.run(seconds)
+        running = [j for j in jobs if j in m.core.groups]
+        assert len(running) <= 1
+        for j in running:
+            end(m, j)
+            done += 1
+    assert done > 10
+
+
 def end(m, jid):  # noqa: F811
     m.core.groups.pop(jid)
     m.core.release_lease(m.lease(jid)["id"])
@@ -116,7 +132,7 @@ def test_a_younger_one_in_front_doesnt_make_it_longer(m):  # noqa: F811
 
 def test_it_holds_nobody_up_while_the_load_isnt_known(m):  # noqa: F811
     busy(m)
-    m.core._use_others = []
+    m.core._others_known = None
     assert m.granted(add(m))
 
 

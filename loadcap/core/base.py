@@ -74,6 +74,7 @@ class CoreBase(object):
         self.unwaited, self._unwaited_seen, self._starters = {}, {}, {}
         self._learning = {}            # job id -> what its run has shown so far (learned.py)
         self._use, self._use_others = {}, []    # real_use.py: job id -> its last readings; [(when, cores other programs used, cores in use)]
+        self._others_known = None      # ...(when, the averages of the two), the last time that they were known: calm.py
         # over_use.py: job id -> (its session, what was said about its memory); job id -> (its processes at the last _count_once,
         # {pid: bytes}, and what it held then, surely and at most, in GB, until when no other count is made, by perf_counter, and
         # was it made in advance, when); the most memory that was left (GB) while the guard found only jobs not worth asking

@@ -369,6 +369,7 @@ It is off unless you set it, and `off` takes it back.
 - **It doesn't wait for ever.** If the computer stays busy, a job starts after 5 minutes. The next one starts when that one has ended, or 5 minutes later.
 - When all cores are in use, half of your limit is enough to wait: the running jobs take cores from the other programs, which then seem to need less.
 - What a job hands to a daemon, such as Docker's or Gradle's, counts as another program's.
+- While a [training that reports by itself](training-client.md) runs, loadcap can't tell its use from that of other programs. After 5 minutes of that nothing waits for the load any more.
 - It is a check before the start. To slow jobs that run: [`loadcap cap`](control.md#only-slow-the-jobs-without-a-limit-on-what-they-ask-for).
 - An agent that ends commands after 2 minutes may give up before the job starts: [`--max-wait`](#giving-up-after-a-while---max-wait).
 
