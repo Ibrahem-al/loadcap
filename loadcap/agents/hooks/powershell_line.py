@@ -1,7 +1,8 @@
 """Reads a PowerShell command line for the hook (pre_tool_use.py), on Windows.
 
 PowerShell is a language, and this reads only the smallest part of it: plain words, joined by ; | && || and line breaks,
-with ordinary redirections. Everything else is Unsure, and then the hook leaves the whole line alone: a command that runs
+with ordinary redirections, and what agents write around a build: `$env:CI = '1'; ...`, `& .\\x.exe`, `...; if ($?) { ... }`,
+`...; exit $LASTEXITCODE`. Everything else is Unsure, and then the hook leaves the whole line alone: a command that runs
 without the queue is a small loss, one that was changed is not. Standard library only (the hook starts with python -S -E).
 
 Claude Code names the shell of a command (its tools PowerShell and Bash). Codex doesn't: it starts PowerShell unless the model
@@ -21,6 +22,19 @@ sys.path.pop(0)
 LOOKALIKES = re.compile("[\u0085\u00a0\u1680\u180e\u2000-\u200f\u2013-\u2015\u2018-\u201f\u2028-\u202f\u205f\u2060\u3000\ufeff\0-\x08\x0b\x0c\x0e-\x1f\x7f]")
 # Drives of PowerShell's own: with them any command can change what a later word means
 OWN_DRIVES = re.compile(r"(?i)\b(?:env|alias|function|variable):")
+# `$env:CI = 'true'` before a command. Not for what decides which program a name starts, where loadcap finds its queue, or how
+# the Python that loadcap itself runs in starts
+SETS = re.compile(r"""(?i)\$env:([a-z_][a-z0-9_]*)[ \t]*=[ \t]*(?:'[^'\r\n]*'|"[^"$`\r\n]*"|[0-9]{1,9})[ \t]*(?=[;\r\n]|\Z)""")
+NOT_SET = re.compile(r"(?i)(?:path|pathext|comspec|systemroot|windir|systemdrive|home|homedrive|homepath|userprofile|appdata|localappdata|te?mp|"
+                     r"(?:loadcap|__?ps|psmodule|claude|codex).*|python(?!utf8\Z|unbuffered\Z|dontwritebytecode\Z).*)\Z")
+# How the command before it ended. It is the same behind `loadcap run`, which passes the exit code on
+ENDED = r"(?:\$\?|-not[ \t]*\$\?|![ \t]*\$\?|\$LASTEXITCODE[ \t]+-(?:eq|ne)[ \t]+0)"
+IF = re.compile(r"(?i)if[ \t]*\([ \t]*%s[ \t]*\)[ \t]*\{" % ENDED)
+ELSE = re.compile(r"(?i)\}[ \t]*else[ \t]*\{")
+EXIT = re.compile(r"(?i)exit(?:[ \t]+(?:\$LASTEXITCODE|[0-9]{1,5}))?[ \t]*(?=[;}\r\n]|\Z)")
+SAYS_HOW = re.compile(r"(?i)\$(?:LASTEXITCODE\b|\{LASTEXITCODE\}|\(\$LASTEXITCODE\)|\?)")      # in what `echo` is to say
+SAYS = {"echo", "write", "write-output", "write-host"}
+ACTIVATE = re.compile(r"(?i)activate(?:\.ps1)?\Z")
 BARE = re.compile(r"[A-Za-z0-9_./\\:=+@%^~*?,-]+")                      # one word, whatever it means to its command
 PLAIN = re.compile(r"[A-Za-z0-9_./\\:=+@-]+\Z")                         # ...that means only itself
 NAME = re.compile(r"(?:\.{0,2}[\\/]\.?)?[A-Za-z_][A-Za-z0-9_.+\\/:-]*\Z")   # what may stand at the start of a command
@@ -40,17 +54,20 @@ HARMLESS = CD | {"echo", "write", "write-output", "write-host", "get-childitem",
 CHANGES_PATH = {"conda", "mamba", "micromamba", "nvm", "fnm", "volta", "refreshenv", "vcvars64", "vcvarsall", "vsdevcmd"}
 BATCH = (".bat", ".cmd")
 # An argument that cmd.exe, a PowerShell script (npm.ps1) and a program all read as the same text
-SAME_FOR_ALL = re.compile(r"(?:\.{1,2}|(?:\.{0,2}/)?[A-Za-z_][A-Za-z0-9_./:-]*|--?[A-Za-z][A-Za-z0-9-]*|[1-9][0-9]{0,8})\Z")
+SAME_FOR_ALL = re.compile(r"(?:\.{1,2}|(?:\.{0,2}/)?[A-Za-z_][A-Za-z0-9_./:-]*|--?[A-Za-z][A-Za-z0-9-]*|"
+                          r"--[A-Za-z][A-Za-z0-9-]*=[A-Za-z_][A-Za-z0-9_./-]*|[1-9][0-9]{0,8})\Z")
 
 
 class Command(object):
     """One command: its words, the pipeline it belongs to, what stands before it, where its errors go, and whether && or ||
-    follows."""
+    follows. at, end: where it begins (with its `&`) and ends (with its redirections). called: "&", "." or "". sets: this is `$env:NAME = ...`. block: which { } of an
+    `if` it stands in, as (number of the if, number of the block), or None."""
 
-    def __init__(self, pipeline, after=""):
+    def __init__(self, pipeline, after="", block=None):
+        self.at, self.end, self.called, self.sets, self.block = None, 0, "", "", block
         self.words, self.pipeline, self.after = [], pipeline, after
         self.redirected = self.to_file = self.chained = False
-        self.errors = ""        # "null" (2>$null), "kept" (2>&1, 2>file: PowerShell reads and formats them)
+        self.errors = ""        # "null" (2>$null), "kept" (2>&1) or "file" (2>file): PowerShell reads and formats these two
 
     @property
     def name(self):
@@ -71,8 +88,7 @@ def _word(s, i):
         return _string(s, i, m.end(), text)
     if text.startswith("--%"):
         raise Unsure("--%")
-    # (After a `--`, which our prefix ends with, PowerShell makes two arguments of -p:x=y)
-    return Word(i, m.end(), text, bool(PLAIN.match(text)) and not re.match(r"-[^-].*:", text))
+    return Word(i, m.end(), text, bool(PLAIN.match(text)))
 
 
 def _string(s, start, i, before):
@@ -80,10 +96,19 @@ def _string(s, start, i, before):
     if not m:
         raise Unsure("a string with an expansion, or without an end")
     text = m.group(1).replace("''", "'") if m.group(1) is not None else m.group(2).replace('""', '"')
-    if s[m.end():m.end() + 1] not in ("", " ", "\t", "\r", "\n", ";", "|", "&", ">"):
+    if s[m.end():m.end() + 1] not in ("", " ", "\t", "\r", "\n", ";", "|", "&", ">", "}"):
         raise Unsure("a word that goes on after a string")
     # (Windows PowerShell loses quotes, empty arguments and a last backslash on the way to a program)
     return Word(start, m.end(), before + text, bool(text) and not re.search(r'["\r\n]|\\\Z', text))
+
+
+def _says_how(s, i, cmd):
+    """`echo "exit code: $LASTEXITCODE"`: that word, or None."""
+    if cmd.name not in SAYS:
+        return None
+    m = re.compile(r'"((?:[^"$`\r\n]|%s)*)"(?=[ \t\r\n;}]|\Z)' % SAYS_HOW.pattern[4:], re.I).match(s, i) or \
+        re.compile(SAYS_HOW.pattern + r"(?=[ \t\r\n;}]|\Z)").match(s, i)
+    return Word(i, m.end(), m.group(), False) if m else None
 
 
 def _redirection(s, i, cmd):
@@ -110,51 +135,109 @@ def _redirection(s, i, cmd):
     if stream in "1*" and not null:
         cmd.to_file = True
     if stream in "2*":
-        cmd.errors = "kept" if target or not null or cmd.errors == "kept" else "null"
-    if s[end:end + 1] not in ("", " ", "\t", "\r", "\n", ";", "|", ">"):
+        now = "kept" if target else "null" if null else "file"
+        cmd.errors = max(cmd.errors, now, key=["", "null", "kept", "file"].index)
+    if cmd.to_file and cmd.errors == "kept":
+        cmd.errors = "file"         # (`> all.txt 2>&1`)
+    if s[end:end + 1] not in ("", " ", "\t", "\r", "\n", ";", "|", ">", "}"):
         raise Unsure("redirection")
     return end
 
 
 def parse(s):
     """The commands of a line, in order. Raises Unsure for anything it does not know for certain."""
-    if LOOKALIKES.search(s) or OWN_DRIVES.search(s) or len(s) > 4000:
+    if LOOKALIKES.search(s) or OWN_DRIVES.search(SETS.sub("", s)) or len(s) > 4000:
         raise Unsure("character")
     cmds, i, joined = [Command(0)], 0, False        # joined: the last thing was | && ||, which need a command on both sides
+    ifs, closed = 0, False                          # closed: after the } of an `if`, before what ends the statement
     s = s.rstrip(" \t\r\n")
+
+    def begin(after, block):
+        cmds.append(Command(cmds[-1].pipeline + 1, after, block))
     while i < len(s):
         c, two, cmd = s[i], s[i:i + 2], cmds[-1]
+        first = not cmd.words and not cmd.called
         if c in " \t":
             i += 1
+        elif c == "#":                              # (between words only: `a#b` is one)
+            i = re.compile(r"[^\r\n]*").match(s, i).end()
         elif two in ("&&", "||") or c in ";|\r\n":
             line_end = c in ";\r\n"
-            if not cmd.words and (joined or not line_end):
+            if not cmd.words and (joined or not line_end or cmd.called):
                 raise Unsure("an operator without a command")
             i += 2 if two in ("&&", "||") else 1
-            joined = not line_end
+            joined, closed = not line_end, False
             cmd.chained = two in ("&&", "||")
             if cmd.words:
-                cmds.append(Command(cmd.pipeline + (0 if joined and two != "&&" and two != "||" else 1), two if cmd.chained else c))
+                cmds.append(Command(cmd.pipeline + (0 if joined and two != "&&" and two != "||" else 1), two if cmd.chained else c, cmd.block))
             elif c in "\r\n":
                 cmd.after = c
+        elif closed:
+            raise Unsure("something behind an if")
+        elif c == "}" and cmd.block and not joined and not cmd.called:
+            other = ELSE.match(s, i)
+            if other and cmd.block[1]:
+                raise Unsure("two times else")
+            i, closed = other.end() if other else i + 1, not other
+            begin("", (cmd.block[0], 1) if other else None)
+        elif first and not joined and not cmd.block and IF.match(s, i):
+            ifs += 1
+            i = IF.match(s, i).end()
+            begin("", (ifs, 0))
+        elif first and not joined and SETS.match(s, i) or first and not joined and EXIT.match(s, i):
+            m = SETS.match(s, i) or EXIT.match(s, i)
+            cmd.at, cmd.sets = i, m.group(1) if c == "$" else ""
+            if NOT_SET.match(cmd.sets):
+                raise Unsure("a variable that changes what a name means")
+            text = m.group().rstrip(" \t")
+            cmd.words.append(Word(i, i + len(text), text, False))
+            i, cmd.end = m.end(), i + len(text)
+        elif first and c in "&." and s[i + 1:i + 2] in (" ", "\t") and not joined:
+            cmd.at, cmd.called = i, c
+            i += 2
         else:
             end = _redirection(s, i, cmd)
             if end is None:
-                w = _word(s, i)
-                if not cmd.words and (s[i] in "'\"" or not NAME.match(w.text) or w.text.lower() in KEYWORDS):
-                    raise Unsure("not a plain command")
+                w = _says_how(s, i, cmd) or _word(s, i)
+                if not cmd.words:
+                    # (`& "C:\\Program Files\\x.exe"`: a text is started only behind an &)
+                    good = w.static if cmd.called and c in "'\"" else c not in "'\"" and NAME.match(w.text) and w.text.lower() not in KEYWORDS
+                    if not good:
+                        raise Unsure("not a plain command")
+                    cmd.at = i if cmd.at is None else cmd.at
                 cmd.words.append(w)
                 end, joined = w.end, False
-            i = end
-    if joined:
-        raise Unsure("an operator without a command")
+            i = cmd.end = end
+    if joined or cmds[-1].called and not cmds[-1].words or cmds[-1].block:
+        raise Unsure("a line without its end")
     return [c for c in cmds if c.words]
 
 
 # ------------------------------------------------------------------------------------------- which program it is
-def program(name, cwd, path=None):
+def activated(cmd, cwd):
+    """`.\\.venv\\Scripts\\Activate.ps1`: the folder that this puts in front of the PATH. None: it is something else."""
+    words = cmd.words
+    if len(words) != 1 or cmd.redirected or not words[0].static or not ACTIVATE.match(re.split(r"[\\/]", words[0].text)[-1]):
+        return None
+    if not re.search(r"[\\/]", words[0].text):
+        return None                             # (from the PATH, or an alias)
+    d = os.path.dirname(os.path.join(cwd or "", words[0].text.replace("\\", os.sep)))
+    return d if os.path.isabs(d) and all(os.path.isfile(os.path.join(d, n)) for n in ("Activate.ps1", "python.exe")) else None
+
+
+def keeps_dashes(name, cwd, first=()):
+    """PowerShell takes the first `--` away from a script. npm's own (from 10.9 on) reads its line again to get it back."""
+    folders = list(first) + [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep)]
+    at = next((f for f in folders if f and os.path.isfile(os.path.join(f, name + ".ps1"))), None)
+    if not at or re.search(r"[\\/:]", name):
+        return False
+    with open(os.path.join(at, name + ".ps1"), "rb") as f:
+        return b"$MyInvocation.Statement" in f.read(20000)
+
+
+def program(name, cwd, first=()):
     """What PowerShell starts for this name: "exe", "batch", or "script" (npm.ps1 with an npm.cmd beside it, which is
-    what `loadcap run` starts). None: nothing, or loadcap would start something else."""
+    what `loadcap run` starts). None: nothing, or loadcap would start something else. first: folders before those in the PATH."""
     exts = [e.lower() for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(";")]
     exts = [e for e in exts if e in (".com", ".exe") + BATCH] or [".exe"]
     given = os.path.splitext(name)[1].lower()
@@ -164,7 +247,7 @@ def program(name, cwd, path=None):
         folders = [cwd] if cwd else []          # (os.path.join leaves an absolute name as it is)
         name = name.replace("\\", os.sep)
     else:
-        folders = [f.strip('"') for f in (os.environ.get("PATH", "") if path is None else path).split(os.pathsep) if f.strip('"')]
+        folders = list(first) + [f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep) if f.strip('"')]
     for f in folders:
         if not os.path.isabs(f):
             return None                         # (a relative entry in PATH: seen from where?)
@@ -177,11 +260,16 @@ def program(name, cwd, path=None):
     return None
 
 
-def same_behind_loadcap(kind, args):
-    """Does the program get the same arguments from `loadcap run`? args: its words after the name."""
+def same_behind_loadcap(kind, args, dashes=False):
+    """Does the program get the same arguments from `loadcap run`? args: its words after the name. dashes: does it get a `--`?"""
     if kind == "exe":
         return all(w.static for w in args)
-    return bool(kind) and all(w.static and SAME_FOR_ALL.match(w.text) for w in args)
+    return bool(kind) and all(w.static and (SAME_FOR_ALL.match(w.text) or w.text == "--" and (dashes or kind == "batch")) for w in args)
+
+
+def cut_behind_dashes(args):
+    """Behind a `--` PowerShell makes two arguments of `-p:Configuration=Release`. Then our prefix has none."""
+    return any(re.match(r"-[^-].*:", w.text) for w in args)
 
 
 def short_name(word):
@@ -189,9 +277,11 @@ def short_name(word):
     return re.sub(r"(?i)\.(?:exe|com|bat|cmd)\Z", "", re.split(r"[\\/]", word)[-1]).lower()
 
 
-def changes_nothing(cmd, cwd):
+def changes_nothing(cmd, cwd, first=()):
     """May commands follow it that are looked up here and now? (A script can change PATH, aliases, anything.)"""
-    return cmd.name in HARMLESS or short_name(cmd.name) not in CHANGES_PATH and program(cmd.words[0].text, cwd) is not None
+    if cmd.sets or EXIT.match(cmd.words[0].text) or cmd.name in HARMLESS and cmd.called != "." or activated(cmd, cwd):
+        return True
+    return cmd.called != "." and short_name(cmd.name) not in CHANGES_PATH and program(cmd.words[0].text, cwd, first) is not None
 
 
 def quote(s):
@@ -367,18 +457,33 @@ def rewrite(command, cwd, hook, agent="claude", env=os.environ, sizes=None):
     hook.session_in(cwd, env)
     if not seven and any(c.chained for c in cmds):
         return None     # (Windows PowerShell has no && and ||: its error message is to show the line as the agent wrote it)
-    sure = any_shell(command, cmds) if agent == "codex" else cmds
+    # (what no other shell can read was written for PowerShell. In the others it is an error, and stays one)
+    only_here = any(c.sets or c.block or c.called for c in cmds)
+    # (`echo "exit code: $LASTEXITCODE"`: bash says nothing there, before and after)
+    sure = any_shell(SAYS_HOW.sub(lambda m: "x" * len(m.group()), command), cmds) if agent == "codex" and not only_here else cmds
     # (Codex's sandbox can take Windows PowerShell although PowerShell 7 is there: what holds in both)
     versions = (False, True) if agent == "codex" else (seven,)
+    added, before, inside, moved = [], cwd, None, False
     for n, c in enumerate(cmds):
+        if c.block != inside:       # (a `cd` in one block of an `if` counts for that block, and after it for nothing that is sure)
+            moved = moved or inside is not None and cwd != before
+            if inside is None or c.block is None or c.block[0] != inside[0]:
+                cwd, moved = None if moved else cwd, False
+                before = cwd
+            cwd, inside = before, c.block
         try:
-            hits = [_heavy(c, cmds[n + 1:], cwd, hook, v, agent) for v in versions] if known and c in sure else [None]
+            hits = [_heavy(c, cmds[n + 1:], cwd, hook, v, agent, added) for v in versions] if known and c in sure else [None]
         except UNREADABLE:                  # (a package script with a loop, say: as in pre_tool_use.py)
             hits = [None]
         if all(hits):
             found.append((c, hits[0]))
             folders.add(cwd or "")
-        known = known and changes_nothing(c, cwd)
+        known = known and changes_nothing(c, cwd, added)
+        venv = activated(c, cwd)
+        if venv and (inside or added):
+            known = False
+        elif venv:
+            added = [venv]
         if c.name in CD:
             to = c.words[1] if len(c.words) == 2 else None
             cwd = os.path.normpath(os.path.join(cwd, to.text)) if cwd and to and to.static and to.text[:1] not in "-+" else None
@@ -404,16 +509,18 @@ def rewrite(command, cwd, hook, agent="claude", env=os.environ, sizes=None):
             sizes.insert(0, hit[:1] + size + (hit[3:] if st.get("finds_sizes") else ()))
         quiet = "-q " if c.redirected or sum(1 for x in cmds if x.pipeline == c.pipeline) > 1 else ""
         at = c.words[0].start
+        exe_here = start[2:] if c.called and start[:2] == "& " else start           # (its own `&` is enough)
+        dashes = "" if cut_behind_dashes(c.words[1:]) else "-- "
         # (a rule for the line with sizes, as in hook.front(). No plain 3.5: PowerShell could write it with a comma)
         sized = "--approx-cpu %d --approx-ram '%g' --label %s " % (size[0], size[1], quote(hit[0]))
-        old, new = ("%s run %s%s-- %s" % (start, quiet, more, command[at:c.words[-1].end]) for more in (sized, ""))
+        old, new = ("%s run %s%s%s%s" % (exe_here, quiet, more, dashes, command[at:c.words[-1].end]) for more in (sized, ""))
         for rule in ours:
             rule.line = rule.line.lower()
         if any(hook.misses(rule, old.lower(), new.lower()) for rule in ours):
             quiet += sized
-        command = "%s%s run %s-- %s" % (command[:at], start, quiet, command[at:])
-    starts = [c.words[0].start for c in cmds] + [None]
-    own = [line[a:b].rstrip("|&; \t\r\n").lower() for a, b in zip(starts, starts[1:]) if a in [c.words[0].start for c, _ in found]]
+        command = "%s%s run %s%s%s" % (command[:at], exe_here, quiet, dashes, command[at:])
+    own = [line[c.at:c.end].lower() for c, _ in found]
+    own += [line[c.words[0].start:c.words[-1].end].lower() for c, _ in found if c.called]
     own = [(text, "\0 run -- " + text) for text in own]             # (each heavy command by itself: see _insertion() there)
     # (`PowerShell(cd web; cargo build)`: as in pre_tool_use.py, but it is read again, for RULES has only the words of a rule here)
     for rule in hook._claude_rules(folder or "/", tool="PowerShell") if agent == "claude" else ():
@@ -424,17 +531,19 @@ def rewrite(command, cwd, hook, agent="claude", env=os.environ, sizes=None):
     return command
 
 
-def _heavy(c, rest, cwd, hook, seven, agent):
+def _heavy(c, rest, cwd, hook, seven, agent, first=()):
     """What heavy() says, if this command is heavy and means the same behind `loadcap run`."""
     args = c.words[1:]
     argv = [short_name(c.words[0].text)] + [w.text for w in args]
     argv[0] = next((n for n in hook.HEAVY if n.lower() == argv[0]), argv[0])
-    kind = program(c.words[0].text, cwd)
-    if not c.words[0].static or not same_behind_loadcap(kind, args):
+    if c.sets or c.called == "." or not c.words[0].static:
         return None
-    if c.errors == "kept" and not seven:
-        return None     # Windows PowerShell adds the name of the program and the line to its errors: they would differ
-    if c.errors and kind == "script" and not (seven and c.errors == "kept" and any(x.pipeline == c.pipeline for x in rest)):
+    kind = program(c.words[0].text, cwd, first)
+    if not same_behind_loadcap(kind, args, kind == "script" and any(w.text == "--" for w in args) and keeps_dashes(c.words[0].text, cwd, first)):
+        return None
+    if c.errors == "file" and not seven:
+        return None     # Windows PowerShell writes the name of the program and the line in front of its errors: that file would differ
+    if c.errors and kind == "script" and not (c.errors == "kept" and any(x.pipeline == c.pipeline for x in rest)):
         return None     # what a script's own programs write to stderr takes other ways than that of `loadcap run`
     if c.to_file and kind == "script" and seven:
         return None     # PowerShell 7 writes a program's bytes into the file as they are, but a script's output line by line
