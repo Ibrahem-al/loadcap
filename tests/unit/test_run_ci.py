@@ -166,6 +166,28 @@ def test_github_a_build_that_ignores_every_request_is_left_to_the_guard(job, coo
 
 
 @posix
+@pytest.mark.parametrize("times", [(1, 60), (1, 1)], ids=["runner waits", "runner kills loadcap run"])
+def test_github_with_shell_a_build_that_outlives_its_shell_keeps_the_place_and_is_ended(coordinator, tmp_path, times):
+    """`shell: loadcap run ... -- bash {0}`: SIGTERM ends that bash, and the build in it ignores it."""
+    r, out = Runner(dict(coordinator.env(), GITHUB_ACTIONS="true"), tmp_path), tmp_path / "pid"
+    file = tmp_path / "step.sh"
+    file.write_text(shlex.join([sys.executable, "-c", BUILD, str(out), "deaf"]) + "\necho not reached\n")
+    r.start(RUN_ARGS + ["--", "bash", "-eo", "pipefail", str(file)])
+    until(lambda: out.exists() or r.step.poll() is not None, "the build starts")
+    build = int(out.read_text())
+    try:
+        began = time.monotonic()
+        r.cancel(*times)
+        until(lambda: gone(build) or not [l for l in coordinator.api("/leases") if l["status"] == "granted"], "one of the two is over")
+        assert gone(build), "the lease was given back while the build still ran"
+        assert time.monotonic() - began < 30
+        queue_is_free(coordinator)
+    finally:
+        if not gone(build):
+            os.kill(build, signal.SIGKILL)
+
+
+@posix
 def test_the_guard_kills_a_build_that_ignores_it(tmp_path, monkeypatch):
     """The guard's own code with a real build, which gets one second and not TERM_S."""
     out, limits, asked, told, wait = tmp_path / "pid", iter((1, 45)), [], [], run_guard._gone

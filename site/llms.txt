@@ -61,6 +61,7 @@ A request reserves room in the queue; it is not a limit on what the command uses
 - [“Your system has run out of application memory” during a build](https://ibrahem-al.github.io/loadcap/mac-out-of-application-memory/): Full disk or too many workers, what to stop first, and why not to delete swap files.
 - [Limit the CPU usage of a process on macOS](https://ibrahem-al.github.io/loadcap/limit-cpu-of-a-build-macos/): `taskpolicy`, `nice` and `cpulimit`, measured. Homebrew’s cpulimit does not work on Apple silicon.
 - [Limit the memory of a process on macOS](https://ibrahem-al.github.io/loadcap/limit-memory-of-a-process-macos/): Why `ulimit -v` fails, and what to use instead.
+- [Several self-hosted GitHub runners on one machine](https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/): Why a build that runs out of memory takes its runner offline, and how to let heavy jobs take turns. Tried on Ubuntu.
 - [Limit the memory and CPU of a command on Linux, without Docker](https://ibrahem-al.github.io/loadcap/limit-memory-cpu-linux-command/): One `systemd-run` line, how to check that it is really on, and what `ulimit -v` gets wrong.
 
 ### Workers, locks and ports

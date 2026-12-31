@@ -333,7 +333,7 @@ computer, a computer that really runs short of memory or goes to sleep, and week
 
 ### Can several CI runners on one machine share it?
 
-It is made for self-hosted ones, but was only simulated and not yet tried with a real runner. [Set-up and what doesn't work](ci-runners.md)
+Yes, self-hosted ones. GitHub's own runner was tried on macOS and Ubuntu, others only simulated. [Set-up and what doesn't work](ci-runners.md)
 
 ### Can several people use loadcap on one Mac or server?
 

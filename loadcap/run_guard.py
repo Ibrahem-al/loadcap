@@ -82,6 +82,17 @@ class Guard(object):
         its = job_memory.here().info(pid)
         self._tell(json.dumps(dict(self.its, pid=pid, born=its[3] if its else None)).encode() + b"\n")
 
+    def finish(self, pgid):
+        """A runner has cancelled the step, and the command's first process has ended. In a step that `loadcap run` starts as its shell
+        that is only the shell: a build in it that ignores the signal, or takes long to end, would go on without its place in the queue.
+        (The runner may kill this process meanwhile: `over` hasn't been said yet, so the shell does the same.)"""
+        if self.ci and self.its:
+            from . import job_memory
+            here = job_memory.here()
+            if not _gone(here, pgid, TERM_S):
+                _group(pgid, signal.SIGKILL)
+                _gone(here, pgid, TERM_S)
+
     def end(self):
         """The command has ended, or was never started."""
         if self.proc is not None:

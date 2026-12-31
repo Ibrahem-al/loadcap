@@ -3,12 +3,6 @@
 set -e
 
 VERSION=${VERSION:-latest}
-case $VERSION in
-    latest) ref=HEAD ;;
-    [0-9]*) ref=v$VERSION ;;
-    *) ref=$VERSION ;;          # (a tag, a branch or a commit)
-esac
-
 fail() { echo "loadcap feature: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "install.sh has to run as root"
 
@@ -28,8 +22,16 @@ if ! python_ok; then
     python_ok || fail "it needs Python 3.9 or newer with venv. Add the feature ghcr.io/devcontainers/features/python, or install it in your image"
 fi
 
+case $VERSION in
+    latest)     # GitHub sends this address on to .../releases/tag/v<newest>
+        ref=$(python3 -c 'import urllib.request as u; print(u.urlopen("https://github.com/Ibrahem-al/loadcap/releases/latest", timeout=60).url.split("/tag/")[1])') ||
+            fail "couldn't find out the newest release. Is github.com reachable? Else name one, for example \"version\": \"0.7.1\"" ;;
+    [0-9]*.*) ref=v$VERSION ;;
+    *) ref=$VERSION ;;          # (a tag, a branch or a commit)
+esac
+
 at=/usr/local/lib/loadcap
-python3 -m venv "$at"
+python3 -m venv --clear "$at"      # (--clear: a second install, with another version, replaces the first)
 "$at/bin/pip" install --no-cache-dir --disable-pip-version-check -q "https://github.com/Ibrahem-al/loadcap/archive/$ref.tar.gz"
 mkdir -p /usr/local/bin
 ln -sf "$at/bin/loadcap" /usr/local/bin/loadcap
