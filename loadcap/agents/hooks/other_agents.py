@@ -2,6 +2,7 @@
 
     loadcap hook cline       # the agent's own hook JSON on stdin; its answer, or nothing, on stdout (most of them)
     loadcap hook opencode    # {"command": ..., "cwd": ..., "rules": [patterns of the user]} -> {"command": ...}, or nothing (kilo too)
+    loadcap hook pi          # {"command": ..., "cwd": ..., "timeout": seconds, if the call has one} -> the same
 
 pre_tool_use.py does the work, and agent_rules.py finds the user's permission rules. The small
 files that call this are next to it (FILES; `loadcap hook cline --file` prints them, --write saves them). Fails open like pre_tool_use.py: any error means no
@@ -27,15 +28,19 @@ BACKGROUND = re.compile(r"([^;\n]*[^;\n&|<>\\\s])(\s*&(?:\s*echo\s[^;&|<>\n]*)?\
 # Copilot asks (and with -p refuses, also with --allow-all-tools) when a command names a file outside the project, such as
 # /home/me/.local/bin/loadcap. So it gets the bare name, and only when its own PATH has it: that is PATH without what copilot.json adds.
 COPILOT_ADDS = ":%s/.local/bin:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin"
+# What Crush asks about by itself, or refuses with --yolo, and loadcap would queue (1.2.1): it would not see it behind `loadcap run`.
+CRUSH_ASKS = [re.compile(r"(cargo|go)\s(.*\s)?(install|--?exec)\b.*|(env|nice)\s+-.*", re.S)]
 # Cursor deletes `/* ... */` and `// ...` from its hooks.json before it reads it, also inside a text. As \u002a they stay.
 COMMENT_SIGNS = re.compile(r"(?<=/)[*/]|\*(?=/)")
 FILES = {               # (the names are also in cli.py; each has a function here that answers its agent; text() fills in the blanks)
     "antigravity": "antigravity.json",
     "cline": "cline.sh",
     "copilot": "copilot.json",
+    "crush": "crush.sh",
     "cursor": "cursor.json",
     "kilo": "kilo.js",
     "opencode": "opencode.js",
+    "pi": "pi.js",
     "qwen": "qwen-extension.json",
 }
 
@@ -81,11 +86,14 @@ def place(agent):
     """Where the agent looks for its file."""
     env, home, home_of = os.environ, os.path.expanduser("~"), agent_rules.home_of
     config = env.get(agent.upper() + "_CONFIG_DIR") or os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"), agent)
+    pi = os.path.abspath(os.path.expanduser(env.get("PI_CODING_AGENT_DIR") or os.path.join("~", ".pi", "agent")))
     return os.path.join(*{
         "antigravity": (home, ".gemini", "config", "hooks.json"),       # (the app, the CLI and the IDE read the same file)
         "cline": (home_of("cline"), "hooks", "PreToolUse.sh"),
         "copilot": (home_of("copilot"), "hooks", "loadcap.json"),
+        "crush": (agent_rules.crush_home(), "plugins", "loadcap.sh"),
         "cursor": (home, ".cursor", "hooks.json"),                      # (one file for all hooks, wherever the settings are)
+        "pi": (pi, "extensions", "zz-loadcap.js"),
         "qwen": (agent_rules.qwen_home(), "extensions", "loadcap", "qwen-extension.json"),
     }.get(agent, (config, "plugins", "loadcap.js")))
 
@@ -272,6 +280,26 @@ def kilo(event):
     if new and event.get("defaults") and all(c.words[0].text in KILO_ALLOWS | {"cd"} for c in hook.parse(event["command"]) if c.words):
         return None
     return new
+
+
+def pi(event):
+    """Pi has no permission rules. It ends a command only when the model asked for a time limit, and waiting counts there: so
+    give up after half of it, and the agent reads why."""
+    command, limit = event["command"], event.get("timeout")
+    wait = "--max-wait %d " % max(1, limit // 2) if limit and not os.environ.get("LOADCAP_MAX_WAIT") else ""
+    new = _rewrite(command, event.get("cwd"), "pi", _settings_once(), options=wait)
+    return {"command": new} if new != command else None
+
+
+def crush(event):
+    """PreToolUse. No "decision": "allow" would skip Crush's question. Crush looks at the new command after this. (Its commands
+    go on in the background when they take long, so waiting needs no limit.)"""
+    args = _shell_call(event, "bash")
+    if not args:
+        return None
+    cwd = event.get("cwd") or "/"
+    new = _unless_ruled(args["command"], os.path.join(cwd, args.get("working_dir") or ""), "crush", lambda: CRUSH_ASKS + agent_rules.crush(cwd))
+    return {"updated_input": {"command": new}} if new else None        # (Crush keeps the other fields)
 
 
 def copilot(event):

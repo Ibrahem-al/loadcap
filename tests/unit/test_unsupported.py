@@ -61,7 +61,7 @@ def test_the_hook_for_other_agents(monkeypatch, home, option):
     """Also where the hook of Claude Code and Codex works: this one needs sh and signal.alarm."""
     monkeypatch.setattr(system, "UNSUPPORTED", {"hook_command": "hook_command: not here yet"})
     monkeypatch.setattr("sys.stdin", None)
-    for agent in ("cline", "copilot", "kilo", "opencode", "qwen"):
+    for agent in ("cline", "copilot", "crush", "kilo", "opencode", "pi", "qwen"):
         with pytest.raises(cli.UsageError, match="hook: hook_command: not here yet"):
             cli.cmd_hook(cli.build_parser().parse_args(["hook", agent] + option))
     assert not (home / ".cline").exists() and not (home / ".config").exists() and not (home / ".copilot").exists()

@@ -1014,7 +1014,7 @@ def build_parser():
 
     h = sub.add_parser("hook", help="the hook for other agents, such as Cline and opencode",
                        description="For other agents (Cline, opencode, ...): put heavy commands behind `loadcap run`. See docs/works-with.md")
-    h.add_argument("agent", choices=("antigravity", "cline", "copilot", "cursor", "kilo", "opencode", "qwen"))
+    h.add_argument("agent", choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
     what = h.add_mutually_exclusive_group()
     what.add_argument("--write", action="store_true", help="save the file that the agent needs in its place; never over another file")
     what.add_argument("--file", action="store_true", help="print that file; installs nothing")
