@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Codeのサブエージェントで重い：メモリの実測と対処法</title>
+<meta name="description" content="サブエージェント16体のメモリ使用量を測りました。同時実行数の上限、ビルドのワーカー数、サブエージェントにビルドやテストをさせないフックの設定を説明します。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/ja/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/claude-code-subagents-memory/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/claude-code-subagents-memory/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/ja/claude-code-subagents-memory/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Claude Codeのサブエージェントで重い：メモリの実測と対処法">
+<meta property="og:description" content="サブエージェント16体のメモリ使用量を測りました。同時実行数の上限、ビルドのワーカー数、サブエージェントにビルドやテストをさせないフックの設定を説明します。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="5つのビルドを同時に始めるとメモリの上限を超え、同じ5つを順番に実行すると上限内に収まる。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Claude Codeのサブエージェントが多くてコンピューターが重いとき",
+  "description": "サブエージェント16体のメモリ使用量を測りました。同時実行数の上限、ビルドのワーカー数、サブエージェントにビルドやテストをさせないフックの設定を説明します。",
+  "url": "https://ibrahem-al.github.io/loadcap/ja/claude-code-subagents-memory/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "ja",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/ja/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="メイン">
+    <a href="/loadcap/ja/#install">インストール</a>
+    <a href="/loadcap/ja/#limits">できないこと</a>
+    <a href="/loadcap/ja/#guides">ガイド</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Claude Codeのサブエージェントが多くてコンピューターが重いとき</h1>
+<div class="answer">
+<p>サブエージェント自体は、あまりメモリを使いません。1つの<code>claude</code>プロセスを共有しているからです。<strong>重いのは、サブエージェントが実行するコマンドです。</strong>10体いれば、10個のテストスイートが同時に動くこともあります。同時に動く数を減らしましょう（通常の上限は64体です）。</p>
+<div class="code"><pre tabindex="0"><code>CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS=4 claude</code></pre></div>
+<p>常に有効にしたい場合やWindowsで使う場合は、<a href="#limit">設定ファイルに書き、ビルドツールのワーカーも減らします</a>。<a href="#hook">ビルドをメインの会話だけに許す</a>方法もあります。<code>claude</code>自体が何GBも使っているなら、<a href="#claude">更新して再起動します</a>。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">このページの内容</h2>
+<ul>
+<li><a href="#what-one-more-subagent-costs">サブエージェントを1体増やしたときの負荷</a></li>
+<li><a href="#see-what-yours-are-running">何が動いているかを調べる</a></li>
+<li><a href="#limit">同時に動く数とワーカーを減らす</a></li>
+<li><a href="#hook">ビルドをメインの会話だけに許す</a></li>
+<li><a href="#turns">複数のセッションのビルドを順番に動かす</a></li>
+<li><a href="#enforce">フックで、ビルドを必ず1つずつにする</a></li>
+<li><a href="#linux">LinuxとWSLでは、メモリの上限を設定する</a></li>
+<li><a href="#claude">claude自体が大きいとき</a></li>
+<li><a href="#where-loadcap-fits">loadcapが役立つ場面</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="what-one-more-subagent-costs">サブエージェントを1体増やしたときの負荷</h2>
+<p>MacでClaude Code 2.1.358を、小さなローカルMCPサーバー1つとともに起動し、サブエージェントに1つずつ<code>sleep</code>を実行させました。モデルの応答は、同じMacで動くスクリプトで代用しました。</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">実行中</th><th scope="col"><code>claude</code>プロセス</th><th scope="col"><code>claude</code>のメモリ</th><th scope="col">MCPサーバー</th><th scope="col">シェル</th></tr></thead>
+<tbody>
+<tr><th scope="row">サブエージェントなし</th><td data-l="claudeプロセス">1</td><td data-l="claudeのメモリ">141 MB</td><td data-l="MCPサーバー">1</td><td data-l="シェル">1</td></tr>
+<tr><th scope="row">サブエージェント4体</th><td data-l="claudeプロセス">1</td><td data-l="claudeのメモリ">152 MB</td><td data-l="MCPサーバー">1</td><td data-l="シェル">4</td></tr>
+<tr><th scope="row">サブエージェント16体</th><td data-l="claudeプロセス">1</td><td data-l="claudeのメモリ">160 MB</td><td data-l="MCPサーバー">1</td><td data-l="シェル">16</td></tr>
+</tbody></table></div>
+<p>これは、始まって数秒の、ほぼ空の会話での値です。長い会話ではもっと使います。大事なのは増え方です。サブエージェントを1体増やすと、シェルが1つと、その中で動くコマンドが増えます。一方、<strong>セッションを1つ増やすと、<code>claude</code>プロセスが丸ごと1つと、専用のローカルMCPサーバーが増えます</strong>。<a href="https://code.claude.com/docs/ja/agent-view#the-supervisor-process">バックグラウンドセッション</a>も、別々のプロセスです。</p>
+
+<h2 id="see-what-yours-are-running">何が動いているかを調べる</h2>
+<p>コンピューターが重くなっている間に、通常のターミナルで次のコマンドを実行します。MacでもLinuxでも使えます。<code>claude</code>ごとに、その下で動くプロセスを集計します。<code>claude</code>は、バージョン番号で表示されていることもあります。</p>
+<div class="code"><pre tabindex="0"><code>ps -axo pid=,ppid=,rss=,comm= | awk '
+  { p = $1; up[p] = $2; mem[p] = $3
+    $1 = $2 = $3 = ""; sub(/^ +/, ""); sub(/.*\//, "")
+    if (/^[0-9]+\.[0-9]+\.[0-9]+$/) $0 = "claude"
+    name[p] = $0 }
+  END {
+    for (p in up) {
+      for (q = p; q &gt; 1 &amp;&amp; name[q] != "claude";) q = up[q]
+      if (q &gt; 1) {
+        k = "claude " q ": " name[p]
+        n[k]++; kb[k] += mem[p]
+      }
+    }
+    for (k in n) printf "%s x%d, %d MB\n", k, n[k], kb[k]/1024
+  }' | sort</code></pre></div>
+<p>上の測定でサブエージェントを8体にしたときは、こう表示されました。</p>
+<pre tabindex="0"><code>claude 28239: Python x1, 10 MB
+claude 28239: claude x1, 151 MB
+claude 28239: sleep x8, 9 MB
+claude 28239: zsh x8, 23 MB</code></pre>
+<ul>
+<li><strong><code>node</code>、<code>rustc</code>、<code>clang</code>、<code>python</code>、ブラウザー</strong>が大きい場合は、ビルドとテストが原因です。続く3つの節を読んでください。</li>
+<li><strong><code>claude</code>自体</strong>が大きい場合は、<a href="#claude"><code>claude</code>自体が大きいとき</a>へ進んでください。</li>
+</ul>
+<p>共有メモリを重複して数えているので、MBの値は目安です。Claude Codeの中では、<code>/tasks</code>で実行中のシェルとサブエージェントを一覧できます。<kbd>Ctrl+X Ctrl+K</kbd>を2回押すと、そのセッションの<a href="https://code.claude.com/docs/ja/interactive-mode">バックグラウンドのサブエージェントがすべて停止します</a>。</p>
+
+<h2 id="limit">同時に動く数とワーカーを減らす</h2>
+<p>次の内容を<code>~/.claude/settings.json</code>に書きます。すでに<code>env</code>があれば、その中に書き足してください。ファイルを保存すると、実行中のセッションにも<a href="https://code.claude.com/docs/ja/env-vars#in-settings-files">反映されます</a>。</p>
+<div class="code"><pre tabindex="0"><code>{
+  "env": {
+    "CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS": "4",
+    "CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS": "4",
+    "CARGO_BUILD_JOBS": "2",
+    "PYTEST_XDIST_AUTO_NUM_WORKERS": "2"
+  }
+}</code></pre></div>
+<ul>
+<li>1行目にはバージョン2.1.217以降、2行目には2.1.269以降が必要です。上限を2にして試すと、3体目のサブエージェントは起動せず、Claudeには<code>Concurrent subagent limit reached: 2 are already running</code>と伝えられました。どれかが終われば、もう一度起動を試せます。</li>
+<li><a href="https://code.claude.com/docs/ja/sub-agents#concurrent-subagent-limit">ワークフロー、エージェントチーム、Ultracodeのセッション</a>には、この上限が効きません。ワークフローには2行目の専用の上限があり、通常は1回の実行につき16体までです。</li>
+<li>残りの2行は、サブエージェントのものも含め、すべてのコマンドに効きます。Cargoと<code>pytest -n auto</code>用の設定です。<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">ほかのツールの設定（英語）</a>もまとめています。</li>
+</ul>
+<p>どの設定も、1つのセッションの中だけで数えます。3つのセッションにサブエージェントが4体ずついれば、12個のビルドが同時に動くこともあります。</p>
+
+<h2 id="hook">ビルドをメインの会話だけに許す</h2>
+<p>コードを検索、読解、編集するだけのサブエージェントが、それぞれ全テストを実行する必要はほとんどありません。<code>CLAUDE.md</code>でそう頼むこともできますが、忘れられることがあります。フックなら忘れません。次の内容を<code>~/.claude/hooks/no-subagent-builds</code>に保存し、<code>chmod +x</code>で実行できるようにします。必要な<code>jq</code>は、macOS 27に付属しています。<code>jq</code>がないとフックは失敗し、コマンドはそのまま実行されます。この動作は<a href="#on-failure">変更できます</a>。</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+exec jq 'select(.agent_id and (.tool_input.command
+    | test("cargo (build|test)|pytest|npm (run )?(test|build)|xcodebuild")))
+  | {hookSpecificOutput: {hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "Subagents do not build or test. Say in your report what to run."}}'</code></pre></div>
+<p>次に、<code>~/.claude/settings.json</code>の<code>env</code>と並べて追加します。間をカンマで区切ってください。</p>
+<div class="code"><pre tabindex="0"><code>"hooks": {
+  "PreToolUse": [{
+    "matcher": "Bash",
+    "hooks": [{
+      "type": "command",
+      "command": "~/.claude/hooks/no-subagent-builds"
+    }]
+  }]
+}</code></pre></div>
+<p>Claude Codeは、サブエージェントか、同じプロセス内のエージェントチームのメンバーがコマンドを実行するときだけ、<a href="https://code.claude.com/docs/ja/hooks#common-input-fields"><code>agent_id</code></a>を渡します。このフックはそれを利用しています。私たちの試験では、どのサブエージェントも<code>cargo test</code>を拒否され、理由として上の英文を受け取りました。同じコマンドは、メインの会話では実行できました。一覧には、自分が使うコマンドを加えてください。比べるのは文字列だけです。別の名前のスクリプトは通り、<code>cat pytest.ini</code>は拒否されます。</p>
+<p id="on-failure">バージョン2.1.295からは、フックが失敗したときに<a href="https://code.claude.com/docs/ja/hooks#block-the-action-when-a-hook-fails">コマンドを拒否する</a>こともできます。<code>"command"</code>の行の後に<code>"onFailure": "block"</code>を加え、2つの行をカンマで区切ります。この場合、<code>jq</code>がないと、メインの会話も含めてすべてのBashコマンドが拒否されます。</p>
+
+<h2 id="turns">複数のセッションのビルドを順番に動かす</h2>
+<p>これには、Claude Codeの外にある仕組みが必要です。いちばん簡単なのはロックファイルです。<a href="/loadcap/ja/mac-slow-parallel-coding-agents/#lock"><code>heavy</code>という2行のスクリプト</a>を使うと、1つのコマンドが動いている間、次のコマンドは待ちます。</p>
+<p>待っている間も、実行時間に数えられます。Claudeがもっと長い時間を指定していなければ、Claude Codeは2分後にコマンドを<a href="https://code.claude.com/docs/ja/tools-reference#timeout-and-output-limits">バックグラウンドへ移します</a>。順番は失われませんが、Claudeが結果を待たずに先へ進むことがあります。<code>claude -p</code>では、さらに10分たつと停止されます。先に10分待たせるには、<code>env</code>に<code>"BASH_DEFAULT_TIMEOUT_MS": "600000"</code>を加えます。それでも、バックグラウンドのサブエージェントのコマンドは、3分後に移されることがあります。</p>
+
+<h2 id="enforce">フックで、ビルドを必ず1つずつにする</h2>
+<p>Claudeは、ビルドの前に<code>heavy</code>を付け忘れることがあります。次のフックは、すべてのセッションとサブエージェントで、<code>heavy</code>の付いていない重いコマンドを拒否します。すべてのセッションが1つのロックを共有するので、同じチェックアウトの中でも2つ目のビルドは待ちます。<code>~/.claude/hooks/heavy-only</code>に保存し、<code>chmod +x</code>で実行できるようにします。<code>jq</code>が必要です。</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+jq 'select(.tool_input.command
+  | [splits("[;&amp;|\n]+")]
+  | any(test("cargo (build|test)|pytest|npm (run )?(test|build)|xcodebuild|playwright test")
+        and (test("^\\s*(\\w+=\\S+\\s+)*heavy ") | not)))
+  | {hookSpecificOutput: {hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: "One build at a time: put heavy in front, for example: heavy npm test"}}' ||
+  { echo "heavy-only: could not check this command" &gt;&amp;2; exit 2; }</code></pre></div>
+<p>上のフックと同じように、このファイル名で<code>settings.json</code>に追加します。<code>cd app &amp;&amp; heavy npm test</code>は通り、<code>heavy true; npm test</code>は拒否されます。2つの処理を1つのロックで動かすには、スクリプトにまとめて<code>heavy ./ci.sh</code>とします。</p>
+<p>次のものは、このフックでは検出できません。</p>
+<ul>
+<li><strong>コマンドがさらに起動するもの。</strong>Playwrightのコマンド1つで、API、データベース、Webサーバーが立ち上がることもあります。フックに見えるのは1行だけで、ロックもジョブ1つと数えます。<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">ワーカー数（英語）</a>も制限してください。</li>
+<li><strong>別の名前。</strong><code>./ci.sh</code>や<code>make all</code>は、一覧に加えるまで通ります。<code>cat pytest.ini</code>は拒否されます。</li>
+<li><strong>ClaudeのBashツール以外のすべて。</strong>自分のターミナルやほかのエージェントでのビルド、すでに動いているサーバーは対象外です。</li>
+<li><strong>メモリ。</strong>1つだけでもメモリに収まらないビルドは、この方法では解決しません。</li>
+</ul>
+
+<h2 id="linux">LinuxとWSLでは、メモリの上限を設定する</h2>
+<p>Claude Codeは、1つのセッションのすべてのコマンドに、合計の上限を設けられます。超えたときにカーネルが終了させるのは、デスクトップではなく、そのコマンドのうちの1つです。</p>
+<div class="code"><pre tabindex="0"><code>export CLAUDE_CODE_TOOL_MEMORY_LIMIT=8G
+export CLAUDE_CODE_WARN_MEMORY_FREE_GIB=4
+claude</code></pre></div>
+<p>2行目を設定すると、空きが4 GiBを下回ったときに、Claudeに警告が届きます。<code>settings.json</code>では効かないので、必ずこの方法で設定してください。Anthropicのドキュメントに、<a href="https://code.claude.com/docs/ja/tools-reference#memory-limit-on-linux-and-wsl">上限</a>と<a href="https://code.claude.com/docs/ja/env-vars">警告</a>の説明があります。私たちは、どちらも試していません。Macでは効果がありません。</p>
+
+<h2 id="claude"><code>claude</code>自体が大きいとき</h2>
+<ul>
+<li><strong><code>claude update</code>で更新する。</strong>バージョン2.1.314と2.1.323で、<a href="https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md" hreflang="en">サブエージェントごとにメモリに残る量が減りました（英語）</a>。2026年の夏には、複数のサブエージェントを使う人たちから、<a href="https://github.com/anthropics/claude-code/issues/74001" hreflang="en">1つのプロセスが6〜38 GBを使ったという報告（英語）</a>がありました。これは不具合で、上限を下げても直りません。</li>
+<li><strong>再起動し、<code>claude --continue</code>で続ける。</strong>Anthropicの<a href="https://code.claude.com/docs/ja/troubleshooting#high-cpu-or-memory-usage">トラブルシューティング</a>は、2.5 GBを超えたら再起動するよう勧めています。<code>/heapdump</code>の説明もあります。</li>
+<li><strong>MCPサーバーを外す。</strong><code>claude --strict-mcp-config</code>を使うと、設定済みのMCPサーバーなしでセッションが始まります。</li>
+<li><strong>古いプロセスを探す。</strong>以前のバージョンでは、ターミナルを閉じた後も<a href="https://github.com/anthropics/claude-code/issues/20369" hreflang="en">サブエージェントが動き続ける（英語）</a>ことがありました。止める前に、<a href="/loadcap/coding-agent-left-processes-running/" hreflang="en">そのプロセスが何のものか（英語）</a>を確かめてください。</li>
+</ul>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcapが役立つ場面</h2>
+<p>ロックでは、3つ同時に収まる場合でも、コマンドは1つずつしか動きません。私たちが作っているオープンソースの<a href="/loadcap/ja/">loadcap</a>は、必要な量を見て順番を決めるキューです。複数のセッションにまたがって働き、フックを使えば、サブエージェントのビルドやテストもキューに入ります。loadcapをインストールしてから、次を実行します。</p>
+<div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
+<p>起動するサブエージェントの数は制限しません。MCPサーバーや、大きくなりすぎた<code>claude</code>プロセスにも何もしません。Windowsではフックはまだ実験的で、書き換えるのはPowerShellツールの単純なコマンドだけです。<code>claude -p</code>では、<code>bypassPermissions</code>のときだけ働きます。</p>
+</section>
+<p class="meta">測定は2026年12月29日と30日に、macOS 27.2とClaude Code 2.1.358で行いました。<code>claude -p</code>を使い、モデルの代わりにスクリプトを動かしたので、実際の作業はさせていません。メモリは、<code>ps</code>が示す常駐サイズです。ワークフローの上限、実行中のセッションへの反映、Linuxの設定、バックグラウンドのコマンドの3分と10分、キーボードショートカットは、Anthropicのドキュメントによるものです。heavy-onlyのフックは、同ドキュメントにある形式の入力を15個のコマンドで与えて確かめたもので、実際のセッションでは動かしていません。Linuxでは何も実行していません。測定の実行と原文の執筆にはAIを使いました。</p>
+<p class="meta">この日本語版は、<a href="/loadcap/claude-code-subagents-memory/" hreflang="en">英語の原文</a>をもとにClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcapはApache-2.0ライセンスのオープンソースです。このサイトにトラッカーはありません。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">ソースコード</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ（英語）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">問題を報告する</a></li>
+    <li><a href="/loadcap/" lang="en" hreflang="en">English</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

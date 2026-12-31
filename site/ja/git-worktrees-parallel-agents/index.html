@@ -34,7 +34,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/ja/git-worktrees-parallel-agents/",
   "image": "https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/og.png",
   "datePublished": "2026-12-30",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "ja",
   "author": {
     "@type": "Person",
@@ -95,6 +95,7 @@ PORT=3001 npm run dev</code></pre></div>
 <tr><th scope="row"><a href="#ports">ポート</a>、コンテナ、データベース</th><td data-l="新しいworktreeでは">共有</td><td data-l="すること">番号や名前を分ける</td></tr>
 <tr><th scope="row"><a href="#builds">CPUとメモリ</a></th><td data-l="新しいworktreeでは">共有</td><td data-l="すること">ワーカーを減らすか、順番に実行する</td></tr>
 </tbody></table></div>
+<p>ツールごとの結果は、<a href="/loadcap/ja/run-two-at-once/">同じコマンドを2つ同時に実行するとどうなるかの一覧</a>にあります。2つのworktreeで動かした場合と、同じフォルダーで動かした場合を載せています。</p>
 
 <h2 id="create-them">worktreeを作る</h2>
 <p>タスクごとに1つずつ、リポジトリの隣に作ります。</p>
@@ -116,7 +117,7 @@ git worktree list</code></pre></div>
 <p>エージェントが作業を始める前に、worktreeごとにインストールを済ませます。忘れたときに何が起こるかは、worktreeの場所によって違います。</p>
 <ul>
 <li><strong>リポジトリの隣にある場合</strong>は、importが<code>Cannot find module</code>で失敗します。これはすぐに気づけます。</li>
-<li><strong>リポジトリの中にある場合</strong>（<code>.claude/worktrees/</code>など）は、Node.jsが<a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders" hreflang="en">親フォルダーをたどり</a>、元のチェックアウトのパッケージを何も表示せずに使います。依存関係を変更したエージェントは、違うバージョンでテストすることになります。</li>
+<li><strong>リポジトリの中にある場合</strong>（<code>.claude/worktrees/</code>など）は、Node.jsが<a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders" hreflang="en">親フォルダーをたどり</a>、元のチェックアウトのパッケージを何も表示せずに使います。依存関係を変更したエージェントは、違うバージョンでテストすることになります。逆に、<a href="/loadcap/eslint-jest-git-worktrees/" hreflang="en">元のチェックアウトで動かすESLint、Jest、Vitestは、worktreeの中まで調べてしまいます（英語）</a>。<a href="/loadcap/git-fsmonitor-daemon-many-processes/" hreflang="en">Gitのファイル監視プロセスも大きくなります（英語）</a>。</li>
 </ul>
 <h3>必要なディスク容量</h3>
 <p>同じ小さなNext.js 16のプロジェクトを2回インストールし、2つ目で増えた容量を測りました。</p>
@@ -162,7 +163,8 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <p>ビルドの生成物をチェックアウトの中に置くプロジェクトでは、新しいworktreeにはその生成物がありません。そのため、複数のエージェントが同じ依存関係を同時にビルドし直すことがあります。</p>
 <ul>
 <li><a href="/loadcap/limit-test-and-build-workers/" hreflang="en">ビルドやテストのワーカー数（英語）</a>を減らします。</li>
-<li>重いコマンドは、ロックファイルを使って順番に実行します。<a href="/loadcap/mac-slow-parallel-coding-agents/#lock" hreflang="en">2行のスクリプト（英語）</a>で足ります。2つずつ動かしたいときは、<a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">キューの比較（英語）</a>を見てください。すべてのビルドが同時にメモリに収まるなら、<a href="/loadcap/four-agents-build-at-once/" hreflang="en">キューを使っても待ち時間が増えるだけのことがほとんどです（英語）</a>。</li>
+<li>重いコマンドは、ロックファイルを使って順番に実行します。<a href="/loadcap/ja/mac-slow-parallel-coding-agents/#lock">2行のスクリプト</a>で足ります。2つずつ動かしたいときは、<a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">キューの比較（英語）</a>を見てください。すべてのビルドが同時にメモリに収まるなら、<a href="/loadcap/four-agents-build-at-once/" hreflang="en">キューを使っても待ち時間が増えるだけのことがほとんどです（英語）</a>。</li>
+<li>ビルドキャッシュを共有すると、新しいworktreeでも最初からビルドし直さずに済みます。<a href="/loadcap/shared-build-cache-git-worktrees/" hreflang="en">安全に共有できるものと、キャッシュされたテスト結果が誤る場合（英語）</a>をまとめています。</li>
 <li><a href="/loadcap/xcodebuild-parallel-agents/" hreflang="en">worktreeでXcodeのビルドを動かす（英語）</a>ときは、スクリプトがビルドごとに別のDerivedDataフォルダーを使っているか確認します。シミュレーターは分けるか、テストを順番に実行します。</li>
 <li>1つの<code>CARGO_TARGET_DIR</code>を複数のworktreeで共有しないでください。待ち時間が生じるだけでなく、<a href="/loadcap/codex-worktrees-cargo-target/#shared" hreflang="en">別のブランチのコードでテストが成功してしまうことがあります（英語）</a>。Macでは、ビルド済みの<code>target</code>フォルダーをクローンするほうが安全です。<a href="/loadcap/cargo-build-directory-lock/" hreflang="en">「Blocking waiting for file lock on build directory」（英語）</a>と表示されたら、2つのビルドがどのパスを共有しているか確かめます。</li>
 </ul>

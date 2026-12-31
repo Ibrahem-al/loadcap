@@ -162,7 +162,7 @@
 <tr><th scope="row">已占用</th><td data-l="数值">一半，最多 8 GB</td><td data-l="来源"><strong>估计值</strong>，以你填写的数字为准。我们只测过没有打开任何应用的电脑：Linux 约 1 到 2 GB，Mac 约 2 到 3 GB</td></tr>
 <tr><th scope="row">保留</th><td data-l="数值">15%，最少 1.5 GB，最多 8 GB</td><td data-l="来源">经验规则，不是定律：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md" hreflang="en">loadcap 的默认值</a>。按这个值，Linux 上的 88 个任务没有一个被终止</td></tr>
 <tr><th scope="row">几个构建能用满核心</th><td data-l="数值">核心数除以一个构建用满的核心数，向上取整</td><td data-l="来源">推算。它与我们仅有的一个实例相符：在 4 个核心上，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md#what-this-shows-and-what-it-does-not" hreflang="en">Grafana 每次两个同时构建</a>，比一次一个更早完成</td></tr>
-<tr><th scope="row">没有在构建的 Agent</th><td data-l="数值">不计入</td><td data-l="来源">一个<a href="/loadcap/claude-code-subagents-memory/#what-one-more-subagent-costs" hreflang="en">几乎空白的 Claude Code 会话占用 141 MB</a>。用得久的会话占用更多，应当算进“已占用”</td></tr>
+<tr><th scope="row">没有在构建的 Agent</th><td data-l="数值">不计入</td><td data-l="来源">一个<a href="/loadcap/zh/claude-code-subagents-memory/#what-one-more-subagent-costs">几乎空白的 Claude Code 会话占用 141 MB</a>。用得久的会话占用更多，应当算进“已占用”</td></tr>
 </tbody></table></div>
 
 <h2 id="cannot-know">这个页面不知道的事</h2>

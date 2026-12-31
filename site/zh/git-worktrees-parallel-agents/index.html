@@ -34,7 +34,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/zh/git-worktrees-parallel-agents/",
   "image": "https://ibrahem-al.github.io/loadcap/git-worktrees-parallel-agents/og.png",
   "datePublished": "2026-12-30",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "zh-Hans",
   "author": {
     "@type": "Person",
@@ -96,6 +96,7 @@ PORT=3001 npm run dev</code></pre></div>
 <tr><th scope="row"><a href="#ports">端口</a>、容器、数据库</th><td data-l="在新的 worktree 里">共用</td><td data-l="怎么做">各用各的端口号或名称</td></tr>
 <tr><th scope="row"><a href="#builds">CPU 和内存</a></th><td data-l="在新的 worktree 里">共用</td><td data-l="怎么做">减少 worker，或轮流运行</td></tr>
 </tbody></table></div>
+<p>想查某个工具，可以看这张表：<a href="/loadcap/zh/run-two-at-once/">同一个命令同时运行两次会怎样</a>，分别在两个 worktree 里和同一个目录里试过。</p>
 
 <h2 id="create-them">创建 worktree</h2>
 <p>每个任务一个 worktree，放在仓库旁边：</p>
@@ -116,7 +117,7 @@ git worktree list</code></pre></div>
 <p>在 Agent 开始工作之前，先在每个 worktree 里安装依赖。如果忘了，结果取决于 worktree 放在哪里：</p>
 <ul>
 <li><strong>在仓库旁边：</strong>导入失败，提示 <code>Cannot find module</code>。这很容易发现。</li>
-<li><strong>在仓库里面，</strong>例如 <code>.claude/worktrees/</code>：Node 会<a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders">到上级目录里查找</a>，悄悄用上主检出目录里的依赖。如果 Agent 改了某个依赖，它测试的就是错误的版本。</li>
+<li><strong>在仓库里面，</strong>例如 <code>.claude/worktrees/</code>：Node 会<a href="https://nodejs.org/api/modules.html#loading-from-node_modules-folders">到上级目录里查找</a>，悄悄用上主检出目录里的依赖。如果 Agent 改了某个依赖，它测试的就是错误的版本。反过来，<a href="/loadcap/eslint-jest-git-worktrees/" hreflang="en">在主检出目录里运行的 ESLint、Jest 和 Vitest 也会检查这些 worktree</a>，<a href="/loadcap/git-fsmonitor-daemon-many-processes/" hreflang="en">Git 的文件监视进程也会越来越大</a>。</li>
 </ul>
 <h3>占用多少磁盘空间</h3>
 <p>我们把同一个小型 Next.js 16 项目安装了两次，测量第二份多占的空间：</p>
@@ -162,7 +163,8 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <p>如果项目把构建产物写在代码目录里，每个新的 worktree 都要从头开始。几个 Agent 就可能同时重新构建相同的依赖。</p>
 <ul>
 <li>减少<a href="/loadcap/limit-test-and-build-workers/" hreflang="en">每次构建和测试的 worker 数量</a>。</li>
-<li>用锁文件让耗资源的命令轮流运行，<a href="/loadcap/mac-slow-parallel-coding-agents/#lock" hreflang="en">这里有一个两行的脚本</a>。想允许两个构建同时运行，<a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">可以比较几种队列</a>。如果内存足够所有构建同时运行，<a href="/loadcap/four-agents-build-at-once/" hreflang="en">排队多半只是让你多等</a>。</li>
+<li>用锁文件让耗资源的命令轮流运行，<a href="/loadcap/zh/mac-slow-parallel-coding-agents/#lock">这里有一个两行的脚本</a>。想允许两个构建同时运行，<a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">可以比较几种队列</a>。如果内存足够所有构建同时运行，<a href="/loadcap/four-agents-build-at-once/" hreflang="en">排队多半只是让你多等</a>。</li>
+<li>共用构建缓存，让新的 worktree 不必从零开始。<a href="/loadcap/shared-build-cache-git-worktrees/" hreflang="en">哪些可以放心共用，什么时候不能相信缓存的测试结果</a>。</li>
 <li>在 <a href="/loadcap/xcodebuild-parallel-agents/" hreflang="en">worktree 里构建 Xcode 项目</a>时，检查脚本是否为每个构建指定了单独的 DerivedData 目录。测试时使用不同的模拟器，或轮流运行。</li>
 <li>不要让几个 worktree 共用一个 <code>CARGO_TARGET_DIR</code>。除了互相等待，<a href="/loadcap/codex-worktrees-cargo-target/#shared" hreflang="en">测试还可能是在另一个分支的代码上通过的</a>。在 Mac 上可以改为克隆一份已经构建好的 <code>target</code> 目录。如果看到<a href="/loadcap/cargo-build-directory-lock/" hreflang="en">“Blocking waiting for file lock on build directory”</a>，检查两个构建共用了哪些路径。</li>
 </ul>

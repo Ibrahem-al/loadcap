@@ -145,7 +145,7 @@ loadcap agents install --cursor .</code></pre></div>
 <li><strong>没有经过 loadcap 的命令不会排队。</strong>规则可能被忘记，hook 也会跳过它没有把握的命令，以及你在 Agent 的权限规则里写明的命令。</li>
 <li><strong>内存紧张时，它可能停止正在运行的任务。</strong>先停止内存用量远超估计值的任务，再停止优先级最低的。被停止的构建需要重新运行。</li>
 <li><strong>排队时间算在 Agent 自己的命令超时里。</strong>等得太久，Agent 可能会放弃这条命令。</li>
-<li><strong>Agent 本身占用太多内存时，它帮不上忙。</strong>先<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">查清是谁在占用</a>（英文）。</li>
+<li><strong>Agent 本身占用太多内存时，它帮不上忙。</strong>先<a href="/loadcap/zh/mac-slow-parallel-coding-agents/">查清是谁在占用</a>。</li>
 <li><strong>Windows 是实验性支持。</strong>可以排队、暂停，也可以限制 CPU 和内存。hook 只处理简单的 PowerShell 命令，有些功能还没有。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">详细情况</a>（英文）。</li>
 <li><strong>项目还很新。</strong>2026 年 12 月首次发布，只有一位维护者。命令输出和文档目前都是英文。</li>
 </ul>
@@ -171,6 +171,8 @@ brew uninstall loadcap</code></pre></div>
 <h2 id="guides">中文指南</h2>
 <p>不用 loadcap 也用得上：</p>
 <ul>
+<li><a href="/loadcap/zh/mac-slow-parallel-coding-agents/">Mac 被 Codex 或 Claude Code 拖得很卡，怎么办</a>：先查清是 Agent 本身还是构建占满了内存，再决定怎么处理。</li>
+<li><a href="/loadcap/zh/claude-code-subagents-memory/">Claude Code 开太多子代理，电脑变卡怎么办</a>：实测占用，以及可以直接复制的设置和 hook。</li>
 <li><a href="/loadcap/zh/how-many-coding-agents-at-once/">我的电脑能同时跑几个编程 Agent？</a>填写内存、核心数和要构建的项目，每个数字都注明来源。</li>
 <li><a href="/loadcap/zh/tests-pass-but-none-ran/">“测试全部通过”，其实一个都没跑</a>：11 个测试工具遇到不存在的测试时返回什么，以及一段写给 Agent 的规则。</li>
 <li><a href="/loadcap/zh/git-worktrees-parallel-agents/">用 git worktree 同时运行多个编程 Agent</a>：端口、<code>.env</code> 文件、依赖和构建，哪些没有分开。</li>

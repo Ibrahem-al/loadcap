@@ -123,10 +123,10 @@ test:
 
 <h2 id="limits">这些做法解决不了什么</h2>
 <ul>
-<li><strong>规则只是请求。</strong>在 Claude Code 里，<a href="/loadcap/claude-code-subagents-memory/#enforce" hreflang="en">可以用 hook 拒绝第二个构建</a>。</li>
+<li><strong>规则只是请求。</strong>在 Claude Code 里，<a href="/loadcap/zh/claude-code-subagents-memory/#enforce">可以用 hook 拒绝第二个构建</a>。</li>
 <li><strong>队列只管经过它的命令。</strong>如果 Agent 不用 <code>make test</code>，而是直接运行 <code>npx vitest</code>，就不会排队。</li>
 <li><strong>排队要花时间。</strong>如果内存足够两个测试同时跑，<a href="/loadcap/four-agents-build-at-once/" hreflang="en">轮流运行反而可能更慢</a>。</li>
-<li><strong>Agent 自己也占内存。</strong>任何构建规则都改变不了这一点。<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">看看占满电脑的是哪一个</a>。</li>
+<li><strong>Agent 自己也占内存。</strong>任何构建规则都改变不了这一点。<a href="/loadcap/zh/mac-slow-parallel-coding-agents/">看看占满电脑的是哪一个</a>。</li>
 </ul>
 <p class="meta">2026 年 12 月 30 日在 macOS 上用 loadcap 0.5.1 测试，测试命令用的是替身程序。Makefile 那一行试过五种情况：没有 loadcap、有 loadcap、有但连接不上、排在另一个任务后面、在另一个 <code>loadcap run</code> 里面；shell 那一行在 <code>sh</code>、bash 和 zsh 里试过。每次命令都只运行了一遍。无论有没有 loadcap，命令失败时 <code>make</code> 也会失败。Codex 和 Claude Code 读取哪些文件，依据的是它们当天的文档。Agent 有多大比例会遵守这类规则，我们没有测量过；这里的中文规则译自英文版，也没有单独测试。本页由 AI 根据<a href="/loadcap/agents-md-builds-and-tests/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
 </div>
