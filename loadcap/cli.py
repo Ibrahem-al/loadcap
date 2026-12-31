@@ -1109,6 +1109,15 @@ def _other_name(word):
 
 
 def main(argv=None):
+    try:
+        _main(argv)
+    except SystemExit as e:
+        if argv is None and sys.argv[1:2] == ["run"]:       # (as the program, not called by another one)
+            system.leave(e.code)
+        raise
+
+
+def _main(argv):
     system.prepare_output()
     parser = build_parser()
     given = sys.argv[1:] if argv is None else argv
