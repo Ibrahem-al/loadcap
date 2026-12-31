@@ -463,6 +463,8 @@ class Run(object):
     def tell_end(self, rc):
         """The command has ended with rc. -> the exit code of `loadcap run`"""
         self.ended.set()
+        if self.passed_on:
+            self.guard.finish(self.proc.pid)
         self.guard.end()
         system.ended(self.proc)     # (Windows counts the CPU time there)
         # (hours of waiting for changes say nothing about the cores and the time that the tests take where they run once)

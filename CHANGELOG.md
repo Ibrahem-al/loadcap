@@ -18,6 +18,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap status` says which value of a slot a job holds, such as `gpu=1`. Docs: training runs on one or two graphics cards, and when another queue fits better.
 - For people who work on loadcap: the steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
 - Website: eight more pages in ["Can I run two of these at the same time?"](https://ibrahem-al.github.io/loadcap/run-two-at-once/), for Astro, Nuxt, SvelteKit, esbuild, Rollup, Rspack, Parcel, Tailwind, Expo, Wrangler, lint-staged, oxlint, Stylelint, Knip, Changesets, Drizzle Kit, Knex, goose, golang-migrate, dbmate, Sphinx, MkDocs, Docusaurus, VitePress, coverage.py, Black, isort, Pylint and Pyright.
+- Website: [several GitHub runners on one machine](https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/): how many, what keeps a runner online when memory runs out, and when loadcap helps.
 
 ### Fixed
 
@@ -28,6 +29,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A job no longer stays open when its process number has gone to another program, and a `loadcap run` that is killed while the coordinator hangs no longer says "running" for 10 minutes.
 - A setting changed at the moment when the disk fills up is kept, and after a full disk the history is written back within about 6 seconds instead of a minute.
 - NixOS: loadcap's login service finds `nvidia-smi`, `gdbus` and `systemd-inhibit`, so jobs pause before sleep there too (run `loadcap init` once). The FAQ says what works on nine Linux systems, and how to install with Nix.
+- CI runners: a build that ignores the cancel signal keeps its place in the queue until it has really ended, and is ended after 5 seconds.
 
 ## [0.7.1] - 2026-12-31
 

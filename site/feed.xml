@@ -40,6 +40,14 @@
 <summary>What happens when npm, cargo, pytest, Gradle, git and other tools run twice at once, in two folders and in one. Measured, with the messages and the fix.</summary>
 </entry>
 <entry>
+<title>Several self-hosted GitHub runners on one machine, without running out of memory</title>
+<id>https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/</id>
+<link href="https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>Each runner takes a job, and nobody adds up the memory. Labels, flock and systemd limits, tried on Ubuntu, and why a killed build takes its runner offline.</summary>
+</entry>
+<entry>
 <title>The tests passed. Do they still count, or must the agent run them again?</title>
 <id>https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/</id>
 <link href="https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/"/>

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Several GitHub runners on one machine run out of memory</title>
+<meta name="description" content="Each runner takes a job, and nobody adds up the memory. Labels, flock and systemd limits, tried on Ubuntu, and why a killed build takes its runner offline.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Several GitHub runners on one machine run out of memory">
+<meta property="og:description" content="Each runner takes a job, and nobody adds up the memory. Labels, flock and systemd limits, tried on Ubuntu, and why a killed build takes its runner offline.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Several self-hosted GitHub runners on one machine, without running out of memory",
+  "description": "Each runner takes a job, and nobody adds up the memory. Labels, flock and systemd limits, tried on Ubuntu, and why a killed build takes its runner offline.",
+  "url": "https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Several self-hosted GitHub runners on one machine, without running out of memory</h1>
+<div class="answer">
+<p>A runner takes one job at a time and knows nothing of the runner beside it. Three runners start three builds, whether the memory is enough or not. Three ways out, the simplest first:</p>
+<ol>
+<li><strong>Every job is heavy:</strong> use fewer runners. As many as the biggest job fits into the memory.</li>
+<li><strong>Only some are heavy:</strong> give one runner <a href="#label">a label of its own</a>, and send the heavy jobs there.</li>
+<li><strong>On Linux, in any case:</strong> set <a href="#oompolicy"><code>OOMPolicy=continue</code></a>. Without it, a build that is killed for memory takes its runner offline.</li>
+</ol>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#what-happens">What happens when two builds don’t fit</a></li>
+<li><a href="#oompolicy">Keep the runner alive: OOMPolicy</a></li>
+<li><a href="#how-many">How many runners?</a></li>
+<li><a href="#label">One runner for the heavy jobs</a></li>
+<li><a href="#concurrency">concurrency</a></li>
+<li><a href="#flock">One heavy step at a time: flock</a></li>
+<li><a href="#limits">Memory limits from systemd</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<p>We tried this on 31 December 2026 with two of GitHub’s own runners (version 2.339.1), each a systemd service made from GitHub’s template, on one machine with 4 cores, 16 GB and no swap. The jobs came from <a href="https://github.com/ChristopherHX/runner.server">a local program that stands in for GitHub’s server</a>, so what GitHub’s website shows was not tried. The “build” was a script that fills 10 GB and holds it for 15 seconds.</p>
+
+<h2 id="what-happens">What happens when two builds don’t fit</h2>
+<p>Both jobs started in the same second. About ten seconds later the kernel killed one of the two builds. The other one mostly went through; in one of five tries it was killed as well. The failed job said:</p>
+<pre tabindex="0"><code>The runner has received a shutdown signal. This can happen when
+the runner service is stopped, or a manually started runner is
+canceled.</code></pre>
+<p>Nobody had stopped the service. The only hint was the word <code>Killed</code> in a line close by, and sometimes exit code 137. This tells you whether it was that:</p>
+<div class="code"><pre tabindex="0"><code>sudo journalctl -u 'actions.runner.*' | grep -i oom</code></pre></div>
+<pre tabindex="0"><code>A process of this unit has been killed by the OOM killer.
+Failed with result 'oom-kill'.</code></pre>
+<p>After that, the runner was gone: its service stood at <code>failed</code>, and it takes no job until somebody starts it. This happened in all five tries, two on Ubuntu 22.04 and three on 24.04. When both builds were killed, both runners were gone. The same message has other causes too, for example a machine that shuts down.</p>
+
+<h2 id="oompolicy">Keep the runner alive: OOMPolicy</h2>
+<p>The build runs inside the runner’s service. When the kernel kills any process in a service, systemd by default <a href="https://man7.org/linux/man-pages/man5/systemd.service.5.html">stops the whole service</a>, and GitHub’s <a href="https://github.com/actions/runner/blob/main/src/Misc/layoutbin/actions.runner.service.template">service file</a> neither changes that nor starts it again. (<a href="https://github.com/actions/runner/issues/3929">Somebody asked for it</a> in 2025; the issue was closed as stale.) Set it yourself, for all runners on the machine:</p>
+<div class="code"><pre tabindex="0"><code>for u in $(systemctl list-unit-files --no-legend \
+    'actions.runner.*' | cut -d' ' -f1); do
+  sudo mkdir -p "/etc/systemd/system/$u.d"
+  printf '[Service]\nOOMPolicy=continue\n' |
+    sudo tee "/etc/systemd/system/$u.d/oom.conf"
+done
+sudo systemctl daemon-reload
+systemctl show -p Id,OOMPolicy 'actions.runner.*'</code></pre></div>
+<p>We did not have to restart the runners. With this, only the build fails, with a reason that <a href="/loadcap/exit-code-137-killed/">can be looked up</a>: <code>Process completed with exit code 137</code>. The runner stayed online on both Ubuntu versions. Run the lines again after you add a runner.</p>
+<p>This saves the runner, not the build. For that, fewer builds have to run at once.</p>
+
+<h2 id="how-many">How many runners?</h2>
+<p>Take the memory of the machine, leave 2 GB for the system, and divide by what your biggest job needs at its peak. 32 GB and builds of 9 GB: three runners. If you guess too high, the kernel ends builds. If you guess too low, jobs wait at GitHub, which costs nothing: a job may <a href="https://docs.github.com/en/actions/reference/runners/self-hosted-runners">wait up to 24 hours for a runner</a>.</p>
+<p>Since systemd 255 (Ubuntu 24.04) you can ask what a runner has used at most since its service started:</p>
+<div class="code"><pre tabindex="0"><code>systemctl show -p Id,MemoryPeak 'actions.runner.*'</code></pre></div>
+<p>For our 10 GB build it said 11051302912 bytes, which is 10.3 GB. The number includes cached files, which the kernel would give back, so for a build that reads and writes a lot it is too high rather than too low.</p>
+<p>Look at the workers too. Three runners on 12 cores start three builds with 12 workers each, and each worker needs memory. <code>make -j4</code> and <a href="/loadcap/build-tools-use-fewer-cores/">its relatives</a> often save more than a runner less.</p>
+
+<h2 id="label">One runner for the heavy jobs</h2>
+<p>Give the label <code>heavy</code> to exactly one runner on the machine, in its settings on GitHub, or when you register it with <code>./config.sh <span class="flag">--labels</span> heavy</code>. Then:</p>
+<div class="code"><pre tabindex="0"><code>jobs:
+  build:
+    runs-on: [self-hosted, heavy]</code></pre></div>
+<p>Heavy jobs now run one after the other, while the other runners take lint and small tests. The label has to be on every heavy job: one with only <code>self-hosted</code> goes to any runner, also to this one. For several repositories the runner has to belong to the organization. With one runner per repository, a label can’t help.</p>
+
+<h2 id="concurrency"><code>concurrency</code> works too, for one repository</h2>
+<div class="code"><pre tabindex="0"><code>jobs:
+  build:
+    runs-on: self-hosted
+    concurrency:
+      group: heavy
+      queue: max</code></pre></div>
+<p>Read <a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency">GitHub’s page</a> before you use it as a queue:</p>
+<ul>
+<li><strong>Without <code>queue: max</code></strong> only one job may wait. When another one comes, the waiting one is cancelled. With it, up to 100 wait.</li>
+<li><strong>The group belongs to the repository.</strong> Two repositories on the same machine don’t see each other’s groups.</li>
+<li>It knows jobs, not machines: jobs that would run on two different machines wait for each other as well.</li>
+</ul>
+<p>We read this, and did not try it.</p>
+
+<h2 id="flock">One heavy step at a time: <code>flock</code></h2>
+<p>On Linux this works across repositories, needs no change at GitHub, and only the heavy step waits:</p>
+<div class="code"><pre tabindex="0"><code>- name: Build
+  shell: flock /home/ci/heavy.lock bash -eo pipefail {0}
+  run: |
+    make -j6
+    make test</code></pre></div>
+<p>The users of all runners must be able to open the file. If they are different users, a file in the home folder of one of them won’t do. In our trial the second build began in the second the first one ended. What to know:</p>
+<ul>
+<li>The waiting step occupies its runner, says nothing in the log, and counts for <code>timeout-minutes</code>.</li>
+<li>A waiting step that is cut off (we used <code>timeout-minutes</code>) is gone at once. With one that runs, only <code>flock</code> itself gets the signal: our build went on, and so did the lock, until the runner cleaned up at the end of the job.</li>
+<li>Two small builds that would fit side by side wait for each other too.</li>
+</ul>
+<p>macOS has <code>lockf</code> instead. We did not try it with a runner.</p>
+
+<h2 id="limits">Memory limits from systemd</h2>
+<p>If other things run on the machine, a common limit protects them from all runners together. Create <code>/etc/systemd/system/runners.slice</code>:</p>
+<div class="code"><pre tabindex="0"><code>[Slice]
+MemoryMax=24G
+MemorySwapMax=0</code></pre></div>
+<p>Then add <code>Slice=runners.slice</code> below <code>OOMPolicy=continue</code> in each <code>oom.conf</code>, run <code>sudo systemctl daemon-reload</code>, and restart the runners when they are idle.</p>
+<p><strong>A limit is not a queue.</strong> With 8 GB for both runners, our two builds started together as before, and both were killed. Once the kernel also killed the runner’s own process for the job, and the server never heard how that job ended. So use it as a wall around the runners, not instead of the ways above.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>If every job is heavy, or a label is enough, you don’t need it. <a href="/loadcap/">loadcap</a> is for jobs of different sizes, or from several repositories, that should share one machine: a step says what it needs, and starts when that is free.</p>
+<div class="code"><pre tabindex="0"><code>- name: Build
+  shell: loadcap run --strict --max-wait 1800 --cpu 6 --ram 12 -- bash -eo pipefail {0}
+  run: |
+    make -j6
+    make test</code></pre></div>
+<p>In the same trial the second build waited 29 seconds, the log said for what, and both ended well. A build that is cut off is ended, also when it ignores the signal. The limits: every heavy step needs the <code>shell:</code> line, all runners should run as one user, and jobs in containers don’t reach it. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ci-runners.md">Set-up on macOS and Linux</a>, or <a href="https://github.com/Ibrahem-al/loadcap-action">an action that does it</a>.</p>
+</section>
+<p class="meta">Tried on 31 December 2026 on Ubuntu 22.04.5 (systemd 249) and 24.04.5 (systemd 255); <code>flock</code>, loadcap and <code>timeout-minutes</code> on 24.04 only. Documentation read on the same day.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

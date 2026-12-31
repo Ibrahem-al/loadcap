@@ -268,6 +268,7 @@
     <li><a href="/loadcap/mac-out-of-application-memory/">“Your system has run out of application memory” during a build</a><p>Full disk or too many workers, what to stop first, and why not to delete swap files.</p></li>
     <li><a href="/loadcap/limit-cpu-of-a-build-macos/">Limit the CPU usage of a process on macOS</a><p><code>taskpolicy</code>, <code>nice</code> and <code>cpulimit</code>, measured. Homebrew’s cpulimit does not work on Apple silicon.</p></li>
     <li><a href="/loadcap/limit-memory-of-a-process-macos/">Limit the memory of a process on macOS</a><p>Why <code>ulimit -v</code> fails, and what to use instead.</p></li>
+    <li><a href="/loadcap/several-github-runners-one-machine/">Several self-hosted GitHub runners on one machine</a><p>Why a build that runs out of memory takes its runner offline, and how to let heavy jobs take turns. Tried on Ubuntu.</p></li>
     <li><a href="/loadcap/limit-memory-cpu-linux-command/">Limit the memory and CPU of a command on Linux, without Docker</a><p>One <code>systemd-run</code> line, how to check that it is really on, and what <code>ulimit -v</code> gets wrong.</p></li>
     </ul>
     <h3 class="group">Workers, locks and ports</h3>
