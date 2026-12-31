@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>We ran 657 pairs of dev commands at once: 112 gave wrong results</title>
-<meta name="description" content="npm, cargo, git, Playwright and more, two at a time. Ten cases that end with exit code 0 and a wrong result, each with commands to see it in under a minute.">
+<meta name="description" content="npm, cargo, git, Playwright and more, two at a time. Ten wrong results that are easy to miss, each with commands to see it in under a minute.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
 <meta property="og:title" content="We ran 657 pairs of dev commands at once: 112 gave wrong results">
-<meta property="og:description" content="npm, cargo, git, Playwright and more, two at a time. Ten cases that end with exit code 0 and a wrong result, each with commands to see it in under a minute.">
+<meta property="og:description" content="npm, cargo, git, Playwright and more, two at a time. Ten wrong results that are easy to miss, each with commands to see it in under a minute.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="We ran 657 pairs of dev commands at once. 112 gave a wrong result. Below, a terminal: a test that expects 5 where the answer is 4, and cargo test says 1 passed.">
+<meta property="og:image:alt" content="We ran 657 pairs of dev commands at once. 112 gave a wrong result. Below, a terminal: a test that expects 5 where the answer is 4, and cargo test says 1 passed, because it shares its target folder with another copy.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#00463c">
 <link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
@@ -26,7 +26,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "We ran 657 pairs of dev commands at once: 112 gave wrong results",
-  "description": "npm, cargo, git, Playwright and more, two at a time. Ten cases that end with exit code 0 and a wrong result, each with commands to see it in under a minute.",
+  "description": "npm, cargo, git, Playwright and more, two at a time. Ten wrong results that are easy to miss, each with commands to see it in under a minute.",
   "url": "https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/",
   "image": "https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/og.png",
   "datePublished": "2026-12-31",
@@ -55,7 +55,7 @@
 <div class="head"><div class="wrap">
 <h1>We ran 657 pairs of dev commands at once: 112 gave wrong results</h1>
 <div class="answer">
-<p>We ran developer commands two at a time, 657 different pairs, nearly all of them started together: two <code>npm install</code>, two <code>git commit</code>, a build beside a test run. 212 pairs failed or refused to run in at least some rounds. That is unpleasant, but you see it.</p>
+<p>We ran developer commands two at a time, 657 different pairs, nearly all of them started together: two <code>npm install</code>, two <code>git commit</code>, a build beside a test run. 212 pairs failed or refused to run in at least some rounds. That is unpleasant, but mostly you see it.</p>
 <p><strong>112 pairs gave a wrong result, mostly while both commands reported success.</strong> A broken test passes, a dependency is missing, a change lands in the wrong folder. Below are ten of them, with commands to see each on your own computer in under a minute.</p>
 </div>
 </div></div>
@@ -105,7 +105,7 @@ git add . &amp;&amp; git commit -qm start &amp;&amp; git worktree add -q ../two
 echo "work of one" &gt; notes.txt &amp;&amp; git stash -q
 echo "work of two" &gt; ../two/notes.txt &amp;&amp; git -C ../two stash -q
 git stash pop -q; cat notes.txt</code></pre></div>
-<p>The file in <code>one</code> says “work of two”. All worktrees of a repository share one stash list, and <code>pop</code> takes the newest entry. That follows from <a href="https://git-scm.com/docs/git-worktree#_refs">git’s documentation</a>, but no message says so.</p>
+<p>The file in <code>one</code> says “work of two”. All worktrees of a repository share one stash list, and <code>pop</code> takes the newest entry. That follows from <a href="https://git-scm.com/docs/git-worktree#_refs">git’s documentation</a>, and <code>git stash list</code> names the branch (“WIP on two”), but <code>pop</code> doesn’t say whose entry it took.</p>
 <ul>
 <li><strong>You:</strong> In worktrees make a temporary commit instead of a stash.</li>
 <li><strong>The tool:</strong> <code>git stash pop</code> could say when the entry was made in another worktree.</li>
@@ -116,7 +116,7 @@ git stash pop -q; cat notes.txt</code></pre></div>
 <div class="code"><pre tabindex="0"><code>npm init -y &gt; /dev/null
 npm install --silent ms &amp; npm install --silent semver &amp; wait
 grep '\^' package.json; ls node_modules</code></pre></div>
-<p>Only one of the two is in <code>package.json</code>. Mostly both are in <code>node_modules</code>, so your code runs, and it breaks for the next person who installs. Each npm reads the file, adds its line and writes the whole file back; the last one wins. pnpm, Yarn, Bun, Deno, uv and Poetry did the same in at least 6 of 10 rounds.</p>
+<p>Only one of the two is in <code>package.json</code>. Mostly both are in <code>node_modules</code>, so your code runs, and it breaks for the next person who installs. <code>npm ls</code> shows it: it calls the other package “extraneous”. Each npm reads the file, adds its line and writes the whole file back; the last one wins. pnpm, Yarn, Bun, Deno, uv and Poetry did the same in at least 6 of 10 rounds.</p>
 <ul>
 <li><strong>You:</strong> One install at a time in a folder.</li>
 <li><strong>The tool:</strong> Take a lock before reading the file, not only before writing it.</li>
@@ -155,7 +155,7 @@ END
 (cd app &amp;&amp; npx playwright test --reporter=line)
 node server.js good &amp; sleep 1
 (cd app &amp;&amp; npx playwright test --reporter=line); kill $!</code></pre></div>
-<p>First <code>1 failed</code>, then <code>1 passed</code>, and the app is still broken. <a href="https://playwright.dev/docs/test-webserver">Playwright’s documentation</a> recommends <code>reuseExistingServer: !process.env.CI</code>, which means the same on your own computer.</p>
+<p>First <code>1 failed</code>, then <code>1 passed</code>, and the app is still broken. <a href="https://playwright.dev/docs/test-webserver">Playwright’s documentation</a> recommends <code>reuseExistingServer: !process.env.CI</code>, which means the same on your own computer. Without that option Playwright stops and says that the port is already used.</p>
 <ul>
 <li><strong>You:</strong> A port of its own for each folder.</li>
 <li><strong>The tool:</strong> Print one line when a server is reused, best with its process number and folder.</li>
@@ -170,10 +170,10 @@ tofu workspace select dev &gt; /dev/null
 bash -c 'tofu workspace select prod' &gt; /dev/null
 tofu apply -auto-approve &gt; /dev/null; echo "exit code $?"
 tofu workspace show; tofu state list</code></pre></div>
-<p>The resource is in <code>prod</code>. The chosen workspace belongs to the folder, not to the terminal, and the output of this <code>apply</code> doesn’t name it. The order matters here, not the exact moment. With Terraform write <code>terraform</code> instead of <code>tofu</code>.</p>
+<p>The resource is in <code>prod</code>. The chosen workspace belongs to the folder, not to the terminal, and <code>-auto-approve</code> skips the question that would have named it: “Do you want to perform these actions in workspace "prod"?” The order matters here, not the exact moment. With Terraform write <code>terraform</code> instead of <code>tofu</code>.</p>
 <ul>
 <li><strong>You:</strong> Set <code>TF_WORKSPACE</code> in each terminal instead of using <code>workspace select</code>.</li>
-<li><strong>The tool:</strong> Name the workspace in the line that says “Apply complete!”.</li>
+<li><strong>The tool:</strong> Name the workspace with <code>-auto-approve</code>, too, for example in the line that says “Apply complete!”.</li>
 <li><strong>Measured:</strong> wrong in 10 of 10 rounds at first, 10 of 10 when repeated, with either tool. There both applied at once, and the second stopped at the lock. 20 of 20 with the lines above. <a href="/loadcap/run-two-at-once/terraform-helm-ansible/#terraform">Details</a></li>
 </ul>
 <h3 id="c8">7. c8: 100% coverage, with somebody else’s tests</h3>
@@ -187,7 +187,7 @@ npx c8 --check-coverage --lines 100 node a.js; echo "alone: exit code $?"
 <p>Exit code 1 alone, 0 with company. Both runs write into <code>coverage/tmp</code>, and each report counts whatever lies there. It can go the other way, too: the second run empties the folder when it starts.</p>
 <ul>
 <li><strong>You:</strong> Give each run its own <code>--temp-directory</code>.</li>
-<li><strong>The tool:</strong> Use a new folder below <code>coverage/tmp</code> for every run.</li>
+<li><strong>The tool:</strong> Use a new folder below <code>coverage/tmp</code> for every run, unless <code>--clean=false</code> asks to collect several.</li>
 <li><strong>Measured:</strong> wrong in 20 of 20 rounds at first, 20 of 20 when repeated, 20 of 20 with the lines above. <a href="/loadcap/run-two-at-once/jest-vitest-mocha/#mocha">Details</a></li>
 </ul>
 <h3 id="prettier">8. Prettier: a file you save during the check counts as checked</h3>
@@ -197,10 +197,10 @@ node -e 'for (let i = 0; i &lt; 200000; i++) console.log(`const x${i} = ${i};`)'
 (sleep 1; echo 'x  =  1' &gt;&gt; big.js) &amp; npx prettier --check --cache big.js; wait
 npx prettier --check --cache big.js
 npx prettier --check big.js</code></pre></div>
-<p>The second check with <code>--cache</code> still says that all is well. Only the third, without it, finds the line. Prettier notes the file’s time and size after the check, so it vouches for a version it never read. With small files the moment is short: ESLint has the same gap, and we hit it in 6 of 30 rounds. There it is <a href="https://github.com/eslint/eslint/issues/21188">known and stays</a>.</p>
+<p>The second check with <code>--cache</code> still says that all is well. Only the third, without it, finds the line. Prettier takes the checksum for its cache after the check, so it vouches for a version it never read. With <code>--cache-strategy metadata</code>, which notes time and size, the result was the same. With small files the moment is short: ESLint has the same gap, and we hit it in 6 of 30 rounds. There it was <a href="https://github.com/eslint/eslint/issues/21188">reported</a>; a maintainer could not reproduce it and saw no good solution, and the issue was closed.</p>
 <ul>
 <li><strong>You:</strong> No <code>--cache</code> in the check before a commit or in CI.</li>
-<li><strong>The tool:</strong> Note the time and size before reading the file.</li>
+<li><strong>The tool:</strong> Take the checksum from the text that was checked, and time and size before reading it.</li>
 <li><strong>Measured:</strong> wrong in 10 of 10 rounds at first, 10 of 10 when repeated, 20 of 20 with the lines above. <a href="/loadcap/run-two-at-once/tsc-eslint-turbo-nx/#prettier">Details</a></li>
 </ul>
 <h3 id="pytest">9. pytest: --lf forgets a failure</h3>
@@ -209,23 +209,23 @@ npx prettier --check big.js</code></pre></div>
 echo 'def test_b(): assert False' &gt; test_b.py
 uvx pytest -q test_a.py &gt; a.log &amp; uvx pytest -q test_b.py &gt; b.log &amp; wait
 uvx pytest -q --lf</code></pre></div>
-<p>One failure instead of two. Repair it, and the next <code>--lf</code> has nothing left to say about the other. Each run reads the list at its start and writes its own version at its end.</p>
+<p>One failure instead of two. Repair it, and the next <code>--lf</code> says “1 passed”. Only the one after that finds the other, because pytest runs everything when its list is empty. Each run reads the list at its start and writes its own version at its end.</p>
 <ul>
 <li><strong>You:</strong> Give each run its own <code>-o cache_dir=...</code>, and end with a full run.</li>
 <li><strong>The tool:</strong> Read the list again just before writing, and change only the tests that ran.</li>
 <li><strong>Measured:</strong> wrong in 10 of 10 rounds at first, 10 of 10 when repeated, 20 of 20 with the lines above. <a href="/loadcap/run-two-at-once/uv-pip-pytest-poetry/#pytest">Details</a></li>
 </ul>
 <h3 id="isort">10. isort: source files are empty</h3>
-<p>Two runs over the same 300 files. This is the only one of the ten that says anything: it writes warnings.</p>
+<p>Two runs over the same 300 files. This is the only one of the ten that warns you.</p>
 <div class="code"><pre tabindex="0"><code>for i in $(seq 300); do printf 'import sys\nimport os\n' &gt; "file$i.py"; done
 (uvx isort -q . 2&gt; one.log; echo "exit code $?") &amp;
 (uvx isort -q . 2&gt; two.log; echo "exit code $?"); wait
 find . -name '*.py' -size 0 | wc -l</code></pre></div>
-<p>The last number is how many files are now empty. Both runs end with exit code 0. The logs say “Unable to parse file” for these files and for many whole ones. Both runs give the temporary file the same name, so one empties it while the other moves it into place.</p>
+<p>The last number is how many files are now empty. If it is 0, try again: once in 45 rounds nothing happened. Both runs end with exit code 0. The logs say “Unable to parse file” for these files and for many whole ones. Both runs give the temporary file the same name, so one empties it while the other moves it into place.</p>
 <ul>
 <li><strong>You:</strong> Commit first, and never run two in one folder.</li>
 <li><strong>The tool:</strong> A temporary file with a name of its own for each run, and an exit code that isn’t 0.</li>
-<li><strong>Measured:</strong> wrong in 16 of 24 rounds at first, 13 of 24 when repeated, 20 of 20 with the lines above. <a href="/loadcap/run-two-at-once/coverage-black-isort-pylint-pyright/#isort">Details</a></li>
+<li><strong>Measured:</strong> wrong in 16 of 24 rounds at first, 13 of 24 when repeated, 44 of 45 with the lines above. <a href="/loadcap/run-two-at-once/coverage-black-isort-pylint-pyright/#isort">Details</a></li>
 </ul>
 
 <h2 id="agents">What coding agents make worse</h2>

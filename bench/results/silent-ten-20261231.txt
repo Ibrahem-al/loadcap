@@ -24,3 +24,5 @@ pytest      control: 0 wrong, 10 right, 0 unclear of 10 rounds, 0 to 1 s
 isort       control: 0 wrong, 10 right, 0 unclear of 10 rounds, 0 to 1 s
 
 The same lines with other versions: npm 12.2.3 20 of 20 wrong, Terraform 1.17.3 10 of 10, Apple's git 2.54.0 10 of 10
+
+The same lines again later that day: --rounds 5: isort 4 wrong, 1 right, the other nine 5 of 5 wrong; isort --rounds 20: 20 wrong; --rounds 2 --control: all right

@@ -69,7 +69,7 @@ footer { display: flex; justify-content: space-between; margin-top: 30px; font-s
 </style><h1>We ran 657 pairs of dev commands at once.<br><span>112 gave a wrong result.</span></h1>
 <pre><i>$</i> grep assert_eq src/lib.rs
         assert_eq!(result, <b>5</b>);  <i>the answer is 4</i>
-<i>$</i> cargo test
+<i>$</i> CARGO_TARGET_DIR=../target cargo test
 test result: ok. 1 passed; 0 failed</pre>
 <footer><span>Ten of them to try yourself, each in under a minute</span><b>loadcap</b></footer>
 """
