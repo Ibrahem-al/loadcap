@@ -480,10 +480,11 @@ def test_not_nested(monkeypatch, job):
 # ------------------------------------------------------- in a container that shares the host's network (docker run --network host)
 @pytest.fixture
 def container(tmp_path):
-    """`loadcap run` as it is in there: in its world every process has another birth than the coordinator sees."""
+    """`loadcap run` as it is in there: in its world every process has another birth than the coordinator sees, and the numbers
+    are another count (a pid namespace of its own)."""
     f = tmp_path / "inside.py"
     f.write_text("import sys\nsys.path.insert(0, %r)\nfrom loadcap import cli, process_id\nreal = process_id.birth\n"
-                 "process_id.birth = lambda pid: (real(pid) or 0) + 1e6\nsys.exit(cli.main(sys.argv[1:]))\n" % ROOT)
+                 "process_id.birth = lambda pid: (real(pid) or 0) + 1e6\nprocess_id.where = lambda: 'in there'\nsys.exit(cli.main(sys.argv[1:]))\n" % ROOT)
     return [sys.executable, str(f), "run"]
 
 
