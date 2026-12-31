@@ -4,7 +4,7 @@
 |---|---|
 | the jobs, their ids and what they wait for | [`loadcap status`](#the-queue-now-loadcap-status) |
 | the same live, with keys to pause and stop them | [`loadcap top`](#watch-the-queue-loadcap-top) |
-| the last days: long waits, wrong sizes, bad endings | [`loadcap report`](#look-back-loadcap-report) |
+| the last days: did the queue help, long waits, wrong sizes, bad endings | [`loadcap report`](#look-back-loadcap-report) |
 | the limits in force | [`loadcap limits`](#what-limits-the-jobs-loadcap-limits) |
 | what takes the disk space | [`loadcap disk`](#what-takes-the-space-loadcap-disk) |
 | who holds a slot, such as a simulator | [`loadcap slots`](run.md#things-only-one-job-may-use---slot) |
@@ -68,11 +68,16 @@ On Windows, and where the output isn't a terminal, there is only the single look
 
 ## Look back: `loadcap report`
 
-The last 7 days, or `--days 30` (at most 60). `--json` is for scripts.
+The last 7 days, or `--days 30` (at most 60). `--json` is for scripts. The numbers in this example are made up.
 
 ```console
 $ loadcap report
 2026-12-22 09:54 to 2026-12-29 09:54 (7 days): 13 jobs asked for through loadcap, 13 started
+
+Did the queue help?
+  1 of 13 jobs waited, 37s altogether, the longest 37s:
+  - 1 (37s): without the wait, the jobs would have wanted more at once than this computer has: up to 24.3 cores of 18
+  Nobody measured whether the queue made anything faster.
 
 Longest waits:
   37s     cargo build (asked 2026-12-29 09:52, waited for CPU cores)
@@ -87,6 +92,12 @@ Commands that used far more or less than they asked for:
 
 Below that come the sums, and a table of what each command asked for and used.
 
+- **Did the queue help?** It compares what the commands used in earlier measured runs with what the computer has.
+  A wait was needed if, at some moment of it, the jobs would have wanted more cores or memory at once than there are.
+  It was for nothing if all of them would have fitted: then look at the sizes further down. If a command was never measured,
+  or its folder is gone, the report says that it doesn't know. It counts what commands used through loadcap, where a
+  [worker limit](run.md#workers-inside-a-command) may have held them back.
+  If nothing waited, it says that the queue made no difference. It never claims saved time.
 - **Longest waits:** from the request to the start, also while the computer slept. The reason is what the job waited for most of the time.
 - **Ended badly:** the newest ten, first what loadcap ended or never started, then the commands that failed by themselves. A command that
   ended the same way several times has one line, with the last time.
@@ -95,6 +106,18 @@ Below that come the sums, and a table of what each command asked for and used.
 - **Used far more or less:** only for a size that you or your agent gave, and only after 3 measured runs. These
   [measurements](run.md#sizes-learned-from-earlier-runs) can miss a memory peak of a few seconds. Runs under 10 seconds, or in an agent's
   sandbox, aren't measured.
+
+**To show others**, in a team chat for example, `loadcap report --share` prints only these sums, without names, commands,
+folders and dates. For a made-up week:
+
+```console
+$ loadcap report --share
+loadcap, a queue for builds and tests: the last 7 days on a computer with 10 cores and 32 GB, 60 jobs
+  26 of 60 jobs waited, 1h33m altogether, the longest 7m26s:
+  - 25 (1h30m): without the wait, the jobs would have wanted more at once than this computer has: up to 22.1 cores of 10
+  - 1 (2m58s): not known if that was needed: too little was measured, or it was close
+  Nobody measured whether the queue made anything faster.
+```
 
 After some days of use, the report ends once with a link to [tell us what you run through loadcap](https://github.com/Ibrahem-al/loadcap/discussions/103).
 It is only a line of text at a terminal: nothing is sent, and agents, pipes and `--json` don't get it.

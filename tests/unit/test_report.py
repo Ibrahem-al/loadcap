@@ -73,8 +73,7 @@ def test_waiting_and_how_jobs_ended(core):
         ("web", 300.0, "done"), ("impatient", 90.0, "gave_up"), ("cargo build", 60.0, "memory_limit")]
     text = printed(r)
     assert "(7 days): 10 jobs asked for through loadcap, 7 started, 2 not over yet (1 still waiting)" in text
-    assert "Waiting:  7m30s altogether, 50s on average; 5 of the 7 that started waited less than 3 s" in text
-    assert "Without loadcap, those that waited would have started at once" in text and "None had to wait" not in text
+    assert "\nDid the queue help?\n  3 of 10 jobs waited, 7m30s altogether, the longest 5m00s:\n" in text and "made no difference" not in text
     assert "impatient (asked " in text and ", then gave up)" in text
     assert "Badly:    1 ended at their memory limit, 2 stopped by the memory guard, 1 gave up waiting (--max-wait), 1 refused" in text
     assert "saved" not in text
@@ -198,12 +197,14 @@ def test_an_older_coordinator_sends_fewer_fields(core):
 
 def test_a_report_without_a_wait_says_so(core):
     job(core)
-    assert "None had to wait" not in printed(made(core))        # (one job alone shows nothing)
+    text = printed(made(core))
+    assert "  The queue made no difference: the only job that started didn't have to wait." in text and "limits 50%" not in text
     job(core)
     text = printed(made(core))
-    assert "None had to wait for room. To keep more of the computer for yourself: loadcap limits 50%" in text and "Without loadcap" not in text
+    assert "  The queue made no difference: none of the 2 jobs that started had to wait." in text
+    assert "To keep more of the computer for yourself: loadcap limits 50%" in text and "faster" not in text
     job(core, ran=None, state="running", end=None, exited=0, ended_at=None)         # it still waits
-    assert "None had to wait" not in printed(made(core))
+    assert "limits 50%" not in printed(made(core))
 
 
 def test_what_doctor_ran_does_not_count(core):
@@ -491,11 +492,11 @@ def test_the_last_line_of_status_counts_as_the_report_does(core, monkeypatch):
     job(core, wait=300)
     job(core, wait=90, ran=None, end="cancelled")               # gave up waiting
     job(core, ran=None, state="running", end=None, exited=0, ended_at=None)         # it still waits
-    assert last() == "Last 7 days: 4 jobs, 2 waited, 6 min in all"
+    assert last() == "Last 7 days: 4 jobs, 2 waited, 6 min in all (was that needed? `loadcap report`)"
     assert made(core)["jobs"] == 4 and made(core)["waiting"]["total_s"] == pytest.approx(392.9, abs=0.2)
     assert not asked
     monkeypatch.setattr(snapshot, "MOST_FINISHED", 1)           # (GET /state lists only the newest ones)
-    assert last() == "Last 7 days: 4 jobs, 2 waited, 6 min in all" and asked == ["/report?days=7&short=true"]
+    assert last() == "Last 7 days: 4 jobs, 2 waited, 6 min in all (was that needed? `loadcap report`)" and asked == ["/report?days=7&short=true"]
     old = {"jobs": [{"state": "finished", "backend": "mac", "waiter_pid": 5, "created_at": now()}]}    # an older coordinator
     assert report.last_days(None, old) == "Last 7 days: 1 job, none waited 3 s or more"
 
