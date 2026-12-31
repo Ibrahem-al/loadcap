@@ -150,7 +150,7 @@ Tried: the CLI 0.180.0, also its sandbox. Read: the desktop app. [Using loadcap 
 loadcap hook crush --write
 ```
 
-[Rules](#add-the-rules): `~/.config/crush/CRUSH.md`. Tried: `crush run` 1.2.1 on macOS. Not tried: the interactive screen, Linux.
+[Rules](#add-the-rules): `~/.config/crush/CRUSH.md`. Tried: `crush run` 1.2.1 on macOS and Linux. Not tried: the interactive screen.
 
 - **Your lists count:** the hook leaves a command alone that `permissions safe` or `permissions block` names, in `crushrc`, a plugin or `crush.json`. It doesn't see
   lists in other files that your `crushrc` loads. A `$variable` in such a line switches the queue off.
@@ -241,7 +241,7 @@ Tried with 1.19.6 and 2.7.0.
 loadcap hook pi --write
 ```
 
-[Rules](#add-the-rules): `~/.pi/agent/AGENTS.md`. Tried: `pi -p` 1.12.0 on macOS, from npm and as the binary from its releases. Not tried: the hook on the interactive screen, Linux.
+[Rules](#add-the-rules): `~/.pi/agent/AGENTS.md`. Tried: `pi -p` 1.12.0 from npm on macOS and Linux, on macOS also the binary from its releases. Not tried: the hook on the interactive screen.
 
 - **Pi has no permission rules.** An extension of yours that blocks commands sees them as the agent wrote them, if it is a file in `~/.pi/agent/extensions`. One from `pi install`
   sees `loadcap run -- cargo build` (read): a pattern that must match the beginning no longer does.
