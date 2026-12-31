@@ -7,6 +7,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
+loadcap is easier to install and to understand on the first day, and three faults that stopped people completely are repaired: on Windows the coordinator could stop answering, on a server with
+little memory every command was refused, and Codex's hook stayed off when you followed our words. After the upgrade, `loadcap doctor` says whether Codex trusts the hook.
+
 ### Added
 
 - `loadcap slots --json`, for scripts. Thanks to @Ankitkumar1141.

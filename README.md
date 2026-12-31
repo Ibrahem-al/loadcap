@@ -54,7 +54,7 @@ Open a new terminal afterwards: the old one doesn't find `loadcap` yet.
 
 **With [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html), Git and Python 3.9 or newer:** `pipx install git+https://github.com/Ibrahem-al/loadcap`
 
-This page describes 0.6.2 (`loadcap --version` shows yours).
+This page describes 0.7.0 (`loadcap --version` shows yours).
 [Windows, also in one line (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, containers, WSL](docs/faq.md#does-it-run-on-linux) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
 
 ## Quickstart
