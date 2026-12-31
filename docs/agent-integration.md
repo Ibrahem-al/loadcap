@@ -387,14 +387,18 @@ be installed too, and `python3`. macOS and Linux.
 - **In Git Bash** the hook reads a line [as on macOS and Linux](#what-it-leaves-alone), with a few more exceptions. It leaves alone what isn't surely the
   same program behind `loadcap run`: a script for `sh` without a `.cmd`, `.bat` or `.exe` of the same name beside it (`./build.sh`), and programs that are only on Git Bash's own `PATH`.
   And for `make` from MSYS2 and for `.cmd` programs such as npm, words that would arrive changed, such as `PREFIX=/usr/local` or `'a&b'`.
-- **In PowerShell only simple lines:** programs with plain words, joined by `;`, `|`, and in PowerShell 7 `&&`. Left alone are for example variables (`$env:CI = '1'`), `$(...)`, `&`, options like
-  `-p:Configuration=Release` (write `/p:Configuration=Release`), and in Windows PowerShell 5.1 builds with `2>&1`.
-- **From Codex even fewer,** since the hook can't tell which shell will run the line: `cd web; npm run build` and, with PowerShell 7, `npm ci && npm run build` are queued,
-  `npm ci; npm run build` is not.
+- **In PowerShell the lines that agents write around a build:** programs with plain words, joined by `;`, `|`, and in PowerShell 7 `&&`. Also `$env:CI = '1'; ...`, `& .\x.exe`, `...; if ($?) { ... }`,
+  `...; exit $LASTEXITCODE`, `2>&1 | Select-Object -Last 20`, and what follows `.venv\Scripts\Activate.ps1`.
+  In Windows PowerShell 5.1 the first error line behind `2>&1` then names `loadcap.exe` instead of the program.
+- **It leaves alone** `$(...)`, loops, other conditions, functions, `$env:PATH = ...` and `$env:PYTHONPATH = ...`, `| Select-Object -First 5` (that ends the build early), and `--` behind npm before 10.9.
+- **From Codex fewer,** since the hook can't tell which shell will run the line: `cd web; npm run build` and, with PowerShell 7, `npm ci && npm run build` are queued,
+  `npm ci; npm run build` is not. With something in it that only PowerShell reads, such as `if ($?) { ... }`, it is.
 
 The rules ask both agents to write `loadcap run` themselves, and that has none of these limits except the sandbox.
 
 ### Codex's sandbox on Windows
+
+Codex asks at its first start which sandbox to set up. The one that it calls the default is `elevated`, and there nothing queues.
 
 | In Codex's `config.toml` | Can a command reach the queue? |
 |---|---|
@@ -404,7 +408,7 @@ The rules ask both agents to write `loadcap run` themselves, and that has none o
 | `sandbox_mode = "danger-full-access"` | Yes |
 
 **The settings with "Yes" give commands more access to your computer or the internet.** Choose them for that, not for loadcap. The hook reads only your own `config.toml`, not a project's
-settings or options on the command line. Only `danger-full-access` was tried in Codex on Windows (0.180.0, with a stand-in for the model). The other lines are read from its source.
+settings or options on the command line. Tried in Codex on Windows (0.180.0, with a stand-in for the model): all but `mxc`, which is read from its source.
 
 ## Moved
 

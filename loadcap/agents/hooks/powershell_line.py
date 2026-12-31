@@ -543,8 +543,9 @@ def _heavy(c, rest, cwd, hook, seven, agent, first=()):
         return None
     if c.errors == "file" and not seven:
         return None     # Windows PowerShell writes the name of the program and the line in front of its errors: that file would differ
-    if c.errors and kind == "script" and not (c.errors == "kept" and any(x.pipeline == c.pipeline for x in rest)):
-        return None     # what a script's own programs write to stderr takes other ways than that of `loadcap run`
+    if c.errors and kind == "script" and not (seven and c.errors == "kept" and any(x.pipeline == c.pipeline for x in rest)):
+        return None     # what a script's own programs write to stderr takes other ways than that of `loadcap run`. (In Windows
+        # PowerShell a line that ends well then counts as failed, when a program writes to stderr but not when a script's does)
     if c.to_file and kind == "script" and seven:
         return None     # PowerShell 7 writes a program's bytes into the file as they are, but a script's output line by line
     for x in rest:

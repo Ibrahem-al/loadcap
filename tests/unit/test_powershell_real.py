@@ -61,7 +61,7 @@ AFTER = ["", "", "", "; echo done", " | Select-Object -Last 2", " | Out-String",
          " # why", "; echo \"code $LASTEXITCODE\"", "; echo $?", "; exit $LASTEXITCODE", "; if ($?) { echo yes }", "; if (-not $?) { echo no; exit 7 }; echo on",
          "; if ($LASTEXITCODE -eq 0) { echo yes } else { echo \"no: $LASTEXITCODE\" }", " 2>&1 | Out-String", " 2>&1 | Out-File out.txt", " 2>&1 | Tee-Object out.txt"]
 # Windows PowerShell 5.1 puts the name of the program and the line in front of what it reads from stderr
-RECORD = re.compile(r"(?m)^\S+ : (an error line) *\n(At [^\n]*:\d+ char:\d+ *\n(\+ [^\n]*\n)+)?")
+RECORD = re.compile(r"(?m)^\S[^\n]* : (an error line) *\n(At [^\n]*:\d+ char:\d+ *\n(\+ [^\n]*\n)+)?")
 
 
 @pytest.fixture(scope="module")
@@ -119,7 +119,7 @@ def does(shell, line, env, folder, tools):
         def plain(b):
             text = b.decode("utf-16" if b[:2] == b"\xff\xfe" else "utf-8", "surrogateescape").replace("\r\n", "\n")
             return RECORD.sub(r"\1\n", text)
-        return p.returncode, plain(p.stdout), err, {n: plain(b) for n, b in files.items()}
+        return p.returncode, plain(p.stdout), plain(err), {n: plain(b) for n, b in files.items()}
     return p.returncode, p.stdout, err, files
 
 
@@ -179,7 +179,8 @@ def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
     npm = shutil.which("npm.ps1", path=env["PATH"]) or os.path.join(os.path.dirname(shutil.which("npm", path=env["PATH"])), "npm.ps1")
     with open(npm, encoding="utf-8") as f:
         keeps = "$MyInvocation.Statement" in f.read()               # (npm from 10.9 on)
-    assert [line for _, line, new in made if not new] == ([lines[4]] if shell == "pwsh" else []) + ([] if keeps else [ln for ln in lines if " -- " in ln])
+    left = {lines[4]} if shell == "pwsh" else {ln for ln in lines if "2>&1" in ln}
+    assert {line for _, line, new in made if not new} == left | (set() if keeps else {ln for ln in lines if " -- " in ln})
     for n, line, new in made:
         if new:
             a, b = run(str(n), line), run(str(n), new)

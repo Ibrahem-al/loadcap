@@ -283,7 +283,7 @@ computer, a computer that really runs short of memory or goes to sleep, and week
 
 | | On Windows |
 |---|---|
-| The hook | Changes only [simple PowerShell lines](agent-integration.md#on-windows), and in Claude Code also those for Git Bash. Commands in [Codex's `elevated` and `mxc` sandboxes](agent-integration.md#codexs-sandbox-on-windows) don't queue. |
+| The hook | Reads the [PowerShell lines that agents usually write](agent-integration.md#on-windows), not all of PowerShell, and in Claude Code also lines for Git Bash. Commands in [Codex's `elevated` and `mxc` sandboxes](agent-integration.md#codexs-sandbox-on-windows) don't queue. |
 | Limits | Windows itself holds `loadcap cap`, `--max-cpu` and `--max-ram`. `--max-ram` counts [committed memory](run.md#a-hard-memory-limit), which can be much more than a program uses. For a running job it can't be changed. |
 | Stop, and the memory guard | End a job with exit code 143. It gets no chance to save. Stop does it at once. The guard goes by free memory, not by swap. It first asks, which a plain command doesn't notice, and ends the job 45 seconds later if memory is still short. |
 | Ctrl-C with npm and other `.cmd` programs | The program ends, then cmd.exe may ask `Terminate batch job (Y/N)?`. In cmd it does so without loadcap too, in PowerShell only with it. `loadcap run` waits until you answer. |

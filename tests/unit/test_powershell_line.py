@@ -103,7 +103,6 @@ def change(line, pc, folder="web"):
     ("dotnet build -v:q | Out-String", "RUN-q-nodash dotnet build -v:q | Out-String"),
     # Windows PowerShell: only its message about the program differs
     ("cargo build 2>&1 | Select-Object -Last 20", "RUN-q cargo build 2>&1 | Select-Object -Last 20"),
-    ("npm run build 2>&1 | Select-Object -Last 20", "RUN-q npm run build 2>&1 | Select-Object -Last 20"),
     ("npx next build --profile=yes", "RUN npx next build --profile=yes"),
 ])
 def test_heavy_commands_get_the_prefix_and_nothing_else_changes(pc, line, want):
@@ -146,7 +145,7 @@ def test_heavy_commands_get_the_prefix_and_nothing_else_changes(pc, line, want):
     # the errors of a script's own programs
     "npm run build 2>$null", "npm run build *>$null",
     # Windows PowerShell writes the program's name and the line into redirected errors
-    "cargo build 2>err.txt", "cargo build *> all.txt", "npm run build 2>&1", "cargo build 2>&1 | Select-Object -First 9", "cargo build > a.txt 2>&1",
+    "cargo build 2>err.txt", "cargo build *> all.txt", "npm run build 2>&1", "npm run build 2>&1 | Select-Object -Last 20", "cargo build 2>&1 | Select-Object -First 9", "cargo build > a.txt 2>&1",
     # it is ended early
     "cargo build | Select-Object -First 5", "cargo build | select -Index 1", "cargo build | git x",
 ])

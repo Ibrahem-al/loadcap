@@ -345,7 +345,14 @@ def stay_off(say=True):
 
 
 problem = ""         # why the last start() failed, in words for the user
-SANDBOX_DOC = "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox"
+SANDBOX_DOC = "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#%s" % (
+    "codexs-sandbox-on-windows" if system.WINDOWS else "codex-and-its-sandbox")
+
+
+def works_in_a_sandbox():
+    """What of loadcap is left where 127.0.0.1 is blocked. (Windows has no sandbox queue.)"""
+    return ("in here only `loadcap run` works, and it starts the command at once, without the queue: %s" if system.WINDOWS else
+            "only `loadcap run`, `loadcap status` and `loadcap limits` (without options) work in here: %s") % SANDBOX_DOC
 
 
 def sandboxed():
@@ -410,7 +417,7 @@ def _cannot_start():
     """What makes a start pointless, known without trying. -> a message, or None."""
     if sandboxed():
         return ("it cannot be started from inside this agent's sandbox, which blocks 127.0.0.1. Start it in a terminal; "
-                "if it already runs, `loadcap run`, `loadcap status` and `loadcap limits` (without options) work in here, and only they: %s" % SANDBOX_DOC)
+                "if it already runs, %s" % works_in_a_sandbox())
     if (port() != DEFAULT_PORT and not os.environ.get("LOADCAP_DB") and os.environ.get("LOADCAP_ISOLATED") != "0"
             and os.path.realpath(home()) == os.path.realpath(os.path.expanduser("~/.loadcap"))):
         return ("LOADCAP_PORT=%d needs its own data folder (~/.loadcap belongs to port %d); set LOADCAP_HOME too\n%s"
