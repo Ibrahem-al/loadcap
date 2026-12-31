@@ -7,6 +7,7 @@
   "In two worktrees, yes, with a current git: 20 commits in each, 70 rounds, nothing lost. In one folder, no: finished commits contained the other side’s files.",
   "Three things reach across worktrees. `git stash` has one list for all of them. `git gc` can delete what another worktree has just committed. And the git 2.54.0 that comes with Xcode lost something just added or committed in 7 of 60 rounds. `git config --global maintenance.auto false` prevented it."
  ],
+ "machine": "one Mac that was busy with other work (five of the commands on Fedora, too)",
  "elsewhere": "Windows",
  "related": [
   "git-worktrees-parallel-agents",

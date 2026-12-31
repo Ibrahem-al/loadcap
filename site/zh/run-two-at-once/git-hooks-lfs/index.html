@@ -347,7 +347,7 @@
 </details>
 
 <h2 id="how-to-read">怎样看这些结果</h2>
-<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试环境：一台同时忙着其他工作的 Mac，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出错”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Windows 上测过。</p>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试环境：一台同时忙着其他工作的 Mac（其中五条命令也在 Fedora 上测过），用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出错”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Windows 上测过。</p>
 <p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/git-hooks-lfs.json">git-hooks-lfs.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
 
 <p>相关内容：<a href="/loadcap/zh/git-worktrees-parallel-agents/">用 git worktree 同时运行多个编程 Agent</a>、<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英文）。</p>

@@ -89,7 +89,7 @@
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>28 轮中 6 轮出错</span></td><td>大多数时候正常，但 28 轮中有 6 轮，其中一个以 <code>ENOTEMPTY</code>（退出码 190）结束，<code>node_modules</code> 里少了文件，而另一个却报告成功。</td></tr>
 <tr><th scope="row">同时进行：<code>npm install &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 30 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包；换一个初始 <code>package.json</code> 再测，25 轮中有 3 轮，这个文件最后连合法的 JSON 都不是。</td></tr>
 <tr><th scope="row">同时进行：两个 <code>npm ci</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>22 轮中 4 轮出错</span></td><td>其中一个或两个以 <code>ENOTEMPTY</code>（190）或 <code>ENOENT</code>（254）结束，<code>node_modules</code> 不完整。</td></tr>
-<tr><th scope="row">同时进行：<code>npm ci</code> 运行期间执行 <code>npm test</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出错</span></td><td><code>npm ci</code> 会先删除 <code>node_modules</code>：有五次测试以“jest: command not found”（127）结束，还有一次 Jest 一直卡住，直到被手动停止。</td></tr>
+<tr><th scope="row">同时进行：<code>npm ci</code> 运行期间执行 <code>npm test</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出错</span></td><td><code>npm ci</code> 会先删除 <code>node_modules</code>：有五次测试以“jest: command not found”（127）结束，还有一次 Jest 一直卡住，直到被强行停止。</td></tr>
 <tr><th scope="row">同时进行：<code>npm install</code> 没有东西要装时，执行 <code>npm test</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都正常。</td></tr>
 <tr><th scope="row">同时进行：<code>npm install &lt;包&gt;</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v safe">正常</b> <span>23 轮都没出错</span></td><td>改动保留了下来：npm 保存之前会重新读取这个文件。</td></tr>
 <tr><th scope="row">同时进行：在另一个目录里运行 <code>npm cache clean --force</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>安装后的文件仍然正确。</td></tr>
@@ -190,7 +190,7 @@ npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</
 <tbody>
 <tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>无论有没有缓存，两边最后的文件都正确；有缓存时，同时运行（各 1.7 秒）并不比先后运行（共 1.6 秒）快。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出错</span></td><td>10 轮中有 1 轮其中一个失败，文件还是完整的。</td></tr>
-<tr><th scope="row">同时进行：<code>bun add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>130 轮中 128 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包。在另一组测试里，有一次 <code>package.json</code> 最后不是合法的 JSON（末尾多了两个右花括号）。</td></tr>
+<tr><th scope="row">同时进行：<code>bun add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>130 轮中 128 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包。在另一组测试里，有一次 <code>package.json</code> 最后不是合法的 JSON（多了两个右花括号）。</td></tr>
 <tr><th scope="row">同时进行：<code>bun add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>24 轮中 21 轮出错</span></td><td>改动没有了，也没有任何提示。</td></tr>
 <tr><th scope="row">同时进行：两个 <code>bun add -g</code>，装不同的包</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 5 轮出错</span></td><td>两边的退出码都是 0，两个包也都能运行，但全局包列表里少了一个：同时启动时 5 轮中 5 轮如此，间隔一点启动时 5 轮中 0 轮。</td></tr>
 <tr><th scope="row">同时进行：<code>bun pm cache rm</code>，另一个目录正在安装</th><td data-l="结果"><b class="v breaks">失败</b> <span>14 轮中 13 轮出错</span></td><td>14 轮中有 12 轮安装失败，还有一轮报告成功，却少了 13 个文件。</td></tr>
