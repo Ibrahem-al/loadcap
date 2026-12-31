@@ -50,10 +50,11 @@ A case is `{"verdict": ..., "says": "One sentence.", "rounds": 20, "bad": 3}`. W
 - `wrong-result`: the commands report success, and something is lost, mixed up or left over
 - `unknown`: not tried, or the trial couldn't tell
 
-Text between backticks becomes code. A new family also needs its name in `FAMILIES` in `scripts/together.py`.
+Text between backticks becomes code. A new family also needs its name in `FAMILIES` in `scripts/together.py`. Its fields `machine` and `elsewhere` say where it was
+measured and where not, if that wasn't the Mac below.
 
 What we ask of a measurement: at least 10 rounds, each compared with the same command run alone; the current stable version; a small project of your own
-that anybody can make again; and "not reproduced in 10 rounds" instead of "safe" if you expected a fault and saw none.
+that anybody can make again; a check that sees a wrong result, not only an exit code; and "not reproduced in 10 rounds" instead of "safe" if you expected a fault and saw none.
 
 ## Run the scripts again
 
@@ -78,5 +79,15 @@ packages, start servers on ports between 8700 and 8900, or stop the build server
 | `data-together.py` | SQLite, PostgreSQL, Redis, Django, Prisma | the tool |
 | `git-together.py` | git, Git LFS, pre-commit, lefthook, husky | git and the tool |
 | `infra-together.py` | Terraform, OpenTofu, Helm, Ansible, act | the tool; for Helm a Kubernetes API server |
+| `rails-together.py` | Ruby on Rails | Ruby with rails, sqlite3, pg, puma, propshaft; PostgreSQL |
+| `laravel-together.py` | Laravel | PHP, Composer; PostgreSQL |
+| `alembic-piptools-buf-together.py` | Alembic, pip-compile, buf | uv; PostgreSQL; buf and protoc |
+| `flutter-dart-together.py` | Dart, build_runner, Flutter | flutter |
+| `storybook-angular-together.py` | Storybook, Angular | Node, npm |
+| `android-together.py` | Android builds | a JDK, Gradle, an Android SDK |
+| `docker-together.py` | docker build, Docker Compose | a Docker that nobody else uses: it deletes images and volumes |
 
-Claude, an AI model, wrote and ran them on one Mac (macOS 27.2.1, M5 Pro), which was busy with other work. The raw lines of the single rounds are not in this folder.
+The last seven share `pairs.py`. A new case is one function there: it plays a round and names what is wrong. `pairs.py` runs it together, one after the other
+(the control) and once with something spoiled or a wrong answer expected on purpose, which the check has to notice. Copy one of the seven to begin a new tool.
+
+Claude, an AI model, wrote and ran them on one Mac (macOS 27.2.1, M5 Pro), which was busy with other work; Docker on one of GitHub's Ubuntu machines. The raw lines of the single rounds are not in this folder.

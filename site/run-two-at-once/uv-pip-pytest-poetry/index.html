@@ -66,6 +66,7 @@
 <ul>
 <li><a href="#uv">uv</a></li>
 <li><a href="#pip">pip</a></li>
+<li><a href="#pip-compile-pip-tools">pip-compile (pip-tools)</a></li>
 <li><a href="#pytest">pytest</a></li>
 <li><a href="#mypy">mypy</a></li>
 <li><a href="#dmypy">dmypy</a></li>
@@ -132,6 +133,29 @@
 </ul>
 <p><strong>Documentation and source:</strong> <a href="https://pip.pypa.io/en/stable/topics/caching/">pip.pypa.io/en/stable/topics/caching</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro, Python 3.13.18; the computer was busy with other work, so times are rough. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-together.py">python-together.py</a>.</p>
+</details>
+
+<h2 id="pip-compile-pip-tools">pip-compile (pip-tools)</h2>
+<p class="meta"><code>pip-compile requirements.in</code>, version 7.7.0 (pip 26.3.1, Python 3.13)</p>
+<p><strong>What to do.</strong> Compile the files of one project one after the other, the lowest layer first. Put several <code class="flag">--upgrade-package</code> into one command.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 20 rounds bad</span></td><td>Both files were the same as after a run alone, also with an empty cache.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Twice the same command: the file was right.</td></tr>
+<tr><th scope="row">Beside it: <code>pip-compile dev.in</code>, which has <code>-c requirements.txt</code>, after a change in requirements.in</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>7 of 10 rounds bad</span></td><td>It read the old requirements.txt. Both succeed, and the two files name different versions of the same package.</td></tr>
+<tr><th scope="row">Beside it: <code>pip-compile -P rich</code> beside <code>pip-compile -P urllib3</code>, one file</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>7 of 10 rounds bad</span></td><td>Both succeed, and one of the two upgrades is missing.</td></tr>
+</tbody></table></div>
+<p><strong>There is no message:</strong> the old version and the lost upgrade are silent; you see them in the file, or when <code>pip install</code> refuses both files together.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>requirements.txt</code>, which each run reads at its start and replaces at its end.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>The documentation describes the layers with <code class="flag">-c</code> and says that pip-compile reads the existing output file.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://pip-tools.readthedocs.io/en/stable/">pip-tools.readthedocs.io/en/stable</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/alembic-piptools-buf-together.py">alembic-piptools-buf-together.py</a>.</p>
 </details>
 
 <h2 id="pytest">pytest</h2>

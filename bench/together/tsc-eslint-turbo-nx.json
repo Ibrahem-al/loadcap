@@ -138,7 +138,8 @@
     "`.eslintcache` in the current folder"
    ],
    "read": [
-    "In the source, setCachedLintResults() reads size and time (or hash) of the file after linting it; the main branch had the same code on 30 December 2026."
+    "In the source, setCachedLintResults() reads size and time (or hash) of the file after linting it; the main branch had the same code on 30 December 2026.",
+    "Somebody else reported it in August 2026 (issue 21188); it was closed in September without a change, so expect it to stay."
    ],
    "numbers": {
     "files": 400,
@@ -148,7 +149,8 @@
     "memory_mb_per_run": 407
    },
    "docs": [
-    "https://eslint.org/docs/latest/use/command-line-interface#--cache"
+    "https://eslint.org/docs/latest/use/command-line-interface#--cache",
+    "https://github.com/eslint/eslint/issues/21188"
    ],
    "scripts": [
     "scripts/js-check-run.py",

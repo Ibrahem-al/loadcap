@@ -69,7 +69,6 @@
 <li><a href="#helm">Helm</a></li>
 <li><a href="#ansible">Ansible</a></li>
 <li><a href="#act">act</a></li>
-<li><a href="#docker-compose">Docker Compose</a></li>
 <li><a href="#how-to-read">How to read this</a></li>
 <li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
 </ul>
@@ -238,32 +237,6 @@ Error message: resource temporarily unavailable</code></pre>
 <p><strong>Tried a second time:</strong> Cached action in two folders: 1 of 15 pairs (counted in the 27 above); own <code class="flag">--action-cache-path</code>: 0 of 10.</p>
 <p><strong>Documentation and source:</strong> <a href="https://nektosact.com/usage/index.html">nektosact.com/usage/index.html</a>, <a href="https://nektosact.com/usage/runners.html">nektosact.com/usage/runners.html</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/infra-together.py">infra-together.py</a>.</p>
-</details>
-
-<h2 id="docker-compose">Docker Compose</h2>
-<p class="meta"><code>docker compose up</code>, version not run</p>
-<p><strong>What to do.</strong> Give each worktree its own project name (<code class="flag">-p</code> or <code>COMPOSE_PROJECT_NAME</code>), don’t set <code>container_name</code>, and publish only the container port so that Docker picks a free host port.</p>
-<div class="tablewrap"><table class="pairs">
-<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
-<tbody>
-<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v unknown">Not measured</b></td><td>Not measured. By the documentation, the project name comes from the folder name, so two worktrees with different folder names are separate projects.</td></tr>
-<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v unknown">Not measured</b></td><td>Not measured.</td></tr>
-</tbody></table></div>
-<h3>What helped, tried by us</h3>
-<p>None: Docker was not run for this entry.</p>
-<details>
-<summary>Details, limits and sources</summary>
-<p><strong>What two runs share:</strong> fixed host ports such as 8000:8000; <code>container_name</code>; the project name, if the Compose file sets name:.</p>
-<p><strong>Only read, or not tried:</strong></p>
-<ul>
-<li>Order of the project name: <code class="flag">-p</code>, <code>COMPOSE_PROJECT_NAME</code>, name: in the file, folder name.</li>
-<li>up on existing containers whose configuration or image changed stops and recreates them.</li>
-<li>With only the container port given, a free host port is allocated automatically.</li>
-<li>Cache mounts: <code>sharing=locked</code> makes parallel builds wait for each other, <code>sharing=private</code> gives each its own.</li>
-<li><code>max-parallelism</code> in <code>buildkitd.toml</code> limits the parallel steps of a builder.</li>
-</ul>
-<p><strong>Documentation and source:</strong> <a href="https://docs.docker.com/compose/how-tos/project-name/">docs.docker.com/compose/how-tos/project-name</a>, <a href="https://docs.docker.com/reference/compose-file/services/">docs.docker.com/reference/compose-file/services</a>, <a href="https://docs.docker.com/reference/compose-file/workload-spec/">docs.docker.com/reference/compose-file/workload-spec</a>, <a href="https://docs.docker.com/reference/cli/docker/compose/up/">docs.docker.com/reference/cli/docker/compose/up</a>, <a href="https://docs.docker.com/reference/dockerfile/">docs.docker.com/reference/dockerfile</a>, <a href="https://docs.docker.com/build/buildkit/configure/">docs.docker.com/build/buildkit/configure</a>.</p>
-<p>Not run by us.</p>
 </details>
 
 <h2 id="how-to-read">How to read this</h2>

@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two flutter or dart commands at once, measured</title>
+<meta name="description" content="Yes. “Waiting for another flutter command to release the startup lock” is no error: the second command only starts later. Measured, with dart pub and tests.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/flutter-dart/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/flutter-dart/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two flutter or dart commands at once, measured">
+<meta property="og:description" content="Yes. “Waiting for another flutter command to release the startup lock” is no error: the second command only starts later. Measured, with dart pub and tests.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two Flutter commands run at the same time?",
+  "description": "Yes. “Waiting for another flutter command to release the startup lock” is no error: the second command only starts later. Measured, with dart pub and tests.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/flutter-dart/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two Flutter commands run at the same time?</h1>
+<div class="answer">
+<p>Yes, in two folders and in one. The second command may say <code>Waiting for another flutter command to release the startup lock...</code>; it goes on by itself, and two test runs still overlap.</p>
+<p>The one pair that failed: <code>flutter clean</code> beside <code>flutter test</code>, in one of 10 rounds. Unlike most package managers we tried, two <code>dart pub add</code> in one project lost nothing.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#dart-pub">dart pub</a></li>
+<li><a href="#dart-test">dart test</a></li>
+<li><a href="#build-runner">build_runner</a></li>
+<li><a href="#flutter-test">flutter test</a></li>
+<li><a href="#flutter-build-web">flutter build web</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="dart-pub">dart pub</h2>
+<p class="meta"><code>dart pub add uuid</code>, version 3.14.4 (Flutter 3.50.4)</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td><code>dart pub get</code> with an empty shared cache: every package was complete afterwards.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 20 rounds bad</span></td><td>Two <code>pub add</code> of different packages: both were in pubspec.yaml, in the lockfile and in the package list. npm, pnpm, Yarn, Bun, uv and Poetry lose one here.</td></tr>
+<tr><th scope="row">Beside it: <code>dart pub get</code> twice in one folder, the cache empty</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Everything was there.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>~/.pub-cache</code>; <code>pubspec.yaml</code> and <code>pubspec.lock</code> in one folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>In pub’s source, <code>pub add</code> reads pubspec.yaml once more right before it writes it. That leaves a gap, but a very short one.</li>
+</ul>
+<p><strong>About the measurement:</strong> The packages were in the cache already when they were added; <code>flutter pub add</code> counts as well. By hand, five <code>dart pub add</code> at once: all five packages in pubspec.yaml, 5 of 5 times.</p>
+<p><strong>Documentation and source:</strong> <a href="https://dart.dev/tools/pub/cmd/pub-add">dart.dev/tools/pub/cmd/pub-add</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/flutter-dart-together.py">flutter-dart-together.py</a>.</p>
+</details>
+
+<h2 id="dart-test">dart test</h2>
+<p class="meta"><code>dart test</code>, version 3.14.4 (Flutter 3.50.4), test 1.34</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>All tests ran and passed in both.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>The same in one folder.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.dart_tool</code> in one folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: tests that open a port or a file with a fixed name; those collide in any runner.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://dart.dev/tools/dart-test">dart.dev/tools/dart-test</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/flutter-dart-together.py">flutter-dart-together.py</a>.</p>
+</details>
+
+<h2 id="build-runner">build_runner</h2>
+<p class="meta"><code>dart run build_runner build</code>, version 2.17.2, json_serializable 6.15.2, Dart 3.14.4</p>
+<p><strong>What to do.</strong> Nothing to do: the second one waits by itself.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>The generated files were the same as after a run alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v waits">Waits</b> <span>none of 10 rounds bad</span></td><td>The second one says that it waits, then finds nothing left to do. The generated files were right.</td></tr>
+</tbody></table></div>
+<h3>The message</h3>
+<pre class="says"><code>Waiting for already-running build_runner.</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.dart_tool/build</code> in one folder.</p>
+<p><strong>Documentation and source:</strong> <a href="https://dart.dev/tools/build_runner">dart.dev/tools/build_runner</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/flutter-dart-together.py">flutter-dart-together.py</a>.</p>
+</details>
+
+<h2 id="flutter-test">flutter test</h2>
+<p class="meta"><code>flutter test</code>, version 3.50.4 (Dart 3.14.4)</p>
+<p><strong>What to do.</strong> Wait: the message about the startup lock is no error. Don’t run <code>flutter clean</code> in a folder where something else runs.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v waits">Waits</b> <span>none of 10 rounds bad</span></td><td>One waits for the startup lock, which all folders with the same Flutter share. It holds it only while it starts, so the tests themselves run at the same time and two runs took about half as long as one after the other.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v waits">Waits</b> <span>none of 10 rounds bad</span></td><td>The same in one folder.</td></tr>
+<tr><th scope="row">Beside it: <code>flutter build web</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>The tests passed, and the built main.dart.js was the same as from a build alone.</td></tr>
+<tr><th scope="row">Beside it: <code>flutter clean</code> in the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>1 of 10 rounds bad</span></td><td>Seldom: in 1 of 10 rounds the tests failed, because <code>flutter clean</code> had deleted <code>.dart_tool</code> or <code>build</code> under them. Mostly the lock kept them apart.</td></tr>
+</tbody></table></div>
+<h3>The message</h3>
+<pre class="says"><code>Waiting for another flutter command to release the startup lock...</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the startup lock in the Flutter SDK (<code>bin/cache/lockfile</code>); <code>build</code> and <code>.dart_tool</code> in one folder.</p>
+<p><strong>Documentation and source:</strong> <a href="https://docs.flutter.dev/testing/overview">docs.flutter.dev/testing/overview</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/flutter-dart-together.py">flutter-dart-together.py</a>.</p>
+</details>
+
+<h2 id="flutter-build-web">flutter build web</h2>
+<p class="meta"><code>flutter build web</code>, version 3.50.4 (Dart 3.14.4)</p>
+<p><strong>What to do.</strong> Nothing to do for the same build twice; it only costs time and memory.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both outputs were the same as from a build alone. Only the start has to wait for the lock.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>The output was the same as from a build alone.</td></tr>
+</tbody></table></div>
+<h3>The message</h3>
+<pre class="says"><code>Waiting for another flutter command to release the startup lock...</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>build/web</code>.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code>flutter build apk</code>, <code>ios</code> and <code>macos</code>, <code>flutter run</code>, integration tests. An Android build is a Gradle build, see there.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://docs.flutter.dev/deployment/web">docs.flutter.dev/deployment/web</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/flutter-dart-together.py">flutter-dart-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/flutter-dart.json">flutter-dart.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
