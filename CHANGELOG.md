@@ -13,12 +13,13 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs is ended and its place is free again. Waiting doesn't count. Off unless you set it.
 - `loadcap report` answers "Did the queue help?": which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share` prints only those sums, without names, commands or folders.
 - [For makers of tools that start agents or builds](docs/for-tool-makers.md): how to offer loadcap, with code for shell, TypeScript, Go, Rust and Python. For it `loadcap status --json` has the folder of each job (`cwd`) and the 20 newest that ended (`ended`), with `started`: whether the command ran at all (`null`: not known).
-- `loadcap hook crush --write` and `loadcap hook pi --write` queue heavy commands in Crush and Pi, on macOS and Linux (tried on macOS).
+- `loadcap hook crush --write` and `loadcap hook pi --write` queue heavy commands in Crush and Pi, on macOS and Linux.
 - Linux: agents in Docker, Podman or dev containers can wait in the computer's queue, through one read-only folder and without an open port. [How](docs/containers.md)
 - `loadcap status` says which value of a slot a job holds, such as `gpu=1`. Docs: training runs on one or two graphics cards, and when another queue fits better.
 - For people who work on loadcap: the steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
 - Website: eight more pages in ["Can I run two of these at the same time?"](https://ibrahem-al.github.io/loadcap/run-two-at-once/), for Astro, Nuxt, SvelteKit, esbuild, Rollup, Rspack, Parcel, Tailwind, Expo, Wrangler, lint-staged, oxlint, Stylelint, Knip, Changesets, Drizzle Kit, Knex, goose, golang-migrate, dbmate, Sphinx, MkDocs, Docusaurus, VitePress, coverage.py, Black, isort, Pylint and Pyright.
 - Website: [several GitHub runners on one machine](https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/): how many, what keeps a runner online when memory runs out, and when loadcap helps.
+- Every Monday a workflow tries the newest version of each agent that has a hook, on Ubuntu and macOS. What no longer works becomes an issue.
 
 ### Fixed
 
