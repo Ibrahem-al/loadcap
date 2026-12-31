@@ -1,11 +1,14 @@
 """Bugs found by the simulation in liveness_sim.py (and by reading beside it), each as the smallest case that
 shows it: a queue that stands still, a job left frozen, too much running at once, a stop nobody follows up."""
 import re
+import subprocess
 
 import pytest
 
 from liveness_sim import Client, machine
-from loadcap.core import ApiError
+from loadcap import process_id, system
+from loadcap.core import ApiError, Core
+from loadcap.db import DB
 
 
 @pytest.fixture
@@ -819,3 +822,23 @@ def test_a_worker_without_its_leader_keeps_the_job_open(sim):
     sim.w.kill(a.pid)
     ticks(sim, 40)
     assert len(sim.w.group(a.pid)) == 1 and sim.core.job(a.jid)["state"] == "running" and status(sim, a) == "granted"
+
+
+@pytest.mark.skipif(system.WINDOWS, reason="where() is not known there")
+def test_a_run_that_was_killed_before_its_job_was_known_leaves_no_entry(tmp_path):
+    """The coordinator hangs, a `loadcap run` asks for its job and is killed: the request is still in the pipe."""
+    core = Core(DB(str(tmp_path / "l.db")))
+    p = subprocess.Popen(["sleep", "60"])
+    who = process_id.myself(p.pid)
+    p.kill()
+    p.wait()
+    sid = core.register_session({"name": "s"})["session_id"]
+    new = {"session_id": sid, "label": "lost", "waiter": who, "claims": True}
+    got = core.create_job(dict(new))
+    assert "elsewhere" not in got
+    assert core.create_job(dict(new))["job_id"] == got["job_id"]            # (it had asked twice)
+    core.request_pause(got["job_id"])
+    core.request_resume(got["job_id"])
+    core.check_jobs()
+    core.check_jobs()
+    assert core.job(got["job_id"])["state"] == "finished"

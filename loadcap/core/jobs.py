@@ -5,7 +5,7 @@ import secrets
 import psutil
 
 from .. import process_id, run_endings, run_memory, run_wait
-from ..process_id import elsewhere, is_gone as waiter_gone, known as waiter_known
+from ..process_id import elsewhere, is_gone as waiter_gone, seen_here as waiter_known
 from .. import system
 from ..system import os
 from . import nested
