@@ -790,3 +790,32 @@ def test_a_training_entered_again_after_a_stop_waits_for_resume(sim, reported):
     sim.core.request_resume(a.jid)
     ticks(sim, 2)
     assert a.running() and sim.core.job(a.jid)["state"] == "running"
+
+
+@pytest.mark.parametrize("restarted", [False, True])
+def test_a_number_that_a_stranger_got_does_not_keep_a_job_open(sim, restarted):
+    """The system gives the number of a group to nobody while anybody is in the group: a stranger that has it proves that all have ended."""
+    a = _client(sim, kids=1)
+    a.gone = True                                       # `loadcap run` is killed: nobody will say how the command ended
+    sim.w.wrappers.discard(a.wrapper)
+    if restarted:                                       # (its leader had ended before: only a worker is left)
+        sim.w.kill(a.pid)
+        sim.down(crash=True)
+        ticks(sim, 5)
+        assert sim.core.job(a.jid)["state"] == "running" and sim.core.groups[a.jid]["revoked"]
+    for p in sim.w.group(a.pid):
+        sim.w.kill(p.pid)
+    while a.pid not in sim.w.procs:
+        sim.w.spawn(None, reuse=True)
+    ticks(sim, 5)
+    assert sim.core.job(a.jid)["state"] == "finished" and status(sim, a) == "released"
+    assert a.pid in sim.w.procs and not sim.w.wild
+
+
+def test_a_worker_without_its_leader_keeps_the_job_open(sim):
+    a = _client(sim, kids=1)
+    a.gone = True
+    sim.w.wrappers.discard(a.wrapper)
+    sim.w.kill(a.pid)
+    ticks(sim, 40)
+    assert len(sim.w.group(a.pid)) == 1 and sim.core.job(a.jid)["state"] == "running" and status(sim, a) == "granted"

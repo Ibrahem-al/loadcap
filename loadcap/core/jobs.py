@@ -4,7 +4,7 @@ import secrets
 
 import psutil
 
-from .. import run_endings, run_memory, run_wait
+from .. import process_id, run_endings, run_memory, run_wait
 from ..process_id import elsewhere, is_gone as waiter_gone, known as waiter_known
 from .. import system
 from ..system import os
@@ -80,7 +80,7 @@ class JobsMixin(object):
         if token:
             self.relay_dirty.add(jid)
         if is_pgid:
-            self.groups[jid] = {"pgid": pid, "started": started, "child": None, "adopted": True}
+            self.groups[jid] = self._group_of(pid, started, adopted=True)
         elif is_self and started is not None:
             self._self_pids[jid] = (pid, started)
             self._attached(jid, pid, started)
@@ -213,13 +213,15 @@ class JobsMixin(object):
                 st = proc_state(lpg, lst)
                 left = group_members(lpg)
                 if st == "alive" and left and os.getpid() not in left:
-                    self.groups[jid] = {"pgid": lpg, "started": lst, "child": None, "adopted": True}
+                    self.groups[jid] = self._group_of(lpg, lst, adopted=True)
                     LOG.info("adopted live process group %d for job %s", lpg, jid)
                     continue
                 # The leader of a `loadcap run` command may have died while its workers still hold the slot.
                 # Keep watching, without authority to signal a group whose leader we could not verify.
                 if j["waiter_pid"] and not j["pid_self"] and j["pid"] == lpg and (left is None or left and lpg not in left):
-                    self.groups[jid] = {"pgid": lpg, "started": lst, "child": None, "revoked": True}
+                    g = self.groups[jid] = self._group_of(lpg, lst, revoked=True)
+                    if left and g["born"] is None:
+                        g["born"] = -1          # (nobody has its number: whoever gets it is another one)
             pid, pst = j.get("pid"), j.get("pid_started")
             if j.get("pid_self") and pid and pst is not None and proc_state(pid, pst) == "alive":
                 self._self_pids[jid] = (int(pid), pst)
@@ -228,6 +230,21 @@ class JobsMixin(object):
             if self._liveness(j) == "dead" or (not j["pid"] and waiter_gone(j["waiter_pid"], j["waiter_birth"])):
                 self._ended_away.add(j["id"])
         self._stops_restore()
+
+    @staticmethod
+    def _group_of(pid, started, child=None, **more):
+        """What is kept of a job's process group. born: its leader's birth, which no change of the clock moves."""
+        return dict(more, pgid=pid, started=started, child=child, born=process_id.birth(pid))
+
+    @staticmethod
+    def _given_out_again(g):
+        """Does another process have the number of the group's leader? The system gives it to nobody as long as anybody is in the
+        group, so the whole group has ended then, and what is in a group of that number now is a stranger's. (Not on Windows: a
+        group is a Job Object there, and one of its own workers may get the number.)"""
+        if system.WINDOWS or g["child"] is not None or g.get("born") is None:
+            return False
+        born = process_id.birth(g["pgid"])
+        return born is not None and abs(born - g["born"]) > PID_START_TOLERANCE_S
 
     def _group_state(self, jid):
         """The process group this coordinator started (or adopted via setsid/restart) for the job:
@@ -239,6 +256,8 @@ class JobsMixin(object):
         left = group_members(g["pgid"])
         if left is None:
             return "unknown"
+        if left and self._given_out_again(g):
+            left = []
         # (poll() only once no member is left: it reaps the leader, and the leader's pid is the group id, so
         # reaping it while a worker still runs would let the id be reused and lose the right to signal the group)
         if left or (g["child"] is not None and g["child"].poll() is None):
@@ -336,7 +355,7 @@ class JobsMixin(object):
         if is_pgid and started is not None:
             f["launch_pgid"] = pid
             f["launch_started"] = started
-            self.groups[j["id"]] = {"pgid": pid, "started": started, "child": None, "adopted": True}
+            self.groups[j["id"]] = self._group_of(pid, started, adopted=True)
             self._self_pids.pop(j["id"], None)
             if system.limit_cpu is not None and (fnum(b.get("held_cpu")) or 0) > 0:
                 self.limit_there(pid, fnum(b["held_cpu"]))

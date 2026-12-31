@@ -358,7 +358,7 @@ def installed(w, relaunch):
              "RULE_PATIENCE_S": 60, "GUESS_PATIENCE_S": 180,        # (10 and 30 minutes: longer than anything lasts here)
              "somebody": lambda: w.sensors["active"], "battery": lambda: w.sensors["battery"], "the_job": lambda pid: FakeJob(w, pid),
              "job_cgroup": type("G", (), {"of": staticmethod(lambda pid: None)}),
-             "process_id": type("I", (), {"ancestors": staticmethod(lambda pid: []), "birth": staticmethod(lambda pid: None),
+             "process_id": type("I", (), {"ancestors": staticmethod(lambda pid: []), "birth": staticmethod(lambda pid: w.procs[pid].started if pid in w.procs else None),
                                           "terminal": staticmethod(lambda p: None),
                                           "is_gone": staticmethod(lambda pid, _born: pid not in w.wrappers)})}
     saved = [(m, k, vars(m)[k]) for m in core_mod._SUBMODULES + (core_mod.paused, core_mod) for k in fakes if k in vars(m)]
@@ -649,8 +649,8 @@ class Sim(object):
                 elif name == "user_bg" and not p.bg:
                     p.bg = p.bg_theirs = True
         elif name == "stranger":
-            # (it can get the number of a process that ended this moment, as on no real system. That nothing of it is ever signalled
-            # must hold all the same; a job that then stays because the number of its group is taken is no bug to look for)
+            # (it can get the number of a process that ended this moment, which takes a real system some 100,000 others. Nothing of it is
+            # ever signalled, and it keeps no job open)
             pid = w.spawn(None, reuse=True)
             self.say("stranger", pid)
         elif name in ("pause", "resume", "stop", "cancel", "after_save"):
