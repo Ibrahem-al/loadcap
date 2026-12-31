@@ -579,6 +579,10 @@ def cmd_install(args):
 
 def cmd_uninstall(args):
     from . import install
+    holder = _holder()
+    if holder:
+        _end_holder(holder)
+        print("keep-awake released")
     ok = install.uninstall(purge=args.purge)
     from . import init_asks, report
     if ok and init_asks.person_reads():
