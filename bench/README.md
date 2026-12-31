@@ -70,7 +70,8 @@ use up something of the whole computer, and those belong on a throwaway machine 
 
 `shared-server/trial.sh` is behind [Several people's coding agents and builds on one Linux server](https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/):
 who is killed when the memory runs out, limits for each account, `earlyoom`, `systemd-oomd`, `flock`, Slurm, and loadcap 0.7.1. It changes the whole
-machine, so it belongs on a throwaway one. [Its output of 31 December 2026](results/shared-server-20261231/trial.txt).
+machine, so it belongs on a throwaway one. [Its output of 31 December 2026](results/shared-server-20261231/trial.txt). After it, on the same machine,
+`shared-server/limits.sh`: a limit set while a build runs, `tmux` when a worker is killed, and what holds a lock ([output](results/shared-server-20261231/limits.txt)).
 
 ## Exit codes, lost signals, lost job slots
 

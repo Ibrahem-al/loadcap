@@ -1,0 +1,49 @@
+bench/shared-server/limits.sh, 31 December 2026, a new virtual machine as for trial.sh (Ubuntu 24.04, arm64, 2 cores, 3.8 GB, no swap).
+
+=== The limit taken away, then set again while anna holds 2 GB (40% is 1.6 GB)
+without the file: max
+with it: 1638174720
+anna| exit 137
+anna| bash: line 1: 13440 Killed                  fill 2 15
+
+=== It counts for the administrator too, also with sudo
+1638174720
+limits.sh: line 15: 13502 Killed                  sudo fill 2 0
+sudo fill 2 0: exit 137
+
+=== CPU: three logins of anna, 4 processes each, against one of ben with 4
+anna| 4 processes got 0.34 cores
+anna| 4 processes got 0.35 cores
+anna| 4 processes got 0.36 cores
+ben| 4 processes got 1.00 cores
+
+=== MemoryPeak before and 15 s after the last logout
+ben| 0.5 GB held to the end
+ben| MemoryPeak=534024192
+ben| MemoryPeak=7352320
+
+=== tmux: a program (as an agent) starts 11 workers of 0.25 GB. The kernel kills some. Does the program go on?
+anna| the program is gone
+anna| the program goes on
+anna| the program is gone
+anna| the program is gone
+
+=== The same with DefaultOOMPolicy=continue
+[Manager]
+DefaultOOMPolicy=continue
+anna| the program is gone
+anna| the program goes on
+anna| the program goes on
+anna| the program goes on
+
+=== flock: anna's build leaves a daemon behind. Can ben have the lock within 5 s?
+anna| built
+ben| flock : no
+anna| built
+ben| flock -o: yes
+
+=== flock: flock itself is ended, the build goes on. Can ben have the lock within 5 s?
+anna| the build goes on
+ben| flock : no
+anna| the build goes on
+ben| flock -o: yes
