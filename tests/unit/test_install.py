@@ -1,7 +1,9 @@
+import json
 import os
 import plistlib
 import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -311,6 +313,32 @@ def test_uninstall_cli_exit_status(data, monkeypatch, capsys, options, incomplet
     assert data.exists() is (said != "removed %s")
     output = capsys.readouterr().out
     assert "loadcap agents uninstall --all" in output and said % data in output
+
+
+@pytest.mark.parametrize("options", [[], ["--purge"]])
+def test_uninstall_ends_the_keep_awake_process(data, capsys, options):
+    holder = subprocess.Popen(["sleep", "60"])
+    state = cli._awake_state()
+    try:
+        os.makedirs(os.path.dirname(state), exist_ok=True)
+        with open(state, "w") as f:
+            json.dump({"pid": holder.pid, "cmd": "sleep", "until": time.time() + 3600}, f)
+        with pytest.raises(SystemExit) as exited:
+            cli.main(["uninstall"] + options)
+        assert exited.value.code == 0
+        holder.wait(timeout=5)
+        assert "keep-awake released" in capsys.readouterr().out
+    finally:
+        if holder.poll() is None:
+            holder.terminate()
+            holder.wait(timeout=5)
+
+
+def test_uninstall_does_not_report_releasing_a_missing_keep_awake_process(data, capsys):
+    with pytest.raises(SystemExit) as exited:
+        cli.main(["uninstall"])
+    assert exited.value.code == 0
+    assert "keep-awake released" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("person", [True, False])
