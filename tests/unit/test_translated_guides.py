@@ -20,6 +20,11 @@ def commands(page):
     return [html.unescape(re.sub(r"<[^>]+>", "", c)) for c in re.findall(r"<pre[^>]*>(.*?)</pre>", page, re.S)]
 
 
+def inline(page):
+    page = re.sub(r"<pre.*?</pre>", "", page, flags=re.S)
+    return {html.unescape(c) for c in re.findall(r"<code>(.*?)</code>", page, re.S)}
+
+
 def numbers(page):
     text = re.sub(r"<[^>]+>", " ", re.sub(r"<pre.*?</pre>", "", page, flags=re.S))
     return Counter(re.findall(r"\d+(?:\.\d+)*", text))
@@ -33,6 +38,7 @@ def test_translation_has_the_commands_and_numbers_of_the_english_page(guide, lan
     assert len(commands(english)) == len(commands(translated))
     # a block in Chinese or Japanese is a rule for the agents, and is translated
     assert [b for a, b in pairs if a != b and not re.search("[\u3040-\u30ff\u4e00-\u9fff]", b)] == []
+    assert inline(english) == inline(translated)
     assert set(re.findall(r'\bid="([^"]+)"', english)) == set(re.findall(r'\bid="([^"]+)"', translated))
     ours, theirs = numbers(english), numbers(translated)
     assert ours - theirs == Counter(), "in the English page, not in site/%s/%s" % (lang, guide)
