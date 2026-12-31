@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 AGENTS = ("antigravity", "claude", "cline", "codex", "copilot", "crush", "cursor", "gemini", "kilo", "opencode", "opencode2", "pi", "qwen")
 SYSTEMS = ("Linux", "macOS")
@@ -150,10 +151,10 @@ def main():
     for args, text in todo:
         print("%s: gh issue %s\n%s" % ("Now" if a.go else "Only printed", " ".join(args), text), flush=True)
         if a.go and args[-1] == "--body-file":
-            with tempfile.NamedTemporaryFile("w", suffix=".md", encoding="utf-8") as f:
-                f.write(text)
-                f.flush()
-                gh("issue", *args, f.name, "--repo", repo)
+            with tempfile.TemporaryDirectory() as folder:
+                file = Path(folder, "text.md")
+                file.write_text(text, encoding="utf-8")
+                gh("issue", *args, str(file), "--repo", repo)
         elif a.go:
             gh("issue", *args, text, "--repo", repo)
 
