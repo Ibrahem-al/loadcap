@@ -125,3 +125,27 @@ def test_a_process_that_has_just_ended_here_is_no_stranger():
     for other in ("another start, or a container", None):
         there = dict(who, where=other)
         assert process_id.seen_here(there) == (None, None) and process_id.elsewhere(there) == list(known)
+
+
+def test_the_number_of_a_process_in_a_container_is_no_process_here():
+    """A sandbox with numbers of its own can have the /proc of outside (`bwrap --unshare-pid` without --proc): what it says about
+    itself is then true of the program that has this number out here."""
+    p = subprocess.Popen(["sleep", "60"])
+    try:
+        who = dict(process_id.myself(p.pid), where="the same start, in a container")
+        assert process_id.known(who) == process_id.seen_here(who) == (None, None)
+        assert process_id.elsewhere(who) == [p.pid, who["birth"]]
+    finally:
+        p.kill()
+        p.wait()
+
+
+def test_a_process_that_is_hidden_from_here_has_not_ended(monkeypatch):
+    """Linux, /proc with hidepid=2: another user's process isn't to be seen, but there."""
+    monkeypatch.setattr(process_id, "where", lambda: "here")
+    who = {"pid": 4242, "birth": 7.0, "where": "here"}
+    monkeypatch.setattr(process_id, "birth", lambda pid: None)
+    monkeypatch.setattr(process_id.os, "kill", lambda pid, sig: (_ for _ in ()).throw(PermissionError()))
+    assert process_id.seen_here(who) == (None, None) and process_id.elsewhere(who) == [4242, 7.0]
+    monkeypatch.setattr(process_id.os, "kill", lambda pid, sig: (_ for _ in ()).throw(ProcessLookupError()))
+    assert process_id.seen_here(who) == (4242, 7.0) and process_id.elsewhere(who) is None
