@@ -552,8 +552,9 @@ def waits_for(agent, hit, cwd=None):
         holder, more = r.get("holder"), int(r["ahead"])
         label = " ".join("".join(c if c.isprintable() else " " for c in str((holder or {}).get("label") or "a job")).split())
         label = label if len(label) <= 40 else label[:37] + "..."
-        # (two worktrees with the same build: "'npm run build' has run for 2 s" alone would sound as if it waited for itself)
-        where = _elsewhere(holder.get("cwd"), cwd) if holder and holder.get("label") == hit[0] else ""
+        # (two worktrees with the same build: "'npm run build' has run for 2 s" alone would sound as if it waited for itself. Always, as
+        # hit[0] can be what the script starts, and not the label)
+        where = _elsewhere(holder.get("cwd"), cwd) if holder else ""
         why = "'%s'%s has run for %s" % (label, where, _ago(int(holder["for_s"]))) if holder else str(r["reason"])[:200]
         most = "up to " if "agents take turns" in str(r["reason"]) else ""      # (it may pass some of another agent's: core/order.py)
         ahead = ", and %s%d %s ahead in the queue" % (most, more, "job is" if more == 1 else "jobs are") if more else ""

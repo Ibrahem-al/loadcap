@@ -28,7 +28,7 @@ def install(name, rules=True):
 
 @pytest.fixture(autouse=True)
 def _env(home, monkeypatch):
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "LOADCAP_HOOK", "CLAUDECODE") + check.NOT_OURS:
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "COPILOT_HOME", "LOADCAP_HOOK", "CLAUDECODE") + check.NOT_OURS:
         monkeypatch.delenv(k, raising=False)
     if sys.pycache_prefix:              # (Apple's Python keeps it below the home folder: a new one is empty)
         monkeypatch.setenv("PYTHONPYCACHEPREFIX", sys.pycache_prefix)
@@ -102,7 +102,7 @@ def test_an_agent_that_is_not_there_or_not_set_up(home):
 def test_codex_is_not_ready_until_its_hook_is_trusted(home, hook_works):
     install("codex")
     level, words = check.agent("codex")
-    assert level == check.TODO and "Codex skips it until you trust it: start codex" in words and "app: Settings > Hooks" in words
+    assert level == check.TODO and 'Codex skips it until you trust it: start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap ' in words and "app: Settings > Hooks" in words
     trust(home, state(home) + 'trusted_hash = "%s"' % codex_hash())
     assert check.agent("codex") == (check.OK, "ready: its instructions have loadcap's rules, and the hook that queues heavy commands works and is trusted")
     trust(home, state(home) + 'trusted_hash = "sha256:00"')
@@ -318,7 +318,7 @@ def plugins(home, claude, codex, **settings):
 def test_the_plugin_is_not_called_missing(home, market):
     plugins(home, {"x@loadcap": False, "loadcap@" + market: True}, {"loadcap@" + market: True})
     level, words = check.agent("codex")                 # (as with the hook of `loadcap agents install`)
-    assert level == check.TODO and "has the loadcap plugin, but Codex skips its hook until you trust it" in words
+    assert level == check.TODO and 'has the loadcap plugin, but Codex skips its hook until you trust it: start codex, choose "Review hooks", open PreToolUse and press t on' in words
     with open(str(home / ".codex" / "config.toml"), "a") as f:
         f.write('\n[hooks.state."loadcap@%s:hooks/codex.json:pre_tool_use:0:0"]\ntrusted_hash = "sha256:0"\n' % market)
     assert all(check.agent(n)[0] == check.NOTE and "has the loadcap plugin" in check.agent(n)[1] for n in ("claude", "codex"))
@@ -334,6 +334,27 @@ def test_a_plugin_that_is_switched_off_is_not_called_ready(home):
     assert all(check.agent(n)[0] == check.NOTE and "but it is switched off" in check.agent(n)[1] for n in ("claude", "codex"))
     plugins(home, {"loadcap@loadcap": True}, {}, disableAllHooks=True)
     assert "turns its hook off" in check.agent("claude")[1]
+
+
+COPILOT = """// User settings belong in settings.json.
+// This file is managed automatically.
+{"installedPlugins": [{"name": "other", "marketplace": "x", "enabled": true}, {"name": "loadcap", "marketplace": "%s", "version": "0.6.2", "enabled": %s}]}
+"""
+
+
+@pytest.mark.parametrize("text, words", [
+    (COPILOT % ("loadcap", "true"), "has the loadcap plugin; its hook is not tried here"),
+    (COPILOT % ("awesome-copilot", "false"), "has the loadcap plugin, but it is switched off: copilot plugin enable loadcap@awesome-copilot"),
+    ('{"installedPlugins": [{"name": "other"}]}', None), ("{}", None), ("[]", None), ('{"installedPlugins": 1}', None), ("", None), ("{", None)])
+@pytest.mark.parametrize("variable", [False, True])
+def test_the_plugin_of_copilot_is_seen(home, monkeypatch, tmp_path, text, words, variable):
+    folder = tmp_path / "elsewhere" if variable else home / ".copilot"
+    if variable:
+        monkeypatch.setenv("COPILOT_HOME", str(folder))
+    folder.mkdir()
+    (folder / "config.json").write_text(text)
+    said = [ln for ln in check.agent_lines() if ln[1] in ("Copilot CLI", "agents")]
+    assert said == ([(check.NOTE, "Copilot CLI", words)] if words else said) and len(said) == 1 and (words or said[0][1] == "agents")
 
 
 def test_of_two_copies_of_the_plugin_one_that_is_on_counts(home):

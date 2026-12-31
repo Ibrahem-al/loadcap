@@ -25,6 +25,7 @@ MEMORY_LIMIT = "ended at its memory limit"      # how the reason of such a job b
 SHOWN = 15                  # commands in the table
 TELL = "https://github.com/Ibrahem-al/loadcap/discussions/103"
 TELL_DAYS = 3               # after jobs on so many days, a person at a terminal is shown that link, once
+NO_JOB = "Did your agents build something? `loadcap doctor` says why it wasn't queued. By hand: loadcap run -- npm run build"
 LONGEST = 5                 # waits in the list
 WORST = 10                  # jobs in the list of those that ended badly
 
@@ -348,7 +349,7 @@ def lines(r):
     if r["unread"]:
         out.append("Not counted: %s that can't be read (%s)" % (count(len(r["unread"]), "job"), r["unread"][0]))
     if not r["jobs"]:
-        return out
+        return out + ["", NO_JOB]
     name = lambda x: x["job"] + (" in " + x["folder"] if x["job"] in r["in_several_folders"] and x["folder"] else "")  # noqa: E731
     w = r["waiting"]
     if w["longest"]:
@@ -372,6 +373,11 @@ def lines(r):
         out.append("Waiting:  %s altogether, %s on average%s" % (
             short(w["total_s"]), short(w["average_s"]),
             "; %d of the %d that started waited less than %g s" % (w["at_once"], r["started"], AT_ONCE_S) if r["started"] else ""))
+        # (what loadcap did, and no more than that: whether the waiting saved time, nobody measured)
+        if w["longest"]:
+            out.append("          Without loadcap, those that waited would have started at once, whatever else was running.")
+        elif r["started"] > 1 and not w["still"]:
+            out.append("          None had to wait for room. To keep more of the computer for yourself: loadcap limits 50%")
     for title, words in (("Ended:    ", ENDINGS), ("Badly:    ", BAD)):
         parts = ["%d %s" % (r["ended"][k], text) for k, text in words if r["ended"].get(k)]
         if parts:

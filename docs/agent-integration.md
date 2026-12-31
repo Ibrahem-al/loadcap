@@ -14,8 +14,8 @@ instead of `loadcap init` lasts until the next restart. **Until loadcap has been
 The second line adds two things for each agent: a short block of **rules** that asks it to write `loadcap run` in front of heavy commands, and a
 **hook** that does it when the agent forgets. Nothing is written for an agent that you don't name.
 
-Then open a new session. **Codex skips the hook until you trust it:** start `codex` and say yes when it asks to review the hook, or open
-`/hooks`. In the desktop app it is under **Settings > Hooks**.
+Then open a new session. **Codex skips the hook until you trust it:** start `codex`, choose "Review hooks", open `PreToolUse` and press `t` on the hook whose command names loadcap
+(`t` one screen earlier trusts all hooks that wait, not only loadcap's), or open `/hooks`. In the desktop app it is under **Settings > Hooks**.
 
 | Agent | What to do |
 |---|---|
@@ -33,7 +33,7 @@ On Windows the hook is [experimental](#on-windows).
 ```console
 $ loadcap doctor
 ok     coordinator  loadcap runs in the background (version 0.6.2, http://127.0.0.1:7777)
-TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex and choose to trust the hook (in the desktop app: Settings > Hooks), then run `loadcap doctor` again
+TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap (in the desktop app: Settings > Hooks), then run `loadcap doctor` again
 ok     Claude Code  ready: its instructions have loadcap's rules, and the hook that queues heavy commands works
 ok     queue        works: the second job waited 2 s, until the first had ended
 1 thing left to do: see TO DO above.
@@ -87,7 +87,7 @@ All programs and their rules are in [`heavy_programs.py`](../loadcap/agents/hook
 - **A script called `build` or `test` is queued by its name** when it starts something that isn't in the list, such as `node scripts/build.js` or `mocha`.
   With words behind it, as in `npm test -- test/a.js`, it isn't.
 - **Quick tests don't wait.** When the last successful runs (up to three) of a test command, type check, linter or such a script took under 10 seconds each, the
-  next one starts at once. That is also so when you type `loadcap run -- pytest`, but not with `--cpu`, `--ram` or `--gpu`.
+  next one starts at once. That is also so when you type `loadcap run -- pytest`, which then says so, but not with `--cpu`, `--ram` or `--gpu`.
 - **It looks through** `npx`, `uv run`, `python -m`, `poetry run`, `bash -c "..."` and the like, and into `package.json` (also behind `run-p`, `run-s` and
   `npm-run-all`), `deno.json` and `composer.json`.
 - **It reads `Makefile` and `justfile`** in the same way, with the targets that a target depends on and simple variables such as `GO ?= go`. It runs and includes nothing.

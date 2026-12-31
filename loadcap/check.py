@@ -21,6 +21,9 @@ from . import __version__, agent_hooks, agents, job_words, kept_out, project_fil
 OK, NOTE, TODO = "ok", "note", "TO DO"
 UNCHECKED = "could not be checked"
 NAMES = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI"}
+# (Codex 0.180: "Hooks need review", with "Review hooks" chosen. Enter opens a list of events: t there trusts every hook that
+# waits, also those of others. Enter again opens the hooks of one event, ours as "Unnamed hook": t there trusts the chosen one, Enter none)
+TRUST = 'start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap (in the desktop app: Settings > Hooks)'
 UPDATE_PLUGIN = {"codex": "codex plugin marketplace upgrade loadcap; codex plugin add loadcap@loadcap",
                  "claude": "claude plugin marketplace update loadcap; claude plugin update loadcap@loadcap"}
 ASK_WAIT_S = 30.0           # the first start of a cold Python can take many seconds
@@ -381,8 +384,7 @@ def agent(name, up=True):
     moved = agent_hooks.moved(name) if has_hooks and hook is None else None
     if not has_rules and hook is None and not moved:
         if has == "on" and name == "codex" and not _plugin_trusted(config):
-            return TODO, "has the loadcap plugin, but Codex skips its hook until you trust it: start codex and choose to trust the hook (in the " \
-                         "desktop app: Settings > Hooks)"
+            return TODO, "has the loadcap plugin, but Codex skips its hook until you trust it: " + TRUST
         if has == "on":
             return NOTE, "has the loadcap plugin; its hook is not tried here (/hooks in %s lists it)" % NAMES[name]
         if has:
@@ -447,8 +449,7 @@ def _hook(name, hook, config, has_rules, up, again):
                      "version of Codex records that differently. Look under /hooks in Codex (in the desktop app: Settings > Hooks) and trust it if it asks; if it is " \
                      "trusted there, it runs, and you can ignore this line"
     if trust != "trusted":
-        return TODO, works + ", but Codex skips it until you trust it: start codex and choose to trust the hook (in the " \
-                     "desktop app: Settings > Hooks), then run `loadcap doctor` again"
+        return TODO, works + ", but Codex skips it until you trust it: %s, then run `loadcap doctor` again" % TRUST
     if not up:
         return NOTE, "%s. It can only be tried while loadcap runs" % works
     # (an agent runs `loadcap doctor` in an app that doesn't say who answers there)
@@ -487,9 +488,25 @@ def plugin_line(name):
     return NOTE, "its loadcap plugin is %s, older than loadcap %s. To update it: %s" % (newest, __version__, UPDATE_PLUGIN[name])
 
 
+def copilot_plugin():
+    """Copilot CLI, when it has loadcap's plugin. (Seen with 1.0.129: config.json lists the plugins, below two lines of comment.)"""
+    text = _read(os.path.join(os.environ.get("COPILOT_HOME") or os.path.join(os.path.expanduser("~"), ".copilot"), "config.json"))
+    try:
+        plugins = json.loads(re.sub(r"(?m)^\s*//.*$", "", text))["installedPlugins"]
+        mine = [p for p in plugins if p["name"] == "loadcap"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not mine:
+        return None
+    if all(p.get("enabled") is False for p in mine):
+        return NOTE, "has the loadcap plugin, but it is switched off: copilot plugin enable loadcap@%s" % (mine[0].get("marketplace") or "loadcap")
+    return NOTE, "has the loadcap plugin; its hook is not tried here"
+
+
 def agent_lines(up=True):
     """[(state, name, words), ...] of all agents that are there."""
-    return [ln for n in agents.TARGETS for look in (lambda: agent(n, up), lambda: plugin_line(n), lambda: rule_lines(n)) for ln in guarded(NAMES[n], look)] or [
+    found = [ln for n in agents.TARGETS for look in (lambda: agent(n, up), lambda: plugin_line(n), lambda: rule_lines(n)) for ln in guarded(NAMES[n], look)]
+    return found + guarded("Copilot CLI", copilot_plugin) or [
         (NOTE, "agents", "found no settings of Codex, Claude Code or Gemini CLI for this user")]
 
 

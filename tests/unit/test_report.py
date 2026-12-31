@@ -74,6 +74,7 @@ def test_waiting_and_how_jobs_ended(core):
     text = printed(r)
     assert "(7 days): 10 jobs asked for through loadcap, 7 started, 2 not over yet (1 still waiting)" in text
     assert "Waiting:  7m30s altogether, 50s on average; 5 of the 7 that started waited less than 3 s" in text
+    assert "Without loadcap, those that waited would have started at once" in text and "None had to wait" not in text
     assert "impatient (asked " in text and ", then gave up)" in text
     assert "Badly:    1 ended at their memory limit, 2 stopped by the memory guard, 1 gave up waiting (--max-wait), 1 refused" in text
     assert "saved" not in text
@@ -193,6 +194,16 @@ def test_an_older_coordinator_sends_fewer_fields(core):
             del j[k]
     text = printed(report.summary(doc))
     assert "impatient: gave up waiting (--max-wait)\n" in text and "big: stopped by the memory guard" in text and "waited for" not in text
+
+
+def test_a_report_without_a_wait_says_so(core):
+    job(core)
+    assert "None had to wait" not in printed(made(core))        # (one job alone shows nothing)
+    job(core)
+    text = printed(made(core))
+    assert "None had to wait for room. To keep more of the computer for yourself: loadcap limits 50%" in text and "Without loadcap" not in text
+    job(core, ran=None, state="running", end=None, exited=0, ended_at=None)         # it still waits
+    assert "None had to wait" not in printed(made(core))
 
 
 def test_what_doctor_ran_does_not_count(core):
@@ -389,7 +400,8 @@ def test_jobs_in_a_folder_that_is_gone_are_named_as_such(core, tmp_path):
 
 
 def test_nothing_there_and_learning_off(core):
-    assert report.lines(made(core))[-1].endswith("0 jobs asked for through loadcap")
+    lines = report.lines(made(core))
+    assert lines[0].endswith("0 jobs asked for through loadcap") and lines[-1] == report.NO_JOB
     job(core)
     assert "learned from runs of 10 s and more" in report.lines(made(core))[-1]
     core.update_settings({"learn_sizes": False})

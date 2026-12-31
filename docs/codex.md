@@ -43,7 +43,8 @@ Leave out `--hooks` for the rules alone. If you prefer Codex plugins, there is [
 
 ## Trust the hook
 
-**Codex skips the hook until you trust it,** and `codex exec` doesn't say so. Start `codex` and say yes when it asks to review the hook, or open `/hooks`. In the desktop app it is under
+**Codex skips the hook until you trust it,** and `codex exec` doesn't say so. Start `codex`, choose "Review hooks", open `PreToolUse` and press `t` on the hook whose command names loadcap
+(Codex calls it "Unnamed hook"; `t` one screen earlier trusts all hooks that wait), or open `/hooks`. In the desktop app it is under
 **Settings > Hooks**. Codex asks again after an update that changes the hook, and for the plugin after each one.
 
 <a id="check-the-setup"></a>`loadcap doctor`, in a terminal, shows `TO DO  Codex` until that is done.

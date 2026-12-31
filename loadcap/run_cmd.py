@@ -288,6 +288,9 @@ class Run(object):
         # Its last runs took seconds: no place in the queue. But a slot, a disk need and a limit hold for a short run too.
         self.short = job.get("short") is True and not (limit.slots or limit.disk or cpu.cores or memory.gb)
         if self.short:
+            from . import init_asks
+            if init_asks.person_reads():        # (somebody who tries two at once would think that the queue is broken)
+                self.note("loadcap run: not queued, its last runs took under 10 s")
             return {"status": "granted"}
         lease = self.not_refused(self.open_lease())
         self.note(sizes.line(lease))

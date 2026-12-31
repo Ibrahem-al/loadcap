@@ -203,6 +203,8 @@ def cmd_status(args):
     week = report.last_days(api, st)
     if week:
         print(week)
+    elif not active and not st.get("jobs_left_out") and all(map(report.of_doctor, st.get("jobs") or [])):
+        print(report.NO_JOB)
     return 0
 
 
@@ -647,8 +649,9 @@ def _agent_hooks(names, action, quiet=False, asked=False):
         if trust == "off":
             print("codex: the hook is switched off in Codex (/hooks, or [features] in its config.toml)")
         elif trust != "trusted":        # (a hook that has not changed is still trusted)
-            print("codex: the next time you start Codex it asks to review the hook: trust it (also under /hooks,\n"
-                  "  or in the desktop app: Settings > Hooks). Until then Codex skips it.")
+            print("codex: the next time you start Codex it asks to review the hook: choose \"Review hooks\", open PreToolUse\n"
+                  "  and press t on the hook whose command names loadcap (also under /hooks, or in the desktop app: Settings > Hooks).\n"
+                  "  Until then Codex skips it.")
     if "codex" in done:
         print("codex: in Codex's default sandbox, commands queue only while the coordinator runs: loadcap start (after an upgrade, first\n"
               "  loadcap shutdown)")
@@ -707,12 +710,10 @@ def cmd_init(args):
         if said_yes:
             print("%s: set up" % init_asks.called(names))
     elif ok and (found or not agents.detected()):       # (else all that are here have it)
-        print("Agents use loadcap when their instructions say so. To add a short block of rules (`loadcap agents show`")
-        print("prints it; a backup of each file is written first):")
-        print("  loadcap agents install " + (" ".join("--" + n for n in found) or "--codex   # or --claude, --gemini"))
-        if not found or {"codex", "claude"} & set(found):
-            print("Add --hooks to also wrap heavy commands automatically (Codex CLI, Claude Code).")
-            print("Or all in one step: loadcap init --agents %s --hooks" % (",".join(found) or "codex"))
+        with_hook = not found or {"codex", "claude"} & set(found)
+        print("Not set up for loadcap yet: %s. This adds a short block of rules%s (a file that is there is backed up first):" % (
+            init_asks.called(found) or "your agents", ", and a hook that queues the commands an agent forgets" if with_hook else ""))
+        print("  loadcap agents install %s%s" % (" ".join("--" + n for n in found) or "--codex --claude", " --hooks" if with_hook else ""))
         print("Cursor (per project): loadcap agents install --cursor .")
     if args.no_load:
         print("\nNot restarted (--no-load): it is running already." if service.healthy() else
@@ -1074,6 +1075,19 @@ def _near_command(typed, commands):
     return near[0] if len(near) == 1 else None
 
 
+def _other_name(word):
+    """What somebody wants who types this word alone, as other tools have it, or None. (No name of a program that could follow `run --`.)"""
+    for words, answer in (
+            ("list ls ps jobs queue", "did you mean `loadcap status`?"), ("log logs history", "did you mean `loadcap report`?"),
+            ("config settings", "did you mean `loadcap limits`?"), ("setup enable on", "did you mean `loadcap init`?"),
+            ("version", "did you mean `loadcap --version`?"), ("disable off quit exit", "did you mean `loadcap shutdown`?"),
+            ("restart", "`loadcap shutdown`, then `loadcap start`."),
+            ("update upgrade", "upgrade it the way you installed it: `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.")):
+        if word in words.split():
+            return answer
+    return "the dashboard is at %s while loadcap runs." % service.url() if word in ("dashboard", "ui", "web") else None
+
+
 def main(argv=None):
     system.prepare_output()
     parser = build_parser()
@@ -1089,6 +1103,10 @@ def main(argv=None):
             given[0], given[0], suffix), file=sys.stderr)
         sys.exit(2)
     if not given[0].startswith("-") and given[0] not in parser.commands:       # (`loadcap npm test`: `run` is easily forgotten)
+        other = _other_name(given[0]) if len(given) == 1 else None
+        if other:
+            print("loadcap: %s is not one of its commands: %s" % (given[0], other), file=sys.stderr)
+            sys.exit(2)
         near = _near_command(given[0], parser.commands)
         print("loadcap: %s is not one of its commands: %sloadcap --help lists them. To put a command into the queue: loadcap run -- %s" % (
             run_wait.plain(given[0], 100), "did you mean `loadcap %s`? " % near if near else "", run_wait.plain(system.command_line(given), 300)), file=sys.stderr)

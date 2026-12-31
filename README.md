@@ -85,6 +85,7 @@ loadcap run -- npm run build
 
 It says how much room it takes, such as `4 cores and 4 GB (usual for npm run build)`. Builds that fit run side by side, so on a big
 computer none may have to wait. To see your own take turns: `loadcap limits --jobs 1` first, and `loadcap limits --jobs off` afterwards.
+Take a build of more than 10 seconds: [quick tests don't wait](docs/agent-integration.md#what-counts-as-heavy).
 One that waits says for what. You get its output and [exit code](docs/run.md#how-a-run-can-end).
 `loadcap status` shows what runs and waits. `loadcap shutdown` ends the trial.
 [If it does not start](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable)
@@ -106,7 +107,7 @@ Tried loadcap on a real project? [What did you run, and would you use it again?]
 loadcap agents install --codex --claude --hooks
 ```
 
-If you said yes in `loadcap init`, that is done. Open a new session. Codex asks you to trust the hook first. [Files it changes](docs/agent-integration.md#what-loadcap-agents-changes).
+If you said yes in `loadcap init`, that is done. Open a new session. Codex asks about the hook first: choose "Review hooks", open `PreToolUse` and press `t` on the hook whose command names loadcap. [Files it changes](docs/agent-integration.md#what-loadcap-agents-changes).
 Undo: `loadcap agents uninstall --codex --claude`.
 
 - **A command you always allow is not queued.** With `Bash(npm run build:*)` in Claude Code's permissions, the hook leaves that build

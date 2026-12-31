@@ -10,7 +10,7 @@ import urllib.error
 
 import pytest
 
-from loadcap import cli, external_cap, job_words, run_cmd, run_limits, run_memory, run_retry, sandbox_queue, service, system
+from loadcap import cli, external_cap, job_words, report, run_cmd, run_limits, run_memory, run_retry, sandbox_queue, service, system
 from loadcap.core import settings_table
 
 
@@ -773,7 +773,16 @@ def test_status_shows_a_cap_only_when_one_is_set(monkeypatch, capsys):
             (dict(off, active=True, duty=0.5), dict(no_fan, status="cooling"),
              ["Live CPU target: off, but jobs are still slowed", "Fan limit: off. Now: the fans are under it again, and the jobs get faster step by step"])):
         assert status(monkeypatch, {"cpu_cap": cap, "heat": heat, "jobs": []}) == 0
-        assert capsys.readouterr().out.splitlines()[1:] == shown + ["Active jobs: none"]
+        assert capsys.readouterr().out.splitlines()[1:] == shown + ["Active jobs: none", report.NO_JOB]
+
+
+def test_status_says_what_to_do_when_nothing_was_ever_queued(monkeypatch, capsys):
+    """After a day with a hook that Codex skips, "Active jobs: none" looked as if all was well."""
+    doctors = {"id": "j_1", "label": job_words.TEST_LABELS[0], "resume_cmd": cli.system.command_line(cli.system.TEST_JOBS[0]), "state": "finished", "end_reason": "done"}
+    for doc, said in (({"jobs": []}, True), ({"jobs": [doctors]}, True), ({"jobs": [], "jobs_left_out": 5}, False),
+                      ({"jobs": [doctors, dict(doctors, label="train", resume_cmd="python train.py")]}, False)):
+        assert status(monkeypatch, doc) == 0
+        assert ("`loadcap doctor` says why it wasn't queued" in capsys.readouterr().out) == said, doc
 
 
 @pytest.mark.parametrize("argv, said", [
@@ -876,6 +885,20 @@ def test_a_typo_is_answered_with_the_command_it_meant(capsys, typed, meant):
         assert "did you mean `loadcap %s`?" % meant in err, err
     else:
         assert "did you mean" not in err, err
+
+
+@pytest.mark.parametrize("typed, answer", [
+    ("jobs", "did you mean `loadcap status`?"), ("logs", "did you mean `loadcap report`?"), ("restart", "`loadcap shutdown`, then `loadcap start`."),
+    ("update", "`uv tool upgrade loadcap`"), ("dashboard", "the dashboard is at http://127.0.0.1:"), ("version", "`loadcap --version`")])
+def test_a_name_from_other_tools_is_answered_with_ours(capsys, typed, answer):
+    code, err = run_cli(typed), capsys.readouterr().err
+    assert code == 2 and "%s is not one of its commands: " % typed in err and answer in err and "into the queue" not in err, err
+    run_cli(typed, "x")             # (`loadcap version x`: a program of that name, whose `run --` was forgotten)
+    assert "loadcap run -- %s x" % typed in capsys.readouterr().err
+
+
+def test_no_command_of_ours_is_taken_for_another_name():
+    assert not [c for c in cli.build_parser().commands if cli._other_name(c)]
 
 
 @pytest.mark.parametrize("text,minutes", [("90", 90), ("90m", 90), ("2h", 120), ("1.5h", 90)])
