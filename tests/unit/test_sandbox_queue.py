@@ -12,6 +12,7 @@ import subprocess
 import sys
 import textwrap
 import time
+import types
 
 import psutil
 import pytest
@@ -287,6 +288,25 @@ def test_a_coordinator_in_a_container_that_does_not_see_the_other_one(world, mon
     out, err = p.communicate()
     assert out == "it ran\n" and sq.CANNOT_SEE in err and time.monotonic() - t < 8
     assert world.jobs() == []
+
+
+def test_only_who_can_not_be_seen_is_told_so(world, monkeypatch):
+    """The coordinator hangs for some seconds (a locked database) while a container asks that it can't see: a command that it does see
+    has no answer yet either, and must not take that for its own."""
+    monkeypatch.setattr(srv, "sys", types.SimpleNamespace(platform="linux"))
+    getlk, stranger, other = sq.getlk, sq.Client(world.path), sq.Client(world.path)
+    stranger.open()
+    other.open()
+    try:
+        monkeypatch.setattr(sq, "getlk", lambda *a: (sq.slot_base(stranger.id, 1), 1, 0, 0) if a[1] <= sq.slot_base(stranger.id, 1) < a[1] + a[2] else None)
+        since = time.time() - 3
+        world.server.step(*world.server.scan())
+        monkeypatch.setattr(sq, "getlk", getlk)
+        assert stranger._unseen(since) and not other._unseen(since)
+        assert not stranger._unseen(time.time() + 60) and not stranger._unseen(time.time())         # (said before it asked; it has just asked)
+    finally:
+        stranger.close()
+        other.close()
 
 
 def test_a_container_with_another_user_is_told_so(world, monkeypatch):

@@ -81,7 +81,7 @@ class Server(object):
         self.new = {}                   # the same under "new", for what all of them together may add to the database
         self.unwritten = set()          # numbers whose last answer could not be written (a full disk): again every POLL_S
         self.flooded = False
-        self.unseen = False             # somebody asks whose process isn't to be seen from here (Linux: another container)
+        self.unseen = set()             # numbers of clients whose process isn't to be seen from here (Linux: another container)
         self.said = None
         self.opened = 0                 # how often the folder was opened, which empties it
 
@@ -241,7 +241,8 @@ class Server(object):
 
         def word(i, pid=None):
             lock = sq.getlk(self.fd, base + i * sq.INDEX, sq.INDEX) if self._go() else None
-            self.unseen = self.unseen or lock is not None and lock[2] == 0 and sys.platform.startswith("linux")
+            if lock is not None and lock[2] == 0 and sys.platform.startswith("linux"):
+                self.unseen.add(n)
             if lock is None or lock[1] != 1 or lock[2] <= 1 or (pid is not None and lock[2] != pid):
                 return None, None
             return (lock[0] - base - i * sq.INDEX) >> 1, lock[2]
@@ -322,8 +323,8 @@ class Server(object):
         if poll:
             self.polled = time.monotonic()
             if self.unseen:
-                self.unseen = False
-                self.put(sq.UNSEEN, {})
+                self.put(sq.UNSEEN, sorted(self.unseen))
+                self.unseen = set()
         waits = self._waits() if poll and any(c.get("status") == "queued" for c in self.clients.values()) else None
         for n, c in list(self.clients.items()):
             if c.get("how") and not c.get("over") and not self._runs(n, c):
