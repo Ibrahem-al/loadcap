@@ -366,10 +366,10 @@ You can do without it: `loadcap agents install --codex --claude` adds only the r
 ### Who makes it, and is it written by AI?
 
 One maintainer, with help from [contributors](https://github.com/Ibrahem-al/loadcap/graphs/contributors). Coding agents wrote most of the code and these pages; most
-commits name them. The maintainer's answers and reviews on GitHub are written with Claude Code too, and nearly all say so. It is young: 0.1.0 came out in December 2026.
+commits name them. The maintainer's answers and reviews on GitHub are written with Claude Code too, and most say so. It is young: 0.1.0 came out in December 2026.
 
 - **Who uses it:** on 31 December 2026 we knew of nobody outside the project who uses it regularly. One person from outside
-  [tried it](https://github.com/Ibrahem-al/loadcap/pull/150) and wrote down what happened. Most contributors came for a task from our issue list, so their number
+  told us that they [tried it](https://github.com/Ibrahem-al/loadcap/pull/150), and what happened. Most contributors came for a task from our issue list, so their number
   doesn't say how many use it. If you do, [one sentence](https://github.com/Ibrahem-al/loadcap/discussions/103) helps.
 - **What checks it:** automatic tests on macOS, Linux and Windows. The maintainer reviews what others send. The maintainer's own changes are
   merged without a second person looking at them. [Nobody from outside has audited it](SECURITY_REVIEW.md).
