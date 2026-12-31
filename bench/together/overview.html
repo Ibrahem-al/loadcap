@@ -21,7 +21,7 @@
 <option value="same">what goes wrong in one folder</option>
 <option value="fine">what works or waits in both</option>
 </select></p>
-<p id="found" role="status"></p>
+<p id="found" role="status" data-text="{n} of {all} commands"></p>
 </form>
 <div class="tablewrap"><table class="pairs all">
 <thead><tr><th scope="col">Command</th><th scope="col">Two folders</th><th scope="col">Same folder</th><th scope="col">What to do</th></tr></thead>
@@ -71,10 +71,10 @@
 <li><strong>Rounds.</strong> A script starts two commands at the same moment or shortly after each other, mostly 10 to 30 times, and compares exit codes and results with a run alone. We counted {{PAIRS}} such cases.</li>
 <li><strong>“None of 10 rounds bad” is no promise.</strong> A fault that shows in one of ten pairs stays hidden in 10 rounds one time in three.</li>
 <li><strong>The rates belong to our trials.</strong> The projects are small, the starts are close together and the computer was busy. Read “7 of 30” as “it happens”, not as your risk.</li>
-<li><strong>One Mac.</strong> macOS 27.2.1 on an M5 Pro, with the versions of 30 and 31 December 2026. Only <a href="/loadcap/run-two-at-once/docker-build-compose/">Docker</a> ran on Linux, on one of GitHub’s machines. Nothing else was tried there, and nothing on Windows, where locks and files behave differently in places.</li>
+<li><strong>Almost all on one Mac.</strong> macOS 27.2.1 on an M5 Pro, with the versions of 30 and 31 December 2026. Only <a href="/loadcap/run-two-at-once/docker-build-compose/">Docker</a> (on one of GitHub’s machines) and five of the <a href="/loadcap/run-two-at-once/git-hooks-lfs/">git</a> commands (on Fedora) were run on Linux. Nothing was tried on Windows, where locks and files behave differently in places.</li>
 <li><strong>Not run at all:</strong> <a href="/loadcap/run-two-at-once/swift-build-swiftlint/#xcodebuild">xcodebuild</a>, which is here from its documentation, and two <code>cypress run</code>. “Not measured” marks every other gap.</li>
 <li><strong>Can the check fail?</strong> For the tools added on 31 December each case also has one round in which the script spoils something itself or expects a wrong answer, and its check had to notice that.</li>
-<li><strong>Who did it.</strong> Claude, an AI model, wrote the scripts, ran them and wrote these texts. In a second pass it tried to refute the most surprising results, and corrected some. No other person has repeated them yet.</li>
+<li><strong>Who did it.</strong> Claude, an AI model, wrote the scripts, ran them and wrote these texts. In a second pass it tried to refute the most surprising results, and corrected some. Only the git commands on Fedora were run by another person, <a href="https://github.com/Ibrahem-al/loadcap/pull/226">in a pull request</a>.</li>
 </ul>
 <p>The <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">scripts and the data</a> are open. Each script works in a temporary folder of its own. If a number is wrong, or your version behaves differently, a pull request against one JSON file corrects the page.</p>
 
@@ -102,8 +102,8 @@ const fits = {
 };
 function find() {
   // a pasted message: paths and numbers are different on every computer
-  const all = q.value.toLowerCase().replace(/[`"'“”‘’]/g, ' ').split(/\s+/).map((w) => w.replace(/^[([]+|[)\].,:;!]+$/g, '')).filter(Boolean);
-  const words = all.length > 1 ? all.filter((w) => /[a-z]/.test(w) && !/[/\\]/.test(w)) : all;
+  const all = q.value.toLowerCase().replace(/[`"'“”‘’「」、。，；：（）]/g, ' ').split(/\s+/).map((w) => w.replace(/^[([]+|[)\].,:;!]+$/g, '')).filter(Boolean);
+  const words = all.length > 1 ? all.filter((w) => /\p{L}/u.test(w) && !/[/\\]/.test(w)) : all;
   let n = 0;
   for (const row of rows) {
     const yes = fits[show.value](row.dataset) && words.every((w) => row.dataset.q.includes(w));
@@ -111,7 +111,8 @@ function find() {
     n += yes;
   }
   for (const part of document.querySelectorAll('.pairs tbody')) part.hidden = !part.querySelector('tr[data-q]:not([hidden])');
-  document.getElementById('found').textContent = `${n} of ${rows.length} commands`;
+  const found = document.getElementById('found');
+  found.textContent = found.dataset.text.replace('{n}', n).replace('{all}', rows.length);
   document.getElementById('none').hidden = n > 0;
 }
 q.value = new URLSearchParams(location.search).get('q') || '';

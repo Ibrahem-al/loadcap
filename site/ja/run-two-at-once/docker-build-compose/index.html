@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>docker buildとdocker compose upを2つ同時に実行するとどうなる？ 実測結果</title>
+<meta name="description" content="docker buildは、worktreeごとにタグを分ければ大丈夫です。docker compose upは、ポート、プロジェクト名、コンテナ名が衝突します。実測結果と対処をまとめました。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/docker-build-compose/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/docker-build-compose/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/docker-build-compose/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/docker-build-compose/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/docker-build-compose/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="docker buildとdocker compose upを2つ同時に実行するとどうなる？ 実測結果">
+<meta property="og:description" content="docker buildは、worktreeごとにタグを分ければ大丈夫です。docker compose upは、ポート、プロジェクト名、コンテナ名が衝突します。実測結果と対処をまとめました。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="このコマンド、2つ同時に実行できる？ npm、cargo、pytest、gitなどの実測結果。正常、待機、失敗、誤った結果。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "docker buildやdocker compose upは2つ同時に実行できる？",
+  "description": "docker buildは、worktreeごとにタグを分ければ大丈夫です。docker compose upは、ポート、プロジェクト名、コンテナ名が衝突します。実測結果と対処をまとめました。",
+  "url": "https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/docker-build-compose/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "ja",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/ja/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="メイン">
+    <a href="/loadcap/ja/#install">インストール</a>
+    <a href="/loadcap/ja/#limits">できないこと</a>
+    <a href="/loadcap/ja/#guides">ガイド</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>docker buildやdocker compose upは2つ同時に実行できる？</h1>
+<div class="answer">
+<p><code>docker build</code>は、フォルダーごとにタグを分ければできます。同じタグを使うと、何の表示もないまま、別のフォルダーのイメージを実行してしまうことがあります。</p>
+<p>2つのworktreeでの<code>docker compose up</code>は、両方が同じポートを公開していると失敗します。さらに、<code>name:</code>の指定やフォルダー名が同じためにプロジェクト名が重なると、片方がもう片方のコンテナを置き換えます。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">このページの内容</h2>
+<ul>
+<li><a href="#docker-build">docker build</a></li>
+<li><a href="#docker-compose">Docker Compose</a></li>
+<li><a href="#how-to-read">結果の見方</a></li>
+<li><a href="#where-loadcap-fits">loadcapが役立つ場面</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="docker-build">docker build</h2>
+<p class="meta"><code>docker build</code>、バージョン29.4.2, buildx 0.39.1</p>
+<p><strong>対処：</strong>フォルダーごとに別のタグを付け（<code>-t shop-$(basename "$PWD")</code>）、aptのキャッシュマウントには<code>sharing=locked</code>を書きます。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>タグが違えば、どのフォルダーも自分のイメージを実行しました。2つのビルドにかかった時間は、順番に実行したときの半分以下でした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>タグもファイルも同じなら、ビルドも実行も両方とも正しい結果でした。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーで<code>docker build -t shop . &amp;&amp; docker run shop</code>、タグは同じ</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中6回で問題</span></td><td>タグは、最後に終わったビルドのものになります。10回中6回で、何の表示もないまま、別のフォルダーのイメージが実行されました。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーでのビルド。どちらもapt用に<code>RUN --mount=type=cache</code>を使用</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中9回で問題</span></td><td>キャッシュマウントはすべてのビルドで共有され、aptのロックもその中にあります。そのため、片方のビルドが失敗します。</td></tr>
+<tr><th scope="row">同時に：別のターミナルから<code>docker system prune -af</code></th><td data-l="結果"><b class="v breaks">失敗</b> <span>20回中3回で問題</span></td><td>どのコンテナも使っていないイメージをすべて削除します。20回中3回では、ビルドしたばかりでまだ起動していないイメージが消えました。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>E: Could not get lock /var/lib/apt/lists/lock. It is held by process 0</code></pre>
+<pre class="says"><code>Unable to find image 'shop:latest' locally</code></pre>
+<h3>試して効果があった方法</h3>
+<p>両方のキャッシュマウントに<code>sharing=locked</code>を付けると、問題は10回中0回でした。2つ目のビルドが待つので、かかる時間は順番に実行したときと同じです。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong>イメージのタグ / BuildKitのキャッシュとキャッシュマウント。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>Dockerfileのリファレンスによると、<code>sharing</code>は指定しなければ<code>shared</code>です。<code>private</code>は別のキャッシュを作り、<code>locked</code>は待ちます。リファレンスのaptの例も<code>locked</code>を使っています。</li>
+<li><code>buildkitd.toml</code>の<code>max-parallelism</code>は、1つのビルダーが並列に実行するステップの数を制限します。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://docs.docker.com/reference/dockerfile/">docs.docker.com/reference/dockerfile</a>、<a href="https://docs.docker.com/reference/cli/docker/system/prune/">docs.docker.com/reference/cli/docker/system/prune</a>、<a href="https://docs.docker.com/build/buildkit/configure/">docs.docker.com/build/buildkit/configure</a>。</p>
+<p>測定環境：Ubuntu 26.04（GitHubのランナー、4コア）、ext4。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/docker-together.py">docker-together.py</a>。</p>
+</details>
+
+<h2 id="docker-compose">Docker Compose</h2>
+<p class="meta"><code>docker compose up -d</code>、バージョン5.1.3, Docker 29.4.2</p>
+<p><strong>対処：</strong>コンテナ側のポートだけを公開し（<code>ports: ["80"]</code>）、<code>docker compose port web 80</code>で実際のポートを調べます。worktreeごとに別の<code>COMPOSE_PROJECT_NAME</code>を設定し、<code>container_name</code>は書かないでください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>両方が「8080:80」のようにポートを固定していると、2つ目はコンテナの起動時に失敗します。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中6回で問題</span></td><td>何もない状態から始めると、両方がネットワークとコンテナを作ろうとします。10回中6回で、片方のコマンドが失敗しました。</td></tr>
+<tr><th scope="row">同時に：同じフォルダーで同じコマンド、すべて起動済み</th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>どちらも、することがありません。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーで同じコマンド、どちらのファイルにも<code>name: shop</code></th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>20回中20回で問題</span></td><td>両方が1つのプロジェクトになります。たいていは片方のコマンドが失敗します。20回中6回では両方が成功と報告しましたが、一方のフォルダーのサービスが、もう一方のものに置き換わっていました。</td></tr>
+<tr><th scope="row">同時に：<code>name:</code>のない同じコマンド。ただし、フォルダー名はどちらもapp（one/app、two/app）</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td>プロジェクト名はフォルダー名なので、同じことが起こります。7回はコマンドが失敗し、3回は何の表示もないままサービスが別のものになっていました。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーで同じコマンド、どちらのファイルにも<code>container_name</code></th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>コンテナ名は、Docker全体で1つしか使えません。</td></tr>
+<tr><th scope="row">同時に：<code>docker compose run</code>でテスト中に、同じフォルダーで<code>docker compose down</code></th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>テストの途中でサービスがなくなります。</td></tr>
+<tr><th scope="row">同時に：<code>docker compose run</code>でテスト中に、別のフォルダーで<code>down</code>、または<code>docker system prune -af --volumes</code></th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>どちらも、動いているプロジェクトとそのボリュームには影響しませんでした。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>Bind for 0.0.0.0:8080 failed: port is already allocated</code></pre>
+<pre class="says"><code>network with name shop_default already exists</code></pre>
+<pre class="says"><code>Conflict. The container name "/shop-web" is already in use by container</code></pre>
+<pre class="says"><code>wget: bad address 'web'</code></pre>
+<h3>試して効果があった方法</h3>
+<p>コンテナ側のポートだけを書くと、問題は10回中0回でした。フォルダーごとに<code>COMPOSE_PROJECT_NAME</code>を変えると、両方のファイルに<code>name: shop</code>が残っていても、20回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong>ホストのポート / <code>name:</code>またはフォルダー名から決まるプロジェクト名 / <code>container_name</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>プロジェクト名の優先順位は、<code class="flag">-p</code>、<code>COMPOSE_PROJECT_NAME</code>、ファイルの<code>name:</code>、フォルダー名の順です。</li>
+</ul>
+<p><strong>測定について：</strong>測定では、8080ではなく8891番のポートを使いました。サービスは小さなWebサーバーで、データベースは使っていません。</p>
+<p><strong>ドキュメントとソース：</strong><a href="https://docs.docker.com/compose/how-tos/project-name/">docs.docker.com/compose/how-tos/project-name</a>、<a href="https://docs.docker.com/reference/compose-file/services/">docs.docker.com/reference/compose-file/services</a>、<a href="https://docs.docker.com/reference/cli/docker/compose/up/">docs.docker.com/reference/cli/docker/compose/up</a>。</p>
+<p>測定環境：Ubuntu 26.04（GitHubのランナー、4コア）、ext4。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/docker-together.py">docker-together.py</a>。</p>
+</details>
+
+<h2 id="how-to-read">結果の見方</h2>
+<p>1回の測定ごとに、2つのコマンドを同時に、または少しだけずらして始めました。使ったのはGitHubのLinuxマシン1台（Ubuntu 26.04、4コア）と、小さなプロジェクトです。終了コードと結果を、単独で実行したときと比べました。「10回とも問題なし」は、失敗を見なかったという意味で、保証ではありません。平均して10回に1回起こる不具合でも、10回試して一度も現れないことが3回に1回はあります。このページの内容は、Docker Desktop、macOS、Windowsでは試していません。</p>
+<p><a href="/loadcap/ja/run-two-at-once/">すべてのツールの一覧表</a>と、<a href="/loadcap/ja/run-two-at-once/#how-we-measured">測定の方法、測定していないこと</a>も見てください。このページの数字は<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/docker-build-compose.json">docker-build-compose.json</a>にあります。間違いがあるとき、またはお使いのバージョンで動作が違うときは、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">そこで訂正できます（英語）</a>。</p>
+
+<p>関連ページ：<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">Tests fail with “address already in use” when two runs overlap</a>（英語）。</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcapが役立つ場面</h2>
+<p>ここでは、ほとんどの場合loadcapは要りません。フォルダー、ポート、出力先のどれかを分ければ解決します。2つのコマンドが同じフォルダーを使うしかないなら、<a href="/loadcap/ja/run-two-at-once/#loadcap">loadcapで順番に実行できます</a>。ロックファイルでもかまいません。loadcapには、ツールが何を共有しているかは分かりません。loadcapを通さずに始まったコマンドを待たせることもできません。</p>
+</section>
+<p class="meta">この日本語版は、<a href="/loadcap/run-two-at-once/docker-build-compose/">英語の原文</a>をもとにClaude Codeが翻訳したもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues">Issue</a>で教えてください。リンク先のほとんどは英語のページです。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcapはApache-2.0ライセンスのオープンソースです。このサイトにトラッカーはありません。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">ソースコード</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ（英語）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">問題を報告する</a></li>
+    <li><a href="/loadcap/" lang="en" hreflang="en">English</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

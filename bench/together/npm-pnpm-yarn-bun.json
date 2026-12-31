@@ -385,7 +385,7 @@
    "do": "Nothing to do.",
    "two_folders": {
     "verdict": "safe",
-    "says": "Two first starts at once, both downloading the same pnpm or yarn: both print the right version, and so does the `next start` (tried in one empty folder; the download goes to the shared home).",
+    "says": "Two first starts at once, both downloading the same pnpm or yarn: both print the right version, and so does the next start (tried in one empty folder; the download goes to the shared home).",
     "rounds": 26,
     "bad": 0
    },
