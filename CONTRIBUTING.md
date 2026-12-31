@@ -75,8 +75,9 @@ For the other commands on this page, write `.venv\Scripts\python.exe` in place o
 - **Only signal processes your test started**, and leave nothing stopped. The test helpers do this for you.
 - **No new runtime dependencies** (today: `fastapi`, `uvicorn`, `psutil`). The training client `loadcap/client.py` needs only the standard library.
 - **Python 3.9** is the oldest supported version.
-- **An agent, a tool or a CI system gets code of its own only when somebody who uses it asks for it** and can try it again after its updates. When
-  a foreign format changes, a command could otherwise get past a person's own rule without a word. For everything else there are the
+- **An agent, a tool or a CI system gets code of its own only when somebody who uses it asks for it** and can try it again after its updates, or when
+  `tests/other_agents_trial.py` can try the real program without an account, as it does with Pi and Crush. When a foreign
+  format changes, a command could otherwise get past a person's own rule without a word. For everything else there are the
   [rules block](docs/agent-integration.md#the-rules-block), the [shims](docs/agent-integration.md#shims-for-everything-without-a-hook)
   and [`.loadcap.json`](docs/run.md#the-project-file-loadcapjson).
 

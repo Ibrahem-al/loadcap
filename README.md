@@ -121,7 +121,7 @@ Undo: `loadcap agents uninstall --codex --claude`.
 |---|---|
 | Codex, Claude Code | the line above, or [a plugin](docs/agent-integration.md#install-it). [More on Codex](docs/codex.md) |
 | <a id="gemini-cli"></a>Gemini CLI | `gemini extensions install https://github.com/Ibrahem-al/loadcap` ([details](docs/agent-integration.md#gemini-clis-extension)) |
-| <a id="cursor-copilot-opencode-and-other-agents"></a>Cursor, Copilot CLI, opencode, Cline, Antigravity, Kilo Code, Qwen Code | `loadcap hook cursor --write`, with [the name of your agent](docs/works-with.md#set-up-a-hook-and-check-it); macOS and Linux |
+| <a id="cursor-copilot-opencode-and-other-agents"></a>Cursor, Copilot CLI, opencode, Cline, Antigravity, Crush, Kilo Code, Pi, Qwen Code | `loadcap hook cursor --write`, with [the name of your agent](docs/works-with.md#set-up-a-hook-and-check-it); macOS and Linux |
 | Others, and apps that run several | [Works with](docs/works-with.md) |
 | <a id="an-mcp-server"></a>Any agent with MCP | [`loadcap mcp`](docs/agent-integration.md#mcp-server) lets it ask how busy the machine is |
 

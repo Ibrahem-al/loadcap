@@ -8,6 +8,7 @@ import glob
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -22,6 +23,11 @@ def home_of(agent):
     """The agent's own folder: where its variable points, or the one in the home folder."""
     variable = {"cline": "CLINE_DIR", "copilot": "COPILOT_HOME"}[agent]
     return os.environ.get(variable) or os.path.join(os.path.expanduser("~"), "." + agent)
+
+
+def crush_home():
+    env = os.environ
+    return env.get("CRUSH_GLOBAL_CONFIG") or os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "crush")
 
 
 def qwen_home():
@@ -120,6 +126,31 @@ def copilot(cwd):
     for path in (MAC + "/GitHubCopilot/managed-settings.json", "/etc/github-copilot/managed-settings.json"):
         rules += map(_prefix, _strings(r'"(?:Bash|Shell)\(' + INSIDE + r'\)"', _read(path)))
     return rules + list(_in_options(r"\bshell\("))
+
+
+def crush(cwd):
+    """`permissions safe` (a line for which Crush doesn't ask) and `permissions block` (a name, in any folder) in crushrc and in
+    plugins, which are Bash, and the same lists in the older crush.json."""
+    env, home, dirs = os.environ, crush_home(), list(hook._project_dirs(cwd))
+    data = env.get("CRUSH_GLOBAL_DATA") or os.path.join(env.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share"), "crush")
+    lists = [_read(os.path.join(d, n)) for d in ["/etc/crush", data, home] + dirs for n in ("crush.json", ".crush.json")]
+    scripts = [os.path.join(d, n) for d in [home] + dirs for n in ("crushrc", ".crushrc")]
+    for folder in [home] + [os.path.join(d, ".crush") for d in dirs]:
+        scripts += [p for n in ("*.sh", "*/*.sh") for p in glob.glob(os.path.join(glob.escape(folder), "plugins", n))]
+    rules = []
+    for entries in re.findall(r'"(?:safe|blocked)_commands"\s*:\s*\[((?:[^"\]]|"(?:[^"\\]|\\.)*")*)', "\n".join(lists)):
+        rules += _strings('"' + INSIDE + '"', entries)
+    for line in re.findall(r"^[^#\n]*\bpermissions[ \t]+(?:safe|block)[ \t]+(.*)", "\n".join(map(_read, scripts)).replace("\\\n", " "), re.M):
+        words = shlex.shlex(line, posix=True, punctuation_chars=True)
+        words.whitespace_split = True
+        for word in words:
+            if word[:1] in ";&|()<>":
+                break
+            if "$" in word or "`" in word:
+                raise ValueError("a name that only Crush knows")
+            rules.append(word)
+    names = [os.path.basename(r.strip()).lower() for r in rules if len(r.split()) == 1]
+    return [r for r in rules if len(r.split()) > 1] + names + ["*/" + n for n in names]
 
 
 def cursor(cwd):

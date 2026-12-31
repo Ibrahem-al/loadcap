@@ -23,7 +23,7 @@ Then open a new session. **Codex skips the hook until you trust it:** start `cod
 | [Claude Code](#claude-code) | the two lines above |
 | [Gemini CLI](#gemini-cli) | `loadcap init`, then `gemini extensions install https://github.com/Ibrahem-al/loadcap` |
 | [Cursor](works-with.md#cursor) | `loadcap hook cursor --write`, and `loadcap agents install --cursor .` in each project |
-| Antigravity, Cline, Copilot CLI, Kilo Code, opencode, Qwen Code | one command each: [Works with](works-with.md) |
+| Antigravity, Cline, Copilot CLI, Crush, Kilo Code, opencode, Pi, Qwen Code | one command each: [Works with](works-with.md) |
 | Others, and apps that run several agents | [Works with](works-with.md): rules, or [shims](#shims-for-everything-without-a-hook) |
 
 On Windows the hook is [experimental](#on-windows).

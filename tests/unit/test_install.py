@@ -180,7 +180,7 @@ def test_uninstall_says_that_it_stopped_the_coordinator_and_what_comes_next(home
 
 def test_uninstall_names_the_files_that_loadcap_hook_saved(home, monkeypatch, capsys):
     monkeypatch.setattr(service, "healthy", lambda **_: False)
-    for k in ("CLINE_DIR", "COPILOT_HOME", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "QWEN_HOME"):
+    for k in ("CLINE_DIR", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "QWEN_HOME"):
         monkeypatch.delenv(k, raising=False)
     others, said = shims.other_agents(), []
     assert others.left() is None
@@ -200,7 +200,7 @@ def test_uninstall_names_the_files_that_loadcap_hook_saved(home, monkeypatch, ca
 
 
 def test_uninstall_all_deletes_what_loadcap_hook_saved_unless_it_was_changed(home, monkeypatch, capsys):
-    for k in ("CLINE_DIR", "COPILOT_HOME", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "QWEN_HOME", "XDG_CONFIG_HOME"):
+    for k in ("CLINE_DIR", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "QWEN_HOME", "XDG_CONFIG_HOME"):
         monkeypatch.delenv(k, raising=False)
     others = shims.other_agents()
     (home / ".config").mkdir()
