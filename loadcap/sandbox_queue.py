@@ -252,7 +252,7 @@ def connect():
 
 NOT_THERE = "it is not running, or its sandbox queue is off"
 OTHER_USER = "it runs as another user. In a container: start that with --user and the numbers that `id -u` and `id -g` say outside"
-UNSEEN = "unseen"           # written when somebody asks whom the coordinator can't see: it is in a container of its own
+UNSEEN = "unseen"           # the numbers of those who ask and whom the coordinator can't see: they are in a container of their own
 CANNOT_SEE = "it runs in another container and doesn't see the processes of this one: start its container with --pid=host"
 
 
@@ -347,11 +347,13 @@ class Client(object):
         return r if isinstance(r, dict) else {}
 
     def _unseen(self, since):
-        """Has the coordinator just said that it can't see who asks? (One that sees us has answered long before.)"""
+        """Has the coordinator said since then that it can't see us? (Of us, not of somebody else who asks: it may just be slow to answer.)"""
+        if self.dir is None or time.time() - since <= 1.5:
+            return False
         try:
-            return self.dir is not None and time.time() - since > 1.5 and \
-                os.stat(UNSEEN, dir_fd=self.dir, follow_symlinks=False).st_mtime > since
-        except OSError:
+            with os.fdopen(open_plain(UNSEEN, os.O_RDONLY, self.dir), "rb") as f:
+                return os.fstat(f.fileno()).st_mtime > since and self.id in json.loads(f.read(65536).decode("utf-8"))
+        except (OSError, ValueError, TypeError):
             return False
 
     def reply(self):

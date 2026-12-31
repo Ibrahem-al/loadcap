@@ -64,7 +64,9 @@ def _said(who):
         pid, born = int(who["pid"]), float(who["birth"])
     except (KeyError, TypeError, ValueError, OverflowError):
         return None
-    here = birth(pid)
+    # (With another numbering it is none here, even if a process here has the same number and birth: a sandbox may have numbers of its own
+    # and still show the /proc of outside, and then a stranger's birth is what it reads for itself)
+    here = birth(pid) if who.get("where") in (None, where()) else None
     return pid, born, here is not None and abs(here - born) <= 0.001
 
 
@@ -78,18 +80,23 @@ def seen_here(who):
     """The same, also for one that was a process here and has ended since: a coordinator that hangs for some seconds hears of a
     `loadcap run` that was killed meanwhile."""
     pid, born, _ = _said(who) or (None, None, False)
-    return (pid, born) if pid is not None and pid > 1 and math.isfinite(born) and _counts_here(who) else known(who)
+    return (pid, born) if pid is not None and pid > 1 and math.isfinite(born) and _counts_here(who, pid) else known(who)
 
 
-def _counts_here(who):
-    return who.get("where") is not None and who["where"] == where()
+def _counts_here(who, pid):
+    return who.get("where") is not None and who["where"] == where() and not _hidden(pid)
+
+
+def _hidden(pid):
+    """Linux, /proc mounted with hidepid: another user's process can't be seen, and looks as if it had ended."""
+    return birth(pid) is None and system.is_anothers(pid)
 
 
 def elsewhere(who):
     """[pid, birth] from another process's myself(), if that is no process here: it runs in a container that shares the host's
     network, and its numbers are those in there. None: it is or was one here, or `who` doesn't say."""
     pid, born, here = _said(who) or (None, None, True)
-    return None if here or not math.isfinite(born) or _counts_here(who) else [pid, born]
+    return None if here or not math.isfinite(born) or _counts_here(who, pid) else [pid, born]
 
 
 _terminals_at = [float("-inf")]

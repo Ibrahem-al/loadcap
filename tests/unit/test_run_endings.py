@@ -164,6 +164,18 @@ def test_a_command_that_ends_while_the_coordinator_is_away(own, tmp_path):
     assert ran.read_text() == "x\n" * 4                                     # nothing ran a second time
 
 
+@pytest.mark.parametrize("cmd, coordinator, code", [("exit 0", True, 0), ("exit 7", True, 7), ("kill -9 $$", True, 137), ("exit 7", False, 7)])
+def test_loadcap_run_is_gone_before_python_ends_beside_its_threads(shared, tmp_path, cmd, coordinator, code):
+    """Python frees at its end what daemon threads still use. One that woke up at that moment crashed `loadcap run`: once in CI, -11 for a
+    command that had passed. The race can't be made here, so: Python's end (it begins with threading._shutdown) is never reached."""
+    env = shared.env() if coordinator else dict(shared.env(), LOADCAP_URL="http://127.0.0.1:9")
+    never = "import os, threading; threading._shutdown = lambda: os._exit(99)\n"
+    p = subprocess.run([sys.executable, "-c", never + QUICK_RUN, "run", "--cpu", "0.1", "--ram", "0", "--", "sh", "-c", "echo said; " + cmd],
+                       env=env, capture_output=True, text=True, timeout=60)
+    assert (p.returncode, p.stdout) == (code, "said\n"), p.stderr
+    assert "Traceback" not in p.stderr
+
+
 @pytest.mark.parametrize("rc, words", [(3, "exit code 3"), (-11, "crashed (SIGSEGV)"), (-9, "ended from outside (SIGKILL)"),
                                        (-2, "interrupted (Ctrl-C)"), (-250, "ended by signal 250"),
                                        (-13, "ended by SIGPIPE"), (0xC0000005, "crashed (0xC0000005)"), (0xC000013A, "interrupted (Ctrl-C)"),
