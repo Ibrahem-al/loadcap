@@ -667,7 +667,10 @@ def _agent_hooks(names, action, quiet=False, asked=False):
             print("codex: the next time you start Codex it asks to review the hook: choose \"Review hooks\", open PreToolUse\n"
                   "  and press t on the hook whose command names loadcap (also under /hooks, or in the desktop app: Settings > Hooks).\n"
                   "  Until then Codex skips it.")
-    if "codex" in done:
+    if "codex" in done and system.WINDOWS:
+        print("codex: in the sandbox that Codex sets up as its default (\"elevated\"), commands without network access can't reach the queue.\n"
+              "  `loadcap doctor` says whether that is so here: %s" % service.SANDBOX_DOC)
+    elif "codex" in done:
         print("codex: in Codex's default sandbox, commands queue only while the coordinator runs: loadcap start (after an upgrade, first\n"
               "  loadcap shutdown)")
     if "claude" in done and not asked:
@@ -1055,8 +1058,8 @@ def connection_error_text(e):
         return run_retry.http_error_text(e)
     if isinstance(e, urllib.error.URLError):
         if service.sandboxed():
-            return ("cannot reach the coordinator at %s from inside this agent's sandbox, which blocks 127.0.0.1: only "
-                    "`loadcap run`, `loadcap status` and `loadcap limits` (without options) work in here: %s" % (service.url(), service.SANDBOX_DOC))
+            return "cannot reach the coordinator at %s from inside this agent's sandbox, which blocks 127.0.0.1: %s" % (
+                service.url(), service.works_in_a_sandbox())
         # (what to do comes first: `loadcap top` has one line for it)
         return "cannot reach the coordinator: start it with `loadcap start` (%s: %s)" % (service.url(), e.reason)
     return str(e)
