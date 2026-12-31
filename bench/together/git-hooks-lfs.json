@@ -322,7 +322,7 @@
     {
      "with": "`git lfs track` twice, same folder",
      "verdict": "wrong-result",
-     "says": "Both say success, but `.gitattributes` keeps only one of the two patterns: at least one lost in each round of 5 tries.",
+     "says": "Both say success, but `.gitattributes` keeps only one of the two patterns: at least one lost in each round of 5 tries. A pattern that was there before can go too: in 23 of 120 later single tries.",
      "rounds": 10,
      "bad": 10
     },

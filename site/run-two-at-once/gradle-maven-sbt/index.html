@@ -119,7 +119,7 @@
 <thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both apps were complete and like the one from a build alone.</td></tr>
-<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>28 of 180 rounds bad</span></td><td>In 28 of 180 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 2 of 130 rounds classes were missing in the app, at least once without an error from either command, and the next build alone reported success and left it like that.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>48 of 300 rounds bad</span></td><td>In 48 of 300 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 8 of 250 rounds classes were missing in the app, at least twice without an error from either command, and the next build alone reported success and left it like that.</td></tr>
 <tr><th scope="row">Beside it: <code>testDebugUnitTest</code> in the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>2 of 50 rounds bad</span></td><td>Seldom: in 2 of 50 rounds one of the two failed, because both compile the Kotlin code into the same folder.</td></tr>
 <tr><th scope="row">Beside it: <code>testDebugUnitTest</code> in two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>All tests ran in both.</td></tr>
 <tr><th scope="row">Beside it: <code>assembleDebug</code> in two folders, no <code>~/.android/debug.keystore</code> yet</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both used the same new key, so either app can replace the other one on a device.</td></tr>
@@ -128,16 +128,17 @@
 <pre class="says"><code>java.nio.file.NoSuchFileException: .../app/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm</code></pre>
 <pre class="says"><code>Accessing unreadable inputs or outputs is not supported.</code></pre>
 <h3>What helped, tried by us</h3>
-<p><code>gradle clean assembleDebug</code> made the app whole again, in the one round where we tried it on an app with missing classes.</p>
+<p><code>gradle clean assembleDebug</code> made the app whole again, in all 7 rounds where we tried it on an app with missing classes.</p>
 <details>
 <summary>Details, limits and sources</summary>
 <p><strong>What two runs share:</strong> everything that two Gradle builds share, see above; <code>~/.android/debug.keystore</code>, the key that signs debug builds.</p>
 <p><strong>Only read, or not tried:</strong></p>
 <ul>
 <li>Not tried: <code>installDebug</code> and <code>connectedAndroidTest</code>. They work on the one device or emulator that is connected, so two runs would replace each other’s app.</li>
+<li>An issue at Gradle, open since 2021, describes how two builds of one project can spoil each other’s files (16303).</li>
 </ul>
-<p><strong>About the measurement:</strong> Run with an installed Gradle, not with the wrapper. In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50 and 15 of 80 bad rounds. Whether all classes are in the app was counted in the last 130 of them.</p>
-<p><strong>Documentation and source:</strong> <a href="https://developer.android.com/studio/publish/app-signing">developer.android.com/studio/publish/app-signing</a>.</p>
+<p><strong>About the measurement:</strong> Run with an installed Gradle, not with the wrapper. In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50, 15 of 80 and 20 of 120 bad rounds. Whether all classes are in the app was counted in the last 250 of them.</p>
+<p><strong>Documentation and source:</strong> <a href="https://developer.android.com/studio/publish/app-signing">developer.android.com/studio/publish/app-signing</a>, <a href="https://github.com/gradle/gradle/issues/16303">github.com/gradle/gradle/issues/16303</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/android-together.py">android-together.py</a>.</p>
 </details>
 
