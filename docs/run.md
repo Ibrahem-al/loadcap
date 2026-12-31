@@ -210,8 +210,9 @@ loadcap run: time limit: 'npm' still ran after 40 min (--max-time), so it was en
 - `90` and `90s` are seconds. `40m` and `1.5h` work too.
 - **For every run,** also those that the hook of your agents starts: [`"job_max_minutes": 40`](configuration.md#a-time-limit-for-every-run-job_max_minutes) in
   `~/.loadcap/config.json`. Off unless you set it. `--max-time 2h` gives one run more, `--max-time 0` lifts it.
-- **It holds without the coordinator** too. Only a job that [Resume starts again](configuration.md#relaunch-allow_relaunch) has none.
-- **What escapes:** work in a daemon that was already there, such as a Docker container.
+- **It holds without the coordinator** too. Only a job that [Resume starts again](configuration.md#relaunch-allow_relaunch) has none, and one that goes on
+  after `nohup` when its `loadcap run` was killed.
+- **What escapes:** a daemon that detaches itself at once, and work in one that was already there, such as a Docker container.
 
 ### Workers inside a command
 

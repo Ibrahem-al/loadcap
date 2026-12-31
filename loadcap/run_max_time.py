@@ -87,6 +87,8 @@ class Limit(object):
         while used < self.s:
             if self.stop.wait(PAUSED_S if held else max(0.01, min(LOOK_S, self.s - used))):
                 return
+            if self.job:        # (at each look: what has a session of its own is known as the job's only while its parent is there)
+                self.job.look()
             now = time.monotonic()
             before, held = held, self._stands_still() and self.paused()
             # (Inside another job a pause stops this process too: then one look takes hours. And rather some seconds too many than too few)

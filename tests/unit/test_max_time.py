@@ -172,6 +172,16 @@ def test_what_ignores_sigterm_is_killed_with_all_that_it_started(inst):
 
 
 @posix
+def test_a_server_whose_parent_has_ended_long_before_is_ended_too(inst):
+    helper = ("import subprocess, sys, time; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], start_new_session=True); "
+              "print(p.pid, flush=True); time.sleep(2)")
+    p = run(inst.env(), "--max-time", "5", "--", sys.executable, "-c",
+            "import subprocess, sys, time; subprocess.call([sys.executable, '-c', %r]); print('left', flush=True); time.sleep(60)" % helper)
+    pid, left = p.stdout.split()
+    assert (p.returncode, left) == (124, "left") and gone(int(pid)), p.stderr
+
+
+@posix
 def test_a_command_that_cleans_up_and_returns_0_was_ended_all_the_same(inst):
     tidy = "import signal, sys, time; signal.signal(signal.SIGTERM, lambda *a: (print('tidy', flush=True), sys.exit(0))); time.sleep(60)"
     p = run(inst.env(), "--max-time", "1", "--label", "tidies", "--", sys.executable, "-c", tidy)
