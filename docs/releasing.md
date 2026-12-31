@@ -11,7 +11,8 @@ For the maintainer, and for anybody who has to go on with loadcap one day. Only 
 3. In `SECURITY.md`, correct the supported versions.
 4. Run the unit tests: they fail when a plugin or an extension still names another version. Nothing checks README.md, `docs/` and `site/` for that,
    so look at what `git grep` finds once more. `python3 scripts/check_site.py` checks the website's links.
-5. Merge into `main`, and wait until CI is green on macOS, Linux and Windows.
+5. Try the hooks for Pi and Crush with their newest versions: `python tests/other_agents_trial.py --need pi crush`. It needs no account.
+6. Merge into `main`, and wait until CI is green on macOS, Linux and Windows.
 
 ## The tag
 

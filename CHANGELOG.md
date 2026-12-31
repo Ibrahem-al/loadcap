@@ -13,6 +13,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs is ended and its place is free again. Waiting doesn't count. Off unless you set it.
 - `loadcap report` answers "Did the queue help?": which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share` prints only those sums, without names, commands or folders.
 - [For makers of tools that start agents or builds](docs/for-tool-makers.md): how to offer loadcap, with code for shell, TypeScript, Go, Rust and Python. For it `loadcap status --json` has the folder of each job (`cwd`) and the 20 newest that ended (`ended`), with `started`: whether the command ran at all (`null`: not known).
+- `loadcap hook crush --write` and `loadcap hook pi --write` queue heavy commands in Crush and Pi, on macOS and Linux (tried on macOS).
+- For people who work on loadcap: the steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
 
 ### Fixed
 
