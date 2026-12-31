@@ -3132,6 +3132,8 @@ class _Kaggle(object):
         self.calls, self.during_pull, self.rc = [], during_pull, rc
 
     def __call__(self, cmd, *a, **kw):
+        if list(cmd[1:2]) != ["kernels"]:               # subprocess.run is one for all: a probe of an earlier test, in its own thread
+            return self.old[0](cmd, *a, **kw)
         self.calls.append(cmd[2])                       # "pull" / "push"
         if cmd[2] == "pull" and self.during_pull:
             self.during_pull()
@@ -4229,7 +4231,7 @@ def test_54_the_notebook_itself_is_listed_in_kernel_sources_before_a_push():
 
     class K(_Kaggle):
         def __call__(self, cmd, *a, **kw):
-            if cmd[2] == "push":
+            if list(cmd[1:3]) == ["kernels", "push"]:
                 seen["at_push"] = read()
             return _Kaggle.__call__(self, cmd, *a, **kw)
     with K() as k:
