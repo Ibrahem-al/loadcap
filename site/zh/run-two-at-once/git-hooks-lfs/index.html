@@ -90,11 +90,11 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>70 轮都没出问题</span></td><td>在两个 worktree 里各提交 20 次：全部都在，<code>git fsck</code> 没有报错；所用时间约为先后进行的一半。Xcode 自带的 git 2.54.0 不安全，见下一条。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>一些命令因为 <code>index.lock</code> 而被拒绝（git 不会等待），已完成的提交里还混入了对方的文件：400 次尝试中有 146 个这样的提交。</td></tr>
-<tr><th scope="row">同时进行：<code>git status</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 3 轮出问题</span></td><td><code>git status</code> 会刷新索引，短暂占用 <code>index.lock</code>，因此 <code>git add</code> 或 <code>git status</code> 偶尔会失败（762 条命令中 4 条）。</td></tr>
-<tr><th scope="row">同时进行：<code>git rebase</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>每一轮里，rebase 不是拒绝启动，就是中途停下；有 2 轮，一个已完成的提交之后不在分支上了。</td></tr>
-<tr><th scope="row">同时进行：另一个 worktree 里的 <code>git rebase</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两个 worktree 里的两次 rebase 都完整结束。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>70 轮都没出错</span></td><td>在两个 worktree 里各提交 20 次：全部都在，<code>git fsck</code> 没有报错；所用时间约为先后进行的一半。Xcode 自带的 git 2.54.0 不安全，见下一条。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>一些命令因为 <code>index.lock</code> 而被拒绝（git 不会等待），已完成的提交里还混入了对方的文件：400 次尝试中有 146 个这样的提交。</td></tr>
+<tr><th scope="row">同时进行：<code>git status</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 3 轮出错</span></td><td><code>git status</code> 会刷新索引，短暂占用 <code>index.lock</code>，因此 <code>git add</code> 或 <code>git status</code> 偶尔会失败（762 条命令中 4 条）。</td></tr>
+<tr><th scope="row">同时进行：<code>git rebase</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>每一轮里，rebase 不是拒绝启动，就是中途停下；有 2 轮，一个已完成的提交之后不在分支上了。</td></tr>
+<tr><th scope="row">同时进行：另一个 worktree 里的 <code>git rebase</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两个 worktree 里的两次 rebase 都完整结束。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>fatal: Unable to create '&lt;folder&gt;/.git/index.lock': File exists.</code></pre>
@@ -119,7 +119,7 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>60 轮中 7 轮出问题</span></td><td>在两个 worktree 里各提交 20 次：60 轮中有 7 轮，刚 add 或 commit 的内容从仓库里永久丢失，其中 2 轮连分支都无法读取。即使先后进行，60 轮中也有 1 轮如此。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>60 轮中 7 轮出错</span></td><td>在两个 worktree 里各提交 20 次：60 轮中有 7 轮，刚 add 或 commit 的内容从仓库里永久丢失，其中 2 轮连分支都无法读取。即使先后进行，60 轮中也有 1 轮如此。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>没有用这个版本测过。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
@@ -146,10 +146,10 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>在同一仓库的另一个 worktree 里，第二个 <code>git gc</code> 会立刻退出；仓库保持完整。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>在同一仓库的另一个 worktree 里，第二个 <code>git gc</code> 会立刻退出；仓库保持完整。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>没有单独测；两个 worktree 使用 <code>.git</code> 里的同一个锁。</td></tr>
-<tr><th scope="row">同时进行：另一个 worktree 里的 <code>git add + git commit</code>，git 默认设置</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>40 轮中 20 轮出问题</span></td><td>一边循环运行 <code>git gc</code>，一边提交 20 次：40 轮中有 20 轮出现命令失败，40 轮中有 9 轮，刚 add 或 commit 的内容从仓库里永久丢失。</td></tr>
-<tr><th scope="row">同时进行：同上，但用 <code>git gc --prune=now</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>20 轮中 15 轮出问题</span></td><td>20 轮中有 15 轮提交失败；至少 7 轮缺少对象，或者分支损坏。</td></tr>
+<tr><th scope="row">同时进行：另一个 worktree 里的 <code>git add + git commit</code>，git 默认设置</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>40 轮中 20 轮出错</span></td><td>一边循环运行 <code>git gc</code>，一边提交 20 次：40 轮中有 20 轮出现命令失败，40 轮中有 9 轮，刚 add 或 commit 的内容从仓库里永久丢失。</td></tr>
+<tr><th scope="row">同时进行：同上，但用 <code>git gc --prune=now</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>20 轮中 15 轮出错</span></td><td>20 轮中有 15 轮提交失败；至少 7 轮缺少对象，或者分支损坏。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>fatal: gc is already running on machine '&lt;name&gt;' pid &lt;n&gt; (use --force if not)</code></pre>
@@ -175,9 +175,9 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>如果两边要获取的是相同的 40 个有更新的分支，其中一个会以错误结束；但之后所有分支都是最新的，下一次 fetch 也正常。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>如果两边要获取的是相同的 40 个有更新的分支，其中一个会以错误结束；但之后所有分支都是最新的，下一次 fetch 也正常。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测；各 worktree 共用同一批远程分支。</td></tr>
-<tr><th scope="row">同时进行：用 <code>git fetch</code> 从 origin 获取另一个分支</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>分别获取两个不同的新分支，两边都成功。</td></tr>
+<tr><th scope="row">同时进行：用 <code>git fetch</code> 从 origin 获取另一个分支</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>分别获取两个不同的新分支，两边都成功。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>error: cannot lock ref 'refs/remotes/origin/topic-1': is at &lt;commit&gt; but expected &lt;commit&gt;</code></pre>
@@ -198,8 +198,8 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>用 git 2.98.0 同时添加八个：八个都在，也都有上游分支。用 Xcode 自带的 git 2.54.0：80 个中有 32 个失败，10 轮里每一轮都有。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>与上面是同一次测试：八个都是从主目录启动的。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>用 git 2.98.0 同时添加八个：八个都在，也都有上游分支。用 Xcode 自带的 git 2.54.0：80 个中有 32 个失败，10 轮中每一轮都有失败。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>与上面是同一次测试：八个都是从主目录启动的。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>error: could not lock config file .git/config: File exists</code></pre>
@@ -224,7 +224,7 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>所有 worktree 共用一个 stash 列表，所以 pop 取出的是另一个 worktree 的改动，而且不报错。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>所有 worktree 共用一个 stash 列表，所以 pop 取出的是另一个 worktree 的改动，而且不报错。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测。</td></tr>
 </tbody></table></div>
 <h3>我们试过的有效办法</h3>
@@ -236,7 +236,7 @@
 <ul>
 <li>git-worktree(1)：除少数例外，refs/ 下的引用都是共用的；<code>refs/stash</code> 不在例外之列。</li>
 </ul>
-<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在 Fedora 45（Btrfs，Git 2.56.1）上：同时使用 stash，10 轮中 10 轮出问题；每个 worktree 取回的内容都不是自己的预期。</p>
+<p><strong>关于这次测试：</strong>仓库很小（200 个文件），每轮用时 0.1 到 6 秒。测试时电脑很忙，时间只能互相比较。没有测量内存。在 Fedora 45（Btrfs，Git 2.56.1）上：同时使用 stash，10 轮中 10 轮出问题；每个 worktree 取回的都不是预期的内容。</p>
 <p><strong>第二次测试：</strong>5 轮中 5 轮出错。</p>
 <p><strong>文档和源代码：</strong><a href="https://git-scm.com/docs/git-stash">git-scm.com/docs/git-stash</a>、<a href="https://git-scm.com/docs/git-worktree">git-scm.com/docs/git-worktree</a>。</p>
 <p>测试环境：macOS 27.2.1，M5 Pro。想自己再测一遍：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/git-together.py">git-together.py</a>。</p>
@@ -248,10 +248,10 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两个 worktree 同时下载相同的 60 个文件（每个 0.4 MB）：全部完整，<code>git lfs fsck</code> 没有报错。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都正常结束，所有文件都完整。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>git lfs track</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>两边都报告成功，但 <code>.gitattributes</code> 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。</td></tr>
-<tr><th scope="row">同时进行：在一个 worktree 里运行 <code>git lfs prune</code>，同时在另一个里提交新的 LFS 文件</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>没有丢失任何未推送的文件。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两个 worktree 同时下载相同的 60 个文件（每个 0.4 MB）：全部完整，<code>git lfs fsck</code> 没有报错。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都正常结束，所有文件都完整。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>git lfs track</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>两边都报告成功，但 <code>.gitattributes</code> 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。</td></tr>
+<tr><th scope="row">同时进行：在一个 worktree 里运行 <code>git lfs prune</code>，同时在另一个里提交新的 LFS 文件</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>没有丢失任何未推送的文件。</td></tr>
 </tbody></table></div>
 <h3>我们试过的有效办法</h3>
 <p>先后运行：10 轮中 0 轮出错。没有测在一条命令里写上所有模式。</p>
@@ -274,9 +274,9 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>在两个 worktree 里提交只暂存了一部分的文件：提交内容正确，未暂存的改动也恢复原样。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 9 轮出问题</span></td><td>hook 运行期间，整个目录里未暂存的改动都会被暂时收起。如果这时有人编辑了其中的文件，这次改动之后就没有了（10 轮中 9 轮），提交多半也会失败（10 轮中 8 轮）。</td></tr>
-<tr><th scope="row">同时进行：在另一个 worktree 里首次运行，hook 环境还没有创建</th><td data-l="结果"><b class="v waits">等待</b> <span>10 轮都没出问题</span></td><td>第二个会等待并给出提示，最后两边都成功。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>在两个 worktree 里提交只暂存了一部分的文件：提交内容正确，未暂存的改动也恢复原样。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 9 轮出错</span></td><td>hook 运行期间，整个目录里未暂存的改动都会被暂时收起。如果这时有人编辑了其中的文件，这次改动之后就没有了（10 轮中 9 轮），提交多半也会失败（10 轮中 8 轮）。</td></tr>
+<tr><th scope="row">同时进行：在另一个 worktree 里首次运行，hook 环境还没有创建</th><td data-l="结果"><b class="v waits">等待</b> <span>10 轮都没出错</span></td><td>第二个会等待并给出提示，最后两边都成功。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>[WARNING] Unstaged files detected.</code></pre>
@@ -301,8 +301,8 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 2 轮出问题</span></td><td>在两个 worktree 里提交只暂存了一部分的文件：10 轮中有 2 轮，<code>git stash list</code> 里留下了一个备份，其中 1 轮还有一次提交失败。未暂存的改动在 10 轮里都正确。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>提交开始 0.6 秒后，另一方编辑了一个只有未暂存改动的文件，这次改动保留了下来（0.4 秒的 hook 这时可能已经结束）。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 2 轮出错</span></td><td>在两个 worktree 里提交只暂存了一部分的文件：10 轮中有 2 轮，<code>git stash list</code> 里留下了一个备份，其中 1 轮还有一次提交失败。未暂存的改动在 10 轮里都正确。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>提交开始 0.6 秒后，另一方编辑了一个只有未暂存改动的文件，这次改动保留了下来（0.4 秒的 hook 这时可能已经结束）。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>fatal: log for 'stash' only has 1 entries</code></pre>
@@ -325,9 +325,9 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 8 轮出问题</span></td><td>用 Apple 的 git 2.54.0，在六个 worktree 里同时运行：husky 显示成功，但 10 轮中有 8 轮，至少一个 worktree 没有 hook，本该被拦下的提交通过了。用 git 2.98.0：10 轮中 0 轮。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 8 轮出错</span></td><td>用 Apple 的 git 2.54.0，在六个 worktree 里同时运行：husky 显示成功，但 10 轮中有 8 轮，至少一个 worktree 没有 hook，本该被拦下的提交通过了。用 git 2.98.0：10 轮中 0 轮。</td></tr>
 <tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测。</td></tr>
-<tr><th scope="row">同时进行：还没有运行过 <code>npm install</code> 的新 worktree</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>提交不经过任何 hook，也没有任何提示；即使旁边什么都没运行也是如此。</td></tr>
+<tr><th scope="row">同时进行：还没有运行过 <code>npm install</code> 的新 worktree</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>提交不经过任何 hook，也没有任何提示；即使旁边什么都没运行也是如此。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>error: could not lock config file &lt;folder&gt;/.git/config: File exists</code></pre>
@@ -347,7 +347,7 @@
 </details>
 
 <h2 id="how-to-read">怎样看这些结果</h2>
-<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试在一台同时忙着其他工作的 Mac上进行，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出问题”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Linux 或 Windows 上测过。</p>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试环境：一台同时忙着其他工作的 Mac，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出错”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Windows 上测过。</p>
 <p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/git-hooks-lfs.json">git-hooks-lfs.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
 
 <p>相关内容：<a href="/loadcap/zh/git-worktrees-parallel-agents/">用 git worktree 同时运行多个编程 Agent</a>、<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英文）。</p>

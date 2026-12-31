@@ -91,9 +91,9 @@
 <thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
 <tbody>
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>70回とも問題なし</span></td><td>2つのworktreeでそれぞれ20回コミットしました。すべて残っていて、<code>git fsck</code>でも問題はありませんでした。時間は、順番に実行したときの約半分です。Xcodeに付属するgit 2.54.0では安全ではありません。次の項目を見てください。</td></tr>
-<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td><code>index.lock</code>のためにコマンドが拒否されます（gitは待ちません）。さらに、完了したコミットに相手側のファイルが入ります。400回のコミットのうち、146個がそうでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中10回で問題</span></td><td><code>index.lock</code>のためにコマンドが拒否されます（gitは待ちません）。さらに、完了したコミットに相手側のファイルが入ります。400回の試行で、そうしたコミットが146個ありました。</td></tr>
 <tr><th scope="row">同時に：<code>git status</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中3回で問題</span></td><td><code>git status</code>はインデックスを更新するとき、短い間<code>index.lock</code>を取ります。そのため、<code>git add</code>や<code>git status</code>がときどき失敗します（762個のコマンドのうち4個）。</td></tr>
-<tr><th scope="row">同時に：<code>git rebase</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>毎回、リベースは開始を拒否されるか、途中で止まりました。2回は、完了したはずのコミットが、あとでブランチにありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>git rebase</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>毎回、リベースは始められないか、途中で止まりました。2回は、完了したはずのコミットが、あとでブランチにありませんでした。</td></tr>
 <tr><th scope="row">同時に：別のworktreeで<code>git rebase</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>2つのworktreeでの2つのリベースは、どちらも最後まで終わりました。</td></tr>
 </tbody></table></div>
 <h3>エラーメッセージ</h3>
@@ -198,7 +198,7 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
 <tbody>
-<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>git 2.98.0で8つ同時に追加すると、8つともでき、上流ブランチも設定されました。Xcodeに付属するgit 2.54.0では、80個中32個が失敗しました。失敗は10回の測定のすべてで起きました。</td></tr>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>git 2.98.0で8つ同時に追加すると、8つともそろい、上流ブランチも設定されました。Xcodeに付属するgit 2.54.0では、80個中32個が失敗しました。失敗は10回の測定のすべてで起きました。</td></tr>
 <tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>上と同じ測定です。8つとも、メインのフォルダーから実行しました。</td></tr>
 </tbody></table></div>
 <h3>エラーメッセージ</h3>
@@ -275,8 +275,8 @@
 <thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
 <tbody>
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>2つのworktreeで、一部だけステージしたファイルをコミットしました。コミットの内容は正しく、ステージしていない変更も元どおりでした。</td></tr>
-<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中9回で問題</span></td><td>フックが動いている間、フォルダー全体のステージしていない変更は、一時的によけられます。その間に誰かがそのファイルを編集すると、編集した内容があとで消えます（10回中9回）。コミットもたいてい失敗します（10回中8回）。</td></tr>
-<tr><th scope="row">同時に：別のworktreeでの初回実行。フックの環境はまだない</th><td data-l="結果"><b class="v waits">待機</b> <span>10回とも問題なし</span></td><td>2つ目はその旨を表示して待ち、どちらも成功します。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中9回で問題</span></td><td>フックが動いている間、フォルダー全体のステージしていない変更は、一時的に退避されます。その間に誰かがそのファイルを編集すると、編集した内容があとで消えます（10回中9回）。コミットもたいてい失敗します（10回中8回）。</td></tr>
+<tr><th scope="row">同時に：別のworktreeでの初回実行、フックの環境はまだない</th><td data-l="結果"><b class="v waits">待機</b> <span>10回とも問題なし</span></td><td>2つ目はその旨を表示して待ち、どちらも成功します。</td></tr>
 </tbody></table></div>
 <h3>エラーメッセージ</h3>
 <pre class="says"><code>[WARNING] Unstaged files detected.</code></pre>
@@ -287,7 +287,7 @@
 <p><strong>2つの実行が共有するもの：</strong><code>~/.cache/pre-commit</code>。</p>
 <p><strong>読んだだけのこと、試していないこと：</strong></p>
 <ul>
-<li>ドキュメントによると、ステージしていない変更は一時的によけられます。その間に編集した内容がどうなるかは、書かれていません。</li>
+<li>ドキュメントによると、ステージしていない変更は一時的に退避されます。その間に編集した内容がどうなるかは、書かれていません。</li>
 </ul>
 <p><strong>測定について：</strong>小さなリポジトリ（200個のファイル）で、1回の測定は0.1秒から6秒でした。コンピューターが混み合っていたので、時間は互いの比較だけに使ってください。メモリは測っていません。同じフォルダーの測定では、片方がコミットし、その0.6秒後にもう片方がファイルを編集します。フックの長さは0.4秒です。</p>
 <p><strong>2度目の測定：</strong>フックの実行中に編集した内容は、5回中5回で消えました。</p>
@@ -347,7 +347,7 @@
 </details>
 
 <h2 id="how-to-read">結果の見方</h2>
-<p>1回の測定ごとに、2つのコマンドを同時に、または少しだけずらして始めました。使ったのはほかの作業で混み合った1台のMacと、小さなプロジェクトです。終了コードと結果を、単独で実行したときと比べました。「10回とも問題なし」は、失敗を見なかったという意味で、保証ではありません。平均して10回に1回起こる不具合でも、10回試して一度も現れないことが3回に1回はあります。このページの内容は、LinuxやWindowsでは試していません。</p>
+<p>1回の測定ごとに、2つのコマンドを同時に、または少しだけずらして始めました。使ったのはほかの作業で混み合った1台のMacと、小さなプロジェクトです。終了コードと結果を、単独で実行したときと比べました。「10回とも問題なし」は、失敗を見なかったという意味で、保証ではありません。平均して10回に1回起こる不具合でも、10回試して一度も現れないことが3回に1回はあります。このページの内容は、Windowsでは試していません。</p>
 <p><a href="/loadcap/ja/run-two-at-once/">すべてのツールの一覧表</a>と、<a href="/loadcap/ja/run-two-at-once/#how-we-measured">測定の方法、測定していないこと</a>も見てください。このページの数字は<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/git-hooks-lfs.json">git-hooks-lfs.json</a>にあります。間違いがあるとき、またはお使いのバージョンで動作が違うときは、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">そこで訂正できます（英語）</a>。</p>
 
 <p>関連ページ：<a href="/loadcap/ja/git-worktrees-parallel-agents/">git worktreeで複数のコーディングエージェントを動かす</a>、<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英語）。</p>

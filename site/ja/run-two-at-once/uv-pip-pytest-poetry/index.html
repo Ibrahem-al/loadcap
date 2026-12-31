@@ -92,9 +92,9 @@
 <tbody>
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
 <tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
-<tr><th scope="row">同時に：<code>uv add requests</code>と同時に<code>uv add rich</code>、同じプロジェクト</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中6回で問題</span></td><td>どちらのコマンドも成功しますが、10回中6回では、<code>pyproject.toml</code>に依存関係が片方しかありませんでした。</td></tr>
-<tr><th scope="row">同時に：<code>uv run pytest</code>と同時に<code>uv add django==5.2.*</code>、同じプロジェクト</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>パッケージを入れ替えている間に始まったテストは、インポートエラーで失敗します。</td></tr>
-<tr><th scope="row">同時に：<code>uv run pytest</code>と同時に<code>uv sync --no-dev</code>、同じプロジェクト</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中7回で問題</span></td><td>10回中7回でテストのコマンドが失敗しました。pytestは開発用の依存関係なので、syncが削除してしまいます。</td></tr>
+<tr><th scope="row">同時に：<code>uv add rich</code>と<code>uv add requests</code>、同じプロジェクト</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中6回で問題</span></td><td>どちらのコマンドも成功しますが、10回中6回では、<code>pyproject.toml</code>に依存関係が片方しかありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>uv add django==5.2.*</code>と<code>uv run pytest</code>、同じプロジェクト</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td>パッケージを入れ替えている間に始まったテストは、インポートエラーで失敗します。</td></tr>
+<tr><th scope="row">同時に：<code>uv sync --no-dev</code>と<code>uv run pytest</code>、同じプロジェクト</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中7回で問題</span></td><td>10回中7回でテストのコマンドが失敗しました。pytestは開発用の依存関係なので、syncが削除してしまいます。</td></tr>
 <tr><th scope="row">同時に：別のバージョンを入れる<code>uv pip install</code>、同じ仮想環境</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
 </tbody></table></div>
 <h3>エラーメッセージ</h3>
@@ -149,7 +149,7 @@
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>キャッシュが空のときも含め、2つのファイルは単独で実行したときと同じでした。</td></tr>
 <tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>同じコマンドを2つ同時に実行しても、ファイルは正しいものでした。</td></tr>
 <tr><th scope="row">同時に：requirements.inを変更したあとの<code>pip-compile dev.in</code>（<code>-c requirements.txt</code>を含む）</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>古いrequirements.txtを読んでいました。どちらも成功しますが、2つのファイルで同じパッケージのバージョンが食い違います。</td></tr>
-<tr><th scope="row">同時に：<code>pip-compile -P urllib3</code>と同時に<code>pip-compile -P rich</code>、同じファイル</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>どちらも成功しますが、2つのアップグレードの片方が消えます。</td></tr>
+<tr><th scope="row">同時に：<code>pip-compile -P rich</code>と<code>pip-compile -P urllib3</code>、同じファイル</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>どちらも成功しますが、2つのアップグレードの片方が消えます。</td></tr>
 </tbody></table></div>
 <p><strong>メッセージは出ません：</strong>バージョンが古くても、アップグレードが消えても、何も表示されません。気づくのは、ファイルを見たときか、<code>pip install</code>が2つのファイルを一緒に受け付けなかったときです。</p>
 <details>
@@ -245,7 +245,7 @@
 <tbody>
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
 <tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
-<tr><th scope="row">同時に：<code>ruff format</code>と同時に<code>ruff check --fix</code>、同じフォルダー（1,500個のファイル）</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>どちらも成功しますが、一部のファイルでは、もう片方が書いたばかりの内容を上書きします。その結果、修正かフォーマットのどちらかが消えます。</td></tr>
+<tr><th scope="row">同時に：<code>ruff check --fix</code>と<code>ruff format</code>、同じフォルダー（1,500個のファイル）</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中7回で問題</span></td><td>どちらも成功しますが、一部のファイルでは、もう片方が書いたばかりの内容を上書きします。その結果、修正かフォーマットのどちらかが消えます。</td></tr>
 </tbody></table></div>
 <h3>試して効果があった方法</h3>
 <p>順番に実行すると、問題は2回中0回でした。</p>
@@ -268,7 +268,7 @@
 <tbody>
 <tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
 <tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>10回の測定で、失敗も誤った結果もありませんでした。</td></tr>
-<tr><th scope="row">同時に：<code>poetry add requests</code>と同時に<code>poetry add rich</code>、同じプロジェクト</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中9回で問題</span></td><td>どちらのコマンドも成功しますが、10回中9回では、<code>pyproject.toml</code>か<code>poetry.lock</code>に依存関係の片方がありませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>poetry add rich</code>と<code>poetry add requests</code>、同じプロジェクト</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中9回で問題</span></td><td>どちらのコマンドも成功しますが、10回中9回では、<code>pyproject.toml</code>か<code>poetry.lock</code>に依存関係の片方がありませんでした。</td></tr>
 </tbody></table></div>
 <h3>試して効果があった方法</h3>
 <p>順番に実行すると、問題は2回中0回でした。</p>

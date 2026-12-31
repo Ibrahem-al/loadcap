@@ -82,11 +82,11 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>标签不同：每个目录运行的都是自己的镜像，两个构建同时进行所用的时间不到先后进行的一半。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>标签相同、文件也相同：两次构建和两次运行都正确。</td></tr>
-<tr><th scope="row">同时进行：另一个目录里的 <code>docker build -t shop . &amp;&amp; docker run shop</code>，标签相同</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 6 轮出问题</span></td><td>标签属于最后结束的那个构建。10 轮中有 6 轮，一个目录运行了另一个目录的镜像，而且没有任何提示。</td></tr>
-<tr><th scope="row">同时进行：另一个目录里的构建，两边都用 <code>RUN --mount=type=cache</code> 缓存 apt</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 9 轮出问题</span></td><td>缓存挂载由所有构建共用，apt 的锁也在里面：其中一个构建会失败。</td></tr>
-<tr><th scope="row">同时进行：在另一个终端里运行 <code>docker system prune -af</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 3 轮出问题</span></td><td>它会删除所有没有被容器使用的镜像。20 轮中有 3 轮，被删的正是刚构建好、还没启动的那个镜像。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>标签不同：每个目录运行的都是自己的镜像，两个构建同时进行所用的时间不到先后进行的一半。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>标签相同、文件也相同：两次构建和两次运行都正确。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的 <code>docker build -t shop . &amp;&amp; docker run shop</code>，标签相同</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 6 轮出错</span></td><td>标签属于最后结束的那个构建。10 轮中有 6 轮，一个目录运行了另一个目录的镜像，而且没有任何提示。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的构建，两边都用 <code>RUN --mount=type=cache</code> 缓存 apt</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 9 轮出错</span></td><td>缓存挂载由所有构建共用，apt 的锁也在里面：其中一个构建会失败。</td></tr>
+<tr><th scope="row">同时进行：在另一个终端里运行 <code>docker system prune -af</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 3 轮出错</span></td><td>它会删除所有没有被容器使用的镜像。20 轮中有 3 轮，被删的正是刚构建好、还没启动的那个镜像。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>E: Could not get lock /var/lib/apt/lists/lock. It is held by process 0</code></pre>
@@ -111,14 +111,14 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>两边都写死端口，例如“8080:80”：第二个在启动容器时失败。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出问题</span></td><td>在什么都还没有的时候，两边都会创建网络和容器：10 轮中有 6 轮，两条命令中的一条失败。</td></tr>
-<tr><th scope="row">同时进行：同一目录里的同一条命令，服务都已在运行</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两边都没有什么要做的。</td></tr>
-<tr><th scope="row">同时进行：另一个目录里的同一条命令，两个文件都写了 <code>name: shop</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>20 轮中 20 轮出问题</span></td><td>两边属于同一个项目。多数时候其中一条命令失败；20 轮中有 6 轮两边都报告成功，但一个目录的服务已经被另一个目录的替换了。</td></tr>
-<tr><th scope="row">同时进行：同样的命令，没有写 <code>name:</code>，但两个目录都叫 app（one/app、two/app）</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>项目名就是目录名，所以情况相同：7 轮有命令失败，3 轮没有任何提示，但服务是错的。</td></tr>
-<tr><th scope="row">同时进行：另一个目录里的同一条命令，两个文件都写了 <code>container_name</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>容器名在整个 Docker 里只能有一个。</td></tr>
-<tr><th scope="row">同时进行：用 <code>docker compose run</code> 跑测试，同时在同一目录里运行 <code>docker compose down</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>测试还在运行，服务就没有了。</td></tr>
-<tr><th scope="row">同时进行：用 <code>docker compose run</code> 跑测试，同时在另一个目录里运行 <code>down</code>，或运行 <code>docker system prune -af --volumes</code></th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两者都没有影响正在运行的项目和它的数据卷。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>两边都写死端口，例如“8080:80”：第二个在启动容器时失败。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出错</span></td><td>从零开始时，两边都会创建网络和容器：10 轮中有 6 轮，两条命令中的一条失败。</td></tr>
+<tr><th scope="row">同时进行：同一目录里的同一条命令，服务都已在运行</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>两边都没有什么要做的。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的同一条命令，两个文件都写了 <code>name: shop</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>20 轮中 20 轮出错</span></td><td>两边属于同一个项目。多数时候其中一条命令失败；20 轮中有 6 轮两边都报告成功，但一个目录的服务已经被另一个目录的替换了。</td></tr>
+<tr><th scope="row">同时进行：同样的命令，没有写 <code>name:</code>，但两个目录都叫 app（one/app、two/app）</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>项目名就是目录名，所以情况相同：7 轮有命令失败，3 轮没有任何提示，但服务是错的。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的同一条命令，两个文件都写了 <code>container_name</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>容器名在整个 Docker 里只能有一个。</td></tr>
+<tr><th scope="row">同时进行：用 <code>docker compose run</code> 跑测试，同时在同一目录里运行 <code>docker compose down</code></th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>测试还在运行，服务就没有了。</td></tr>
+<tr><th scope="row">同时进行：用 <code>docker compose run</code> 跑测试，同时在另一个目录里运行 <code>down</code>，或运行 <code>docker system prune -af --volumes</code></th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>两者都没有影响正在运行的项目和它的数据卷。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>Bind for 0.0.0.0:8080 failed: port is already allocated</code></pre>
@@ -140,7 +140,7 @@
 </details>
 
 <h2 id="how-to-read">怎样看这些结果</h2>
-<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试在一台 GitHub 的 Linux 机器（Ubuntu 26.04，4 核）上进行，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出问题”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Docker Desktop、macOS 或 Windows 上测过。</p>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试环境：一台 GitHub 的 Linux 机器（Ubuntu 26.04，4 核），用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出错”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Docker Desktop、macOS 或 Windows 上测过。</p>
 <p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/docker-build-compose.json">docker-build-compose.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
 
 <p>相关内容：<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">Tests fail with “address already in use” when two runs overlap</a>（英文）。</p>

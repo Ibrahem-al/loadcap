@@ -90,12 +90,12 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code>uv add rich</code> 与 <code>uv add requests</code>，同一项目</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 6 轮出问题</span></td><td>两条命令都成功，但 10 轮中有 6 轮，<code>pyproject.toml</code> 里只有两个依赖中的一个。</td></tr>
-<tr><th scope="row">同时进行：<code>uv add django==5.2.*</code> 与 <code>uv run pytest</code>，同一项目</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>如果测试正好在替换包的时候启动，就会因导入错误而失败。</td></tr>
-<tr><th scope="row">同时进行：<code>uv sync --no-dev</code> 与 <code>uv run pytest</code>，同一项目</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 7 轮出问题</span></td><td>10 轮中有 7 轮测试命令失败：pytest 是开发依赖，被 sync 删掉了。</td></tr>
-<tr><th scope="row">同时进行：用 <code>uv pip install</code> 装其他版本，同一虚拟环境</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code>uv add rich</code> 与 <code>uv add requests</code>，同一项目</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 6 轮出错</span></td><td>两条命令都成功，但 10 轮中有 6 轮，<code>pyproject.toml</code> 里只有两个依赖中的一个。</td></tr>
+<tr><th scope="row">同时进行：<code>uv add django==5.2.*</code> 与 <code>uv run pytest</code>，同一项目</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>如果测试正好在替换包的时候启动，就会因导入错误而失败。</td></tr>
+<tr><th scope="row">同时进行：<code>uv sync --no-dev</code> 与 <code>uv run pytest</code>，同一项目</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 7 轮出错</span></td><td>10 轮中有 7 轮测试命令失败：pytest 是开发依赖，被 sync 删掉了。</td></tr>
+<tr><th scope="row">同时进行：用 <code>uv pip install</code> 装其他版本，同一虚拟环境</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>ModuleNotFoundError: No module named 'django'</code></pre>
@@ -119,11 +119,11 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：用 <code>pip install</code> 装相同包的其他版本，同一虚拟环境</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>两边都成功；但之后 10 轮中有 10 轮 django 同时登记了两个版本，10 轮中有 7 轮 urllib3 也是这样，还有几百个文件不属于所登记的版本。</td></tr>
-<tr><th scope="row">同时进行：pytest，同时 pip 正在更换它用到的包</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>pip 替换这个包的时候，测试会失败。</td></tr>
-<tr><th scope="row">同时进行：用 <code>pip install ./project</code>（setuptools）把同一个源代码目录装进两个虚拟环境</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 7 轮出问题</span></td><td>两次构建都使用源代码里的 build/ 目录；10 轮中有 7 轮，一方删掉了另一方正在复制的文件。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：用 <code>pip install</code> 装相同包的其他版本，同一虚拟环境</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>两边都成功；但之后 10 轮中有 10 轮 django 同时登记了两个版本，10 轮中有 7 轮 urllib3 也是这样，还有几百个文件不属于所登记的版本。</td></tr>
+<tr><th scope="row">同时进行：pytest，同时 pip 正在更换它用到的包</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>pip 替换这个包的时候，测试会失败。</td></tr>
+<tr><th scope="row">同时进行：用 <code>pip install ./project</code>（setuptools）把同一个源代码目录装进两个虚拟环境</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 7 轮出错</span></td><td>两次构建都使用源代码里的 build/ 目录；10 轮中有 7 轮，一方删掉了另一方正在复制的文件。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>error: [Errno 2] No such file or directory: 'build/lib/demo/m45.py'</code></pre>
@@ -146,10 +146,10 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两个文件都与单独运行时相同，缓存为空时也一样。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>把同一条命令同时运行两次，文件是正确的。</td></tr>
-<tr><th scope="row">同时进行：<code>pip-compile dev.in</code>（里面有 <code>-c requirements.txt</code>），requirements.in 刚改过</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 7 轮出问题</span></td><td>它读到的是旧的 requirements.txt。两边都成功，但两个文件给同一个包写了不同的版本。</td></tr>
-<tr><th scope="row">同时进行：<code>pip-compile -P rich</code> 与 <code>pip-compile -P urllib3</code>，同一个文件</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 7 轮出问题</span></td><td>两边都成功，但两个升级少了一个。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>两个文件都与单独运行时相同，缓存为空时也一样。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>把同一条命令同时运行两次，文件是正确的。</td></tr>
+<tr><th scope="row">同时进行：<code>pip-compile dev.in</code>（里面有 <code>-c requirements.txt</code>），requirements.in 刚改过</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 7 轮出错</span></td><td>它读到的是旧的 requirements.txt。两边都成功，但两个文件给同一个包写了不同的版本。</td></tr>
+<tr><th scope="row">同时进行：<code>pip-compile -P rich</code> 与 <code>pip-compile -P urllib3</code>，同一个文件</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 7 轮出错</span></td><td>两边都成功，但两个升级少了一个。</td></tr>
 </tbody></table></div>
 <p><strong>没有报错信息：</strong>旧版本和丢失的升级都不会有提示；只有查看文件，或者 <code>pip install</code> 拒绝同时安装这两个文件时才会发现。</p>
 <details>
@@ -169,12 +169,12 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code class="flag">--basetemp</code> 相同的另一个 pytest</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>后启动的运行会清空这个目录，先启动的那次测试就会失败，或者读到对方的文件。</td></tr>
-<tr><th scope="row">同时进行：用 pytest 跑另一半测试，两半各有一个失败</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出问题</span></td><td>后结束的那次运行会覆盖失败列表，于是 <code>pytest --lf</code> 会漏掉另一次运行的失败。</td></tr>
-<tr><th scope="row">同时进行：<code>pytest --cov</code>，同一目录</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code>pytest --cov -n 2</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出问题</span></td><td>测试全部通过，但 10 轮中有 1 轮，其中一次运行在合并覆盖率文件时以内部错误（退出码 3）结束。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code class="flag">--basetemp</code> 相同的另一个 pytest</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>后启动的运行会清空这个目录，先启动的那次测试就会失败，或者读到对方的文件。</td></tr>
+<tr><th scope="row">同时进行：用 pytest 跑另一半测试，两半各有一个失败</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 10 轮出错</span></td><td>后结束的那次运行会覆盖失败列表，于是 <code>pytest --lf</code> 会漏掉另一次运行的失败。</td></tr>
+<tr><th scope="row">同时进行：<code>pytest --cov</code>，同一目录</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code>pytest --cov -n 2</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出错</span></td><td>测试全部通过，但 10 轮中有 1 轮，其中一次运行在合并覆盖率文件时以内部错误（退出码 3）结束。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>coverage.exceptions.DataError: Couldn't use data file '.../.coverage': unable to open database</code></pre>
@@ -197,10 +197,10 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：再运行一个 mypy，缓存是旧的，文件改过</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code>mypy --strict</code>，同一目录</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：再运行一个 mypy，缓存是旧的，文件改过</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code>mypy --strict</code>，同一目录</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
 </tbody></table></div>
 <h3>我们试过的有效办法</h3>
 <p>不需要；各用单独的 <code class="flag">--cache-dir</code>：10 轮中 0 轮出问题。</p>
@@ -217,10 +217,10 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 5 轮出问题</span></td><td>如果一开始没有守护进程，两次运行可能各启动一个：检查结果是正确的，但 10 轮中有 5 轮留下了一个 <code>dmypy stop</code> 停不掉的守护进程。</td></tr>
-<tr><th scope="row">同时进行：<code>dmypy run</code>，守护进程已在运行</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code>dmypy run -- --strict</code>，守护进程已在运行</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出问题</span></td><td>守护进程会因为选项不同而重启；10 轮中有 1 轮，另一条命令因此以“Connection refused”失败。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 5 轮出错</span></td><td>如果一开始没有守护进程，两次运行可能各启动一个：检查结果是正确的，但 10 轮中有 5 轮留下了一个 <code>dmypy stop</code> 停不掉的守护进程。</td></tr>
+<tr><th scope="row">同时进行：<code>dmypy run</code>，守护进程已在运行</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code>dmypy run -- --strict</code>，守护进程已在运行</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出错</span></td><td>守护进程会因为选项不同而重启；10 轮中有 1 轮，另一条命令因此以“Connection refused”失败。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>[Errno 61] Connection refused</code></pre>
@@ -243,9 +243,9 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code>ruff check --fix</code> 与 <code>ruff format</code>，同一目录（1,500 个文件）</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 7 轮出问题</span></td><td>两边都成功，但有些文件里，一方覆盖了另一方刚写入的内容：少了修复，或者少了格式化。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code>ruff check --fix</code> 与 <code>ruff format</code>，同一目录（1,500 个文件）</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 7 轮出错</span></td><td>两边都成功，但有些文件里，一方覆盖了另一方刚写入的内容：少了修复，或者少了格式化。</td></tr>
 </tbody></table></div>
 <h3>我们试过的有效办法</h3>
 <p>先后运行：2 轮中 0 轮出问题。</p>
@@ -266,9 +266,9 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
-<tr><th scope="row">同时进行：<code>poetry add rich</code> 与 <code>poetry add requests</code>，同一项目</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 9 轮出问题</span></td><td>两条命令都成功，但 10 轮中有 9 轮，<code>pyproject.toml</code> 或 <code>poetry.lock</code> 里少了两个依赖中的一个。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>10 轮中没有失败，也没有错误的结果。</td></tr>
+<tr><th scope="row">同时进行：<code>poetry add rich</code> 与 <code>poetry add requests</code>，同一项目</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 9 轮出错</span></td><td>两条命令都成功，但 10 轮中有 9 轮，<code>pyproject.toml</code> 或 <code>poetry.lock</code> 里少了两个依赖中的一个。</td></tr>
 </tbody></table></div>
 <h3>我们试过的有效办法</h3>
 <p>先后运行：2 轮中 0 轮出问题。</p>
@@ -285,7 +285,7 @@
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
 <tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测：两个目录。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 8 轮出问题</span></td><td>两边创建同一个环境；10 轮中有 8 轮，其中一个或两个失败。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 8 轮出错</span></td><td>两边创建同一个环境；10 轮中有 8 轮，其中一个或两个失败。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>No module named pip.__main__; 'pip' is a package and cannot be directly executed</code></pre>
@@ -304,7 +304,7 @@
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
 <tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v unknown">未测</b></td><td>未测：两个目录。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>两次运行都会重新创建同一个环境，结果两边都失败。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>两次运行都会重新创建同一个环境，结果两边都失败。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>No module named pip.__main__; 'pip' is a package and cannot be directly executed</code></pre>
@@ -322,7 +322,7 @@
 </details>
 
 <h2 id="how-to-read">怎样看这些结果</h2>
-<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试在一台同时忙着其他工作的 Mac上进行，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出问题”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Linux 或 Windows 上测过。</p>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试环境：一台同时忙着其他工作的 Mac，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出错”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Linux 或 Windows 上测过。</p>
 <p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/uv-pip-pytest-poetry.json">uv-pip-pytest-poetry.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
 
 <p>相关内容：<a href="/loadcap/pytest-xdist-worker-crashed/" hreflang="en">Why pytest-xdist workers crash or run out of memory</a>（英文）、<a href="/loadcap/address-already-in-use-parallel-tests/" hreflang="en">Tests fail with “address already in use” when two runs overlap</a>（英文）。</p>

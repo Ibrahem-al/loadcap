@@ -85,16 +85,16 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>无论缓存是满的还是空的，两边最后的文件都正确；同时运行时各用 3.9 秒，先后运行共用 6.2 秒。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>28 轮中 6 轮出问题</span></td><td>大多数时候正常，但 28 轮中有 6 轮，其中一个以 <code>ENOTEMPTY</code>（退出码 190）结束，<code>node_modules</code> 里少了文件，而另一个却报告成功。</td></tr>
-<tr><th scope="row">同时进行：<code>npm install &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 30 轮出问题</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包；换一个初始 <code>package.json</code> 再测，25 轮中有 3 轮，这个文件最后连合法的 JSON 都不是。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>npm ci</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>22 轮中 4 轮出问题</span></td><td>其中一个或两个以 <code>ENOTEMPTY</code>（190）或 <code>ENOENT</code>（254）结束，<code>node_modules</code> 不完整。</td></tr>
-<tr><th scope="row">同时进行：<code>npm ci</code> 运行期间执行 <code>npm test</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出问题</span></td><td><code>npm ci</code> 会先删除 <code>node_modules</code>：有五次测试以“jest: command not found”（127）结束，还有一次 Jest 一直卡住，直到被手动停止。</td></tr>
-<tr><th scope="row">同时进行：<code>npm install</code> 没有东西要装时，执行 <code>npm test</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都正常。</td></tr>
-<tr><th scope="row">同时进行：<code>npm install &lt;包&gt;</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v safe">正常</b> <span>23 轮都没出问题</span></td><td>改动保留了下来：npm 保存之前会重新读取这个文件。</td></tr>
-<tr><th scope="row">同时进行：在另一个目录里运行 <code>npm cache clean --force</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>安装后的文件仍然正确。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>npx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>30 轮都没出问题</span></td><td>两边都能运行。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>npm install -g</code>，装不同的包</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两个包都装好了，也都能运行。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>无论有没有缓存，两边最后的文件都正确；同时运行时各用 3.9 秒，先后运行共用 6.2 秒。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>28 轮中 6 轮出错</span></td><td>大多数时候正常，但 28 轮中有 6 轮，其中一个以 <code>ENOTEMPTY</code>（退出码 190）结束，<code>node_modules</code> 里少了文件，而另一个却报告成功。</td></tr>
+<tr><th scope="row">同时进行：<code>npm install &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 30 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包；换一个初始 <code>package.json</code> 再测，25 轮中有 3 轮，这个文件最后连合法的 JSON 都不是。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>npm ci</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>22 轮中 4 轮出错</span></td><td>其中一个或两个以 <code>ENOTEMPTY</code>（190）或 <code>ENOENT</code>（254）结束，<code>node_modules</code> 不完整。</td></tr>
+<tr><th scope="row">同时进行：<code>npm ci</code> 运行期间执行 <code>npm test</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 6 轮出错</span></td><td><code>npm ci</code> 会先删除 <code>node_modules</code>：有五次测试以“jest: command not found”（127）结束，还有一次 Jest 一直卡住，直到被手动停止。</td></tr>
+<tr><th scope="row">同时进行：<code>npm install</code> 没有东西要装时，执行 <code>npm test</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都正常。</td></tr>
+<tr><th scope="row">同时进行：<code>npm install &lt;包&gt;</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v safe">正常</b> <span>23 轮都没出错</span></td><td>改动保留了下来：npm 保存之前会重新读取这个文件。</td></tr>
+<tr><th scope="row">同时进行：在另一个目录里运行 <code>npm cache clean --force</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>安装后的文件仍然正确。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>npx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>30 轮都没出错</span></td><td>两边都能运行。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>npm install -g</code>，装不同的包</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两个包都装好了，也都能运行。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>npm error code ENOTEMPTY
@@ -123,17 +123,17 @@ npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>33 轮中 23 轮出问题</span></td><td>store 已有内容时，始终正确（10 轮中 10 轮）。在 macOS 上 store 为空时，两边都成功，每个包也都完整，但 23 轮中有 23 轮在 <code>node_modules</code> 里留下几个名字类似 package.json_pacquet-stage_&lt;编号&gt; 的残留文件；测试仍然通过。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>在一个全新的目录里同时运行两个 <code>pnpm install</code>，最后的文件都正确。</td></tr>
-<tr><th scope="row">同时进行：<code>pnpm add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 30 轮出问题</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包；偶尔连 lockfile 也与它不一致。</td></tr>
-<tr><th scope="row">同时进行：<code>pnpm add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 27 轮出问题</span></td><td>改动没有了，也没有任何提示。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>pnpm ci</code>，同一目录</th><td data-l="结果"><b class="v safe">正常</b> <span>13 轮都没出问题</span></td><td>两边最后的文件都正确。</td></tr>
-<tr><th scope="row">同时进行：<code>pnpm ci</code> 运行期间执行 <code>pnpm test</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出问题</span></td><td>测试因为找不到模块而失败，因为 <code>pnpm ci</code> 会先删除 <code>node_modules</code>。</td></tr>
-<tr><th scope="row">同时进行：<code>pnpm install</code> 没有东西要装时，执行 <code>pnpm test</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都正常。</td></tr>
-<tr><th scope="row">同时进行：<code>pnpm store prune</code>，另一个目录正在安装</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>安装后的文件仍然正确。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>pnpm dlx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都能运行。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>pnpm add -g</code>，装不同的包</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两个包都装好了，也都能运行。</td></tr>
-<tr><th scope="row">同时进行：另一个目录里的 <code>pnpm install</code>，两边都启用全局虚拟 store（<code>enableGlobalVirtualStore</code>），store 为空</th><td data-l="结果"><b class="v safe">正常</b> <span>5 轮都没出问题</span></td><td>两个目录里的链接和启动文件都与单独安装时相同，<code>node_modules</code> 里也没有残留文件；store 内部的文件没有比较。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>33 轮中 23 轮出错</span></td><td>store 已有内容时，始终正确（10 轮中 10 轮）。在 macOS 上 store 为空时，两边都成功，每个包也都完整，但 23 轮中有 23 轮在 <code>node_modules</code> 里留下几个名字类似 package.json_pacquet-stage_&lt;编号&gt; 的残留文件；测试仍然通过。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>在一个全新的目录里同时运行两个 <code>pnpm install</code>，最后的文件都正确。</td></tr>
+<tr><th scope="row">同时进行：<code>pnpm add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 30 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包；偶尔连 lockfile 也与它不一致。</td></tr>
+<tr><th scope="row">同时进行：<code>pnpm add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 27 轮出错</span></td><td>改动没有了，也没有任何提示。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>pnpm ci</code>，同一目录</th><td data-l="结果"><b class="v safe">正常</b> <span>13 轮都没出错</span></td><td>两边最后的文件都正确。</td></tr>
+<tr><th scope="row">同时进行：<code>pnpm ci</code> 运行期间执行 <code>pnpm test</code>，同一目录</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 10 轮出错</span></td><td>测试因为找不到模块而失败，因为 <code>pnpm ci</code> 会先删除 <code>node_modules</code>。</td></tr>
+<tr><th scope="row">同时进行：<code>pnpm install</code> 没有东西要装时，执行 <code>pnpm test</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都正常。</td></tr>
+<tr><th scope="row">同时进行：<code>pnpm store prune</code>，另一个目录正在安装</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>安装后的文件仍然正确。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>pnpm dlx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都能运行。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>pnpm add -g</code>，装不同的包</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两个包都装好了，也都能运行。</td></tr>
+<tr><th scope="row">同时进行：另一个目录里的 <code>pnpm install</code>，两边都启用全局虚拟 store（<code>enableGlobalVirtualStore</code>），store 为空</th><td data-l="结果"><b class="v safe">正常</b> <span>5 轮都没出错</span></td><td>两个目录里的链接和启动文件都与单独安装时相同，<code>node_modules</code> 里也没有残留文件；store 内部的文件没有比较。</td></tr>
 </tbody></table></div>
 <p><strong>没有报错信息：</strong>丢失的包和丢失的改动都不会有提示。</p>
 <h3>我们试过的有效办法</h3>
@@ -158,13 +158,13 @@ npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>40 轮都没出问题</span></td><td>两边最后的文件都正确，nodeLinker 设为 node-modules 或使用 Plug’n’Play、缓存满或空都一样；用 node-modules 时，同时运行各用 2.8 秒，先后运行共用 4.5 秒。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 3 轮出问题</span></td><td>设为 <code>nodeLinker: node-modules</code> 时，10 轮中有 3 轮其中一个失败（文件还是完整的）；用 Plug’n’Play 时，10 轮中 0 轮失败。</td></tr>
-<tr><th scope="row">同时进行：<code>yarn add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 29 轮出问题</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包。</td></tr>
-<tr><th scope="row">同时进行：<code>yarn add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 22 轮出问题</span></td><td>改动没有了，也没有任何提示。</td></tr>
-<tr><th scope="row">同时进行：<code>yarn test</code>，同时运行没有东西要装的 <code>yarn install --immutable</code></th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两种 linker 下，两边都正常。</td></tr>
-<tr><th scope="row">同时进行：<code>yarn cache clean --all</code>，另一个目录正在安装</th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 13 轮出问题</span></td><td>安装失败：用 node-modules 时 10 轮中 9 轮，用 Plug’n’Play 时 10 轮中 4 轮。之后单独再安装一次，每次都能修复。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>yarn dlx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>两种 linker 下，两边都能运行。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>40 轮都没出错</span></td><td>两边最后的文件都正确，nodeLinker 设为 node-modules 或使用 Plug’n’Play、有没有缓存都一样；用 node-modules 时，同时运行各用 2.8 秒，先后运行共用 4.5 秒。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 3 轮出错</span></td><td>设为 <code>nodeLinker: node-modules</code> 时，10 轮中有 3 轮其中一个失败（文件还是完整的）；用 Plug’n’Play 时，10 轮中 0 轮失败。</td></tr>
+<tr><th scope="row">同时进行：<code>yarn add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 29 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包。</td></tr>
+<tr><th scope="row">同时进行：<code>yarn add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>30 轮中 22 轮出错</span></td><td>改动没有了，也没有任何提示。</td></tr>
+<tr><th scope="row">同时进行：<code>yarn test</code>，同时运行没有东西要装的 <code>yarn install --immutable</code></th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>两种 linker 下，两边都正常。</td></tr>
+<tr><th scope="row">同时进行：<code>yarn cache clean --all</code>，另一个目录正在安装</th><td data-l="结果"><b class="v breaks">失败</b> <span>20 轮中 13 轮出错</span></td><td>安装失败：用 node-modules 时 10 轮中 9 轮，用 Plug’n’Play 时 10 轮中 4 轮。之后单独再安装一次，每次都能修复。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>yarn dlx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>两种 linker 下，两边都能运行。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>YN0001: │ Error: While persisting ~/.yarn/berry/cache/ajv-npm-8.21.0-2230a90164-10c0.zip/node_modules/ajv/ -&gt; .../node_modules/ajv ENOENT: no such file or directory, scandir '...'</code></pre>
@@ -188,14 +188,14 @@ npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出问题</span></td><td>无论缓存是满的还是空的，两边最后的文件都正确；缓存满时，同时运行（各 1.7 秒）并不比先后运行（共 1.6 秒）快。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出问题</span></td><td>10 轮中有 1 轮其中一个失败，文件还是完整的。</td></tr>
-<tr><th scope="row">同时进行：<code>bun add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>130 轮中 128 轮出问题</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包。在另一组测试里，有一次 <code>package.json</code> 最后不是合法的 JSON（末尾多了两个右花括号）。</td></tr>
-<tr><th scope="row">同时进行：<code>bun add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>24 轮中 21 轮出问题</span></td><td>改动没有了，也没有任何提示。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>bun add -g</code>，装不同的包</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 5 轮出问题</span></td><td>两边的退出码都是 0，两个包也都能运行，但全局包列表里少了一个：同时启动时 5 轮中 5 轮如此，间隔一点启动时 5 轮中 0 轮。</td></tr>
-<tr><th scope="row">同时进行：<code>bun pm cache rm</code>，另一个目录正在安装</th><td data-l="结果"><b class="v breaks">失败</b> <span>14 轮中 13 轮出问题</span></td><td>14 轮中有 12 轮安装失败，还有一轮报告成功，却少了 13 个文件。</td></tr>
-<tr><th scope="row">同时进行：<code>bun run test</code>，同时运行没有东西要装的 <code>bun install</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都正常。</td></tr>
-<tr><th scope="row">同时进行：两个 <code>bunx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出问题</span></td><td>两边都能运行。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>20 轮都没出错</span></td><td>无论有没有缓存，两边最后的文件都正确；有缓存时，同时运行（各 1.7 秒）并不比先后运行（共 1.6 秒）快。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v breaks">失败</b> <span>10 轮中 1 轮出错</span></td><td>10 轮中有 1 轮其中一个失败，文件还是完整的。</td></tr>
+<tr><th scope="row">同时进行：<code>bun add &lt;另一个包&gt;</code>，同一目录</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>130 轮中 128 轮出错</span></td><td>两边的退出码都是 0，但 <code>package.json</code> 里只有其中一个包。在另一组测试里，有一次 <code>package.json</code> 最后不是合法的 JSON（末尾多了两个右花括号）。</td></tr>
+<tr><th scope="row">同时进行：<code>bun add</code> 运行期间编辑 <code>package.json</code></th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>24 轮中 21 轮出错</span></td><td>改动没有了，也没有任何提示。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>bun add -g</code>，装不同的包</th><td data-l="结果"><b class="v wrong-result">结果错误</b> <span>10 轮中 5 轮出错</span></td><td>两边的退出码都是 0，两个包也都能运行，但全局包列表里少了一个：同时启动时 5 轮中 5 轮如此，间隔一点启动时 5 轮中 0 轮。</td></tr>
+<tr><th scope="row">同时进行：<code>bun pm cache rm</code>，另一个目录正在安装</th><td data-l="结果"><b class="v breaks">失败</b> <span>14 轮中 13 轮出错</span></td><td>14 轮中有 12 轮安装失败，还有一轮报告成功，却少了 13 个文件。</td></tr>
+<tr><th scope="row">同时进行：<code>bun run test</code>，同时运行没有东西要装的 <code>bun install</code></th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都正常。</td></tr>
+<tr><th scope="row">同时进行：两个 <code>bunx &lt;包&gt;</code>，还没有缓存</th><td data-l="结果"><b class="v safe">正常</b> <span>10 轮都没出错</span></td><td>两边都能运行。</td></tr>
 </tbody></table></div>
 <h3>报错信息</h3>
 <pre class="says"><code>ENOENT: failed opening cache/package/version dir for package p-locate</code></pre>
@@ -219,9 +219,9 @@ npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">情形</th><th scope="col">结果</th><th scope="col">发生了什么</th></tr></thead>
 <tbody>
-<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>26 轮都没出问题</span></td><td>两次首次启动同时进行，都要下载相同的 pnpm 或 yarn：两边都显示正确的版本，下一次启动也是（在一个空目录里测的；下载的内容放在共用的主目录里）。</td></tr>
-<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>26 轮都没出问题</span></td><td>与上面是同一次测试，它就是在一个目录里进行的。</td></tr>
-<tr><th scope="row">同时进行：另一个 pnpm 版本的 corepack</th><td data-l="结果"><b class="v safe">正常</b> <span>13 轮都没出问题</span></td><td>两边各自下载并运行自己的版本。</td></tr>
+<tr><th scope="row">在两个目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>26 轮都没出错</span></td><td>两次首次启动同时进行，都要下载相同的 pnpm 或 yarn：两边都显示正确的版本，下一次启动也是（在一个空目录里测的；下载的内容放在共用的主目录里）。</td></tr>
+<tr><th scope="row">在同一目录里</th><td data-l="结果"><b class="v safe">正常</b> <span>26 轮都没出错</span></td><td>与上面是同一次测试，它就是在一个目录里进行的。</td></tr>
+<tr><th scope="row">同时进行：用 corepack 运行另一个版本的 pnpm</th><td data-l="结果"><b class="v safe">正常</b> <span>13 轮都没出错</span></td><td>两边各自下载并运行自己的版本。</td></tr>
 </tbody></table></div>
 <details>
 <summary>细节、局限和来源</summary>
@@ -235,7 +235,7 @@ npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</
 </details>
 
 <h2 id="how-to-read">怎样看这些结果</h2>
-<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试在一台同时忙着其他工作的 Mac上进行，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出问题”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Linux 或 Windows 上测过。</p>
+<p>每一轮里，两条命令同时启动，或间隔很短先后启动。测试环境：一台同时忙着其他工作的 Mac，用的是小项目。我们把退出码和结果与单独运行时比较。“10 轮都没出错”只表示我们没有看到它失败，不是保证：假如一个故障平均每十次出现一次，那么测 10 轮，有三分之一的可能一次也碰不到。这里的内容都没有在 Linux 或 Windows 上测过。</p>
 <p><a href="/loadcap/zh/run-two-at-once/">所有工具的总表</a>，以及<a href="/loadcap/zh/run-two-at-once/#how-we-measured">怎样测的，哪些没有测</a>。本页的数字来自 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/npm-pnpm-yarn-bun.json">npm-pnpm-yarn-bun.json</a>。如果某个数字不对，或者你的版本表现不同，<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">可以在那里更正</a>。</p>
 
 <p>相关内容：<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英文）、<a href="/loadcap/zh/git-worktrees-parallel-agents/">用 git worktree 同时运行多个编程 Agent</a>。</p>
