@@ -16,7 +16,7 @@ What is planned next. Nothing here has a date. The [open issues](https://github.
 
 ## Integrations
 
-- A hook for another agent, when [somebody who uses it asks](../CONTRIBUTING.md#ground-rules) and it is known how a changed command meets the
+- A hook for another agent, when [somebody who uses it asks or it can be tried without an account](../CONTRIBUTING.md#ground-rules), and it is known how a changed command meets the
   permission rules ([today's list](works-with.md)).
 - The [VS Code extension](../packaging/integrations/vscode/README.md) in the marketplaces. Until then you install it by hand.
 
