@@ -365,10 +365,16 @@ You can do without it: `loadcap agents install --codex --claude` adds only the r
 
 ### Who makes it, and is it written by AI?
 
-One maintainer, with help from [contributors](https://github.com/Ibrahem-al/loadcap/graphs/contributors). Coding agents wrote most of the code and these pages; the commits
-name them. It is young: 0.1.0 came out in December 2026.
+One maintainer, with help from [contributors](https://github.com/Ibrahem-al/loadcap/graphs/contributors). Coding agents wrote most of the code and these pages; most
+commits name them. The maintainer's answers and reviews on GitHub are written with Claude Code too, and nearly all say so. It is young: 0.1.0 came out in December 2026.
 
-- **What checks it:** automatic tests on macOS, Linux and Windows. [Nobody from outside has audited it](SECURITY_REVIEW.md).
+- **Who uses it:** on 31 December 2026 we knew of nobody outside the project who uses it regularly. One contributor
+  [tried it](https://github.com/Ibrahem-al/loadcap/pull/150) and wrote down what happened. Most contributors came for a task from our issue list, so their number
+  doesn't say how many use it. If you do, [one sentence](https://github.com/Ibrahem-al/loadcap/discussions/103) helps.
+- **What checks it:** automatic tests on macOS, Linux and Windows. The maintainer reviews what others send. The maintainer's own changes are
+  merged without a second person looking at them. [Nobody from outside has audited it](SECURITY_REVIEW.md).
+- **Why there are so many releases:** there were 11 on four days in December 2026. Some repaired what the one before had missed: 0.5.0, 0.5.1 and 0.6.2
+  closed [security problems](https://github.com/Ibrahem-al/loadcap/security/advisories). Expect faults, and changes between versions.
 - **If it is given up one day:** your projects don't depend on it. Without `loadcap run --` in front, a command is what it was.
   [Uninstalling](../README.md#uninstall) takes a few commands, and the license (Apache-2.0) lets anyone go on with it.
 
