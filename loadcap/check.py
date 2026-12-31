@@ -21,8 +21,9 @@ from . import __version__, agent_hooks, agents, job_words, kept_out, project_fil
 OK, NOTE, TODO = "ok", "note", "TO DO"
 UNCHECKED = "could not be checked"
 NAMES = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI"}
-# (Codex 0.180: "Hooks need review", with "Review hooks" chosen. The list behind it calls ours an "Unnamed hook", and only the key t trusts it: Enter doesn't)
-TRUST = 'start codex, choose "Review hooks" and press t (in the desktop app: Settings > Hooks)'
+# (Codex 0.180: "Hooks need review", with "Review hooks" chosen. Enter opens a list of events: t there trusts every hook that
+# waits, also those of others. Enter again opens the hooks of one event, ours as "Unnamed hook": t there trusts the chosen one, Enter none)
+TRUST = 'start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap (in the desktop app: Settings > Hooks)'
 UPDATE_PLUGIN = {"codex": "codex plugin marketplace upgrade loadcap; codex plugin add loadcap@loadcap",
                  "claude": "claude plugin marketplace update loadcap; claude plugin update loadcap@loadcap"}
 ASK_WAIT_S = 30.0           # the first start of a cold Python can take many seconds

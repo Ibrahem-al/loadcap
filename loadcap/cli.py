@@ -649,8 +649,9 @@ def _agent_hooks(names, action, quiet=False, asked=False):
         if trust == "off":
             print("codex: the hook is switched off in Codex (/hooks, or [features] in its config.toml)")
         elif trust != "trusted":        # (a hook that has not changed is still trusted)
-            print("codex: the next time you start Codex it asks to review the hook: choose \"Review hooks\" and press t to trust it\n"
-                  "  (also under /hooks, or in the desktop app: Settings > Hooks). Until then Codex skips it.")
+            print("codex: the next time you start Codex it asks to review the hook: choose \"Review hooks\", open PreToolUse\n"
+                  "  and press t on the hook whose command names loadcap (also under /hooks, or in the desktop app: Settings > Hooks).\n"
+                  "  Until then Codex skips it.")
     if "codex" in done:
         print("codex: in Codex's default sandbox, commands queue only while the coordinator runs: loadcap start (after an upgrade, first\n"
               "  loadcap shutdown)")
@@ -710,8 +711,8 @@ def cmd_init(args):
             print("%s: set up" % init_asks.called(names))
     elif ok and (found or not agents.detected()):       # (else all that are here have it)
         with_hook = not found or {"codex", "claude"} & set(found)
-        print("Your agents don't use loadcap yet. This adds a short block of rules%s (a file that is there is backed up first):" % (
-            ", and a hook that queues the commands an agent forgets" if with_hook else ""))
+        print("Not set up for loadcap yet: %s. This adds a short block of rules%s (a file that is there is backed up first):" % (
+            init_asks.called(found) or "your agents", ", and a hook that queues the commands an agent forgets" if with_hook else ""))
         print("  loadcap agents install %s%s" % (" ".join("--" + n for n in found) or "--codex --claude", " --hooks" if with_hook else ""))
         print("Cursor (per project): loadcap agents install --cursor .")
     if args.no_load:
