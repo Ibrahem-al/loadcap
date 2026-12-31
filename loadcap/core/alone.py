@@ -9,7 +9,7 @@ import math
 import time
 
 from .config import ALONE_AFTER_S, ALONE_AFTER_STOP_S, default_ram_headroom_gb
-from .learned import _down
+from .learned import _down, _under
 from .procs import now
 from .validate import _Short
 
@@ -28,13 +28,13 @@ def why_not(core, l, granted):
         l = dict(l)
         core.fit_guess(l, granted)
     head, ram, free = core.settings()["ram_headroom_gb"], l["ram_gb"] or 0, core.mac["ram_available_gb"]
-    if free - ram >= head:
+    if not _under(free - ram, head):
         return None
     if core.ram_now is not None:        # (in the last sample is still what a job held that has just ended)
         free = max(free, core.ram_now()["ram_available_gb"])
     short = _Short("would leave %.1f GB free, under the %g GB headroom" % (max(0.0, _down(free - ram)), head))
     may, why = core._alone_case(l, granted, short, free)
-    if may or why == short or free - ram >= head:
+    if may or why == short or not _under(free - ram, head):
         return None
     raised = free - ram >= core._alone_reserve() and core.mac.get("pressure") != "normal"
     return None if raised and core._just_ended() else why
