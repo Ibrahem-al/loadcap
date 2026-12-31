@@ -610,6 +610,27 @@ def test_the_hook_starts_the_coordinator_when_it_is_not_there(says, stopped, hom
     assert not (home / ".loadcap" / "run" / "hook-start").exists()  # (the next time it is gone, it is started again)
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux has containers")
+def test_the_hook_in_a_container_queues_with_the_loadcap_outside(says, stopped, home):
+    """The container is shown ~/.loadcap/run. The hook ran in there, found nobody at the port, and every command ran without the queue."""
+    starts, _ = stopped
+    run = home / ".loadcap" / "run"
+    box = run / ("sandbox-%s" % os.environ["LOADCAP_PORT"])
+    box.mkdir()
+    limits = {"cores_limit": 8, "ram_limit": 16, "ram_gb": 32, "keep_free_gb": 2}
+
+    def status(age):
+        (box / "status.json").write_text(json.dumps({"at": time.time() - age, "limits": limits}))
+    (run / "network").write_text("1")
+    status(5)
+    assert says("cargo build") == (None, True) and starts() == []
+    status(100)                                                     # that one is gone
+    assert hook.settings_outside(str(run)) is None
+    status(5)
+    (run / "network").write_text(str(os.stat("/proc/self/ns/net").st_ino))       # (it was here, and has just ended)
+    assert says("cargo build") == (None, True) and starts() == ["start"]
+
+
 @pytest.mark.parametrize("time", ["first", "second"])
 def test_no_test_gets_the_session_of_the_one_before(env, time):
     assert hook._session == [] and not sys.modules["heavy_programs"].TERMINAL
