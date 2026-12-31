@@ -114,6 +114,9 @@ def test_a_process_that_has_just_ended_here_is_no_stranger():
     p.kill()
     p.wait()
     known = (p.pid, who["birth"])
+    end = time.monotonic() + 10                         # (Windows can go on listing it for a moment)
+    while process_id.known(who) != (None, None) and time.monotonic() < end:
+        time.sleep(0.05)
     assert process_id.known(who) == (None, None)
     if process_id.where() is None:                      # (Windows)
         assert process_id.elsewhere(who) == list(known)
