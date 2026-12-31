@@ -394,7 +394,8 @@ be installed too, and `python3`. macOS and Linux.
 - **From Codex fewer,** since the hook can't tell which shell will run the line: `cd web; npm run build` and, with PowerShell 7, `npm ci && npm run build` are queued,
   `npm ci; npm run build` is not. With something in it that only PowerShell reads, such as `if ($?) { ... }`, it is.
 
-The rules ask both agents to write `loadcap run` themselves, and that has none of these limits except the sandbox.
+The rules ask both agents to write `loadcap run` themselves, and that has none of these limits except the sandbox. In Windows PowerShell 5.1, a line with `2>&1` then needs
+`loadcap run -q --`: without `-q`, Codex sees exit code 1 after a good build.
 
 ### Codex's sandbox on Windows
 

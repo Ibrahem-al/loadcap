@@ -345,8 +345,8 @@ def stay_off(say=True):
 
 
 problem = ""         # why the last start() failed, in words for the user
-SANDBOX_DOC = "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#%s" % (
-    "codexs-sandbox-on-windows" if system.WINDOWS else "codex-and-its-sandbox")
+SANDBOX_DOC = ("https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codexs-sandbox-on-windows" if system.WINDOWS else
+               "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#codex-and-its-sandbox")
 
 
 def works_in_a_sandbox():
