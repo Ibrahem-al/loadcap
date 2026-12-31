@@ -19,6 +19,7 @@ New here? [Install loadcap](../README.md#install), do the [quickstart](../README
 | Claude Code, Codex or Gemini CLI: the hook, the rules, permission rules, the sandbox, MCP | [Connect your coding agents](agent-integration.md) |
 | Codex, from a first try to removing it | [Using loadcap with Codex CLI](codex.md) |
 | Cursor, Copilot CLI, opencode, Zed or another agent, or an app that runs several | [Works with](works-with.md) |
+| agents in containers or dev containers | [Agents in containers](containers.md) |
 | several Git worktrees, with one test database or one Cargo target folder | [Build in three Git worktrees](worktrees.md) |
 
 **Only if you need it**

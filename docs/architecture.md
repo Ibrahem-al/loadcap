@@ -90,7 +90,7 @@ shell script decides light calls itself and asks `agents/hooks/shim.py` about th
 ### Sandbox queue
 <a id="sandbox-queue-loadcapsandbox_queuepy-sandbox_serverpy"></a>
 
-Codex's sandbox blocks `127.0.0.1`; that of Kilo on Linux has a `127.0.0.1` of its own. There `loadcap run` talks to the coordinator through files (`sandbox_queue.py`, `sandbox_server.py`; not on Windows):
+Codex's sandbox blocks `127.0.0.1`; that of Kilo on Linux, and every [container](containers.md), has a `127.0.0.1` of its own. There `loadcap run` talks to the coordinator through files (`sandbox_queue.py`, `sandbox_server.py`; not on Windows):
 
 1. The coordinator owns an empty file, `run/sandbox-<port>/box`, that the sandbox may open for reading.
 2. `loadcap run` takes one-byte read locks far beyond its end. The places of the locks are the message.
@@ -555,7 +555,7 @@ Everything is in `~/.loadcap`, which only you can open, or in `LOADCAP_HOME`, wh
 | `coordinator.pid` | the coordinator's process |
 | `stopped` | you used `loadcap shutdown`, so the agents' hook doesn't start the coordinator |
 | `sandbox-<port>/` | the [sandbox queue](#sandbox-queue) |
-| `network` | Linux: which network the coordinator is in. A command in another one knows by it that it is in a sandbox |
+| `network` | Linux: which network the coordinator is in, locked while it runs. A command in another network knows by it that it is in a sandbox or container |
 | `endings-<port>/` | how commands ended while the coordinator was away |
 | `limits-<port>/` | changed memory limits of running jobs |
 | `external_cap.json` | the [slowing, for other tools](#tier-2-the-external-cap-file) |

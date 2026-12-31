@@ -9,6 +9,7 @@ A request reserves room in the queue; it is not a limit on what the command uses
 - [README](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/README.md): install, first steps, commands
 - [Agents](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/agent-integration.md): rules and hooks for Codex, Claude Code and others
 - [FAQ](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/faq.md): problems, Linux, Windows
+- [Containers](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/containers.md): one queue for agents in Docker, Podman or dev containers
 - [Configuration](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/configuration.md): settings, variables, files
 - [Benchmark](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/benchmark.md): what it gains and what it costs, measured
 - [Comparison](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/comparison.md): other queues

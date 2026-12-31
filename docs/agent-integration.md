@@ -272,7 +272,7 @@ restart Gemini CLI. `loadcap agents install --gemini` adds only the rules: use o
 - **Long waits behind a pipe:** Gemini CLI ends a command that prints nothing for 5 minutes, and `npm run build | tail` prints nothing while it is queued.
   Raise `tools.shell.inactivityTimeout` in its settings if your queue is that long.
 - **`gemini -s` on macOS** skipped all extensions in our test (without a keychain). If you always use it, install the rules instead, and
-  start loadcap before. In a container there is no queue.
+  start loadcap before. In its container there is no queue.
 - **`security.toolSandboxing`** (off by default): on Linux commands queue in there, [as in Codex's sandbox](#codex-and-its-sandbox), if loadcap runs outside
   already (tried with 0.74.1).
 - **Don't edit the installed copy:** Gemini CLI switches off an extension whose files have changed.
