@@ -709,12 +709,10 @@ def cmd_init(args):
         if said_yes:
             print("%s: set up" % init_asks.called(names))
     elif ok and (found or not agents.detected()):       # (else all that are here have it)
-        print("Agents use loadcap when their instructions say so. To add a short block of rules (`loadcap agents show`")
-        print("prints it; a backup of each file is written first):")
-        print("  loadcap agents install " + (" ".join("--" + n for n in found) or "--codex   # or --claude, --gemini"))
-        if not found or {"codex", "claude"} & set(found):
-            print("Add --hooks to also wrap heavy commands automatically (Codex CLI, Claude Code).")
-            print("Or all in one step: loadcap init --agents %s --hooks" % (",".join(found) or "codex"))
+        with_hook = not found or {"codex", "claude"} & set(found)
+        print("Your agents don't use loadcap yet. This adds a short block of rules%s (a file that is there is backed up first):" % (
+            ", and a hook that queues the commands an agent forgets" if with_hook else ""))
+        print("  loadcap agents install %s%s" % (" ".join("--" + n for n in found) or "--codex --claude", " --hooks" if with_hook else ""))
         print("Cursor (per project): loadcap agents install --cursor .")
     if args.no_load:
         print("\nNot restarted (--no-load): it is running already." if service.healthy() else
