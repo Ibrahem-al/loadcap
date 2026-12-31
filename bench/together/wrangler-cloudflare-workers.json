@@ -1,0 +1,186 @@
+{
+ "name": "Wrangler (Cloudflare Workers)",
+ "title": "Two wrangler dev or d1 commands at once, measured",
+ "heading": "Can two Wrangler commands run at once?",
+ "description": "In two folders wrangler dev can reach the other folder's worker through a service binding, without a message. In one folder D1 and KV commands collide. Measured.",
+ "answer": [
+  "In two folders, yes, with one trap: if both start a worker of the same name, a service binding can reach the other folder's worker, and nothing says so.",
+  "In one folder, `wrangler d1` and `wrangler kv` commands with `--local` use the same SQLite files, and two at once often fail with `database is locked`."
+ ],
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "wrangler dev",
+   "version": "4.177.0, Node 24.22.2",
+   "command": "npx wrangler dev",
+   "do": "Give each folder a `--port`. If workers call each other by service bindings, give each folder its own `WRANGLER_REGISTRY_PATH`.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "No port given: if the first server is up, the second one takes a free port and says so. If both started at nearly the same moment, one ended with an error.",
+    "rounds": 24,
+    "bad": 16
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 16
+   },
+   "beside": [
+    {
+     "with": "two folders, each with a worker `web` that calls a worker `api` by a service binding",
+     "verdict": "wrong-result",
+     "says": "One folder's `web` reached the other folder's `api`. Wrangler says `[connected]` and nothing else.",
+     "rounds": 24,
+     "bad": 24
+    },
+    {
+     "with": "`wrangler dev` in another folder, both with the same `--port`",
+     "verdict": "breaks",
+     "says": "The second one ends with an error.",
+     "rounds": 24,
+     "bad": 24
+    },
+    {
+     "with": "`wrangler d1 execute --local` in the same folder",
+     "verdict": "safe",
+     "says": "The row was written, and the server showed it.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "✘ [ERROR] Address already in use (127.0.0.1:8787). Please check that you are not already running a server on this address or specify a different port with --port.",
+    "✘ [ERROR] Address already in use (socket \"direct:1:default\")."
+   ],
+   "tried": "For the service bindings: `WRANGLER_REGISTRY_PATH` with a folder for each, 0 of 24 rounds bad; other worker names in each folder, 0 of 24 rounds bad.",
+   "shares": [
+    "port 8787",
+    "one list of running workers for the whole computer, by name"
+   ],
+   "notes": [
+    "Everything local, without an account. Four servers ran at once in the trial with service bindings."
+   ],
+   "docs": [
+    "https://developers.cloudflare.com/workers/wrangler/commands/",
+    "https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/"
+   ],
+   "scripts": [
+    "scripts/wrangler-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "wrangler d1",
+   "version": "4.177.0, Node 24.22.2",
+   "command": "npx wrangler d1 migrations apply DB --local",
+   "do": "One after the other in a folder. A worktree has its own local database, so two worktrees need nothing.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Each folder had its own database, with every migration once.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "One of the two failed in nearly every round, sometimes both.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "beside": [
+    {
+     "with": "`wrangler d1 execute --local --file` twice in one folder",
+     "verdict": "breaks",
+     "says": "In 16 of 24 rounds one failed, and none of its 200 rows was there.",
+     "rounds": 24,
+     "bad": 16
+    }
+   ],
+   "messages": [
+    "database is locked: SQLITE_BUSY",
+    "✘ [ERROR] The Workers runtime failed to start. There was likely a problem with the workerd binary or your configuration.",
+    "✘ [ERROR] table t0 already exists at offset 13: SQLITE_ERROR"
+   ],
+   "shares": [
+    "`.wrangler/state` in the folder"
+   ],
+   "read": [
+    "Not tried: anything with `--remote`."
+   ],
+   "docs": [
+    "https://developers.cloudflare.com/d1/reference/migrations/"
+   ],
+   "scripts": [
+    "scripts/wrangler-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "wrangler kv",
+   "version": "4.177.0, Node 24.22.2",
+   "command": "npx wrangler kv key put --local KEY VALUE",
+   "do": "One after the other in a folder.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Each folder has its own local data, and both keys were there.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "Two different keys: in 9 of 24 rounds a command failed, and its key was missing.",
+    "rounds": 24,
+    "bad": 9
+   },
+   "messages": [
+    "✘ [ERROR] KV PUT failed: 500 Internal Server Error",
+    "attempt to write a readonly database: SQLITE_READONLY"
+   ],
+   "shares": [
+    "`.wrangler/state` in the folder"
+   ],
+   "docs": [
+    "https://developers.cloudflare.com/workers/wrangler/commands/"
+   ],
+   "scripts": [
+    "scripts/wrangler-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "wrangler deploy --dry-run",
+   "version": "4.177.0, Node 24.22.2",
+   "command": "npx wrangler deploy --dry-run --outdir dist",
+   "do": "Nothing to do for the build. Two real deploys of one worker: the last one wins, so let one place deploy.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "shares": [
+    "the output folder"
+   ],
+   "read": [
+    "Not tried: a real deploy. That the last one wins is what we expect, not what we measured."
+   ],
+   "docs": [
+    "https://developers.cloudflare.com/workers/wrangler/commands/"
+   ],
+   "scripts": [
+    "scripts/wrangler-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

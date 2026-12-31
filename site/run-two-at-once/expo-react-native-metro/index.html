@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two expo start or expo export at once, measured</title>
+<meta name="description" content="Exports in two folders and in one were fine. Two platforms into one dist lose one of them, and two expo start need a port each. Measured, with the message.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/expo-react-native-metro/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/expo-react-native-metro/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two expo start or expo export at once, measured">
+<meta property="og:description" content="Exports in two folders and in one were fine. Two platforms into one dist lose one of them, and two expo start need a port each. Measured, with the message.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two Expo commands run at once?",
+  "description": "Exports in two folders and in one were fine. Two platforms into one dist lose one of them, and two expo start need a port each. Measured, with the message.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/expo-react-native-metro/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two Expo commands run at once?</h1>
+<div class="answer">
+<p>In two folders, yes, if each <code>expo start</code> has its own port. Two exports into one <code>dist</code> are fine only if both are for the same platforms.</p>
+<p>A second <code>expo start</code> on a taken port ends with an error when nobody can answer its question, as with an agent.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#expo-export">expo export</a></li>
+<li><a href="#expo-start">expo start</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="expo-export">expo export</h2>
+<p class="meta"><code>npx expo export --platform web</code>, version Expo 58.1.5 (React Native 0.89.1), Node 24.22.2</p>
+<p><strong>What to do.</strong> Name all platforms in one command (<code>--platform web --platform ios</code>), or give each export its own <code class="flag">--output-dir</code>.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 48 rounds bad</span></td><td>Both outputs were complete, for the web and for iOS.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same export twice: the output was the same as after one alone.</td></tr>
+<tr><th scope="row">Beside it: <code>expo export --platform ios</code> in the same folder, both into <code>dist</code></th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>24 of 24 rounds bad</span></td><td>Both report success, and <code>metadata.json</code> knows only one of the two platforms. In some rounds the other one’s files were gone, too. One after the other they are always gone.</td></tr>
+<tr><th scope="row">Beside it: <code>expo start</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The export was complete, and the server went on.</td></tr>
+</tbody></table></div>
+<p><strong>There is no message:</strong> both exports report success, and one platform is missing.</p>
+<h3>What helped, tried by us</h3>
+<p><code class="flag">--output-dir</code> with another folder for each platform: 0 of 24 rounds bad.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>dist</code>; Metro’s cache in the temporary folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code>npx expo install</code> twice. It lets your package manager add the package, and two of those can lose one: see npm, pnpm, Yarn and Bun.</li>
+</ul>
+<p><strong>About the measurement:</strong> An app of 60 small screens. For iOS only the JavaScript bundle, without Xcode.</p>
+<p><strong>Documentation and source:</strong> <a href="https://docs.expo.dev/more/expo-cli/">docs.expo.dev/more/expo-cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/expo-together.py">expo-together.py</a>.</p>
+</details>
+
+<h2 id="expo-start">expo start</h2>
+<p class="meta"><code>npx expo start --port 8081</code>, version Expo 58.1.5 (React Native 0.89.1), Node 24.22.2</p>
+<p><strong>What to do.</strong> Give each folder its own <code class="flag">--port</code>.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The same port, with <code>CI=1</code>: the second one ends with an error and exit code 1.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>With two ports both delivered the app’s bundle.</td></tr>
+<tr><th scope="row">Beside it: <code>expo start</code> in another folder with another port</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each port delivered the bundle of its own folder.</td></tr>
+</tbody></table></div>
+<h3>The message</h3>
+<pre class="says"><code>Error: listen EADDRINUSE: address already in use 127.0.0.1:8081</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> port 8081.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: a simulator, a phone, <code>expo run</code>, and <code>expo start</code> in a terminal where somebody can answer.</li>
+</ul>
+<p><strong>About the measurement:</strong> The trials used port 8821 instead of 8081.</p>
+<p><strong>Documentation and source:</strong> <a href="https://docs.expo.dev/more/expo-cli/">docs.expo.dev/more/expo-cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/expo-together.py">expo-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/expo-react-native-metro.json">expo-react-native-metro.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<p>More on this: <a href="/loadcap/address-already-in-use-parallel-tests/">Tests fail with “address already in use” when two runs overlap</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
