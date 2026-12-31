@@ -19,7 +19,7 @@ loadcap init                                                 # starts the queue,
 kilo plugin "git:github.com/Ibrahem-al/loadcap#packaging/kilo-plugin" --global
 ```
 
-Then start a new session. Tried with the Kilo CLI 7.11.3 on macOS. Not for the preview of Kilo 2, and on Windows it does nothing.
+Then start a new session. Tried with the Kilo CLI 7.11.3 on macOS and Linux. Not for the preview of Kilo 2, and on Windows it does nothing.
 
 - **Kilo ends a command after 2 minutes,** waiting included. `export LOADCAP_MAX_WAIT=90` before you start Kilo makes a command give up
   in time and keep its place in the queue.
