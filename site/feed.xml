@@ -348,7 +348,7 @@
 <id>https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/</id>
 <link href="https://ibrahem-al.github.io/loadcap/limit-test-and-build-workers/"/>
 <published>2026-12-25T00:00:00Z</published>
-<updated>2026-12-30T00:00:00Z</updated>
+<updated>2026-12-31T00:00:00Z</updated>
 <summary>Find the worker flag for pytest-xdist, Cargo, Go, Next.js, Playwright, Vitest and Jest. See which limits apply per run and which apply inside a test program.</summary>
 </entry>
 <entry>
