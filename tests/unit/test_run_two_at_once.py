@@ -151,3 +151,51 @@ def test_the_measuring_scripts_tell_a_lost_result_and_a_check_that_sees_nothing(
     assert (lost["bad"], lost["control_after"], lost["check_can_fail"]) == (1, "0 of 2 rounds bad", True)
     assert (blind["bad"], blind["check_can_fail"]) == (0, False)
     assert [p.name for p in tmp_path.iterdir()] == ["cases.py"]           # nothing stays behind
+
+
+BUILDS = '''
+import os
+from pairs import A, B, BASE, Build, case, main, read, write
+
+BUILD = """
+import os, random, time
+os.makedirs("out", exist_ok=True)
+open("out/a.tmp", "w").write("a")
+time.sleep(0.8)
+os.replace("out/a.tmp", "out/a")
+open("out/stamp", "w").write(str(random.random()))
+open("node_modules/.cache", "w").close()
+"""
+P = BASE + "/project"
+
+def prepare():
+    global build
+    write(P + "/build.py", BUILD)
+    write(P + "/node_modules/tool/index.js", "")
+    build = Build(P, [%r, "build.py"], "out")
+    assert list(build.want) == ["a"] and build.count == 2          # (the stamp is another one each time)
+
+@case
+def two_folders(r):
+    build.play(r, [A, B])
+    write(A + "/left-over", "")
+
+@case
+def same_folder(r):
+    build.play(r, [A, A])
+    r.bad("a file of the round before", os.path.exists(A + "/left-over"))
+
+main("", prepare=prepare)
+'''
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the measuring scripts are for macOS and Linux")
+def test_a_build_is_compared_with_what_builds_alone_have_in_common(tmp_path):
+    (tmp_path / "cases.py").write_text(BUILDS % sys.executable)
+    env = dict(os.environ, PYTHONPATH=str(together.DATA / "scripts"), TMPDIR=str(tmp_path))
+    out = subprocess.run([sys.executable, str(tmp_path / "cases.py"), "--all", "--rounds", "1"], env=env, stdout=subprocess.PIPE, timeout=120, check=True).stdout
+    two, same = [json.loads(line) for line in out.decode().splitlines() if not line.startswith("#")]
+    assert (two["bad"], two["control_after"], two["check_can_fail"]) == (0, "0 of 2 rounds bad", True)
+    assert (same["bad"], same["control_after"], same["check_can_fail"]) == (1, "0 of 2 rounds bad", True)
+    assert "command failed" in str(same["problems"]) and "a file of the round before" not in str(same["problems"])
+    assert [p.name for p in tmp_path.iterdir()] == ["cases.py"]
