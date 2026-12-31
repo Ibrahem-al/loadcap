@@ -5,8 +5,11 @@ The pages are at <https://ibrahem-al.github.io/loadcap/run-two-at-once/>. They h
 
 - `<family>.json`: the measurements, one entry for each command. The pages are made from them.
 - `overview.html`: the text around the big table.
+- `numbers.html`: the text of [the page with every pair](https://ibrahem-al.github.io/loadcap/run-two-at-once/numbers/), its totals and the CSV file.
 - `translations/`: the sentences of the pages in other languages.
 - `scripts/`: the programs that measured it.
+
+All of it is under the [Apache License 2.0](../../LICENSE), like the rest of the repository.
 
 ## Correct an entry
 
@@ -21,6 +24,9 @@ Open a pull request with the JSON file and the pages. Say in it what you ran, on
 A result from Linux or Windows is welcome: we only have one Mac. Add it to `notes`, with the system, the file system and the version.
 On Linux `/tmp` is often in memory (`df -T /tmp` says tmpfs). To measure on your disk, name a folder that doesn't exist yet with `--root`, if the script has it, or set `TMPDIR`.
 Without a pull request, [an issue](https://github.com/Ibrahem-al/loadcap/issues/new/choose) with the same facts helps as well.
+
+The page with every pair and its CSV file change by themselves. The picture there doesn't, and needs no new one for each correction: it has a date. To draw it again, run
+`python3 scripts/together.py --picture share.html`, open the file in a window of 1200 x 630 and save a screenshot as `site/run-two-at-once/numbers/og.png`.
 
 ## Add a tool
 

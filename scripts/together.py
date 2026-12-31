@@ -3,15 +3,19 @@
 
     python scripts/together.py            # after a change in bench/together/*.json: writes the pages and their lines in the sitemap
     python scripts/together.py --check    # says what is wrong or out of date (scripts/check_site.py does the same)
+    python scripts/together.py --picture share.html    # the picture with the totals as a page of 1200 x 630, to take a screenshot of
 
 Every page there is written by this script, so don't edit them by hand. bench/together/README.md explains the fields.
 The Chinese and Japanese pages come from the same numbers: bench/together/translations/ has only sentences, each under its English
 one. A sentence that changes in English stands there in English until somebody translates it again.
 """
 import argparse
+import csv
 import html
+import io
 import json
 import re
+import statistics
 import sys
 from collections import Counter
 from pathlib import Path
@@ -21,6 +25,8 @@ DATA, SITE = REPO / "bench" / "together", REPO / "site"
 ROOT, PATH = "https://ibrahem-al.github.io", "/loadcap/run-two-at-once/"
 SOURCE = "https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/"
 IMAGE = ROOT + PATH + "og.png"
+NUMBERS = PATH + "numbers/"        # every pair of all families on one page, with the file
+CSV = NUMBERS + "two-at-once.csv"
 
 # these families have pages in the languages of bench/together/translations/; the table there names all families
 TRANSLATED = ["npm-pnpm-yarn-bun", "git-hooks-lfs", "docker-build-compose", "uv-pip-pytest-poetry"]
@@ -42,6 +48,17 @@ VERDICTS = {
 BAD = ("breaks", "wrong-result")
 # a number may be a word in English and a figure in the translation
 NUMBER_WORDS = dict({w: str(n) for n, w in enumerate("zero one two three four five six seven eight nine ten".split())}, december="12")
+# for the page with all numbers: wrong results that nothing announces. (family, tool, how "with" begins or the place, what one should know)
+PICKS = [
+    ("npm-pnpm-yarn-bun", "npm", "`npm install <another package>`", "Two `npm install` of different packages in one folder: one of the two is missing in `package.json`."),
+    ("cargo-nextest-sccache", "Cargo", "`cargo test` in a second worktree, both with one `CARGO_TARGET_DIR`",
+     "`cargo test` in two worktrees with one `CARGO_TARGET_DIR`: a broken test passed, because the other worktree’s program ran."),
+    ("git-hooks-lfs", "git stash", "two_folders", "`git stash` and `git stash pop` in two worktrees: each can get the other one’s changes."),
+    ("playwright-puppeteer-cypress", "Playwright", "a dev server of another folder on the same port",
+     "Playwright beside a dev server of another folder on the same port, with `reuseExistingServer`: all tests of a broken page passed."),
+    ("jest-vitest-mocha", "Mocha", "c8 mocha", "Two `c8 mocha` with different tests in one folder: the coverage is wrong."),
+    ("postgres-sqlite-redis-django-prisma", "Django", "`manage.py migrate` twice, one new data migration", "Two `manage.py migrate` on one PostgreSQL database: the data migration ran twice."),
+]
 NEEDED = ("tool", "version", "command", "do", "two_folders", "same_folder", "system")
 
 
@@ -200,15 +217,17 @@ def plain(s):
 
 
 # ---------------------------------------------------------------- pages
-def shell(url, title, heading, description, published, updated, body, script="", tr=ENGLISH, versions=()):
-    """versions: the languages this page exists in, English first; empty when there is only one."""
+def shell(url, title, heading, description, published, updated, body, script="", tr=ENGLISH, versions=(), picture=None, more=None):
+    """versions: the languages this page exists in, English first; empty when there is only one. picture: (address, what it shows). more: structured data."""
     title, heading, description, url = tr(title), tr(heading), tr(description), tr.home + url[len("/loadcap/"):]
     published, updated = max(published, tr.published), max(updated, tr.updated)
     home = (SITE / tr.home[len("/loadcap/"):] / "index.html").read_text(encoding="utf-8")
     header, footer = (re.search(r"<%s\b.*?</%s>" % (t, t), home, re.S).group(0) for t in ("header", "footer"))
     data = {"@context": "https://schema.org", "@type": "TechArticle", "headline": heading, "description": description, "url": ROOT + url,
-            "image": IMAGE, "datePublished": published, "dateModified": updated, "inLanguage": tr.lang,
+            "image": None, "datePublished": published, "dateModified": updated, "inLanguage": tr.lang,
             "author": {"@type": "Person", "name": "Ibrahem-al", "url": "https://github.com/Ibrahem-al"}}
+    image, alt = picture or (IMAGE, "Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.")
+    data.update(more or {}, image=image)
     t, d = html.escape(title), html.escape(description)
     alternate = "".join('<link rel="alternate" hreflang="%s" href="%s">\n' % (v.lang, ROOT + v.home + url[len(tr.home):]) for v in versions)
     return """<!doctype html>
@@ -248,10 +267,10 @@ def shell(url, title, heading, description, published, updated, body, script="",
 %(footer)s
 %(script)s</body>
 </html>
-""" % {"t": t, "d": d, "url": ROOT + url, "image": IMAGE, "ld": json.dumps(data, ensure_ascii=False, indent=2).replace("</", "<\\/"),
+""" % {"t": t, "d": d, "url": ROOT + url, "image": image, "ld": json.dumps(data, ensure_ascii=False, indent=2).replace("</", "<\\/"),
        "header": header, "footer": footer, "body": body, "script": script, "lang": tr.lang, "alternate": alternate,
        "locale": '<meta property="og:locale" content="%s">\n' % tr.locale if tr.locale else "", "skip": tr("Skip to content"),
-       "alt": html.escape(tr("Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result."))}
+       "alt": html.escape(tr(alt))}
 
 
 def also(tr, url, versions):
@@ -405,9 +424,21 @@ def translated(body, tr):
     return re.sub(r'href="%s([\w-]+)/(.*?)"' % PATH, address, body).replace('href="/loadcap/"', 'href="%s"' % tr.home)
 
 
+def template(name):
+    """(the JSON at its top, the page, its script)"""
+    page = (DATA / name).read_text(encoding="utf-8")
+    return re.fullmatch(r"<!--(.*?)-->\s*(.*?)\s*(<script>.*</script>)\s*", page, re.S).groups()
+
+
+def fill(name, page, values):
+    left = set(re.findall(r"\{\{([A-Z_]+)\}\}", page)) - set(values)
+    if left:
+        raise ValueError("%s: nothing to put in for %s" % (name, sorted(left)))
+    return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: str(values[m.group(1)]), page)
+
+
 def overview(families, tr=ENGLISH, versions=()):
-    page = (DATA / "overview.html").read_text(encoding="utf-8")
-    meta, body, script = re.fullmatch(r"<!--(.*?)-->\s*(.*?)\s*(<script>.*</script>)\s*", page, re.S).groups()
+    meta, body, script = template("overview.html")
     meta = json.loads(meta)
     answer = [tr(a) for a in meta["answer"]]
     if tr.texts is not None:
@@ -427,11 +458,7 @@ def overview(families, tr=ENGLISH, versions=()):
         known = sum(v for k, v in n[where].items() if k != "unknown")
         values.update({short_name + "_KNOWN": known, short_name + "_FINE": n[where]["safe"] + n[where]["waits"] + n[where]["slower"],
                        short_name + "_FAILS": n[where]["breaks"], short_name + "_WRONG": n[where]["wrong-result"]})
-    for key, value in values.items():
-        body = body.replace("{{%s}}" % key, str(value))
-    left = re.findall(r"\{\{.*?\}\}", body)
-    if left:
-        raise ValueError("overview.html: nothing to put in for %s" % left)
+    body = fill("overview.html", body, values)
     end = "</section>\n</div>\n</div>"
     if not body.endswith(end):
         raise ValueError("overview.html: must end with %r before its script" % end)
@@ -439,6 +466,132 @@ def overview(families, tr=ENGLISH, versions=()):
     updated = max([meta["updated"]] + [f["updated"] for f in families])
     return shell(PATH, meta["title"], meta["heading"], meta["description"], meta["published"], updated,
                  head(tr(meta["heading"]), [a.replace("{{ROWS}}", str(values["ROWS"])) for a in answer]) + "\n" + body, script + "\n", tr, versions)
+
+
+# ---------------------------------------------------------------- all numbers on one page
+PLACES = {"two_folders": "In two folders", "same_folder": "In the same folder", "beside": "Beside another command"}
+KINDS = {"safe": "Works", "waits": "Waits or slower", "breaks": "Fails", "wrong-result": "Wrong result"}
+
+
+def lines(families):
+    """[(family, tool, place, case)] of everything in the data."""
+    return [(f, t, place, c) for f in families for t in f["tools"]
+            for place, c in [("two_folders", t["two_folders"]), ("same_folder", t["same_folder"])] + [("beside", c) for c in t.get("beside", [])]]
+
+
+def measured(case):
+    return bool(case.get("rounds")) and case["verdict"] != "unknown"
+
+
+def totals(families):
+    """{place: {kind: how many measured pairs}}"""
+    out = {place: dict.fromkeys(KINDS, 0) for place in PLACES}
+    for _, _, place, case in lines(families):
+        if measured(case):
+            out[place]["waits" if case["verdict"] == "slower" else case["verdict"]] += 1
+    return out
+
+
+def bars(n):
+    """One bar for each place. The kinds differ in form, too: full, dashed, outlined, full."""
+    out = ['<div class="key" aria-hidden="true">%s</div>' % "".join('<span><i class="%s"></i>%s</span>' % kv for kv in KINDS.items())]
+    for place, name in PLACES.items():
+        known = sum(n[place].values())
+        parts = "".join('<i class="%s" style="flex-grow:%d" title="%s: %d of %d">%s</i>' % (k, v, KINDS[k], v, known, v if v / known >= 0.06 else "")
+                        for k, v in n[place].items() if v)
+        said = ", ".join("%s %d" % (KINDS[k].lower(), v) for k, v in n[place].items())
+        out.append('<p>%s</p>\n<div class="bar" role="img" aria-label="%s, %d pairs: %s">%s</div>' % (name, name, known, said, parts))
+    return "\n".join(out)
+
+
+def picked(families):
+    out = []
+    for slug, name, which, says in PICKS:
+        found = [c for f, t, place, c in lines(families) if (f["slug"], t["tool"]) == (slug, name) and (place == which or c.get("with", "").startswith(which))]
+        if len(found) != 1 or found[0]["verdict"] != "wrong-result":
+            raise ValueError("PICKS in scripts/together.py: %s, %s, %r is not one wrong result any more" % (slug, name, which))
+        out.append('<li>%s <a href="%s%s/#%s">%d of %d rounds</a></li>' % (text(says), PATH, slug, anchor(name), found[0]["bad"], found[0]["rounds"]))
+    return "\n".join(out)
+
+
+def line(family, tool, place, case):
+    """A row of the table. A count that is there but not in the totals (the trial couldn't tell) is shown as well."""
+    bad, rounds = (case["bad"], case["rounds"]) if case.get("rounds") else ("", "")
+    share = '<td data-l="Share bad" data-n="%.4f">%d%%</td>' % (bad / rounds, round(100 * bad / rounds)) if rounds else '<td data-l="Share bad"></td>'
+    return ('<tr data-v="%s" data-version="%s"><th scope="row"><a href="%s%s/#%s">%s</a> <code>%s</code></th><td>%s</td><td data-l="Verdict">%s</td>'
+            '<td data-l="Bad rounds">%s</td><td data-l="Rounds">%s</td>%s</tr>'
+            % (case["verdict"], html.escape(plain(tool["version"])), PATH, family["slug"], anchor(tool["tool"]), html.escape(tool["tool"]),
+               html.escape(tool["command"], quote=False), text(case["with"]) if place == "beside" else PLACES[place], verdict(case), bad, rounds, share))
+
+
+def table_file(families):
+    """The same as a CSV file."""
+    out = io.StringIO()
+    rows = csv.writer(out, lineterminator="\n")
+    rows.writerow("family tool version command place beside verdict rounds bad_rounds in_totals what_happened system updated page scripts".split())
+    for f, t, place, c in lines(families):
+        rows.writerow([f["name"], t["tool"], t["version"], t["command"], place, c.get("with", ""), c["verdict"], c.get("rounds", ""), c.get("bad", ""),
+                       "yes" if measured(c) else "no", c["says"], t["system"], f["updated"], "%s%s%s/#%s" % (ROOT, PATH, f["slug"], anchor(t["tool"])),
+                       " ".join(SOURCE + s for s in t.get("scripts", []))])
+    return out.getvalue()
+
+
+def sums(families):
+    """What numbers.html and the picture say in figures."""
+    every = lines(families)
+    counted = [(t, c) for _, t, _, c in every if measured(c)]
+    n = totals(families)
+    kind = {k: sum(n[place][k] for place in PLACES) for k in KINDS}
+    share = [c["bad"] / c["rounds"] for _, c in counted if c["verdict"] in BAD]
+    linux = sum(t["system"].startswith("Ubuntu") for t, _ in counted)
+    out = {"LINES": len(every), "MEASURED": len(counted), "LEFT_OUT": len(every) - len(counted), "FINE": kind["safe"] + kind["waits"], "WORKS": kind["safe"],
+           "WAITS_SLOWER": kind["waits"], "FAILS": kind["breaks"], "WRONG": kind["wrong-result"], "WRONG_REST": kind["wrong-result"] - len(PICKS), "BAD": len(share),
+           "ALWAYS": sum(x == 1 for x in share), "RARELY": sum(x < 0.5 for x in share), "WAITS": sum(c["verdict"] == "waits" for _, c in counted),
+           "LINUX": linux, "MAC": len(counted) - linux, "MEDIAN": "%g" % statistics.median(c["rounds"] for _, c in counted), "SHORT": sum(c["rounds"] < 10 for _, c in counted)}
+    both = [(t["two_folders"], t["same_folder"]) for f in families for t in f["tools"] if measured(t["two_folders"]) and measured(t["same_folder"])]
+    out.update(BOTH=len(both), BOTH_TWO=sum(two["verdict"] in BAD for two, _ in both), BOTH_SAME=sum(same["verdict"] in BAD for _, same in both))
+    return out
+
+
+def numbers_page(families):
+    n, values = totals(families), sums(families)
+    n["all"] = {k: sum(n[place][k] for place in PLACES) for k in KINDS}
+    meta, body, script = template("numbers.html")
+    meta = json.loads(fill("numbers.html", meta, values))
+    updated = max([meta["updated"]] + [f["updated"] for f in families])
+    values.update(
+        CHART=bars({p: n[p] for p in PLACES}), PICKS=picked(families), TABLE="\n".join(line(*x) for x in lines(families)), CSV=CSV, URL=ROOT + NUMBERS,
+        PICTURE=NUMBERS + "og.png", UPDATED=updated,
+        WORDS="\n".join('<li>%s %s</li>' % (verdict({"verdict": k}), what) for k, (_, what) in VERDICTS.items() if k != "unknown"),
+        TOTALS="\n".join('<tr><th scope="row">%s</th>%s<td data-l="All">%d</td></tr>' % (
+            dict(PLACES, all="Together")[p], "".join('<td data-l="%s">%d</td>' % (KINDS[k], v) for k, v in n[p].items()), sum(n[p].values())) for p in n))
+    data = {"@type": "Dataset", "name": meta["heading"], "license": "https://www.apache.org/licenses/LICENSE-2.0", "isAccessibleForFree": True,
+            "creator": {"@type": "Person", "name": "Ibrahem-al", "url": "https://github.com/Ibrahem-al"},
+            "keywords": ["parallel builds", "race conditions", "developer tools", "git worktrees", "coding agents"],
+            "measurementTechnique": "Two commands started at the same moment or shortly after each other, compared with a run alone",
+            "variableMeasured": ["verdict", "rounds", "bad rounds"],
+            "distribution": {"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": ROOT + CSV}}
+    return shell(NUMBERS, meta["title"], meta["heading"], meta["description"], meta["published"], updated,
+                 head(meta["heading"], meta["answer"]) + "\n" + fill("numbers.html", body, values), script + "\n",
+                 picture=(ROOT + NUMBERS + "og.png", "Bars: how many pairs of developer commands work, wait, fail or give a wrong result in two folders, in one folder and beside another command."),
+                 more=data)
+
+
+def picture(families):
+    """site/run-two-at-once/numbers/og.png as a page. It has a date, because nobody has to draw it again for each corrected entry."""
+    css = (SITE / "assets" / "site.css").read_text(encoding="utf-8").replace('url("fonts/', 'url("%s/assets/fonts/' % SITE.as_uri())
+    updated = max(f["updated"] for f in families)
+    return fill("the picture", """<!doctype html><meta charset="utf-8"><style>%s
+body { width: 1200px; height: 630px; overflow: hidden; padding: 42px 60px; background: var(--field); color: var(--field-ink);
+  --bg: #00463c; --ink: #ffffff; --muted: #c4ddd0; --bar: #c8f169; --lost: #ff9a87; --on-bar: #10231c; }
+h1 { font-size: 53px; line-height: 1.12; letter-spacing: -0.02em; } h1 span { color: var(--go); }
+.shares { margin-top: 26px; } .shares p { font-size: 24px; margin-top: 14px; } .shares .bar { height: 52px; font-size: 25px; } .shares .key { font-size: 24px; gap: 32px; }
+.shares .key i { width: 24px; height: 24px; }
+footer { display: flex; justify-content: space-between; margin-top: 26px; font-size: 21px; color: var(--muted); } footer b { color: #ffffff; }
+</style><h1>{{MEASURED}} measured pairs of dev commands.<br><span>{{FAILS}} failed or refused, {{WRONG}} gave a wrong result.</span></h1>
+<div class="chart shares">{{CHART}}</div>
+<footer><span>In some or all rounds. Many pairs chosen to find trouble. Nearly all on one Mac, {{UPDATED}}</span><b>loadcap</b></footer>
+""" % css, dict(sums(families), CHART=bars(totals(families)), UPDATED=updated))
 
 
 MADE = r"<loc>%s/loadcap/(?:[\w-]+/)?%s" % (re.escape(ROOT), PATH[len("/loadcap/"):])       # in any language
@@ -461,12 +614,13 @@ def files():
     tongues = languages()
     versions = [ENGLISH] + tongues if tongues else []
     pages = {PATH: overview(families, ENGLISH, versions)}
+    pages[NUMBERS] = numbers_page(families)
     pages.update({PATH + f["slug"] + "/": family_page(f, ENGLISH, versions if f["slug"] in TRANSLATED else ()) for f in families})
     for tr in tongues:
         pages[tr.path] = overview(families, tr, versions)
         pages.update({tr.family(f["slug"]): family_page(f, tr, versions) for f in families if f["slug"] in TRANSLATED})
     out = {url[len("/loadcap/"):] + "index.html": page for url, page in pages.items()}
-    return dict(out, **{"sitemap.xml": sitemap(families, pages)})
+    return dict(out, **{"sitemap.xml": sitemap(families, pages), CSV[len("/loadcap/"):]: table_file(families)})
 
 
 def stale():
@@ -495,7 +649,11 @@ def untranslated():
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--picture", metavar="FILE")
     args = ap.parse_args()
+    if args.picture:
+        Path(args.picture).write_text(picture(load()), encoding="utf-8")
+        return
     try:
         old, made = stale(), files()
     except ValueError as e:
