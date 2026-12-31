@@ -37,6 +37,7 @@ curl -X PUT http://127.0.0.1:7777/settings -H 'Content-Type: application/json' -
 | `max_ram_gb` | `0` | a number from 0 to 100000 (0 = no cap) | Memory that all jobs together may ask for. `loadcap limits --ram 40GB` |
 | `max_mac_jobs` | `0` | a whole number from 0 to 10000 (0 = no cap) | Local jobs at once. `loadcap limits --jobs 3` |
 | `keep_disk_gb` | `0` | a number from 0 to 100000 (0 = off) | New jobs wait while [less disk space](run.md#free-disk-space) is free. `loadcap limits --keep-disk 10` |
+| `start_below_pct` | `0` | `0` (off) or a whole number from 10 to 95 | New jobs wait while other programs use more than this percentage of the CPU, but [not for ever](run.md#while-other-programs-keep-the-computer-busy). `loadcap limits --start-below 70` |
 | `limit_rules` | `{}` | an object, see [Limits by situation](#limits-by-situation) | Lower limits while a situation lasts. `loadcap limits when active 50%` |
 | `cpu_cap_pct` | `0` | `0` (off) or a whole number from 10 to 95 | Slows jobs while the whole computer uses more than this percentage of its CPU. `loadcap cap 50` |
 | `jobs_cap_pct` | `0` | `0` (off) or a whole number from 10 to 95 | Slows jobs when they together use more than this percentage, whatever other programs use. `loadcap cap 50 --jobs-only`. Setting this or `cpu_cap_pct` switches the other off. |

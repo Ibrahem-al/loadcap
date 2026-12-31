@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 
 SET = {"max_cpu_cores": 8, "max_ram_gb": 20, "max_mac_jobs": 3, "mac_gpu_slots": 1, "ram_headroom_gb": 6, "cpu_cap_pct": 50,
        "fan_limit": "custom", "fan_max_rpm": 3000, "swap_growth_mb": 64, "guard_mode": "growth", "backends": {"mac": True},
-       "throttle_agent_children": True, "throttle_agent_duty": True, "keep_disk_gb": 5, "slots": {"simulator": {"places": 2}},
+       "throttle_agent_children": True, "throttle_agent_duty": True, "keep_disk_gb": 5, "start_below_pct": 70, "slots": {"simulator": {"places": 2}},
        "limit_rules": {"active": {"max_cpu_cores": 4, "max_ram_gb": 8}, "battery": {"max_mac_jobs": 1, "cpu_cap_pct": 40}}}
 
 
@@ -43,7 +43,8 @@ LOOSER = [({"max_cpu_cores": 9}, "max_cpu_cores"), ({"max_cpu_cores": 0}, "max_c
           ({"limit_rules": {"battery": {"max_mac_jobs": None}}}, "limit_rules"), ({"keep_disk_gb": 4}, "keep_disk_gb"),
           ({"limit_rules": {"battery": {"cpu_cap_pct": 50}}}, "limit_rules"),
           ({"limit_rules": {"battery": {"jobs_cap_pct": 40}}}, "limit_rules"),       # (other programs no longer count)
-          ({"keep_disk_gb": 0}, "keep_disk_gb"), ({"slots": {"simulator": {"places": 3}}}, "slots"), ({"slots": {"new": {"values": ["a", "b"]}}}, "slots")]
+          ({"keep_disk_gb": 0}, "keep_disk_gb"), ({"start_below_pct": 80}, "start_below_pct"), ({"start_below_pct": 0}, "start_below_pct"),
+          ({"slots": {"simulator": {"places": 3}}}, "slots"), ({"slots": {"new": {"values": ["a", "b"]}}}, "slots")]
 
 
 @pytest.mark.parametrize("patch, name", LOOSER, ids=[json.dumps(p) for p, _ in LOOSER])
@@ -63,7 +64,7 @@ def test_no_limit_gets_looser(core, monkeypatch, patch, name):
     {"max_cpu_cores": 7}, {"max_ram_gb": 19.5}, {"max_mac_jobs": 1}, {"mac_gpu_slots": 0}, {"ram_headroom_gb": 7}, {"cpu_cap_pct": 10},
     {"fan_max_rpm": 2500}, {"fan_limit": "quiet"}, {"guard_mode": "strict"}, {"swap_growth_mb": 0}, {"backends": {"mac": False}},
     {"limit_rules": {"active": {"max_cpu_cores": 3, "max_mac_jobs": 2}}}, {"limit_rules": {"battery": {"max_cpu_cores": 12}}},
-    {"keep_disk_gb": 6}, {"slots": {"simulator": {"places": 1}}}, {"slots": {"simulator": None}}, {"slots": {"simulator": {"values": ["A", "B"]}}},
+    {"keep_disk_gb": 6}, {"start_below_pct": 60}, {"slots": {"simulator": {"places": 1}}}, {"slots": {"simulator": None}}, {"slots": {"simulator": {"values": ["A", "B"]}}},
     {"stall_steps": 9, "learn_sizes": False}, {"backends": {"colab": False}}], ids=json.dumps)
 def test_stricter_and_other_settings_still_work(core, patch):
     before = dict(core.settings())

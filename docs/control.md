@@ -65,6 +65,20 @@ computer. On a busy one the jobs crawl, at about a fifth of their speed. On macO
 Setting one kind replaces the other. Only a [rule by situation](configuration.md#limits-by-situation) can add the other kind, and then the stricter one counts.
 `loadcap cap` shows both and how to remove them.
 
+## Start nothing while my other programs need the CPU
+
+New jobs wait while other programs use more than 70% of the CPU. Those that run go on.
+
+```console
+$ loadcap limits --start-below 70
+New jobs start below: 70% now in force (set by you), was off
+note: new jobs wait while other programs use more than 70% of the CPU, on average over half a minute. If that lasts, one job starts every 5 min
+No job runs or waits now; this counts for the next one.
+Undo: loadcap limits --start-below off
+```
+
+[What counts, and how long a job waits at most](run.md#while-other-programs-keep-the-computer-busy)
+
 ## Keep some of the computer for me
 
 Leave 4 cores and 16 GB of memory. New jobs wait while the others ask for the rest. **When less than the 16 GB is really free,
