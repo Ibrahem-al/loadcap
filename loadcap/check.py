@@ -487,9 +487,25 @@ def plugin_line(name):
     return NOTE, "its loadcap plugin is %s, older than loadcap %s. To update it: %s" % (newest, __version__, UPDATE_PLUGIN[name])
 
 
+def copilot_plugin():
+    """Copilot CLI, when it has loadcap's plugin. (Seen with 1.0.129: config.json lists the plugins, below two lines of comment.)"""
+    text = _read(os.path.join(os.environ.get("COPILOT_HOME") or os.path.join(os.path.expanduser("~"), ".copilot"), "config.json"))
+    try:
+        plugins = json.loads(re.sub(r"(?m)^\s*//.*$", "", text))["installedPlugins"]
+        mine = [p for p in plugins if p["name"] == "loadcap"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not mine:
+        return None
+    if all(p.get("enabled") is False for p in mine):
+        return NOTE, "has the loadcap plugin, but it is switched off: copilot plugin enable loadcap@%s" % (mine[0].get("marketplace") or "loadcap")
+    return NOTE, "has the loadcap plugin; its hook is not tried here"
+
+
 def agent_lines(up=True):
     """[(state, name, words), ...] of all agents that are there."""
-    return [ln for n in agents.TARGETS for look in (lambda: agent(n, up), lambda: plugin_line(n), lambda: rule_lines(n)) for ln in guarded(NAMES[n], look)] or [
+    found = [ln for n in agents.TARGETS for look in (lambda: agent(n, up), lambda: plugin_line(n), lambda: rule_lines(n)) for ln in guarded(NAMES[n], look)]
+    return found + guarded("Copilot CLI", copilot_plugin) or [
         (NOTE, "agents", "found no settings of Codex, Claude Code or Gemini CLI for this user")]
 
 

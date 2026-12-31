@@ -28,7 +28,7 @@ def install(name, rules=True):
 
 @pytest.fixture(autouse=True)
 def _env(home, monkeypatch):
-    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "LOADCAP_HOOK", "CLAUDECODE") + check.NOT_OURS:
+    for k in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "GEMINI_CLI_HOME", "COPILOT_HOME", "LOADCAP_HOOK", "CLAUDECODE") + check.NOT_OURS:
         monkeypatch.delenv(k, raising=False)
     if sys.pycache_prefix:              # (Apple's Python keeps it below the home folder: a new one is empty)
         monkeypatch.setenv("PYTHONPYCACHEPREFIX", sys.pycache_prefix)
@@ -334,6 +334,27 @@ def test_a_plugin_that_is_switched_off_is_not_called_ready(home):
     assert all(check.agent(n)[0] == check.NOTE and "but it is switched off" in check.agent(n)[1] for n in ("claude", "codex"))
     plugins(home, {"loadcap@loadcap": True}, {}, disableAllHooks=True)
     assert "turns its hook off" in check.agent("claude")[1]
+
+
+COPILOT = """// User settings belong in settings.json.
+// This file is managed automatically.
+{"installedPlugins": [{"name": "other", "marketplace": "x", "enabled": true}, {"name": "loadcap", "marketplace": "%s", "version": "0.6.2", "enabled": %s}]}
+"""
+
+
+@pytest.mark.parametrize("text, words", [
+    (COPILOT % ("loadcap", "true"), "has the loadcap plugin; its hook is not tried here"),
+    (COPILOT % ("awesome-copilot", "false"), "has the loadcap plugin, but it is switched off: copilot plugin enable loadcap@awesome-copilot"),
+    ('{"installedPlugins": [{"name": "other"}]}', None), ("{}", None), ("[]", None), ('{"installedPlugins": 1}', None), ("", None), ("{", None)])
+@pytest.mark.parametrize("variable", [False, True])
+def test_the_plugin_of_copilot_is_seen(home, monkeypatch, tmp_path, text, words, variable):
+    folder = tmp_path / "elsewhere" if variable else home / ".copilot"
+    if variable:
+        monkeypatch.setenv("COPILOT_HOME", str(folder))
+    folder.mkdir()
+    (folder / "config.json").write_text(text)
+    said = [ln for ln in check.agent_lines() if ln[1] in ("Copilot CLI", "agents")]
+    assert said == ([(check.NOTE, "Copilot CLI", words)] if words else said) and len(said) == 1 and (words or said[0][1] == "agents")
 
 
 def test_of_two_copies_of_the_plugin_one_that_is_on_counts(home):
