@@ -15,7 +15,7 @@ How to use loadcap in your coding agent, or in an app that runs several of them.
 *Rules* are a text that asks the agent to write `loadcap run` in front of heavy commands. *Shims* are small programs with the names of your
 build tools, which queue whoever calls them.
 
-**Tried or read:** checked on 28 and 29 December 2026, and the agents with a hook, except Antigravity, again on 31 December with loadcap 0.7.0. *Tried* means that the real
+**Tried or read:** checked on 28 and 29 December 2026, and the agents with a hook again on 31 December with loadcap 0.7.0. *Tried* means that the real
 program ran on macOS in an empty home folder, with canned answers instead of a model. Those checked on 31 December ran on Linux (Ubuntu) too, unless their section says
 otherwise. *Read* means only its source or documentation.
 
@@ -90,7 +90,8 @@ loadcap hook antigravity --write
 loadcap agents install --gemini
 ```
 
-The second line adds the rules. The app, the CLI (`agy`) and the IDE read the same files, and long commands go on in the background. Tried: the CLI 1.6.5. Read: the app and the IDE.
+The second line adds the rules. The app, the CLI (`agy`) and the IDE read the same files, and long commands go on in the background. Tried: the CLI 1.6.7,
+and the macOS sandbox of 1.6.5. Read: the app and the IDE.
 
 - **Its sandbox** is on by default for personal accounts, and commands in it run without the queue until you let them read one folder. In
   `~/.gemini/antigravity-cli/settings.json`, with the full path (`~` doesn't work); in the app under Settings > Permissions > File access rules (read):
