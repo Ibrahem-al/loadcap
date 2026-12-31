@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from loadcap import cli, db as db_mod, doctor, service, system
+from loadcap import cli, db as db_mod, doctor, process_id, service, system
 from loadcap.core import Core, guard
 from loadcap.db import DB
 from test_guard_order import sample
@@ -119,6 +119,32 @@ def test_a_transaction_is_undone_as_a_whole_and_works_the_next_time(full):
     assert full.db.kv_get("a") is None
     both()
     assert full.db.kv_get("a") == 1
+
+
+def test_a_stopped_job_is_over_when_its_end_is_the_first_thing_after_the_disk_is_full(full):
+    """What was learned of it is then written before anything else, and in a transaction."""
+    p = system.start([sys.executable, "-c", "import time; time.sleep(300)"])
+    sid = full.register_session({"name": "s"})["session_id"]
+    jid = full.create_job({"session_id": sid, "label": "tests", "backend": "mac", "size_keys": ["a" * 32], "size_name": "pytest",
+                           "waiter": process_id.myself()})["job_id"]
+    full.progress(jid, {"pid": p.pid, "self_pid": True, "self_pgid": True, "step": 0})
+    full._learning[jid]["n"] = 1                        # (its memory was measured)
+    full.request_stop(jid)
+    p.wait(20)
+    assert full._group_state(jid) == "dead"             # (seen already, so that this writes nothing any more)
+    full.fill()
+    full.report_state(jid, {"state": "finished", "exited": True, "wrapper": True, "end_reason": "stopped", "cpu_s": 40, "run_s": 40})
+    assert (full.job(jid)["state"], full.job(jid)["end_reason"]) == ("finished", "stopped") and full.db.in_memory
+
+
+@pytest.mark.parametrize("what", ["settings", "sizes"])
+def test_a_request_of_the_user_is_done_first_after_the_disk_is_full(full, what):
+    full.fill()
+    if what == "settings":
+        assert full.update_settings({"max_mac_jobs": 3})["max_mac_jobs"] == 3
+    else:
+        assert full.forget_sizes()["ok"]
+    assert full.db.in_memory
 
 
 def test_a_lease_that_is_asked_for_first_after_the_disk_is_full_is_queued(full, job):

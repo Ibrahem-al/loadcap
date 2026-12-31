@@ -241,7 +241,8 @@ class LearnedMixin(object):
         cpu = min(r["cpu_s"] / r["run_s"], float(self.mac.get("cores") or 1)) if r["run_s"] else None
         ended = end_reason in ("done", "failed") and r["n"] >= 2 and (r["run_s"] or 0) >= SHORT_RUN_S
         full = ended and end_reason == "done" and not r["hurt"]
-        with self.db.write_tx():
+
+        def store():
             for i, key in enumerate(r["keys"]):
                 old = self._learned_row(r["table"], key)
                 data = add_run(old, round(r["ram"], 2), None if cpu is None else round(cpu, 2), full, ended)
@@ -249,6 +250,7 @@ class LearnedMixin(object):
                     data = dict({k: v for k, v in (old or {}).items() if k in TIMES}, job=jid, similar=i > 0, **data)
                     self._write(r["table"], key, r["name"], data)
             self._newest_only(r["table"])
+        self.db.whole(store)
 
     def _took(self, table, key, name, run_s, field="took"):
         """How long it ran. took: also when that was too short to say what it needs, for short_run. ran: of a command that isn't asked about there."""
@@ -293,11 +295,13 @@ class LearnedMixin(object):
 
     def forget_sizes(self):
         self._learning.clear()          # (also what the running jobs have shown so far)
-        with self.db.write_tx():
+
+        def forget():
             n = sum(self.db.one("SELECT COUNT(*) AS n FROM " + t)["n"] for t in (OUTSIDE, BOXED))
             for t in (OUTSIDE, BOXED):
                 self.db.x("DELETE FROM " + t)
-        return {"ok": True, "forgotten": n}
+            return n
+        return {"ok": True, "forgotten": self.db.whole(forget)}
 
     # ------------------------------------------------------------------ fitting a guess
     @staticmethod

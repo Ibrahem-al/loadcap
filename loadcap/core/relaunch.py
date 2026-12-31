@@ -217,7 +217,7 @@ class RelaunchMixin(object):
             started = proc_started(p.pid)
             self.children[p.pid] = p
             self._codes.pop(j["id"], None)
-            self.groups[j["id"]] = {"pgid": p.pid, "started": started, "child": p}
+            self.groups[j["id"]] = self._group_of(p.pid, started, child=p)
             self._self_pids.pop(j["id"], None)
             self.db.update("jobs", "id", j["id"], {"pid": p.pid, "pid_started": started, "started_at": start_time(started), "pid_self": 0,
                                                    "launch_pgid": p.pid, "launch_started": started, "exited": 0, "ram_watch": None, "linger_since": None,
