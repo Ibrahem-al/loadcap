@@ -37,7 +37,7 @@ SAYS = {"echo", "write", "write-output", "write-host"}
 ACTIVATE = re.compile(r"(?i)activate(?:\.ps1)?\Z")
 BARE = re.compile(r"[A-Za-z0-9_./\\:=+@%^~*?,-]+")                      # one word, whatever it means to its command
 PLAIN = re.compile(r"[A-Za-z0-9_./\\:=+@-]+\Z")                         # ...that means only itself
-NAME = re.compile(r"(?:\.{0,2}[\\/]\.?)?[A-Za-z_][A-Za-z0-9_.+\\/:-]*\Z")   # what may stand at the start of a command
+NAME = re.compile(r"(?:\.{0,2}[\\/]\.?|\.(?=[^\\/]+[\\/]))?[A-Za-z_][A-Za-z0-9_.+\\/:-]*\Z")   # what may stand at the start of a command
 STRING = re.compile(r"""'((?:[^']|'')*)'|"((?:[^"$`]|"")*)\"""")
 KEYWORDS = {"begin", "break", "catch", "class", "clean", "configuration", "continue", "data", "define", "do", "dynamicparam",
             "else", "elseif", "end", "enum", "exit", "filter", "finally", "for", "foreach", "from", "function", "hidden", "if",

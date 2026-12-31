@@ -46,7 +46,7 @@ exit $ret
 """     # (as npm, pnpm and yarn write them)
 
 HEAVY = ["cargo build", "cargo.exe test", "dotnet publish", "cmake --build", "Cargo BUILD", "mvn package", "mvn.cmd test", "npx next build", "npx vite build",
-         ".\\gradlew assemble", ".\\gradlew.bat build", "./gradlew test"]
+         ".x\\gradlew assemble", ".\\gradlew assemble", ".\\gradlew.bat build", "./gradlew test"]
 WORDS = ["--release", "-j 4", "-j8", "x", "a/b.c", "a\\b", ".\\src", "..", ".", "./x", "-p:Configuration=Release", "/p:X=1", "-Dfoo.bar=1", "-foo.bar", "-foo:bar",
          "-foo: bar", "--a=b", "--a=b.c", "--a:b", "/a:b", "a=b", "=b", "1.0", "010", "0x10", "1kb", "1e3", "007", "-1", "-1.5", "1", "42", "--", "--x-y", "-X", "'a b'", '"a b"',
          "'it''s'", '"say ""x"""', "'$x'", "'a;b'", "'a|b'", "'a&b'", "'%PATH%'", "'a^b'", "'!x!'", "'(a)'", "'a,b'", "a,b", "'a\\b c'", "'c:\\d e\\'", "''",
@@ -105,8 +105,8 @@ def does(shell, line, env, folder, tools):
     """What a line does, run as Claude Code runs it: (exit code, stdout, stderr, files). The folder is made for it, and gone
     afterwards: both runs of a line are to have the same one, because messages show its name."""
     work = folder / "sub"
-    work.mkdir(parents=True, exist_ok=True)
-    for d in (folder, work):
+    for d in (folder, work, folder / ".x", work / ".x"):
+        d.mkdir(parents=True, exist_ok=True)
         (d / "gradlew.bat").write_text('@"%s" %%*\r\n' % (tools / "args.exe"))
     p = run_tree([shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", line], cwd=str(work), env=env, stdin=subprocess.DEVNULL,
                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
@@ -137,8 +137,8 @@ def changed(line, folder, seven):
 def test_a_changed_line_does_the_same(shell, env, tools, tmp_path):
     want, rnd = int(os.environ.get("LOADCAP_PS_LINES") or 60), random.Random(int(os.environ.get("LOADCAP_PS_SEED") or 1))
     known = tmp_path / "known" / "sub"
-    known.mkdir(parents=True)
-    for d in (known, known.parent):
+    for d in (known, known.parent, known / ".x", known.parent / ".x"):
+        d.mkdir(parents=True, exist_ok=True)
         (d / "gradlew.bat").write_text("")
     lines, made = {}, 0
     while len(lines) < want and made < want * 400:

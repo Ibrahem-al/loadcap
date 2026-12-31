@@ -523,13 +523,16 @@ def test_every_line_that_is_changed_can_be_changed_back(codex, change, monkeypat
 
 def test_an_activated_environment_comes_before_the_path(pc, home):
     scripts = pc / "web" / ".venv" / "Scripts"
-    lines = (".\\.venv\\Scripts\\Activate.ps1; pytest -q", ". .\\.venv\\Scripts\\Activate.ps1; pytest -q", "& .\\.venv\\Scripts\\activate; pytest -q")
-    assert [change(line, pc) for line in lines] == [None] * 3
+    lines = (".\\.venv\\Scripts\\Activate.ps1; pytest -q", ". .\\.venv\\Scripts\\Activate.ps1; pytest -q", "& .\\.venv\\Scripts\\activate; pytest -q",
+             ".venv\\Scripts\\activate; pytest -q")
+    assert [change(line, pc) for line in lines] == [None] * 4
     for name in ("Activate.ps1", "python.exe", "pytest.exe"):
         put(scripts / name, "")
     assert [change(line, pc) for line in lines] == [line.replace("pytest", "RUN pytest") for line in lines]
     assert change("if ($?) { .\\.venv\\Scripts\\Activate.ps1 }; pytest -q", pc) is None       # (maybe, maybe not)
     assert change("pytest -q", pc) is None
+    assert change(".venv\\Scripts\\pytest -x tests", pc) == "RUN .venv\\Scripts\\pytest -x tests"
+    assert change(".venv; pytest -q", pc) is None
 
 
 def test_npm_gets_its_two_dashes(pc):
