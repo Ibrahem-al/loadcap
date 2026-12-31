@@ -66,6 +66,12 @@ use up something of the whole computer, and those belong on a throwaway machine 
 | `page-commands.sh` | five of the pages: runs commands as they stand there |
 | `vitest-start.py` | [Failed to start forks worker](https://ibrahem-al.github.io/loadcap/vitest-failed-to-start-forks-worker/) |
 
+## Several accounts on one server
+
+`shared-server/trial.sh` is behind [Several people's coding agents and builds on one Linux server](https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/):
+who is killed when the memory runs out, limits for each account, `earlyoom`, `systemd-oomd`, `flock`, Slurm, and loadcap 0.7.1. It changes the whole
+machine, so it belongs on a throwaway one. [Its output of 31 December 2026](results/shared-server-20261231/trial.txt).
+
 ## Exit codes, lost signals, lost job slots
 
 Three small programs that have nothing to do with loadcap's own speed. They belong to two pages of the website.

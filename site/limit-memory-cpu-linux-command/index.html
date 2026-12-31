@@ -129,7 +129,7 @@ systemctl --user daemon-reexec</code></pre></div>
 <div class="code"><pre tabindex="0"><code>sudo systemd-run --scope \
   --uid="$(id -u)" --gid="$(id -g)" \
   -p MemoryMax=4G ./build.sh</code></pre></div>
-<p>It stays in your folder, but <code>sudo</code> sets another <code>PATH</code> and drops most variables, so a script with full paths is safer. In a container there is usually no systemd at all; set the limit on the container instead.</p>
+<p>It stays in your folder, but <code>sudo</code> sets another <code>PATH</code> and drops most variables, so a script with full paths is safer. In a container there is usually no systemd at all; set the limit on the container instead. For everything that an account runs, <a href="/loadcap/shared-build-server-coding-agents/#limits">one file sets a limit for each user</a>.</p>
 
 <h2 id="what-happens-at-the-limit">What happens at the limit</h2>
 <ul>

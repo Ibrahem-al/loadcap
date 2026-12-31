@@ -65,7 +65,8 @@ the queue until then. `loadcap run ... &` goes on until the end of the job.
 
 - **Different users for the runners.** Their jobs do wait for each other, and `--max-ram` and `--max-cpu` hold. But Pause and Stop don't reach a job of
   another user: it goes on and is shown as `pausing` or `stopping` until it ends. loadcap doesn't see its memory, and every user sees all jobs. Use one
-  user for all runners. If you can't, run `loadcap init` as one of them only.
+  user for all runners. If you can't, run `loadcap init` as one of them only. If people work on that
+  server too, [give each account a memory limit](https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/#limits).
 - **Jobs in containers or virtual machines.** They don't reach loadcap on the host by themselves. On Linux a container can be [shown one folder](containers.md)
   (not tried with a runner). [`act`](https://github.com/nektos/act) uses containers too, unless you
   start it with `-P ubuntu-latest=-self-hosted`: then its steps queue (tried on macOS).
