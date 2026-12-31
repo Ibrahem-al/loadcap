@@ -151,7 +151,7 @@ loadcap hook crush --write
 
 - **Your lists count:** the hook leaves a command alone that `permissions safe` or `permissions block` names, in `crushrc`, a plugin or `crush.json`. It doesn't see
   lists in other files that your `crushrc` loads. A `$variable` in such a line switches the queue off.
-- **Crush asks as before,** but about the queued command.
+- **Crush asks as before,** but about the queued command. What Crush itself calls dangerous, such as `cargo install` or `env PATH=... cargo build`, stays as it is and isn't queued.
 - **Waiting** is no problem on the screen: after a minute a command goes on in the background (read). But `crush run` doesn't wait for background commands: the build may never run.
 - **After an update of Crush** [check it](#set-up-a-hook-and-check-it) again: Crush calls its hooks preliminary.
 
@@ -238,10 +238,12 @@ Tried with 1.19.6 and 2.7.0.
 loadcap hook pi --write
 ```
 
-[Rules](#add-the-rules): `~/.pi/agent/AGENTS.md`. Tried: `pi -p` 1.12.0 on macOS. Not tried: the hook on the interactive screen, Linux.
+[Rules](#add-the-rules): `~/.pi/agent/AGENTS.md`. Tried: `pi -p` 1.12.0 on macOS, from npm and as the binary from its releases. Not tried: the hook on the interactive screen, Linux.
 
 - **Pi has no permission rules.** An extension of yours that blocks commands sees them as the agent wrote them, if it is a file in `~/.pi/agent/extensions`. One from `pi install`
   sees `loadcap run -- cargo build` (read): a pattern that must match the beginning no longer does.
+- **Pi's own binary** (not the one from npm) loads the files in that folder in any order. When it loads one after loadcap's, nothing is queued, as that one may block commands.
+  To have both, name yours under `extensions` in `~/.pi/agent/settings.json` and keep it in another folder: Pi loads those first.
 - **Waiting:** Pi ends a command only when the agent set a time limit. Then the hook waits for half of it at most, and the agent reads that the place is kept.
 - **The screen shows the old command** (read). Commands that you type yourself with `!` are not queued.
 

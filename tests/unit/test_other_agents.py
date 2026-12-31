@@ -311,7 +311,9 @@ def test_what_crush_calls_dangerous_itself_stays_visible(proj):
     program(proj / "bin" / "go")
     assert crush(proj, "go test ./...") and crush(proj, "nice env A=1 cargo build") and crush(proj, "cargo build && curl x").endswith(" -- cargo build && curl x")
     for command in ("cargo install ripgrep", "go install ./...", "go test -exec=./x ./...", "go test ./... --exec ./x", "cargo --locked install x",
-                    "nice -5 cargo build", "env -i cargo build", "sudo make -j8"):
+                    "nice -5 cargo build", "env -i cargo build", "sudo make -j8", "env PATH=/x cargo build", "env A=1 'PATH=/x y' cargo build",
+                    'env "PATH=$PWD/bin:$PATH" cargo build', "nice env PATH=/x cargo build", "/usr/bin/env cargo build", "/usr/bin/nice cargo build",
+                    "/usr/bin/nohup cargo build", "nohup /usr/bin/env cargo build", "cd . && env PATH=/x cargo build", "sh -c 'env PATH=/x cargo build'"):
         assert crush(proj, command) is None, command
 
 
@@ -763,10 +765,11 @@ console.log(JSON.stringify([one.args.command, other.args.command, hook[0], two.c
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_pi_file(tmp_path):
     """Events as Pi 1.12.0 sends them. An error in the handler would make Pi refuse the command, so there must be none."""
-    (tmp_path / "extension.mjs").write_text(other_agents.text("pi"), encoding="utf-8")
+    put(tmp_path / "pi" / "package.json", {"type": "module"})
+    put(tmp_path / "pi" / "zz-loadcap.js", other_agents.text("pi"))
     fake = program(tmp_path / ".local" / "bin" / "loadcap", ECHO)
     script = """
-import extension from "./extension.mjs"
+import extension from "./pi/zz-loadcap.js"
 let name, handler
 extension({ on: (n, h) => { name = n; handler = h } })
 const event = (toolName, input) => ({ type: "tool_call", toolName, toolCallId: "call_1", input })
@@ -787,6 +790,30 @@ console.log(JSON.stringify([name, answers, events.map((e) => e.input.command ?? 
     assert run() == ["c1", "c2"]
     fake.unlink()
     assert INSTALLED or run() == ["c1", "c2"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_pi_file_does_nothing_when_another_extension_is_loaded_after_it(tmp_path):
+    """That one may block `cargo build`, and would see `loadcap run -- cargo build`."""
+    folder = tmp_path / "extensions"
+    put(folder / "zz-loadcap.js", other_agents.text("pi"))
+    put(folder / "package.json", {"type": "module"})
+    script = """
+import extension from "./extensions/zz-loadcap.js"
+let handlers = 0
+extension({ on: () => handlers++ })
+console.log(handlers)
+"""
+    for name in ("a.ts", "guard/index.ts", "zzz.md", ".zzz.js"):
+        put(folder / name, "")
+    assert node(tmp_path, script) == 1
+    for name in ("zzz.ts", "zzz/index.ts"):
+        path = put(folder / name, "")
+        assert node(tmp_path, script) == 0, name
+        path.unlink()
+        if path.parent != folder:
+            path.parent.rmdir()
+    assert node(tmp_path, script) == 1
 
 
 TEMPORARY = {".js": ('"/tmp", "/var/tmp", "/var/folders", "/dev/shm", tmpdir()', ""),
@@ -819,9 +846,10 @@ def test_the_files_start_no_loadcap_of_the_project(tmp_path, agent):
         text = text.replace(old, old.replace("/tmp", str(tmp_path) if js else '"%s"' % tmp_path, 1) if temporary else new)
         argv = ["/bin/sh", "-c", text]
         if js:
-            (tmp_path / "plugin.mjs").write_text(text)
+            put(tmp_path / "plugin" / "package.json", {"type": "module"})
+            put(tmp_path / "plugin" / "plugin.js", text)
             (tmp_path / "try.mjs").write_text("""
-import plugin from "./plugin.mjs"
+import plugin from "./plugin/plugin.js"
 const args = { command: "" }
 if (plugin.server) {
   const hooks = await plugin.server({ directory: process.cwd(), client: { config: { get: async () => ({ data: {} }) } } })

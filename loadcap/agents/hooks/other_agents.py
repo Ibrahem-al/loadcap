@@ -29,7 +29,9 @@ BACKGROUND = re.compile(r"([^;\n]*[^;\n&|<>\\\s])(\s*&(?:\s*echo\s[^;&|<>\n]*)?\
 # /home/me/.local/bin/loadcap. So it gets the bare name, and only when its own PATH has it: that is PATH without what copilot.json adds.
 COPILOT_ADDS = ":%s/.local/bin:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin"
 # What Crush asks about by itself, or refuses with --yolo, and loadcap would queue (1.2.1): it would not see it behind `loadcap run`.
-CRUSH_ASKS = [re.compile(r"(cargo|go)\s(.*\s)?(install|--?exec)\b.*|(env|nice)\s+-.*", re.S)]
+# (`env PATH=...` and /usr/bin/nice: there it cannot tell which program will run.)
+CRUSH_ASKS = [re.compile(r"(cargo|go)\s(.*\s)?(install|--?exec)\b.*|(env|nice)\s+-.*|\S*/(env|nice|nohup|timeout)\s.*"
+                         r"|env\s(.*\s)?[\"']?(?i:PATH|PATHEXT)=.*", re.S)]
 # Cursor deletes `/* ... */` and `// ...` from its hooks.json before it reads it, also inside a text. As \u002a they stay.
 COMMENT_SIGNS = re.compile(r"(?<=/)[*/]|\*(?=/)")
 FILES = {               # (the names are also in cli.py; each has a function here that answers its agent; text() fills in the blanks)
