@@ -403,6 +403,8 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 
 ## Another tool?
 
+You make it yourself? [How to offer loadcap in your own tool](for-tool-makers.md).
+
 Ask the agent inside it to run this:
 
 ```bash

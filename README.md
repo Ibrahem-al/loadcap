@@ -235,7 +235,8 @@ On Windows, first wait until `loadcap status` shows no job, then run `loadcap sh
 ## Read on
 
 - **Use it:** [`loadcap run`](docs/run.md) · [see what goes on](docs/look.md) · [FAQ](docs/faq.md) · [all pages, and who needs which](docs/README.md)
-- **Set it up:** [agents](docs/agent-integration.md) · [configuration](docs/configuration.md) · [training runs](docs/training-client.md) · [CI runners on one machine](docs/ci-runners.md)
+- **Set it up:** [agents](docs/agent-integration.md) · [configuration](docs/configuration.md) · [training runs](docs/training-client.md) · [CI runners on one machine](docs/ci-runners.md) ·
+  [in a tool of your own](docs/for-tool-makers.md)
 - **Look inside:** [architecture](docs/architecture.md) · [HTTP API](docs/API.md) · <a id="roadmap"></a>[roadmap](docs/ROADMAP.md)
 
 ### Guides, also for people who don’t use loadcap
