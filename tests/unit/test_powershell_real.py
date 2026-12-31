@@ -167,7 +167,8 @@ def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules["heavy_commands"], "_package_script", lambda *a: ("npm", 1, 1))
     lines = ["npm run build", "npm run fails", "npm run build | Select-Object -Last 1", "npm run fails; echo after", "npm run build > out.txt", "npm run build > $null", "npm run build 2>&1 | Out-String",
              "npm run build:x", "npm.cmd run build", "npm run -s build x y-z ./q", "npm run build -- --mode x", "npm run fails -- --a=b c/d; if (-not $?) { echo no }", "npm run fails 2>&1 | Out-String",
-             "& npm run build; exit $LASTEXITCODE"]
+             "& npm run build; exit $LASTEXITCODE", "$env:CI = '1'; & npm run build -- --mode x", "npm run -s build; if ($?) { npm run build -- --a=b x | Out-String }",
+             "echo a | npm run build -- --mode x"]
 
     def run(k, line):
         folder = tmp_path / k
@@ -179,7 +180,7 @@ def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
     npm = shutil.which("npm.ps1", path=env["PATH"]) or os.path.join(os.path.dirname(shutil.which("npm", path=env["PATH"])), "npm.ps1")
     with open(npm, encoding="utf-8") as f:
         keeps = "$MyInvocation.Statement" in f.read()               # (npm from 10.9 on)
-    left = {lines[4]} if shell == "pwsh" else {ln for ln in lines if "2>&1" in ln}
+    left = {lines[-1]} | ({lines[4]} if shell == "pwsh" else {ln for ln in lines if "2>&1" in ln})
     assert {line for _, line, new in made if not new} == left | (set() if keeps else {ln for ln in lines if " -- " in ln})
     for n, line, new in made:
         if new:

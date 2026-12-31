@@ -541,6 +541,8 @@ def test_npm_gets_its_two_dashes(pc):
     assert change(line, pc) is None
     put(pc.parent / "tools" / "npm.ps1", "if ($MyInvocation.Statement) { }")
     assert change(line, pc) == "RUN " + line
+    assert change("echo a | npm run build", pc) == "echo a | RUN-q npm run build"
+    assert change("echo a | " + line, pc) is None       # (it looks only when nothing is piped into it)
 
 
 @pytest.mark.parametrize("rule, line, left", [

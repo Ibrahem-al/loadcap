@@ -539,7 +539,9 @@ def _heavy(c, rest, cwd, hook, seven, agent, first=()):
     if c.sets or c.called == "." or not c.words[0].static:
         return None
     kind = program(c.words[0].text, cwd, first)
-    if not same_behind_loadcap(kind, args, kind == "script" and any(w.text == "--" for w in args) and keeps_dashes(c.words[0].text, cwd, first)):
+    # (behind a `|` npm's script does not read its line again: there the `--` is lost)
+    dashes = kind == "script" and c.after != "|" and any(w.text == "--" for w in args) and keeps_dashes(c.words[0].text, cwd, first)
+    if not same_behind_loadcap(kind, args, dashes):
         return None
     if c.errors == "file" and not seven:
         return None     # Windows PowerShell writes the name of the program and the line in front of its errors: that file would differ
