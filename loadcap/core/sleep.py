@@ -106,6 +106,9 @@ class SleepMixin(object):
         db.whole(store)
         self._missed = {jid: min(at, t) for jid, at in self._missed.items()}
         self.sandbox_jobs = {jid: min(at, t) for jid, at in self.sandbox_jobs.items()}
+        # (what a slowed job starts from now on is at background priority too: _bg_adopt goes by when it was started)
+        self._bg_mine = {key: (since - by, owner) for key, (since, owner) in self._bg_mine.items()}
+        self._bg_groups = {pgid: (since - by, owner) for pgid, (since, owner) in self._bg_groups.items()}
 
     def on_wake(self, why="wake"):
         self._timers_again()

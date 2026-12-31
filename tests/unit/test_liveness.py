@@ -617,6 +617,15 @@ def _let_go(sim):
     ticks(sim, 3)
 
 
+def test_a_process_started_after_the_clock_was_set_back_is_at_normal_priority_afterwards(sim):
+    a = _slowed(sim)
+    sim.op("clock_back", 0.5, 0, 0)
+    new = sim.w.spawn(a.jid, pgid=a.pid, ppid=a.pid)
+    assert new in _in_background(sim)
+    _let_go(sim)
+    assert not _in_background(sim)
+
+
 @pytest.mark.parametrize("kind", ["run", "train"])
 @pytest.mark.parametrize("wait", [0, 5])
 def test_a_process_started_while_its_job_is_slowed_is_at_normal_priority_afterwards(sim, kind, wait):
