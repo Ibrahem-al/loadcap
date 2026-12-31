@@ -136,7 +136,7 @@ loadcap agents install --cursor .</code></pre></div>
 <p>这会在 Agent 的说明文件（如 <code>~/.codex/AGENTS.md</code>、<code>~/.claude/CLAUDE.md</code>）里加一段规则，修改前会先备份。<code>--cursor .</code> 只对当前项目有效。其他 Agent 只要会读取说明文件，就可以把 <code>loadcap agents show</code> 输出的规则粘贴进去。</p>
 <p>规则有时会被忘记。Codex 和 Claude Code 还可以装一个 hook（Windows 上是实验性的），自动给它能识别的高负载命令加上 <code>loadcap run</code>：</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
-<p>装完后，Codex 下次启动时会请你确认是否信任这个 hook。最好也运行一次 <code>loadcap init</code>。没有它，重启电脑后要等 hook 遇到第一个高负载命令，才会启动协调进程。运行过 <code>loadcap shutdown</code> 之后，hook 不会再启动它，命令会不排队直接运行，直到你运行 <code>loadcap start</code>。</p>
+<p>装完后，Codex 下次启动时会请你检查 hook：选择 “Review hooks”，打开 <code>PreToolUse</code>，在命令里带有 loadcap 的那一项上按 <code>t</code>。只按回车，hook 不会启用。最好也运行一次 <code>loadcap init</code>。没有它，重启电脑后要等 hook 遇到第一个高负载命令，才会启动协调进程。运行过 <code>loadcap shutdown</code> 之后，hook 不会再启动它，命令会不排队直接运行，直到你运行 <code>loadcap start</code>。</p>
 
 <h2 id="limits">局限</h2>
 <ul>
