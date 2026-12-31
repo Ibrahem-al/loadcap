@@ -2,10 +2,12 @@
 
 **Your coding agents all build at once. loadcap makes them take turns.**
 
-<sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)</sub>
+<sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)<br>
+The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap). A fork can be older.</sub>
 
-Several builds at once can slow a computer to a crawl or run it out of memory. Put `loadcap run --` in front of each one:
-it starts when [its cores and memory](docs/run.md#sizes) fit, and waits otherwise. Agents can [do this by themselves](#how-agents-use-it).
+Claude Code in one terminal, Codex in another, each in a Git worktree of its own: when they build and test at the same time,
+the computer can slow to a crawl or run out of memory. Put `loadcap run --` in front of each command: it starts when
+[its cores and memory](docs/run.md#sizes) fit, and waits otherwise. Agents can [do this by themselves](#how-agents-use-it).
 With [`loadcap limits 50%`](docs/control.md), it shares out only half of your cores and memory.
 
 **See a job wait, without installing anything.** On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/).
