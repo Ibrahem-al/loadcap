@@ -23,6 +23,7 @@ PowerShell and cmd [write both differently](faq.md#does-it-run-on-windows).
 | Also | |
 |---|---|
 | `--max-cpu 4`, `--max-ram 8` | [a limit](#limits): above 4 cores the command is slowed, above 8 GB it is ended |
+| `--max-time 40m` | [end it](#a-time-limit) when it still runs 40 minutes after its start |
 | `--slot simulator` | [one at a time](#things-only-one-job-may-use---slot), for a simulator, a port or a test database |
 | `--max-wait 90` | [give up waiting](#giving-up-after-a-while---max-wait) after 90 seconds with exit code 75, and keep the place in the queue for 10 minutes |
 | `--priority 1` | [go first](#who-goes-first) in the queue. 1: someone is waiting, 2: normal, 3: background |
@@ -119,6 +120,7 @@ alone, as Cargo compiles with every core first. Say `--cpu` there.
 | `--cpu 4`, `--ram 6` | reserves room in the queue | nothing |
 | `--max-cpu 4` | holds this job to 4 cores on average | the job is slowed |
 | `--max-ram 8` | the most this job may use | the job is ended, exit code 122 |
+| `--max-time 40m` | [how long this job may run](#a-time-limit) | the job is ended, exit code 124 |
 
 A limit is for the command and everything it starts, not for a daemon that was already running (Docker, Bazel, Gradle, sbt 2): there use the tool's own option,
 such as `docker run --cpus 2 -m 4g`. The same goes for MSBuild (`dotnet build`) if you have set `MSBUILDDISABLENODEREUSE=0`: its builds then share processes.
@@ -190,6 +192,27 @@ limit higher. The program may print its own error first, such as `MemoryError`, 
 Without `--max-ram`, `loadcap run` tells you once when a command uses more than twice what it asked for and at least 4 GB more. When memory runs short,
 [the guard stops such jobs first](architecture.md#whom-the-guard-asks-first).
 
+<a id="a-command-that-hangs"></a>
+
+### A time limit
+
+A command that hangs keeps its place in the queue until somebody ends it. With a time limit loadcap does that:
+
+```console
+$ loadcap run --max-time 40m -- npm test
+loadcap run: time limit: 'npm' still ran after 40 min (--max-time), so it was ended with all its processes (exit code 124). The time in the queue doesn't count
+  If it hangs, it will do so again. Look what it waits for: a server, a question, changes to files (watch mode).
+  If it needs longer, allow more with --max-time
+```
+
+- **The clock starts with the command,** not while it waits. While somebody has paused the job, it stands still.
+- The command gets SIGTERM and 10 seconds to clean up, then everything it started is killed. On Windows it ends at once.
+- `90` and `90s` are seconds. `40m` and `1.5h` work too.
+- **For every run,** also those that the hook of your agents starts: [`"job_max_minutes": 40`](configuration.md#a-time-limit-for-every-run-job_max_minutes) in
+  `~/.loadcap/config.json`. Off unless you set it. `--max-time 2h` gives one run more, `--max-time 0` lifts it.
+- **It holds without the coordinator** too. Only a job that [Resume starts again](configuration.md#relaunch-allow_relaunch) has none.
+- **What escapes:** work in a daemon that was already there, such as a Docker container.
+
 ### Workers inside a command
 
 A reservation doesn't stop a tool from starting one worker per core. So with `--cpu N`, a CPU limit of N or `loadcap limits --cpu N`, `loadcap run` sets these variables to N:
@@ -248,7 +271,7 @@ Without any option, agents take turns, each with its oldest job. Change somethin
 | this one next | `loadcap run --priority 1 -- npm test`. It waits already: `loadcap priority ID 1` | make room: what runs goes on |
 | this one after all others | `loadcap run --priority 3 -- npm test` | promise a start: it waits as long as others with 1 or 2 wait for room |
 | never two at once, as they share a port or a simulator | [`--slot port-3000`](#things-only-one-job-may-use---slot) | decide which of them is first |
-| an answer before the agent's time limit | [`--max-wait 90`](#giving-up-after-a-while---max-wait) | limit how long the command runs |
+| an answer before the agent's time limit | [`--max-wait 90`](#giving-up-after-a-while---max-wait) | limit how long the command runs: that is [`--max-time`](#a-time-limit) |
 | fewer jobs by day, on battery or while you type | [`loadcap limits when active 50%`](configuration.md#limits-by-situation) | plan one command: it counts for all jobs |
 
 - **Priority only orders the queue.** It gives no more cores. When memory runs short, the guard stops
@@ -322,8 +345,7 @@ counts as a [turn](architecture.md#held-back-taking-turns). The kept place holds
 - Take at least 40 seconds. With less it gives up before the 30 seconds above are over.
 - A number alone means seconds. `90s`, `5m` and `1.5h` work too.
 - For all commands: `export LOADCAP_MAX_WAIT=90`. `--max-wait 0` lifts it for one.
-- <a id="a-command-that-hangs"></a>It doesn't end a command that runs. One that hangs keeps its place until somebody stops it, or `timeout`, counted from its
-  start: `loadcap run -- timeout 40m npm test` (macOS 27 and Linux).
+- It doesn't end a command that runs: that is [`--max-time`](#a-time-limit).
 
 **Which value for an agent?** None for Claude Code and Codex CLI: normally they let a long command go on in the background. For an agent that ends commands after a
 time, about 30 seconds less than that: 90 for 2 minutes. The command's own running time counts too, so let the agent ask for a longer timeout.
@@ -375,7 +397,7 @@ It is off unless you set it, and `off` takes it back.
 
 ## How a run can end
 
-You get the command's own exit code. The bold ones come from loadcap, always with a message on stderr: a command can also return 1, 69, 75 or 122 by itself.
+You get the command's own exit code. The bold ones come from loadcap, always with a message on stderr: a command can also return 1, 69, 75, 122 or 124 by itself.
 
 | Exit code | What happened | In the history |
 |---|---|---|
@@ -386,6 +408,7 @@ You get the command's own exit code. The bold ones come from loadcap, always wit
 | 137, on Windows usually 1 | its `loadcap run` was killed. The command [is ended too](architecture.md#when-loadcap-run-is-killed), but after `nohup` it goes on | Stopped, or Result unknown |
 | 126, 127 | it can't be run, or wasn't found | Failed to start |
 | **122** | it went over its [memory limit](#a-hard-memory-limit) | Failed |
+| **124** | it still ran at the end of its [time limit](#a-time-limit) | Failed |
 | **1** | never started: it asked for more than can ever fit | Refused |
 | **1** | never started: cancelled while it waited, its `--session` has ended, or a limit in `config.json` is no number | Cancelled, Failed to start or nothing |
 | **2** | never started: a wrong option or two that contradict each other | nothing |

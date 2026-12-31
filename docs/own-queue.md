@@ -31,7 +31,7 @@ Have you got a hook of your own that refuses builds outside the script? Remove i
 | one at a time, or two | not needed: it counts cores and memory. If you want it: `loadcap limits --jobs 2` |
 | one lock for a simulator, a port or a test database | [`--slot simulator`](run.md#things-only-one-job-may-use---slot) |
 | gives up waiting after a while | [`--max-wait 90`](run.md#giving-up-after-a-while---max-wait): exit code 75, never started |
-| ends a command that hangs | `loadcap run -- timeout 40m npm test`: the 40 minutes begin when the command starts, not while it waits. Exit code 124, and the place is free again. macOS 27 and Linux have `timeout` |
+| ends a command that hangs | [`--max-time 40m`](run.md#a-time-limit), or `"job_max_minutes": 40` for every job, also those of your agents. The 40 minutes begin when the command starts, not while it waits. Exit code 124, and the place is free again |
 | ends a command that takes too much memory | [`--max-ram 8`](run.md#a-hard-memory-limit): exit code 122 |
 | waits while the load average is high | [`loadcap limits --start-below 70`](run.md#while-other-programs-keep-the-computer-busy): counts what other programs use, without loadcap's own jobs |
 | `nice` | [`"job_nice": 10`](configuration.md#low-priority-for-every-run-job_nice), for every job |
@@ -43,8 +43,8 @@ Have you got a hook of your own that refuses builds outside the script? Remove i
 ## What your script may do better
 
 - **It says no.** Some hooks refuse the whole test suite and tell the agent to run one file. loadcap only makes it wait.
-- **It lets a quick check pass a large build that waits.** In loadcap a small job behind a large waiting one waits too, unless it has a
-  [higher priority](run.md#who-goes-first).
+- **It lets a quick check pass a large build that waits.** In loadcap only a test or check whose last runs [took under 10 seconds](agent-integration.md#what-counts-as-heavy)
+  starts at once. Any other small job behind a large waiting one waits too, unless it has a [higher priority](run.md#who-goes-first).
 - **It needs nothing in the background.** loadcap keeps a Python program running, about 70 MB.
 
 If one of these keeps you with your script, [tell us](https://github.com/Ibrahem-al/loadcap/issues/new/choose).

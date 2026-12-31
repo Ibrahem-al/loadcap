@@ -12,8 +12,8 @@ import time
 import urllib.error
 
 # (job_memory is for run_guard.py: all that a run needs is loaded before it waits, since an upgrade may replace the files meanwhile)
-from . import (job_memory, process_id, project_file, run_ci, run_endings, run_guard, run_limits, run_max_wait, run_memory,  # noqa: F401
-               run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue, service, slots_cmd, system, usual_sizes)
+from . import (job_memory, process_id, project_file, run_ci, run_endings, run_guard, run_limits, run_max_time, run_max_wait,  # noqa: F401
+               run_memory, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue, service, slots_cmd, system, usual_sizes)
 
 CANCELLED = "the job was cancelled or stopped before its command had started; the command was not run. " + run_endings.ASK_FIRST
 ENDED = "the job was ended while it waited; the command was not run. " + run_endings.ASK_FIRST
@@ -49,7 +49,8 @@ class Run(object):
         self.network, self.box = network, None      # cli.api, and in an agent's sandbox the way around it (sandbox_queue.Client)
         self.project = project_file.wanted(cmd, args.quiet)
         self.cpu = run_limits.Cpu(args.max_cpu, args.cpu, self.project.max_cpu)
-        self.memory = run_memory.Limit(args.max_ram, args.ram, cmd, self.cpu, self.project.max_ram)
+        self.time = run_max_time.Limit(args.max_time)
+        self.memory = run_memory.Limit(args.max_ram, args.ram, cmd, self.cpu, self.project.max_ram, self.time)      # (starts it, and hears its end)
         self.limit = run_max_wait.Limit(args, cmd, self.cpu, self.project.slot, self.project.disk)
         self.ask = run_retry.Patient(self.api, args.quiet, self.limit)       # (never starts a coordinator: one that goes away is waited for)
         self.known = project_file.heavy(cmd, run_max_wait.here())
@@ -126,7 +127,7 @@ class Run(object):
         self.note(run_nested.line(outer, args.cpu, args.ram, args.gpu))
         memory.nested(outer.get("max_cpu"), outer.get("max_ram"))
         # (these need this process beside the command)
-        if system.WINDOWS or memory.gb or self.cpu.cores and self.cpu.why_not:
+        if system.WINDOWS or memory.gb or self.time.s or self.cpu.cores and self.cpu.why_not:
             return _call(self.cmd, memory)
         return _become(self.cmd)
 
@@ -413,6 +414,7 @@ class Run(object):
         if system.RESIZED:
             signal.signal(system.RESIZED, self.on_signal)
         self.guard = run_guard.Guard()
+        self.time.paused = self.is_paused
         self.oom_kills = run_endings.oom_kills()
         self.as_it_came()
         try:
@@ -442,6 +444,13 @@ class Run(object):
         self.said.start()
         if self.box is not None:        # (there only the heartbeat may come from another thread)
             self.said.join()
+
+    def is_paused(self):
+        """Its first process stands still: has somebody paused the job? (loadcap also stops it for moments, to hold a CPU limit)"""
+        try:        # (in an agent's sandbox no other thread may ask)
+            return self.box is not None or self.api("GET", "/jobs/%s" % self.jid, timeout=5).get("state") in ("paused", "pausing")
+        except Exception:
+            return True
 
     def tell_start(self, its):
         """Until it is heard: as long as the coordinator doesn't know the process, Pause, Stop and --max-cpu do nothing to it."""
@@ -478,7 +487,7 @@ class Run(object):
         if why:
             print(why, file=sys.stderr, flush=True)
             return code or run_endings.STOPPED
-        why = run_endings.by_system(rc, code) if short and code != run_memory.EXIT else None       # (its own limit has said so already)
+        why = run_endings.by_system(rc, code) if short and code not in (run_memory.EXIT, run_max_time.EXIT) else None      # (its own limit has said so already)
         if why:
             print(why, file=sys.stderr, flush=True)
         return code

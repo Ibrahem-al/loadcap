@@ -108,6 +108,7 @@ It asks for more cores or memory than this computer or one of your limits allows
 ### My command ended with exit code 122, 75 or 69. Why?
 
 - **122:** it went over its memory limit (`--max-ram`).
+- **124:** it still ran at the end of its [time limit](run.md#a-time-limit) (`--max-time`). `timeout` returns the same number.
 - **75:** it gave up waiting (`--max-wait`) and never started.
 - **69:** it was not started, because the queue or a limit you asked for wasn't available.
 - **143, 137:** the memory guard or `loadcap stop` ended it. Without a message from loadcap it was something else, often the system, [because memory ran out](https://ibrahem-al.github.io/loadcap/exit-code-137-killed/).
