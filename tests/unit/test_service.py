@@ -857,12 +857,15 @@ def test_a_coordinator_inside_a_sandbox_is_not_ours(tmp_path, monkeypatch):
     fcntl = pytest.importorskip("fcntl")
     from loadcap import sandbox_queue as sq
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path))
-    monkeypatch.delenv("LOADCAP_DB", raising=False)
-    (tmp_path / "run").mkdir()
-    (tmp_path / "state.db.in-use").write_text("")
+    (tmp_path / "run").mkdir()          # (nothing else is there: a container is shown only this folder)
     monkeypatch.setattr(sq, "network", lambda: 5)
+    monkeypatch.setattr(sq, "_network", None)
     sq.say_network()
     monkeypatch.setattr(sq, "getlk", lambda *a: pytest.fail("the coordinator would lose its lock"))
+    monkeypatch.setattr(sq, "network", lambda: 6)
+    assert not sq.other_network()
+    monkeypatch.setattr(sq, "_network", None)           # (from here on another process than the coordinator)
+    monkeypatch.setattr(sq, "network", lambda: 5)
     assert not sq.other_network()
     monkeypatch.setattr(sq, "network", lambda: 6)
     for lock, inner, other in ((None, 0, False), ((0, 1, 0, fcntl.F_WRLCK), 0, True), ((0, 1, 40, fcntl.F_WRLCK), 40, True),
@@ -872,6 +875,24 @@ def test_a_coordinator_inside_a_sandbox_is_not_ours(tmp_path, monkeypatch):
         assert sq.other_network() is other
     (tmp_path / "run" / "network").write_text("?")
     assert not sq.other_network()
+
+
+def test_the_network_file_says_whether_the_coordinator_runs(tmp_path):
+    """Locked as long as it runs, and never the number of an earlier one."""
+    pytest.importorskip("fcntl")
+    from loadcap import sandbox_queue as sq
+    if sq.network() is None:
+        pytest.skip("Linux only")
+    name = tmp_path / "run" / "network"
+
+    def lock():
+        with open(str(name), "rb") as f:
+            return sq.getlk(f.fileno(), 0, 1)
+    for _ in range(2):
+        with Instance(home=str(tmp_path)) as inst:
+            assert name.read_text() == str(sq.network()) and lock()[2] == inst.proc.pid
+        assert lock() is None
+        name.write_text("123456789012345")
 
 
 def test_one_data_folder_has_one_coordinator_whatever_its_port(tmp_path, monkeypatch, capsys):

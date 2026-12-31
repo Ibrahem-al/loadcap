@@ -116,7 +116,7 @@ def _own_dir(name, dir_fd=None):
     fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dir_fd)
     if os.fstat(fd).st_uid != os.getuid():
         os.close(fd)
-        raise OSError(errno.EPERM, "owned by another user", name)
+        raise OSError(errno.EPERM, OTHER_USER, name)
     return fd
 
 
@@ -186,27 +186,32 @@ def network_file():
     return os.path.join(service.home(), "run", "network")
 
 
+_network = None         # the coordinator's, open and locked for as long as it runs
+
+
 def say_network():
     """The coordinator, once the data folder is its own: other_network() reads it."""
+    global _network
     if network() is not None:
-        with open(network_file(), "w") as f:
-            f.write(str(network()))
+        _network = open(network_file(), "a+")
+        _network.truncate(0)
+        _network.write(str(network()))
+        _network.flush()
+        fcntl.lockf(_network, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 def other_network():
     """Does our coordinator run in a network that this process is not in, and can it see this process? Then the port says nothing
-    here. (A coordinator that was started inside a sandbox sees nobody outside.)"""
+    here. (A coordinator that was started inside a sandbox sees nobody outside.) Only LOADCAP_HOME/run is read: all that a container
+    needs to be shown."""
     mine = network()
-    if mine is None:
+    if mine is None or _network:        # (closing the file would drop the coordinator's lock)
         return False
     try:
-        with open(network_file()) as f:
+        with open(network_file(), "rb") as f:
             if int(f.read(40)) == mine:
                 return False
-        # Locked as long as it runs: service.home_taken. These bytes are SQLite's. (The coordinator itself never comes this far: closing
-        # the file would drop its lock.)
-        with open(service.in_use_file(), "rb") as f:
-            lock = getlk(f.fileno(), 1 << 30, 512)
+            lock = getlk(f.fileno(), 0, 1)
     except (OSError, ValueError):
         return False
     return lock is not None and lock[3] == fcntl.F_WRLCK and (lock[2] <= 0 or inner_pid(lock[2]) == lock[2])
@@ -235,12 +240,17 @@ def connect():
 
 
 NOT_THERE = "it is not running, or its sandbox queue is off"
+OTHER_USER = "it runs as another user. In a container: start that with --user and the numbers that `id -u` and `id -g` say outside"
+UNSEEN = "unseen"           # written when somebody asks whom the coordinator can't see: it is in a container of its own
+CANNOT_SEE = "it runs in another container and doesn't see the processes of this one: start its container with --pid=host"
 
 
 def why(e):
     """An error in words for the user."""
     if isinstance(e, urllib.error.URLError):        # (an HTTPError is one)
         return str(e.reason)
+    if getattr(e, "strerror", None) == OTHER_USER:
+        return OTHER_USER
     return "it cannot be reached from inside this agent's sandbox: %s" % (getattr(e, "strerror", None) or e)
 
 
@@ -325,6 +335,14 @@ class Client(object):
             return {}
         return r if isinstance(r, dict) else {}
 
+    def _unseen(self, since):
+        """Has the coordinator just said that it can't see who asks? (One that sees us has answered long before.)"""
+        try:
+            return self.dir is not None and time.time() - since > 1.5 and \
+                os.stat(UNSEEN, dir_fd=self.dir, follow_symlinks=False).st_mtime > since
+        except OSError:
+            return False
+
     def reply(self):
         """The coordinator's last answer to us, or {}."""
         return self._ours(self._answer())
@@ -363,7 +381,7 @@ class Client(object):
             raise urllib.error.URLError("the sandbox queue does not take such a request")
         self.pending.append(encode(self.id, seq, msg))
         self.seq = seq
-        end, look, sent = time.monotonic() + wait, 0.0, False
+        end, look, sent, began = time.monotonic() + wait, 0.0, False, time.time()
         while True:
             if not sent and self.fd is not None:
                 sent = self._lock()
@@ -385,6 +403,8 @@ class Client(object):
                 raise urllib.error.URLError("it does not answer from outside this agent's sandbox")
             if t >= look:
                 look = t + 1.0
+                if seq == 1 and self._unseen(began):
+                    raise urllib.error.URLError(CANNOT_SEE)
                 if self._reopen():
                     sent = False
                 if wait >= CALL_WAIT_S and not self.alive() and t - self.seen_alive < GONE_WAIT_S:
