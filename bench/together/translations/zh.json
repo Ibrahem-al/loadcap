@@ -257,7 +257,7 @@
   "Run `git lfs track` one after the other, or name all patterns in one command.": "一条接一条地运行 `git lfs track`，或者在一条命令里写上所有模式。",
   "Two worktrees downloading the same 60 files (0.4 MB each) at once: complete, `git lfs fsck` clean.": "两个 worktree 同时下载相同的 60 个文件（每个 0.4 MB）：全部完整，`git lfs fsck` 没有报错。",
   "Both ended well and all files were complete.": "两边都正常结束，所有文件都完整。",
-  "Both say success, but `.gitattributes` keeps only one of the two patterns: at least one lost in each round of 5 tries.": "两边都报告成功，但 `.gitattributes` 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。",
+  "Both say success, but `.gitattributes` keeps only one of the two patterns: at least one lost in each round of 5 tries. A pattern that was there before can go too: in 23 of 120 later single tries.": "两边都报告成功，但 `.gitattributes` 里只留下两个模式中的一个：每轮试 5 次，每轮至少丢失一次。 原来就有的规则也可能丢失：后来单独试了 120 次，有 23 次如此。",
   "No unpushed file was lost.": "没有丢失任何未推送的文件。",
   "Let only one person or agent work in a folder with pre-commit; use a worktree for each.": "使用 pre-commit 时，一个目录里只让一个人或一个 Agent 工作；给每个单独的 worktree。",
   "Commits with partly staged files in two worktrees: right contents, unstaged work back in place.": "在两个 worktree 里提交只暂存了一部分的文件：提交内容正确，未暂存的改动也恢复原样。",

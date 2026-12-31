@@ -257,7 +257,7 @@
   "Run `git lfs track` one after the other, or name all patterns in one command.": "`git lfs track`は1つずつ順番に実行するか、すべてのパターンを1つのコマンドにまとめます。",
   "Two worktrees downloading the same 60 files (0.4 MB each) at once: complete, `git lfs fsck` clean.": "2つのworktreeで同じ60個のファイル（それぞれ0.4 MB）を同時にダウンロードしました。すべてそろい、`git lfs fsck`でも問題はありませんでした。",
   "Both ended well and all files were complete.": "どちらも正常に終わり、ファイルもすべてそろっていました。",
-  "Both say success, but `.gitattributes` keeps only one of the two patterns: at least one lost in each round of 5 tries.": "どちらも成功と報告しますが、`.gitattributes`にはパターンが片方しか残りません。1回の測定で5度ずつ試し、どの回でも少なくとも1つは消えました。",
+  "Both say success, but `.gitattributes` keeps only one of the two patterns: at least one lost in each round of 5 tries. A pattern that was there before can go too: in 23 of 120 later single tries.": "どちらも成功と報告しますが、`.gitattributes`にはパターンが片方しか残りません。1回の測定で5度ずつ試し、どの回でも少なくとも1つは消えました。前からあったパターンが消えることもあります。後日の単発の試行では120回中23回でした。",
   "No unpushed file was lost.": "プッシュしていないファイルは、1つも失われませんでした。",
   "Let only one person or agent work in a folder with pre-commit; use a worktree for each.": "pre-commitを使うフォルダーで作業するのは、1人または1つのエージェントだけにします。worktreeをそれぞれに用意してください。",
   "Commits with partly staged files in two worktrees: right contents, unstaged work back in place.": "2つのworktreeで、一部だけステージしたファイルをコミットしました。コミットの内容は正しく、ステージしていない変更も元どおりでした。",
