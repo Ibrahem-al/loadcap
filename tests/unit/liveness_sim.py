@@ -980,7 +980,9 @@ class Sim(object):
                            not j["pid_self"] and not j["relaunches"], 30, "%s stays 'resuming'" % j["id"])
             self.bad_since(("cancel", j["id"]), j["cancel_requested"] and any(p.stopped == "us" for p in alive),
                            120, "%s is cancelled but stays frozen" % j["id"])
-            self.bad_since(("dead", j["id"]), bool(j["pid"]) and not alive and not j["exited"], 60,
+            # (for a minute after a Resume, and after each change of such a job, check_jobs waits for its process to report)
+            waits = j["state"] == "resuming" and w.t - (j["updated_at"] or 0) < 60
+            self.bad_since(("dead", j["id"]), bool(j["pid"]) and not alive and not j["exited"] and not waits, 60,
                            "%s has no process left and still counts as %s" % (j["id"], j["state"]))
         # a `loadcap run` that was killed before it started its command has no place any more
         for k in self.clients:
