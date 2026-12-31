@@ -10,7 +10,7 @@ on:
   pull_request:
     # docs/ is here because the site links to files in it
     paths: ["site/**", "docs/**", "scripts/check_site.py", "scripts/check_docs_links.py", "scripts/indexnow.py", "tests/unit/test_docs_links.py",
-            "tests/unit/test_indexnow.py", "tests/unit/test_calculator.py", "tests/unit/test_run_two_at_once.py", "scripts/together.py",
+            "tests/unit/test_indexnow.py", "tests/unit/test_calculator.py", "tests/unit/test_translated_guides.py", "tests/unit/test_run_two_at_once.py", "scripts/together.py",
             "scripts/site_lists.py", "bench/results/**", "bench/together/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
@@ -35,7 +35,7 @@ jobs:
       - name: The tests that read site/ and docs/     # ci.yml doesn't start for a change of only these
         run: |
           pip install -e '.[dev]'
-          python -m pytest -q tests/unit/test_docs_links.py tests/unit/test_indexnow.py tests/unit/test_readme_demo.py tests/unit/test_calculator.py \
+          python -m pytest -q tests/unit/test_docs_links.py tests/unit/test_indexnow.py tests/unit/test_readme_demo.py tests/unit/test_calculator.py tests/unit/test_translated_guides.py \
             tests/unit/test_run_two_at_once.py
       - name: Links to other sites
         if: github.event_name == 'pull_request'
