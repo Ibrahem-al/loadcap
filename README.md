@@ -33,8 +33,7 @@ loadcap. Jobs that would have fit anyway finish later with it. [All results](doc
 [![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Status:** first released in December 2026, one maintainer,
-[no regular outside user that we know of](docs/faq.md#who-makes-it-and-is-it-written-by-ai), [experimental on Windows](docs/faq.md#does-it-run-on-windows).
+**Status:** first released in December 2026, one maintainer, [experimental on Windows](docs/faq.md#does-it-run-on-windows).
 
 ## Install
 
