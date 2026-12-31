@@ -28,6 +28,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `loadcap uninstall` ends `loadcap awake` too; the computer stayed awake for up to eight hours. Thanks to @isMeeet.
 - Windows: the coordinator no longer goes deaf when a client connects and is gone at once. It ran on, but answered nobody until it was started again.
 - Jobs start on a server or in a container with less than 4 GB of memory. With 1.5 GB or less every command was refused, and with 2 GB the first run waited half a minute.
 - When the computer's clock is set back, new jobs no longer overtake those that wait, a place kept by `--max-wait` stays, and a client that is gone gives its lease back.
