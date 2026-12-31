@@ -95,7 +95,7 @@
     {
      "with": "`wrangler d1 execute --local --file` twice in one folder",
      "verdict": "breaks",
-     "says": "One failed, and none of its 200 rows was there.",
+     "says": "In 16 of 24 rounds one failed, and none of its 200 rows was there.",
      "rounds": 24,
      "bad": 16
     }

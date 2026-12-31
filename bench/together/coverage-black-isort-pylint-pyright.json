@@ -23,7 +23,7 @@
    },
    "same_folder": {
     "verdict": "breaks",
-    "says": "Both write `.coverage`. The report has only one of the two runs, as it would one after the other, and in 6 of 24 rounds a command failed.",
+    "says": "Both write `.coverage`. The report mostly has only one of the two runs, as it would one after the other, and in 6 of 24 rounds a command failed.",
     "rounds": 24,
     "bad": 6
    },

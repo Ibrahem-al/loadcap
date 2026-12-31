@@ -23,7 +23,7 @@
    },
    "same_folder": {
     "verdict": "wrong-result",
-    "says": "Mostly one stops with an error at the end. In other rounds both report success, and the search index lacks some of the pages.",
+    "says": "In 20 of 54 rounds one stopped with an error at the end. In 10 more both reported success, and the search index was not the same as after a build alone.",
     "rounds": 54,
     "bad": 30
    },
@@ -179,7 +179,7 @@
    },
    "same_folder": {
     "verdict": "breaks",
-    "says": "In 7 of 24 rounds something went wrong, mostly an error in one of the two.",
+    "says": "In 7 of 24 rounds one of them stopped with an error, or both did.",
     "rounds": 24,
     "bad": 7
    },

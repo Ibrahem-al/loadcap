@@ -4,7 +4,7 @@
  "heading": "Can two migrations run on one database at once?",
  "description": "golang-migrate waits. Drizzle Kit, goose and dbmate fail without a lock, and no migration ran twice. Two branches on one database is the case that loses changes.",
  "answer": [
-  "With a database for each folder, yes. On one PostgreSQL database golang-migrate waits, dbmate does with `--migration-lock`, and with the others one of two commands mostly fails. No migration ran twice.",
+  "With a database for each folder, yes. On one PostgreSQL database golang-migrate waits, dbmate does with `--migration-lock`, and Knex does if it has migrated that database before. Otherwise one of the two commands mostly fails. No migration ran twice.",
   "The quiet trouble comes from two branches on one database. `drizzle-kit migrate` can skip a migration and report success, and `drizzle-kit push --force` removes the other branch's column."
  ],
  "published": "2026-12-31",
@@ -78,7 +78,7 @@
    },
    "same_folder": {
     "verdict": "wrong-result",
-    "says": "Both report success. Two files make the same change, and `_journal.json` knows only one of them, or is no valid JSON any more.",
+    "says": "Both report success. Two files make the same change, and `_journal.json` knows only one of them. That was so in 16 of 24 rounds.",
     "rounds": 24,
     "bad": 16
    },
@@ -125,6 +125,9 @@
    ],
    "shares": [
     "the database"
+   ],
+   "notes": [
+    "All trials used `--force`, because nobody was there to answer a question."
    ],
    "read": [
     "Without `--force` it asks before it removes a column that has data."

@@ -80,7 +80,7 @@
 <thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
-<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>30 of 54 rounds bad</span></td><td>Mostly one stops with an error at the end. In other rounds both report success, and the search index lacks some of the pages.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>30 of 54 rounds bad</span></td><td>In 20 of 54 rounds one stopped with an error at the end. In 10 more both reported success, and the search index was not the same as after a build alone.</td></tr>
 <tr><th scope="row">Beside it: the same with a closer look at the search: how often both report success and pages are missing in it</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>10 of 52 rounds bad</span></td><td>In one round the search knew only 2 of 61 pages. The next build said nothing and left it so, 10 of 10 times.</td></tr>
 <tr><th scope="row">Beside it: the same in a folder that was built before, after two pages changed</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>11 of 24 rounds bad</span></td><td>In 11 of 24 rounds one stopped with the same error. Both changes were on their pages after one more build.</td></tr>
 <tr><th scope="row">Beside it: <code>make doctest</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The pages were complete, and all 60 doctests ran.</td></tr>
@@ -151,7 +151,7 @@
 <thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
-<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>7 of 24 rounds bad</span></td><td>In 7 of 24 rounds something went wrong, mostly an error in one of the two.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>7 of 24 rounds bad</span></td><td>In 7 of 24 rounds one of them stopped with an error, or both did.</td></tr>
 <tr><th scope="row">Beside it: <code>vitepress build docs</code> with its own <code class="flag">--outDir</code></th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>15 of 24 rounds bad</span></td><td>It doesn’t help: both still share <code>.vitepress/.temp</code>.</td></tr>
 <tr><th scope="row">Beside it: <code>vitepress dev</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The build was complete, and the server went on.</td></tr>
 <tr><th scope="row">Beside it: <code>vitepress dev</code> in two folders with the same port</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The second one took the next port and said so, and each address showed its own folder.</td></tr>

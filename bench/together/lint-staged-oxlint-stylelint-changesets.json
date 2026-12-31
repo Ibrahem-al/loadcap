@@ -23,7 +23,7 @@
    },
    "same_folder": {
     "verdict": "breaks",
-    "says": "Each agent stages its own file and commits. A command failed at git's `index.lock`, or one agent's file landed in the other one's commit (21 of 24 rounds).",
+    "says": "Each agent stages its own file and commits. In 20 of 24 rounds a command failed, often at git's `index.lock`, or a formatted line was in no commit. In a closer look at 16 more rounds one agent's file landed in the other one's commit 8 times.",
     "rounds": 24,
     "bad": 20
    },

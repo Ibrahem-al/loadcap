@@ -106,7 +106,7 @@
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each folder had its own database, with every migration once.</td></tr>
 <tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>One of the two failed in nearly every round, sometimes both.</td></tr>
-<tr><th scope="row">Beside it: <code>wrangler d1 execute --local --file</code> twice in one folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>16 of 24 rounds bad</span></td><td>One failed, and none of its 200 rows was there.</td></tr>
+<tr><th scope="row">Beside it: <code>wrangler d1 execute --local --file</code> twice in one folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>16 of 24 rounds bad</span></td><td>In 16 of 24 rounds one failed, and none of its 200 rows was there.</td></tr>
 </tbody></table></div>
 <h3>The messages</h3>
 <pre class="says"><code>database is locked: SQLITE_BUSY</code></pre>

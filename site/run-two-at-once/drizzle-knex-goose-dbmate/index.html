@@ -56,7 +56,7 @@
 <div class="head"><div class="wrap">
 <h1>Can two migrations run on one database at once?</h1>
 <div class="answer">
-<p>With a database for each folder, yes. On one PostgreSQL database golang-migrate waits, dbmate does with <code class="flag">--migration-lock</code>, and with the others one of two commands mostly fails. No migration ran twice.</p>
+<p>With a database for each folder, yes. On one PostgreSQL database golang-migrate waits, dbmate does with <code class="flag">--migration-lock</code>, and Knex does if it has migrated that database before. Otherwise one of the two commands mostly fails. No migration ran twice.</p>
 <p>The quiet trouble comes from two branches on one database. <code>drizzle-kit migrate</code> can skip a migration and report success, and <code>drizzle-kit push --force</code> removes the other branch’s column.</p>
 </div>
 </div></div>
@@ -107,7 +107,7 @@
 <thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>24 of 24 rounds bad</span></td><td>Two branches, each with a change: both new files get the same number. You see it at the merge. That is so one after the other, too.</td></tr>
-<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>16 of 24 rounds bad</span></td><td>Both report success. Two files make the same change, and <code>_journal.json</code> knows only one of them, or is no valid JSON any more.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>16 of 24 rounds bad</span></td><td>Both report success. Two files make the same change, and <code>_journal.json</code> knows only one of them. That was so in 16 of 24 rounds.</td></tr>
 </tbody></table></div>
 <p><strong>There is no message:</strong> both commands report success.</p>
 <details>
@@ -136,6 +136,7 @@
 <ul>
 <li>Without <code class="flag">--force</code> it asks before it removes a column that has data.</li>
 </ul>
+<p><strong>About the measurement:</strong> All trials used <code class="flag">--force</code>, because nobody was there to answer a question.</p>
 <p><strong>Documentation and source:</strong> <a href="https://orm.drizzle.team/docs/drizzle-kit-push">orm.drizzle.team/docs/drizzle-kit-push</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/migrations-together.py">migrations-together.py</a>.</p>
 </details>
