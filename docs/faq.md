@@ -265,8 +265,8 @@ agents. If it doesn't, as in Git Bash's own window, [one line does it for Codex 
 
 **Why experimental:** in the sandbox that Codex sets up as its default there, commands [can't reach the queue](agent-integration.md#codexs-sandbox-on-windows).
 Builds with .NET, Node, Rust, Python and Gradle, the queue, pause, stop and limits were tried on one Windows 11 desktop and on GitHub's test machines, in PowerShell
-5.1 and 7, cmd and Git Bash. The hook ran in the real Codex CLI and Claude Code, but with a stand-in for the model. Not tried yet: a real model, the start after a
-restart of the computer, a computer that really runs short of memory or goes to sleep, and weeks of use.
+5.1 and 7, cmd and Git Bash, and the start at login with a real login. The hook ran in the real Codex CLI and Claude Code, but with a stand-in for the model. Not tried
+yet: a real model, a restart of the whole computer, a computer that really runs short of memory or goes to sleep, and weeks of use.
 
 **What you type differently:**
 
