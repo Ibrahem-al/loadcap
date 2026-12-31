@@ -488,7 +488,9 @@ class Trial(object):
             if "in accept_coro" in part.partition("OSError:")[0]:
                 continue
             if len(self.versions) == 1 or "ImportError" not in part and "ModuleNotFoundError" not in part:
-                bad("TRACEBACK in the coordinator's log: %s" % part[:1800])
+                lines = part.strip("\n").split("\n")
+                last = next((n for n, l in enumerate(lines) if l[:1].strip()), len(lines))      # (its last line says what it was)
+                bad("TRACEBACK in the coordinator's log: %s" % "\n".join(lines[:last + 1])[-1800:])
         self.counts.update(jobs=len(self.clients), ran=len(left), directly=len(directly),
                            unknown=sum(j["end_reason"] == "unknown" for js in rows.values() for j in js))
 
