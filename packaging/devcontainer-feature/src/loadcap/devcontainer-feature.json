@@ -1,0 +1,21 @@
+{
+    "id": "loadcap",
+    "version": "0.1.0",
+    "name": "loadcap (a queue for builds and tests)",
+    "documentationURL": "https://github.com/Ibrahem-al/loadcap/blob/main/docs/containers.md",
+    "licenseURL": "https://github.com/Ibrahem-al/loadcap/blob/main/LICENSE",
+    "description": "Installs loadcap: with `loadcap run --` in front, heavy commands of several coding agents or terminals take turns instead of running out of memory together.",
+    "keywords": ["build queue", "coding agents", "memory", "claude code", "codex"],
+    "options": {
+        "version": {
+            "type": "string",
+            "proposals": ["latest"],
+            "default": "latest",
+            "description": "A release such as 0.7.1, or latest: the newest state of the main branch"
+        }
+    },
+    "installsAfter": [
+        "ghcr.io/devcontainers/features/common-utils",
+        "ghcr.io/devcontainers/features/python"
+    ]
+}
