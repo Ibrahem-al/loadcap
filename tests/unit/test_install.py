@@ -36,6 +36,7 @@ def test_unit_file_runs_the_server(home):
     assert "ExecStart=" in text and "-m loadcap.server" in text and "KillMode=process" in text
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a folder there has a colon, which PATH on Linux divides at")
 def test_the_service_finds_the_programs_of_nixos(home, tmp_path, monkeypatch):
     """nvidia-smi, gdbus and systemd-inhibit are in none of the usual folders there."""
     folder = str(tmp_path / "sw" / "bin")
