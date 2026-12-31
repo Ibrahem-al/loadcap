@@ -30,7 +30,8 @@ PowerShell and cmd [write both differently](faq.md#does-it-run-on-windows).
 | `--label "next build"` | the name in `loadcap status` and the dashboard |
 | `--disk 10` | [wait for free disk space](#free-disk-space) |
 | `--strict` | [never run without the queue](#never-without-the-queue---strict) |
-| `--gpu`, `--vram 8` | the command uses the GPU, and how many GB of its memory. One such job runs at a time ([`mac_gpu_slots`](configuration.md#settings)) |
+| `--gpu` | the command uses the GPU: one such job at a time. [Two cards, or a training for the night](#graphics-cards) |
+| `--vram 8` | how many GB of the card's memory it needs. Only shown: nothing waits for it |
 | `-q` | don't say which sizes were chosen or why it waits |
 
 All options: `loadcap run --help`.
@@ -320,6 +321,22 @@ The `sh -c '...'` is needed, or your own shell fills in the variable too early. 
 - **It ends with the command.** A paused job keeps its slot. A server that the command leaves in the background isn't covered.
 - **Never without it:** if loadcap can't give the slot, the command isn't started: exit code 69.
 - **Inside another loadcap job** give the slot to the outer command. An inner one can only use what the outer one holds.
+
+<a id="graphics-cards"></a>**Graphics cards.** With one card, `--gpu` is enough. With two, `--gpu` can't say which one is free, and most programs then take the first. Use a slot
+with the numbers of the cards:
+
+```console
+$ loadcap slots set gpu --values 0,1
+gpu has 2 places: 0, 1
+$ loadcap run --slot gpu --cpu 4 --ram 16 -- sh -c 'CUDA_VISIBLE_DEVICES=${LOADCAP_SLOT_GPU:?no card number} python train.py'
+loadcap run: got gpu=0
+```
+
+The `:?` matters: with an empty `CUDA_VISIBLE_DEVICES` a program sees no card, and many then train on the CPU without a word. Runs that wait for the night
+also want the slot, or `--gpu --strict`: if loadcap is gone for over a minute, a plain `--gpu` job starts all the same, on a card that is in use.
+Use one of the two for all your trainings: a `--gpu` job and one with the slot don't know of each other.
+loadcap doesn't look at the card's own memory. [A script for it, and when another queue fits better](https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/).
+Tried with stand-in cards, not with a real NVIDIA card.
 
 ## Waiting and giving up
 

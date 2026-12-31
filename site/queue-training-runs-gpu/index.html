@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queue training runs on one or two GPUs</title>
+<meta name="description" content="Task Spooler, Pueue, GPU Task Spooler, Slurm or loadcap: which one hands out the cards, survives a logout and keeps its list. Tried on Linux with stand-in cards.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Queue training runs on one or two GPUs">
+<meta property="og:description" content="Task Spooler, Pueue, GPU Task Spooler, Slurm or loadcap: which one hands out the cards, survives a logout and keeps its list. Tried on Linux with stand-in cards.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Queue training runs on one computer with one or two GPUs",
+  "description": "Task Spooler, Pueue, GPU Task Spooler, Slurm or loadcap: which one hands out the cards, survives a logout and keeps its list. Tried on Linux with stand-in cards.",
+  "url": "https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Queue training runs on one computer with one or two GPUs</h1>
+<div class="answer">
+<p><strong>One card:</strong> use Task Spooler. Put <code>tsp</code> in front of each run and log out. The runs go one after another. On Debian and Ubuntu, <code>sudo apt install task-spooler</code> installs it.</p>
+<div class="code"><pre tabindex="0"><code>tsp python train.py --lr 0.1
+tsp python train.py --lr 0.01</code></pre></div>
+<p><strong>Two cards:</strong> use Pueue, which gives each running job a number that you can use as the number of the card:</p>
+<div class="code"><pre tabindex="0"><code>pueued -d
+pueue parallel 2
+pueue add -- 'CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python train.py --lr 0.1'</code></pre></div>
+<p>For several people on one computer, use Slurm. If memory or cores run out because builds, tests or coding agents work beside the training, our own tool <a href="#where-loadcap-fits">loadcap</a> counts those too.</p>
+<p>We had no NVIDIA card. We ran all of these on Linux with a stand-in training program that fails with “CUDA out of memory” when its card is taken.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#which">Which queue for whom</a></li>
+<li><a href="#card">The mistake with two cards</a></li>
+<li><a href="#ts">Task Spooler</a></li>
+<li><a href="#pueue">Pueue</a></li>
+<li><a href="#gts">GPU Task Spooler</a></li>
+<li><a href="#list">A fixed list of runs</a></li>
+<li><a href="#slurm">Slurm on one computer</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+<li><a href="#before">Before you leave it alone for a night</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="which">Which queue for whom</h2>
+<ul>
+<li><strong>Your own runs, one card:</strong> Task Spooler. Nothing is smaller or quicker to learn.</li>
+<li><strong>Your own runs, two or more cards:</strong> Pueue. It also keeps its list on disk.</li>
+<li><strong>Somebody starts trainings without the queue, or one run needs both cards:</strong> GPU Task Spooler. It looks at the free memory of the cards.</li>
+<li><strong>A list of runs that is ready now:</strong> simple_gpu_scheduler.</li>
+<li><strong>Several people:</strong> Slurm.</li>
+<li><strong>Trainings beside builds, tests or coding agents:</strong> loadcap.</li>
+</ul>
+<p>We gave each queue six runs for two cards. The second one failed on purpose. “Doesn’t look” is how those tools work; we didn’t try that case with them.</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Queue</th><th scope="col">Six runs on two cards</th><th scope="col">Its server is killed</th><th scope="col">Somebody trains without it</th></tr></thead>
+<tbody>
+<tr><th scope="row">Task Spooler, two queues</th><td data-l="Six runs on two cards">Three on each, you choose</td><td data-l="Its server is killed">Waiting runs are lost</td><td data-l="Somebody trains without it">Doesn’t look</td></tr>
+<tr><th scope="row">Pueue</th><td data-l="Six runs on two cards">Three on each</td><td data-l="Its server is killed">The list is kept, but see below</td><td data-l="Somebody trains without it">Doesn’t look</td></tr>
+<tr><th scope="row">GPU Task Spooler</th><td data-l="Six runs on two cards">Three on each</td><td data-l="Its server is killed">Waiting runs are lost</td><td data-l="Somebody trains without it">Took the other card</td></tr>
+<tr><th scope="row">simple_gpu_scheduler</th><td data-l="Six runs on two cards">Three on each</td><td data-l="Its server is killed">Not tried</td><td data-l="Somebody trains without it">Doesn’t look</td></tr>
+<tr><th scope="row">Slurm</th><td data-l="Six runs on two cards">Three on each</td><td data-l="Its server is killed">Not tried</td><td data-l="Somebody trains without it">Not tried</td></tr>
+<tr><th scope="row">loadcap, with a slot</th><td data-l="Six runs on two cards">Three on each</td><td data-l="Its server is killed">It started again by itself, and the waiting runs ran</td><td data-l="Somebody trains without it">Didn’t notice, and the run failed</td></tr>
+</tbody></table></div>
+<p>With all of them the run after the failed one started, and with the four that we tried, also after a training was killed: Task Spooler, Pueue, GPU Task Spooler and loadcap. After a logout the waiting runs went on with Task Spooler, Pueue and loadcap; the others we didn’t try.</p>
+
+<h2 id="card">The mistake with two cards</h2>
+<p>“Two jobs at once” doesn’t mean “one job on each card”. A program that isn’t told otherwise takes the first card. With two places in Task Spooler or Pueue and nothing else, one of our six runs trained, and the other five failed within a second. loadcap does the same if you only allow two <code class="flag">--gpu</code> jobs.</p>
+<p><code>CUDA_VISIBLE_DEVICES=1</code> in front of a command shows it only the second card. So the queue has to put the right number there. Two things to know:</p>
+<ul>
+<li><strong>An empty value hides every card.</strong> Many scripts then train on the CPU and say nothing. End your script with an error when <code>torch.cuda.is_available()</code> is false.</li>
+<li><strong>The numbers can differ from those of <code>nvidia-smi</code></strong> if your cards are different models. CUDA counts <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html">the fastest first</a>. <code>export CUDA_DEVICE_ORDER=PCI_BUS_ID</code> makes both the same.</li>
+</ul>
+
+<h2 id="ts">Task Spooler</h2>
+<div class="code"><pre tabindex="0"><code>tsp -L lr01 python train.py --lr 0.1
+tsp
+tsp -t
+tsp -u 5</code></pre></div>
+<p>The first line queues a run with a label. <code>tsp</code> alone shows the list, <code>-t</code> the output of the newest run, live, and <code>-u 5</code> puts run number 5 at the front. On Debian and Ubuntu the command is <code>tsp</code>, elsewhere <code>ts</code>. The output of each run goes to a file. A run that was killed made room for the next one, and so did one that failed.</p>
+<p>It knows nothing about cards. For two of them, start two queues, each with a socket of its own, and decide yourself which run goes where:</p>
+<div class="code"><pre tabindex="0"><code>alias gpu0='CUDA_VISIBLE_DEVICES=0 TS_SOCKET=/tmp/gpu0-$USER tsp'
+alias gpu1='CUDA_VISIBLE_DEVICES=1 TS_SOCKET=/tmp/gpu1-$USER tsp'
+gpu1 python train.py --lr 0.1</code></pre></div>
+<p>The list is only in memory. We killed its server: the training went on, and the two runs that waited were gone.</p>
+
+<h2 id="pueue">Pueue</h2>
+<p>Take it from your package manager, or both programs, <code>pueue</code> and <code>pueued</code>, from its <a href="https://github.com/Nukesor/pueue/releases">release page</a>.</p>
+<div class="code"><pre tabindex="0"><code>pueue add -- 'CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python train.py --lr 0.1'
+pueue status
+pueue log 3
+pueue follow 3</code></pre></div>
+<p>Keep the single quotes, or your shell fills in the variable too early. Pueue describes this number <a href="https://github.com/Nukesor/pueue/wiki/Get-started">for exactly this use</a>. <code>pueue add -o 10</code> puts a run ahead of the others.</p>
+<p><strong>After a crash or restart</strong> start <code>pueued</code> again. The waiting runs are still there, and the queue is paused until you enter <code>pueue start</code>. Look at <code>nvidia-smi</code> first: when only <code>pueued</code> had been killed, the training went on, but Pueue listed it as “Killed”. After <code>pueue start</code> the next ones met it on the same card and failed.</p>
+<p>A run that needs both cards has no place in this scheme, because each job gets one number.</p>
+
+<h2 id="gts">GPU Task Spooler</h2>
+<p><a href="https://github.com/justanhduc/task-spooler">This version of Task Spooler</a> asks the driver which cards have free memory, by default at least 90%, and sets <code>CUDA_VISIBLE_DEVICES</code> itself:</p>
+<div class="code"><pre tabindex="0"><code>ts -S 2
+ts -G 1 python train.py --lr 0.1
+ts -G 2 python train_on_both.py</code></pre></div>
+<p>Always write <code>-G 1</code>. Without it the job sees no card at all, although the README says that 1 is the default. When a training that wasn’t in the queue held the first card, our two runs took turns on the second one. A run with <code>-G 2</code> waited until both cards were free. A later run for one card went ahead of it.</p>
+<p>Three things to know first. You build it yourself, with the CUDA toolkit installed. Its last change is from January 2024. And don’t run it beside the ordinary Task Spooler: both use the same socket by default, and then neither the list nor the start of a run worked.</p>
+
+<h2 id="list">A fixed list of runs</h2>
+<p><a href="https://github.com/ExpectationMax/simple_gpu_scheduler">simple_gpu_scheduler</a> reads commands from a file and gives each one a free card:</p>
+<div class="code"><pre tabindex="0"><code>pip install simple-gpu-scheduler
+simple_gpu_scheduler --gpus 0 1 &lt; runs.txt</code></pre></div>
+<p>There is no server and nothing to learn. There is also no list to look at and no way to change the order. Start it in tmux if you want to log out.</p>
+
+<h2 id="slurm">Slurm on one computer</h2>
+<p>Slurm has users, time limits and rights, and it <a href="https://slurm.schedmd.com/gres.html">hands out cards</a>. With Ubuntu’s package <code>slurm-wlm</code>, a <code>slurm.conf</code> of 13 lines and one line in <code>gres.conf</code>, our six runs each got a card, though some of them started half a minute late with these few settings. One user could not cancel the runs of another.</p>
+<div class="code"><pre tabindex="0"><code>sbatch --gres=gpu:1 --mem=16G -c 4 \
+  --wrap "python train.py --lr 0.1"</code></pre></div>
+<p>It is also the only one here that an administrator has to look after. For one person it is too much.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p><a href="/loadcap/">loadcap</a> is our open-source queue for builds, tests and coding agents. It is worth it for training when the card isn’t the only thing that runs out: it adds up the main memory and cores of everything started through it. If you only queue trainings, the tools above are simpler.</p>
+<p>Name the cards once:</p>
+<div class="code"><pre tabindex="0"><code>loadcap slots set gpu --values 0,1</code></pre></div>
+<p>Save this as <code>gpu</code> in a folder of your <code>PATH</code>, with the cores and memory that your runs need, and make it executable:</p>
+<div class="code"><pre tabindex="0"><code>#!/bin/sh
+# gpu &lt;command&gt;: wait for a free card, then run on it
+exec loadcap run --slot gpu --cpu 4 --ram 16 --label "$*" -- \
+  sh -c 'CUDA_VISIBLE_DEVICES=${LOADCAP_SLOT_GPU:?no card number} \
+    exec "$@"' gpu "$@"</code></pre></div>
+<p>Then:</p>
+<div class="code"><pre tabindex="0"><code>nohup gpu python train.py --lr 0.1 &gt; lr01.log 2&gt;&amp;1 &amp;
+loadcap status</code></pre></div>
+<ul>
+<li>loadcap has no server that takes over a run: each one waits as a program of its own, hence <code>nohup</code>. Our runs went on after we logged out. After a restart of the computer you enter them again.</li>
+<li>If loadcap itself is gone for more than a minute, waiting runs end with exit code 69 and don’t start. A crash alone isn’t enough: its login service, which <code>loadcap init</code> sets up, started it again within seconds.</li>
+<li>Each waiting run takes about 15 MB of memory.</li>
+<li>Builds that need no card go past a run that waits for one.</li>
+<li>For a run on both cards, use two slots, <code>gpu0</code> and <code>gpu1</code>, instead of one. Then you choose the card of each run yourself.</li>
+<li>It doesn’t look at the memory of the cards. If somebody trains without the queue, your run fails as without loadcap.</li>
+<li>To save and continue a training there is <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/training-client.md">a small Python client</a>.</li>
+</ul>
+</section>
+
+<h2 id="before">Before you leave it alone for a night</h2>
+<ul>
+<li><strong>The queue starts the code that is there then,</strong> not the code of the moment when you queued it. Give a sweep its own <a href="/loadcap/git-worktrees-parallel-agents/">git worktree</a>.</li>
+<li><strong>Save checkpoints.</strong> No queue here brings back a training that was killed.</li>
+<li><strong>Try the way out:</strong> queue two runs of a minute, log out, come back and look. On some servers <a href="https://www.freedesktop.org/software/systemd/man/latest/logind.conf.html"><code>KillUserProcesses=yes</code></a> ends everything at logout.</li>
+<li><strong>“Killed” without a CUDA message</strong> means that main memory ran out, not the card’s. <a href="/loadcap/exit-code-137-killed/">How to tell</a>.</li>
+</ul>
+<p class="meta">Tried on 31 December 2026 on GitHub’s Ubuntu 24.04 computers, which have no graphics card: Task Spooler 1.0.1, Pueue 4.0.5, GPU Task Spooler 1522ab0 with a stand-in for NVIDIA’s library, simple_gpu_scheduler from PyPI, Slurm 23.11.4 and loadcap 0.7.1 with later changes from its main branch. The runs only slept for some seconds. We haven’t tried a real training, a real card, AMD’s cards or a restart of the whole computer. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/gpu-queues">The scripts and what they printed</a>. AI helped run the tests and write this guide.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

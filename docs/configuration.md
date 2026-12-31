@@ -30,7 +30,7 @@ curl -X PUT http://127.0.0.1:7777/settings -H 'Content-Type: application/json' -
 | `stall_steps` | `500` | a number from 0 to 1000000000 (0 = off) | A training metric with no new best for this many steps is marked as stalled. |
 | `public_site_url` | `""` | an `https://` address (or empty) | The address of your [relay](relay.md). Empty: no relay, and nothing can be published. |
 | `wake_grace_s` | `180` | a number from 0 to 86400 | Seconds after a wake in which no job loses its place because its session is silent. |
-| `mac_gpu_slots` | `1` | a whole number from 0 to 1000 (0 = none) | Local jobs with `--gpu` at once. |
+| `mac_gpu_slots` | `1` | a whole number from 0 to 1000 (0 = none) | Local jobs with `--gpu` at once. It doesn't tell a job which card is free: for that, [use a slot](run.md#graphics-cards). |
 | `fan_limit` | `"full"` | `quiet`, `balanced`, `full` or `custom` | Slows jobs to keep the fans under 2000 RPM (`quiet`), 3500 (`balanced`) or `fan_max_rpm` (`custom`); `full` is no limit. `loadcap fan quiet`. It [needs fan readings](faq.md#why-is-my-fan-still-loud-after-loadcap-fan-quiet). |
 | `fan_max_rpm` | `3000` | a whole number from 1500 to 7000 | The limit for `custom`, at least 300 RPM above the fans' slowest speed. `loadcap fan 2800` sets both. |
 | `max_cpu_cores` | `0` | a whole number from 0 to 10000 (0 = no cap) | Cores that all jobs together may ask for. `loadcap limits --cpu 12`, or `--keep-cpu 4` for all but 4. It also tells some tools [how many workers to start](run.md#workers-inside-a-command). |

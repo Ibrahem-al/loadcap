@@ -286,7 +286,7 @@ def test_run_waits_says_why_and_passes_the_value_on(coordinator, start):
         env = coordinator.env()
         text = subprocess.run(RUN[:-1] + ["status"], env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout
         reason = "waiting for the slot sim-ulator, held by 'ios tests'"
-        assert "[holds the slot sim-ulator]" in text and "[number 1 in the queue, %s]" % reason in text
+        assert "[holds the slot sim-ulator=UDID1]" in text and "[number 1 in the queue, %s]" % reason in text
         rows = json.loads(subprocess.run(RUN[:-1] + ["status", "--json"], env=env, stdout=subprocess.PIPE).stdout.decode())["jobs"]
         assert [j["reason"] for j in rows if j["state"] == "queued"] == [reason]
         text = subprocess.run(RUN[:-1] + ["slots"], env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout

@@ -92,3 +92,10 @@ Three more pages of the website, measured on one Mac:
   [Must the agent run the tests again?](https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/). [Results](results/same-files-20261231.json).
 - `shared_tmp.py` lets two shells use one log file, and asks which programs follow `TMPDIR`:
   [Two agents write to the same file in `/tmp`](https://ibrahem-al.github.io/loadcap/agents-overwrite-files-in-tmp/). [Results](results/shared-tmp-20261231.json).
+
+## Queues for training runs
+
+[`gpu-queues/`](gpu-queues/) gives a stand-in training to Task Spooler, Pueue, GPU Task Spooler, simple_gpu_scheduler, Slurm and loadcap, with two stand-in cards:
+[Queue training runs on one or two GPUs](https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/). [Results](results/gpu-queues-20261231.txt).
+`run.sh` adds users and installs packages, so only run it on a computer that you throw away afterwards. Nothing here was tried with a real card: if you have one,
+[tell us what differs](https://github.com/Ibrahem-al/loadcap/issues/new/choose).

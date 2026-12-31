@@ -1,0 +1,3 @@
+#!/bin/sh
+# gpu <command>: wait for a free card, then run the command on it
+exec loadcap run --slot gpu --cpu ${CORES:-1} --ram ${RAM:-1} --label "$*" -- sh -c 'CUDA_VISIBLE_DEVICES=${LOADCAP_SLOT_GPU:?no card number. Say which there are: loadcap slots set gpu --values 0,1} exec "$@"' gpu "$@"
