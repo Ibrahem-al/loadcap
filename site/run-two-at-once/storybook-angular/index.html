@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two storybook or ng build and serve at once, measured</title>
-<meta name="description" content="In two folders the builds are fine. In one folder a second storybook build stops with EEXIST, and ng serve on a taken port can hang after its error.">
+<meta name="description" content="In two folders the builds are fine. In one folder a second storybook build can stop with EEXIST, and ng serve on a taken port can hang after its error.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/storybook-angular/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/storybook-angular/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
 <meta property="og:title" content="Two storybook or ng build and serve at once, measured">
-<meta property="og:description" content="In two folders the builds are fine. In one folder a second storybook build stops with EEXIST, and ng serve on a taken port can hang after its error.">
+<meta property="og:description" content="In two folders the builds are fine. In one folder a second storybook build can stop with EEXIST, and ng serve on a taken port can hang after its error.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -27,7 +27,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Can two Storybook or Angular commands run at once?",
-  "description": "In two folders the builds are fine. In one folder a second storybook build stops with EEXIST, and ng serve on a taken port can hang after its error.",
+  "description": "In two folders the builds are fine. In one folder a second storybook build can stop with EEXIST, and ng serve on a taken port can hang after its error.",
   "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/storybook-angular/",
   "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
   "datePublished": "2026-12-31",
@@ -56,7 +56,7 @@
 <div class="head"><div class="wrap">
 <h1>Can two Storybook or Angular commands run at once?</h1>
 <div class="answer">
-<p>Builds in two folders, yes. In one folder a second <code>storybook build</code> stops with an error, and two <code>ng build</code> were fine.</p>
+<p>Builds in two folders, yes. In one folder a second <code>storybook build</code> can stop with an error, and two <code>ng build</code> were fine.</p>
 <p>The dev servers need a port each. <code>storybook dev --ci</code> takes the next port only if the first server is up already, and <code>ng serve</code> can print that its port is in use and then hang.</p>
 </div>
 </div></div>
@@ -99,7 +99,7 @@
 <div class="tablewrap"><table class="pairs">
 <thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
 <tbody>
-<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>8 of 10 rounds bad</span></td><td>The same port with <code class="flag">--ci</code>: if the first server is up already, the second one takes the next port. If both start within about a second, both choose the same port and one ends with an error.</td></tr>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>13 of 20 rounds bad</span></td><td>The same port with <code class="flag">--ci</code>: if the first server is up already, the second one takes the next port. If both start at nearly the same moment, both choose the same port and one ends with an error.</td></tr>
 <tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>With two ports both showed all stories.</td></tr>
 <tr><th scope="row">Beside it: the same port in both folders with <code class="flag">--exact-port</code></th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>10 of 10 rounds bad</span></td><td>The second one ends, as the option promises.</td></tr>
 <tr><th scope="row">Beside it: <code>storybook build</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>The build was complete, and the server went on.</td></tr>

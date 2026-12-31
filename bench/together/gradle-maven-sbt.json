@@ -147,7 +147,7 @@
    },
    "same_folder": {
     "verdict": "wrong-result",
-    "says": "In 28 of 180 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 2 of 130 rounds it stayed quiet: classes were missing in the app, and the next build alone reported success and left it like that.",
+    "says": "In 28 of 180 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 2 of 130 rounds classes were missing in the app, at least once without an error from either command, and the next build alone reported success and left it like that.",
     "rounds": 180,
     "bad": 28
    },

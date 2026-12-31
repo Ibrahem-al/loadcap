@@ -2,9 +2,9 @@
  "name": "Storybook, Angular",
  "title": "Two storybook or ng build and serve at once, measured",
  "heading": "Can two Storybook or Angular commands run at once?",
- "description": "In two folders the builds are fine. In one folder a second storybook build stops with EEXIST, and ng serve on a taken port can hang after its error.",
+ "description": "In two folders the builds are fine. In one folder a second storybook build can stop with EEXIST, and ng serve on a taken port can hang after its error.",
  "answer": [
-  "Builds in two folders, yes. In one folder a second `storybook build` stops with an error, and two `ng build` were fine.",
+  "Builds in two folders, yes. In one folder a second `storybook build` can stop with an error, and two `ng build` were fine.",
   "The dev servers need a port each. `storybook dev --ci` takes the next port only if the first server is up already, and `ng serve` can print that its port is in use and then hang."
  ],
  "related": [
@@ -52,9 +52,9 @@
    "do": "Give each folder a port of its own with `-p`. With `--ci` read the address that it prints.",
    "two_folders": {
     "verdict": "breaks",
-    "says": "The same port with `--ci`: if the first server is up already, the second one takes the next port. If both start within about a second, both choose the same port and one ends with an error.",
-    "rounds": 10,
-    "bad": 8
+    "says": "The same port with `--ci`: if the first server is up already, the second one takes the next port. If both start at nearly the same moment, both choose the same port and one ends with an error.",
+    "rounds": 20,
+    "bad": 13
    },
    "same_folder": {
     "verdict": "safe",

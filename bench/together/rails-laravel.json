@@ -2,9 +2,9 @@
  "name": "Ruby on Rails, Laravel",
  "title": "Two rails test or artisan test runs at once, measured",
  "heading": "Can two Rails or Laravel test runs happen at once?",
- "description": "In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your real database.",
+ "description": "In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your development database.",
  "answer": [
-  "In two folders with the SQLite settings of a new app, yes. With one PostgreSQL server the runs need a test database each: otherwise Laravel's tests failed in 9 of 10 rounds, and those of Rails when a run made or changed the database.",
+  "In two folders with the SQLite settings of a new app, yes. With one PostgreSQL server the runs need a test database each: otherwise Laravel's tests failed in 9 of 10 rounds, and those of Rails could fail when a run made or changed the database.",
   "One trap costs data. After `php artisan config:cache`, `php artisan test` used the development database and emptied it, in 10 of 10 rounds, and the tests passed."
  ],
  "related": [
@@ -39,11 +39,18 @@
      "bad": 0
     },
     {
-     "with": "the same, but the test database, or those for the parallel test processes (shop_test_0, shop_test_1), don't exist yet",
+     "with": "the same, but the databases of the parallel test processes (shop_test_0, shop_test_1) are still empty",
      "verdict": "breaks",
-     "says": "Both create them, and the slower run fails.",
+     "says": "Both runs drop them and create them again with the tables, and the slower one fails.",
      "rounds": 20,
      "bad": 12
+    },
+    {
+     "with": "the same with one process, and the test database is still empty",
+     "verdict": "breaks",
+     "says": "In 24 of 40 rounds one run printed that the database already exists. Mostly it went on and passed; in 7 rounds it ended without running its tests.",
+     "rounds": 40,
+     "bad": 7
     },
     {
      "with": "the same, with tests that clean the tables themselves (`use_transactional_tests = false`, as with DatabaseCleaner's truncation)",

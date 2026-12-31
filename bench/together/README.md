@@ -87,6 +87,6 @@ packages, start servers on ports between 8700 and 8900, or stop the build server
 | `docker-together.py` | docker build, Docker Compose | a Docker that nobody else uses: it deletes images and volumes |
 
 The last seven share `pairs.py`. A new case is one function there: it plays a round and names what is wrong. `pairs.py` runs it together, one after the other
-(the control) and once with something spoiled on purpose, which the check has to notice. Copy one of the seven to begin a new tool.
+(the control) and once with something spoiled or a wrong answer expected on purpose, which the check has to notice. Copy one of the seven to begin a new tool.
 
 Claude, an AI model, wrote and ran them on one Mac (macOS 27.2.1, M5 Pro), which was busy with other work; Docker on one of GitHub's Ubuntu machines. The raw lines of the single rounds are not in this folder.

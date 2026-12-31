@@ -211,20 +211,24 @@ def test_beside_nothing(r):
 
 def serve(r, *more, folders=(A, B)):
     fresh(APP, *dict.fromkeys(folders))
-    ports = []
+    servers, ports = [], []
     for f, wait in zip(folders, (0, r.delay)):
-        s = Server(ARTISAN + ["serve", "--host=127.0.0.1:8871"] + list(more), f, delay=wait)
-        ports.append(s)
-        if r.how != "together":
-            r.bad("a server did not start", not s.says(r"Server running on"))
-            s.stop()
-    said = [s.says(r"Server running on") and re.search(r"Server running on \[?http://127.0.0.1:(\d+)", s.out).group(1) for s in ports] if r.how == "together" else []
-    r.bad("a server did not start", not all(said))
-    for f, port in zip(folders, said):
-        r.bad("the address on the screen belongs to the other folder", port and get("http://127.0.0.1:%s/who" % port, 10) != os.path.basename(f))
-    r.note("the second folder got another port than 8871", len(said) == 2 and all(said) and said[1] != said[0])
-    if r.damaged:
-        r.bad("a server did not start", get("http://127.0.0.1:8871/who", 1) != "a")
+        servers.append(Server(ARTISAN + ["serve", "--host=127.0.0.1:8871"] + list(more), f, delay=wait))
+        if r.how != "together":                               # control: the first one is gone before the second starts
+            ports.append(check_serve(r, servers[-1], f))
+            servers.pop().stop()
+    ports += [check_serve(r, s, f) for s, f in zip(servers, folders)]
+    r.note("the second folder got another port than the first", all(ports) and ports[0] != ports[1])
+
+
+def check_serve(r, server, folder):
+    """The port it prints, after a look at who answers there. (The spoiled round expects somebody else.)"""
+    if not server.says(r"Server running on"):
+        return r.bad("a server did not start")
+    port = re.search(r"Server running on \[?http://127.0.0.1:(\d+)", server.out).group(1)
+    who = "nobody" if r.damaged else os.path.basename(folder)
+    r.bad("the address on the screen belongs to the other folder", get("http://127.0.0.1:%s/who" % port, 10) != who)
+    return port
 
 
 @case

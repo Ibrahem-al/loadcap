@@ -120,6 +120,7 @@ def assemble_two_folders_first_key(r):
 def assemble_same_folder(r):
     """gradle assembleDebug twice in one folder"""
     assemble(r, (A, A))
+    r.note("both commands succeeded, and classes were missing", not any(x.code for x in r.runs) and classes(A + APK) != 2 * CLASSES)
     again = alone(gradle("assembleDebug"), A, check=False)
     r.note("the next build alone failed", again.code)
     r.note("after the next build alone, which succeeded, classes were missing", not again.code and classes(A + APK) != 2 * CLASSES)

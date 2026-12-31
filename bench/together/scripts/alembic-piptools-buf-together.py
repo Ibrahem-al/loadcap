@@ -32,7 +32,7 @@ def tree(folder):
 
 
 def prepare():
-    alone(["uv", "venv", "-q", TOOLS])
+    alone(["uv", "venv", "-q", "--python", "3.13", TOOLS])
     alone(["uv", "pip", "install", "-q", "--python", TOOLS + "/bin/python", "alembic", "psycopg[binary]", "pip-tools", "pip", "protobuf"], limit=600)
     print("#", re.sub(r"\s+", " ", alone(["uv", "pip", "list", "-q", "--python", TOOLS + "/bin/python"]).out), "buf",
           alone("buf --version", check=False).out.strip(), alone("protoc --version", check=False).out.strip(), flush=True)
@@ -86,7 +86,7 @@ def on_postgres(r, lock=False):
     if lock:
         for f in (A, B):
             change(f + "/migrations/env.py", "        with context.begin_transaction():\n            context.run_migrations()\n\n\nif context",
-                   "        with context.begin_transaction():\n            context.get_context()._ensure_version_table()\n"
+                   "        with context.begin_transaction():\n"
                    "            connection.exec_driver_sql('SELECT pg_advisory_xact_lock(4711)')\n            context.run_migrations()\n\n\nif context")
     upgrade(r, (A, B), lambda s: psql(s, "shop_dev", check=False))
 

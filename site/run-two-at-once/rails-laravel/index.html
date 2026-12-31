@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two rails test or artisan test runs at once, measured</title>
-<meta name="description" content="In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your real database.">
+<meta name="description" content="In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your development database.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/rails-laravel/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/rails-laravel/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
 <meta property="og:title" content="Two rails test or artisan test runs at once, measured">
-<meta property="og:description" content="In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your real database.">
+<meta property="og:description" content="In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your development database.">
 <meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -27,7 +27,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Can two Rails or Laravel test runs happen at once?",
-  "description": "In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your real database.",
+  "description": "In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your development database.",
   "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/rails-laravel/",
   "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
   "datePublished": "2026-12-31",
@@ -56,7 +56,7 @@
 <div class="head"><div class="wrap">
 <h1>Can two Rails or Laravel test runs happen at once?</h1>
 <div class="answer">
-<p>In two folders with the SQLite settings of a new app, yes. With one PostgreSQL server the runs need a test database each: otherwise Laravel’s tests failed in 9 of 10 rounds, and those of Rails when a run made or changed the database.</p>
+<p>In two folders with the SQLite settings of a new app, yes. With one PostgreSQL server the runs need a test database each: otherwise Laravel’s tests failed in 9 of 10 rounds, and those of Rails could fail when a run made or changed the database.</p>
 <p>One trap costs data. After <code>php artisan config:cache</code>, <code>php artisan test</code> used the development database and emptied it, in 10 of 10 rounds, and the tests passed.</p>
 </div>
 </div></div>
@@ -84,7 +84,8 @@
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>SQLite, as a new app has it: each folder has its own <code>storage/test.sqlite3</code>, and all tests passed.</td></tr>
 <tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>19 of 30 rounds bad</span></td><td>SQLite: both runs write into the same file, and in 19 of 30 rounds tests failed with <code>database is locked</code>, with one process and with two. It made no difference whether a test read or wrote first.</td></tr>
 <tr><th scope="row">Beside it: the same in a second folder, both with the same PostgreSQL test database, which exists already</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 20 rounds bad</span></td><td>All tests passed: Rails wraps each test in a transaction, so the other run doesn’t see its rows.</td></tr>
-<tr><th scope="row">Beside it: the same, but the test database, or those for the parallel test processes (shop_test_0, shop_test_1), don’t exist yet</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>12 of 20 rounds bad</span></td><td>Both create them, and the slower run fails.</td></tr>
+<tr><th scope="row">Beside it: the same, but the databases of the parallel test processes (shop_test_0, shop_test_1) are still empty</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>12 of 20 rounds bad</span></td><td>Both runs drop them and create them again with the tables, and the slower one fails.</td></tr>
+<tr><th scope="row">Beside it: the same with one process, and the test database is still empty</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>7 of 40 rounds bad</span></td><td>In 24 of 40 rounds one run printed that the database already exists. Mostly it went on and passed; in 7 rounds it ended without running its tests.</td></tr>
 <tr><th scope="row">Beside it: the same, with tests that clean the tables themselves (<code>use_transactional_tests = false</code>, as with DatabaseCleaner’s truncation)</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>10 of 10 rounds bad</span></td><td>Each run deletes the rows of the other. Both failed in every round, and the messages look like faults in the app.</td></tr>
 <tr><th scope="row">Beside it: the same, and one branch has a migration more</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>10 of 10 rounds bad</span></td><td>Its run wants to drop and load the test database again and can’t, because the other run is connected.</td></tr>
 </tbody></table></div>
