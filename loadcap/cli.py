@@ -728,6 +728,8 @@ def cmd_init(args):
     check.show()
     print("\nDashboard: %s   (jobs are listed there, and in `loadcap status`)" % service.url())
     print("Done in %.1f s." % (time.time() - t0))
+    if install.new_terminal():
+        print(install.new_terminal())
     return 0
 
 

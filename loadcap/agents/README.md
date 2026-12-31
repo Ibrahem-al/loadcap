@@ -18,6 +18,8 @@ uv tool install git+https://github.com/Ibrahem-al/loadcap
 loadcap init
 ```
 
+If `brew`, `pipx` and `uv` are all missing: [one line that gets uv too](https://github.com/Ibrahem-al/loadcap#install).
+
 To add the plugin in Claude Code, in a shell:
 
 ```bash

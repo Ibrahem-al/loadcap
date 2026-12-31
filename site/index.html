@@ -68,7 +68,7 @@
       <p class="lede">A free local queue for the builds and tests that Codex, Claude Code and other coding agents start. With <code>loadcap run --</code> in front, a command starts once it fits beside the others. Until then it waits and tells you why.</p>
       <div class="get">
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-        <p>macOS with Homebrew. On Linux or Windows, <a href="#install">use pipx or uv</a>.</p>
+        <p>With Homebrew. Without it, or on Windows: <a href="#install">one line does it</a>.</p>
       </div>
       <div class="actions">
         <a class="btn primary" href="#install">Try it</a>
@@ -157,10 +157,13 @@
     <li class="step">
       <h3><b aria-hidden="true">1</b> Install loadcap and see a job wait</h3>
       <div>
-<div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap
-loadcap start
-loadcap doctor</code></pre></div>
-        <p>On Linux or Windows, or without Homebrew: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code> or <code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
+<div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap &amp;&amp;
+  loadcap start &amp;&amp; loadcap doctor</code></pre></div>
+        <p>Homebrew asks whether to trust the formula, and maybe also whether to install it. Without Homebrew, on macOS or Linux, this gets <a href="https://docs.astral.sh/uv/">uv</a> from its makers, loadcap with uv, and Python if there is none. <code>loadcap init</code> then starts loadcap, now and at every login:</p>
+<div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
+  ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
+  ~/.local/bin/loadcap init</code></pre></div>
+        <p>Open a new terminal afterwards. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows">The line for Windows</a> (experimental). With pipx: <code>pipx install git+https://github.com/Ibrahem-al/loadcap</code>.</p>
         <p><code>loadcap doctor</code> starts two short jobs, and the second waits for the first. <code>loadcap shutdown</code> ends the trial.</p>
         <p>With <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, on macOS or Linux, you can see that before you install anything. This stops loadcap again at the end:</p>
 <div class="code"><pre tabindex="0"><code>uvx --from git+https://github.com/Ibrahem-al/loadcap \

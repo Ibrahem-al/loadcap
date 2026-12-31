@@ -227,6 +227,15 @@ def install(say=print, load=True, helpers=True):
     return written
 
 
+def new_terminal():
+    """What to say when the terminal doesn't find `loadcap`: uv and pipx put it in a folder that only the next one has in PATH, and
+    maybe not that one. None when it does, or when neither of them installed this one."""
+    for name, line in (("uv-receipt.toml", "uv tool update-shell"), ("pipx_metadata.json", "pipx ensurepath")):
+        if os.path.isfile(os.path.join(sys.prefix, name)) and not shutil.which("loadcap"):
+            return "This terminal doesn't find the command `loadcap` yet. Open a new one. If that doesn't find it either: `%s`, then a new one again." % line
+    return None
+
+
 def not_ours():
     """What else is in a data folder that LOADCAP_HOME names: with LOADCAP_HOME=~ it would be everything the user has."""
     path = service.home()
