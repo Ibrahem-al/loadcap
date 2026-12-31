@@ -102,6 +102,11 @@
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
 <p>或者：</p>
 <div class="code"><pre tabindex="0"><code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
+<p>没有 Homebrew、pipx 和 Python？在 macOS 和 Linux 上，下面这一行会从官方网站下载 <a href="https://docs.astral.sh/uv/">uv</a>，再用它安装 loadcap，缺少 Python 时也会一并装好。<code>loadcap init</code> 随后启动 loadcap，并设为登录时自动启动；要不要配置你的 Agent，它会先问你：</p>
+<div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
+  ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
+  ~/.local/bin/loadcap init</code></pre></div>
+<p>装完后请打开一个新终端。</p>
 <p>Windows 也用 pipx 或 uv 安装，但目前只是<a href="#limits">实验性支持</a>。</p>
 <p>安装和上面的试用都要从 GitHub 和 PyPI 下载。如果连接不稳定，可以先在同一个终端里设置代理，把 7890 换成你的代理端口（macOS 和 Linux 的写法）：</p>
 <div class="code"><pre tabindex="0"><code>export https_proxy=http://127.0.0.1:7890</code></pre></div>

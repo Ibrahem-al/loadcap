@@ -38,7 +38,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/ko/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-30",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "ko",
   "author": {
     "@type": "Person",
@@ -91,6 +91,11 @@
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
 <p>Linux에서는 Python 3.9 이상과 pipx를 사용합니다. Windows에서도 같은 명령으로 설치하지만 아직 실험 단계입니다.</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
+<p>Homebrew도 pipx도 Python도 없다면, macOS와 Linux에서는 다음 한 줄이면 됩니다. 공식 사이트에서 <a href="https://docs.astral.sh/uv/">uv</a>를 받고, uv로 loadcap을(Python이 없으면 Python도) 설치합니다. 이어서 <code>loadcap init</code>이 loadcap을 켜고 로그인할 때 자동으로 시작되게 합니다. 에이전트 설정은 먼저 물어본 뒤에 합니다.</p>
+<div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
+  ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
+  ~/.local/bin/loadcap init</code></pre></div>
+<p>끝나면 새 터미널을 여세요.</p>
 <p>root 권한도 계정도 필요 없고, 사용 정보를 수집하지 않습니다. 프로그램 메시지와 문서는 영어로 되어 있습니다.</p>
 
 <h2 id="part">첫 명령</h2>

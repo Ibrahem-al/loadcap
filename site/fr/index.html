@@ -39,7 +39,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/fr/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-30",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "fr",
   "author": {
     "@type": "Person",
@@ -97,6 +97,11 @@
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
 <p>Sous Linux et Windows, avec pipx et Python 3.9 ou plus récent (encore expérimental sous Windows)&nbsp;:</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
+<p>Ni Homebrew, ni pipx, ni Python&nbsp;? Sous macOS et Linux, cette ligne suffit&nbsp;: elle télécharge <a href="https://docs.astral.sh/uv/">uv</a> depuis son site officiel, puis s’en sert pour installer loadcap, et Python s’il manque. <code>loadcap init</code> démarre ensuite loadcap, tout de suite puis à chaque ouverture de session, et demande avant de configurer vos agents&nbsp;:</p>
+<div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
+  ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
+  ~/.local/bin/loadcap init</code></pre></div>
+<p>Ouvrez ensuite un nouveau terminal.</p>
 <p>Pas besoin des droits root ni d’un compte, et aucune télémétrie. Vérifiez ensuite que tout fonctionne dans votre terminal habituel&nbsp;:</p>
 <div class="code"><pre tabindex="0"><code>loadcap start
 loadcap doctor</code></pre></div>
