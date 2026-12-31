@@ -468,7 +468,9 @@ class JobsMixin(object):
             self.db.update("jobs", "id", jid, {"resume_owed": 0})
         paused = {"state": "paused", "desired": "paused", "reason": reason, "paused_at": now()}
         gone = dict(paused, exited=1, relaunch_wait=0, relaunch_lease=None)
-        if reason == "user" and j["state"] != "needs_relaunch" and not j["exited"] and self._nobody_there(j) and \
+        # (a `loadcap run` that has its command still to start is there itself, however quiet its session was: after a sleep, say)
+        waits = self.reporterless(j) and j["waiter_pid"] is not None and not waiter_gone(j["waiter_pid"], j["waiter_birth"])
+        if reason == "user" and j["state"] != "needs_relaunch" and not j["exited"] and not waits and self._nobody_there(j) and \
                 (j["state"] != "paused" or (self._stops.get(jid) or {}).get("unconfirmed")):
             if self._run_gone(j):
                 # Its `loadcap run` was killed a moment ago: _reap_waiters ends it. Marked paused, it would be spared from that, and
