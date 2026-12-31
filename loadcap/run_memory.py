@@ -23,8 +23,9 @@ EXIT = 122                      # `loadcap run`'s exit code when it ended the co
 CANNOT = "--max-ram cannot be held here"
 KEY = "job_max_ram_gb"          # in config.json: the limit of every run that does not say --max-ram
 CPU_KEY = "job_max_cpu_cores"   # ...or --max-cpu (run_limits.py)
+TIME_KEY = "job_max_minutes"    # ...or --max-time (run_max_time.py)
 NICE_KEY = "job_nice"           # ...and the priority that the system gives every run (as `nice -n`)
-CONFIG_KEYS = (KEY, CPU_KEY, NICE_KEY, "allow_relaunch", "limits_locked", "sandbox_queue")
+CONFIG_KEYS = (KEY, CPU_KEY, TIME_KEY, NICE_KEY, "allow_relaunch", "limits_locked", "sandbox_queue")
 GB = 1024 ** 3
 GOES_FIRST = 500                # Linux: oom_score_adj of a command (0 for most programs, 200 for a service such as the coordinator)
 NO_LIMIT = 1 << 62               # for a watcher whose limit was taken away while the job runs
@@ -162,7 +163,7 @@ def config_problems():
     if data.get("limits_locked") not in (None, True, False):
         out.append('"limits_locked" must be true or false; until then your limits are locked')
     out += ['"%s" must be a number of %s, or 0 for no limit; until then `loadcap run` starts nothing' % (k, unit)
-            for k, unit in ((KEY, "GB"), (CPU_KEY, "cores")) if not _limit_ok(data.get(k))]
+            for k, unit in ((KEY, "GB"), (CPU_KEY, "cores"), (TIME_KEY, "minutes")) if not _limit_ok(data.get(k))]
     if not _nice_ok(data.get(NICE_KEY)):
         out.append('"%s" must be a whole number from 0 to 19; until then jobs run at the usual priority' % NICE_KEY)
     return out + ['unknown setting "%s" (known: %s)' % (k, ", ".join(CONFIG_KEYS)) for k in sorted(data) if k not in CONFIG_KEYS]
@@ -200,10 +201,10 @@ def for_sh(cmd):
 
 class Limit(object):
     """What one run does about --max-ram. flag, ram: --max-ram and --ram, None when not given. cpu: run_limits.Cpu, for
-    the kernel, which holds both in one place. project: max_ram from the project's .loadcap.json."""
+    the kernel, which holds both in one place. project: max_ram from the project's .loadcap.json. time: run_max_time.Limit."""
 
-    def __init__(self, flag, ram, cmd, cpu=None, project=None):
-        self.cpu, self.child, self.follow, self.rc = cpu, None, None, None
+    def __init__(self, flag, ram, cmd, cpu=None, project=None, time=None):
+        self.cpu, self.child, self.follow, self.rc, self.time = cpu, None, None, None, time
         self.asked, self.name, self.how = flag is not None, os.path.basename(cmd[0]), None
         self.ram, self.project, self.source = ram, project, "--max-ram"
         if flag is None:
@@ -219,6 +220,8 @@ class Limit(object):
         (`loadcap run ... &` in a script, where SIGINT is ignored)."""
         if self.cpu:
             self.cpu.nested(outer_cpu)
+        if self.time:
+            self.time.nested()
         if not self.asked:
             self.gb, self.source = unasked(KEY, None, self.project, self.ram)
         if self.gb and outer_ram and outer_ram <= self.gb and signal.getsignal(signal.SIGINT) != signal.SIG_IGN:
@@ -256,6 +259,8 @@ class Limit(object):
             if self.how:
                 self.how.over(None)
             self.child = self._popen(script, env, own_group, first)
+        if self.time:
+            self.time.begin(self.child)
         return self.child
 
     def _popen(self, cmd, env, own_group, first=None):
@@ -340,8 +345,9 @@ class Limit(object):
         if self.follow:
             self.follow.end()
         over = self.how.over(rc) if self.how else None
+        late = self.time is not None and self.time.ended(self.name)
         if over is None or not self.gb:
-            return system.exit_code(rc)
+            return self.time.EXIT if late else system.exit_code(rc)
         self.over = True
         # (on Windows the refusal often comes in the middle of a line that a compiler writes)
         print(("\n" if system.WINDOWS else "") + self.words(over), file=sys.stderr, flush=True)
@@ -352,7 +358,8 @@ class Limit(object):
         if self.not_started:
             return {"end_reason": "not_started", "reason": self.not_started}
         return {"memory_limit_gb": self.gb, "reason": "ended at its memory limit of %s (%s)" % (
-            run_wait.memory(self.gb), KEY + " in config.json" if self.source == KEY else self.source)} if self.over else {}
+            run_wait.memory(self.gb), KEY + " in config.json" if self.source == KEY else self.source)} if self.over else \
+            self.time.report() if self.time else {}
 
     def words(self, over):
         used = "used %.3g GB, more than" % (over["used"] / GB) if over.get("used") else \

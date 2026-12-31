@@ -100,6 +100,7 @@ If you do, **add the key to it**: replacing the file drops what was in there, al
 | [`limits_locked`](#lock-your-limits-limits_locked) | `false` | limits can only be made stricter | after a restart |
 | [`job_max_cpu_cores`](#a-limit-for-every-run-job_max_cpu_cores-job_max_ram_gb) | none | holds every `loadcap run` to this many cores | at once, for new runs |
 | [`job_max_ram_gb`](#a-limit-for-every-run-job_max_cpu_cores-job_max_ram_gb) | none | ends a `loadcap run` that uses more | at once, for new runs |
+| [`job_max_minutes`](#a-time-limit-for-every-run-job_max_minutes) | none | ends a `loadcap run` that still runs after this time | at once, for new runs |
 | [`job_nice`](#low-priority-for-every-run-job_nice) | `0` | runs every `loadcap run` at a lower priority, `1` to `19` | at once, for new runs |
 | [`sandbox_queue`](#commands-in-an-agents-sandbox-sandbox_queue) | `true` | `false`: no queue from inside an agent's sandbox | after a restart |
 | [`allow_relaunch`](#relaunch-allow_relaunch) | `false` | Resume may start an ended job again | after a restart |
@@ -118,7 +119,7 @@ loadcap: max_cpu_cores: not changed. Your limits are locked, so they can only be
 - It covers the limits for all jobs, the rules, the fan limit, what stays free, the slots, the limit of a running job, and the settings
   `guard_mode`, `swap_growth_mb`, `mac_gpu_slots`, `backends` and `throttle_agent_...`. Priorities, pause, stop and `--turns` work as before.
 - For a single run, `--max-cpu` and `--max-ram` can't be `0` or more than your `job_max_cpu_cores` and `job_max_ram_gb`, but a larger `--cpu` or `--ram`
-  still raises them.
+  still raises them. Nor can `--max-time` be more than your `job_max_minutes`.
 - What anybody makes stricter, you can only take back after you have removed the lock.
 - If the file is broken but names `limits_locked`, or can't be read, the limits are locked. `loadcap limits` says why.
 
@@ -136,6 +137,15 @@ more memory [is ended](run.md#a-hard-memory-limit) with exit code 122.
 - `--max-cpu 6` and `--max-ram 12` set another limit for one run, `0` none.
 - A command with a `--cpu` or `--ram` above the limit may use that much.
 - Where nobody can hold the limit, the command runs without it, and a line says so.
+- `0`, `false` or `null` is no limit. With any other value that isn't a positive number **no command starts**.
+
+### A time limit for every run (`job_max_minutes`)
+
+With `"job_max_minutes": 40`, a command that still runs 40 minutes after its start [is ended](run.md#a-time-limit) with exit code 124, and its place is free
+again. The time in the queue doesn't count. So a test that hangs doesn't hold up the other agents until somebody looks.
+
+- Take clearly more than your longest build needs, also on a busy computer. It counts for all you start with `loadcap run`, a training or a server too.
+- `--max-time 2h` sets another limit for one run, `0` none.
 - `0`, `false` or `null` is no limit. With any other value that isn't a positive number **no command starts**.
 
 ### Low priority for every run (`job_nice`)

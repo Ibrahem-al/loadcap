@@ -447,6 +447,7 @@ Left alone: the agents themselves, shells, `git`, package managers, `ssh`, MCP a
 | Coordinator, `_signal_job` (`core/guard.py`) | SIGTERM, SIGKILL | a job that you or the guard stop |
 | Coordinator, `_throttle_signal` (`core/throttle.py`) | SIGSTOP, SIGCONT | jobs that are paused or slowed |
 | `loadcap run` | those it gets | its command |
+| `loadcap run` (`run_max_time.py`) | SIGTERM, SIGKILL | its command, at the end of its `--max-time` |
 | The process beside it (`run_guard.py`) | SIGTERM, SIGKILL | the command of a killed `loadcap run` |
 | The memory watcher (`job_memory.py`) | SIGSTOP, SIGKILL | a job above its `--max-ram` |
 | [The watchdog](#the-watchdog) | SIGCONT | what a dead coordinator had stopped |
