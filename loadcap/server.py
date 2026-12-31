@@ -38,7 +38,7 @@ def main():
 
     import uvicorn
 
-    from loadcap import run_memory, service
+    from loadcap import run_memory, sandbox_queue, service
     from loadcap.core import LOG_DIR, PORT, RUN_DIR, check_instance
 
     check_instance()
@@ -51,6 +51,7 @@ def main():
         raise SystemExit(taken)
     try:
         service.name_myself()
+        sandbox_queue.say_network()
     except OSError:             # (a full disk: it works without, see service._unnamed)
         pass
     if os.path.exists(service.stopped_mark()):

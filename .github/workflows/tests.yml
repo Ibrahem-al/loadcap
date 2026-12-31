@@ -33,6 +33,8 @@ jobs:
       - uses: ./.github/actions/python
         with:
           python-version: ${{ matrix.computer.python }}
+      - if: runner.os == 'Linux'      # for the tests of sandboxes: Ubuntu 24.04 lets no plain program make one
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: node --version      # the image's own; without one, run_all.py would leave relay-compat out
       - name: Unit tests or regression suites (isolated instances, never port 7777)
         # Both mostly wait, so more run at once than there are cores. "unit tests" is all of them but two files, "the rest" the suites and those
