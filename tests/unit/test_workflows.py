@@ -50,6 +50,12 @@ def test_only_the_jobs_that_publish_the_vscode_extension_get_an_identity():
     assert found == {"package": None, "try": None, "marketplace": publishes, "open-vsx": publishes}
 
 
+def test_the_job_that_runs_the_agents_cannot_write_and_the_one_that_writes_runs_none():
+    found = jobs((GITHUB / "workflows/agents.yml").read_text(encoding="utf-8"))
+    assert {name: permissions(job, 4) for name, job in found.items()} == {"trial": None, "issue": {"contents": "read", "issues": "write"}}
+    assert "other_agents_trial" not in found["issue"] and "token" not in found["trial"].lower()
+
+
 @pytest.mark.parametrize("name, command", [("release.yml", "gh release create"), ("vscode.yml", "publish --oidc")])
 def test_the_commands_of_a_release_take_values_from_variables(name, command):
     found = list(scripts((GITHUB / "workflows" / name).read_text(encoding="utf-8")))

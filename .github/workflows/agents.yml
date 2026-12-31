@@ -1,0 +1,78 @@
+# Once a week: does loadcap still do in the newest version of each coding agent what docs/works-with.md promises? Agents change every
+# week, and nobody tells us. No account and no model: tests/other_agents_trial.py says what is tried, scripts/agent_watch.py keeps one
+# issue about what fails. An agent that can't be downloaded on that day is only "not tried", with a warning in the run.
+# To try a branch before it reaches main, push it as try/<name>: then the issue is only printed. By hand: gh workflow run agents.yml -f agents="cursor pi"
+name: Agents
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"      # Mondays, not at the full hour, when GitHub has most to do
+  push:
+    branches: ["try/**"]
+    paths: ["tests/other_agents_trial.py", "tests/stand_in_model.py", "tests/cursor_hook.js", "scripts/agent_watch.py", ".github/workflows/agents.yml"]
+  workflow_dispatch:
+    inputs:
+      agents:
+        description: Only these (names as in scripts/agent_watch.py, with spaces between them)
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agents-${{ github.ref }}
+
+jobs:
+  # This one runs programs of others, in the version of today: it can read this public repository and nothing else.
+  trial:
+    name: trial (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/python
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Each agent, newest version
+        env:
+          AGENTS: ${{ inputs.agents }}
+        run: python tests/other_agents_trial.py --download "$RUNNER_TEMP/agents" --json "results/$RUNNER_OS.json" --need $AGENTS
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: results-${{ matrix.os }}
+          path: results
+          if-no-files-found: ignore
+
+  issue:
+    needs: trial
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - name: The table, and the issue (on a try/ branch only printed)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GO: ${{ github.ref == 'refs/heads/main' && '--go' || '' }}
+        run: python3 scripts/agent_watch.py results/*.json --run "$RUN" $GO
