@@ -55,6 +55,10 @@ you type is not cut. If it can never fit (more than all cores, than the memory m
 [what stays free](configuration.md#settings), or than your `loadcap limits`), the command isn't started: exit code 1. A
 [limit by situation](configuration.md#limits-by-situation) only makes it wait.
 
+<a id="alone"></a>**`--cpu all` runs the command alone**, for a benchmark: `loadcap run --cpu all -- cargo bench`. It takes all cores that jobs may
+have now, so it waits until no other job holds one, and later jobs wait for it. What doesn't take cores in the queue still runs beside it: your other programs,
+jobs with `--cpu 0`, and commands that an agent's hook starts directly because they are quick.
+
 If a refusal says `your cap of 6561 MB` and the job fits in that much memory, retry with `--ram 6561MB` or `--ram "6561 MB"`.
 
 **Say a number when** the work happens outside the command (Docker, a Gradle or Bazel server that was there before), when the memory peak lasts

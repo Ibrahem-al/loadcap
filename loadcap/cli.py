@@ -18,7 +18,7 @@ import urllib.parse
 import urllib.request
 
 from . import (__version__, job_words, limits_cmd, project_file, run_limits, run_max_wait, run_memory, run_nested, run_retry,
-               run_sizes, run_wait, sandbox_status, service, shims, slots_cmd, status_json, system)
+               run_sizes, run_wait, run_workers, sandbox_status, service, shims, slots_cmd, status_json, system)
 
 
 # What 0.5.0 doesn't know. Once `brew upgrade` has removed its folder it answers that with 500 instead of 404, and `loadcap run`
@@ -768,6 +768,10 @@ def _amount(option):
     return _number("expected a number of %s for %s, for example 4" % ("minutes" if option == "--est" else "cores", option))
 
 
+def _cores(text):
+    return run_workers.AllCores() if text.lower() == "all" else _number("expected a number of cores for --cpu, for example 4, or all")(text)
+
+
 def _gigabytes(option):
     return _number("expected a number of GB for %s, for example 4 or 512M" % option, _parse_memory_gb)
 
@@ -834,8 +838,9 @@ def build_parser():
                               "--max-ram 0 and --max-wait 0 set no limit. --disk 0 needs no free space. "
                               "Example: loadcap run --cpu 2 --ram 4 -- npm run build")
     rare = r.add_argument_group("rarely needed")
-    r.add_argument("--cpu", type=_amount("--cpu"), default=None, metavar="CORES",
-                   help="estimated CPU cores (default: the project's .loadcap.json, else past runs, else usual for the command, else 2)")
+    r.add_argument("--cpu", type=_cores, default=None, metavar="CORES",
+                   help="estimated CPU cores, or all: no other job runs beside it, for a benchmark "
+                        "(default: the project's .loadcap.json, else past runs, else usual for the command, else 2)")
     r.add_argument("--ram", type=_gigabytes("--ram"), default=None, metavar="GB",
                    help="estimated peak RAM in GB (default: as for --cpu)")
     r.add_argument("--max-cpu", type=_max_cpu, default=None, metavar="CORES",
