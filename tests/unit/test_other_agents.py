@@ -603,6 +603,37 @@ def test_cursor_may_add_the_event_to_the_line_as_a_heredoc(tmp_path):
     assert (r.returncode, r.stdout) == (0, event + "\n")
 
 
+def as_cursor_reads(text):
+    """parseJSONC in cursor-agent 2026.12.23 and 2026.12.29, and in the desktop app 3.36.19: comments go, wherever they are."""
+    return json.loads(re.sub(r"/\*[\s\S]*?\*/", "", re.sub(r"//.*$", "", text, flags=re.M)))
+
+
+def cut_by_cursor():
+    """What 0.6.0 to 0.7.0 saved."""
+    return other_agents.text("cursor").replace("\\u002a", "*").replace("\\u002f", "/")
+
+
+def test_cursor_deletes_nothing_from_the_line_as_a_comment():
+    new, old = other_agents.text("cursor"), cut_by_cursor()
+    assert as_cursor_reads(new) == json.loads(new) == json.loads(old) != as_cursor_reads(old)
+    line = as_cursor_reads(old)["hooks"]["preToolUse"][0]["command"]
+    assert subprocess.run(["/bin/sh", "-c", line], stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 2     # (Cursor: "deny")
+
+
+def test_the_file_that_cursor_cuts_is_renewed_and_removed_but_not_with_hooks_of_the_users(home, capsys):
+    file = home / ".cursor" / "hooks.json"
+    file.parent.mkdir()
+    file.write_text(cut_by_cursor())
+    assert other_agents.write("cursor") == 0 and file.read_text() == other_agents.text("cursor") and "renewed" in capsys.readouterr().out
+    file.write_text(cut_by_cursor())
+    assert other_agents.remove() == [str(file)] and not file.exists()
+    file.parent.mkdir(exist_ok=True)
+    mixed = json.loads(cut_by_cursor())
+    mixed["hooks"]["stop"] = [{"command": "say done"}]
+    file.write_text(json.dumps(mixed, indent=2))
+    assert other_agents.write("cursor") == 1 and other_agents.remove() == [] and json.loads(file.read_text()) == mixed
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_kilo_file(tmp_path):
     (tmp_path / "plugin.mjs").write_text(other_agents.text("kilo"), encoding="utf-8")
