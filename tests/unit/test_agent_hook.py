@@ -706,7 +706,7 @@ def test_it_says_what_a_command_waits_for(says, monkeypatch, env):
     ("/w/shop-cart/web", "/w/shop-login/web", "cargo build", "'cargo build' in shop-cart has"),
     ("/w/shop", "/w/shop/web", "cargo build", "'cargo build' in shop has"),
     ("/w/shop", "/w/shop", "cargo build", "'cargo build' has"), (None, "/w/shop", "cargo build", "'cargo build' has"),
-    ("/w/shop-cart", "/w/shop-login", "next build", "'next build' has")])
+    ("/w/shop-cart", "/w/shop-login", "npm run build", "'npm run build' in shop-cart has")])
 def test_the_same_command_in_another_worktree_is_named_with_its_folder(monkeypatch, there, here, label, words):
     monkeypatch.setattr(hook, "_get", lambda path, timeout: {"waits": True, "reason": "r", "ahead": 0, "holder": {"label": label, "for_s": 2, "cwd": there}})
     monkeypatch.setattr(hook, "may_talk", lambda agent: True)
