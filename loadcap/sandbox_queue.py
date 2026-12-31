@@ -169,6 +169,44 @@ def folder():
     return os.path.join(service.home(), "run", "sandbox-%d" % service.port())
 
 
+def network():
+    """Linux: a number for the network this process is in, the same for all that share it. None: not known."""
+    try:
+        return os.stat("/proc/self/ns/net").st_ino if sys.platform.startswith("linux") else None
+    except OSError:
+        return None
+
+
+def network_file():
+    return os.path.join(service.home(), "run", "network")
+
+
+def say_network():
+    """The coordinator, once the data folder is its own: other_network() reads it."""
+    if network() is not None:
+        with open(network_file(), "w") as f:
+            f.write(str(network()))
+
+
+def other_network():
+    """Does our coordinator run in a network that this process is not in, and can it see this process? Then the port says nothing
+    here. (A coordinator that was started inside a sandbox sees nobody outside.)"""
+    mine = network()
+    if mine is None:
+        return False
+    try:
+        with open(network_file()) as f:
+            if int(f.read(40)) == mine:
+                return False
+        # Locked as long as it runs: service.home_taken. These bytes are SQLite's. (The coordinator itself never comes this far: closing
+        # the file would drop its lock.)
+        with open(service.in_use_file(), "rb") as f:
+            lock = getlk(f.fileno(), 1 << 30, 512)
+    except (OSError, ValueError):
+        return False
+    return lock is not None and lock[3] == fcntl.F_WRLCK and (lock[2] <= 0 or inner_pid(lock[2]) == lock[2])
+
+
 def usable():
     """In a sandbox that blocks the network, and asked for the coordinator that this home and port belong to?"""
     return fcntl is not None and service.sandboxed() and run_endings.ours()

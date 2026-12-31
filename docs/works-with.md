@@ -196,10 +196,10 @@ loadcap hook kilo --write
 
 Or the same hook as a [plugin](../packaging/kilo-plugin/README.md) (use one of the two): `kilo plugin "git:github.com/Ibrahem-al/loadcap#packaging/kilo-plugin" --global`
 
-[Rules](#add-the-rules): `~/.config/kilo/AGENTS.md`. Tried: the CLI 7.11.3, also its macOS sandbox. The extension for VS Code starts the same program (read). Not for the preview of Kilo 2.
+[Rules](#add-the-rules): `~/.config/kilo/AGENTS.md`. Tried: the CLI 7.11.3, also its sandbox on macOS and Linux. The extension for VS Code starts the same program (read). Not for the preview of Kilo 2.
 
 - **Waiting:** it ends a command after 2 minutes (read): [set `LOADCAP_MAX_WAIT=90`](#time-limits).
-- **Its sandbox** (off by default) is without network on Linux: commands run there without the queue, a heavy one about 10 seconds later.
+- **Its sandbox** (off by default) queues on macOS and Linux, if loadcap runs outside already.
 - **`tsc`** is queued only when your settings have a rule for `"*"`: Kilo allows it by name otherwise.
 
 ### opencode
