@@ -24,6 +24,14 @@
 <summary>Who starts them, Claude Code or your Git settings, what they cost in memory, and why worktrees inside a repository make them grow. Measured on a Mac.</summary>
 </entry>
 <entry>
+<title>Queue training runs on one computer with one or two GPUs</title>
+<id>https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/</id>
+<link href="https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>Task Spooler, Pueue, GPU Task Spooler, Slurm or loadcap: which one hands out the cards, survives a logout and keeps its list. Tried on Linux with stand-in cards.</summary>
+</entry>
+<entry>
 <title>Can I run two of these at the same time?</title>
 <id>https://ibrahem-al.github.io/loadcap/run-two-at-once/</id>
 <link href="https://ibrahem-al.github.io/loadcap/run-two-at-once/"/>
