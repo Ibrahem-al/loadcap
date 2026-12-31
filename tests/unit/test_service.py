@@ -889,3 +889,15 @@ def test_an_idle_coordinator_is_not_woken_ten_times_a_second_and_ends_at_once(tm
         c.proc.send_signal(signal.SIGTERM)
         c.proc.wait(60)             # (not after 1000 s)
         assert (tmp_path / "coordinator.log").read_text().count("tick") == 2
+
+
+def test_a_client_that_ends_in_the_middle_of_its_request_is_no_error(tmp_path):
+    """A `loadcap run` that is killed, say: 40 lines of traceback in the log looked like a fault of loadcap."""
+    with Instance(home=str(tmp_path)) as i:
+        with socket.create_connection(("127.0.0.1", i.port)) as s:
+            s.sendall(b"POST /jobs HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: 40\r\n\r\n{\"la" % i.port)
+            time.sleep(0.3)
+        time.sleep(0.5)
+        with urllib.request.urlopen(i.url + "/jobs", timeout=10) as r:
+            assert r.read() == b"[]"
+    assert "Traceback" not in "".join(p.read_text(errors="replace") for p in tmp_path.rglob("*.log"))
