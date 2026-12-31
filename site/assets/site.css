@@ -316,6 +316,32 @@ th code { white-space: nowrap; }
 .all tbody th code { display: block; width: fit-content; margin-top: 0.3rem; font-weight: 400; }
 .all .fam th { padding-top: 1.75rem; border-bottom: 2px solid var(--line); font-size: 1.1875rem; font-weight: 800; }
 
+/* all numbers on one page: the bars repeat the forms of the verdicts */
+.shares p { margin: 1rem 0 0.35rem; color: var(--ink); font-weight: 700; }
+.shares .bar { display: flex; gap: 2px; height: 28px; font: 700 1rem/1 var(--body); }
+.shares i { box-sizing: border-box; min-width: 4px; border-radius: 4px; font-style: normal; }
+.shares .bar i { flex: 0 1 0; display: flex; align-items: center; padding: 0.15em 0 0 0.45em; color: var(--ink); }
+.shares .safe { background: var(--bar); }
+.shares .bar .safe { color: var(--on-bar, var(--bg)); }
+.shares .waits { border: 2px dashed var(--muted); }
+.shares .breaks { border: 2px solid var(--lost); }
+.shares .wrong-result { background: var(--bad); }
+.shares .bar .wrong-result { color: var(--on-colour); }
+.shares .key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.25rem; color: var(--ink); }
+.shares .key span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.shares .key i { width: 1rem; height: 1rem; }
+.totals :is(th, td):nth-child(n + 2), .lines :is(th, td):nth-child(n + 4) { font-variant-numeric: tabular-nums; }
+.two h2 + p { margin-top: 0.6rem; }
+.copies { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.copies .btn { min-height: 3rem; background: none; border-color: var(--muted); color: var(--ink); font: 700 1.0625rem/1.3 var(--body); cursor: pointer; }
+.lines thead button { padding: 0.4rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 0.25em; }
+.lines [aria-sort="ascending"] button::after { content: " \2191"; }
+.lines [aria-sort="descending"] button::after { content: " \2193"; }
+.lines th:nth-child(1) { width: 30%; }
+.lines th:nth-child(3) { width: 9rem; }
+.lines th:nth-child(n + 4) { width: 6rem; }
+.lines tbody th code { display: block; width: fit-content; margin-top: 0.3rem; font-weight: 400; }
+
 /* charts drawn in the page: 640 units wide, so the words grow on a phone */
 .chart { margin-top: 1.5rem; }
 .chart svg { display: block; width: 100%; height: auto; }
@@ -365,8 +391,13 @@ thead th:lang(zh) { word-break: keep-all; }
   :is(.text, .two) tr:not([hidden]) { display: block; padding-block: 0.9rem; border-bottom: 1px solid var(--line); }
   :is(.text, .two) :is(tbody th, td) { display: block; border: 0; padding: 0.15rem 0; }
   :is(.text, .two) td[data-l]::before { content: attr(data-l) ": "; color: var(--muted); }
-  .text .pairs th:nth-child(n), .all th:nth-child(n) { width: auto; }
+  .text .pairs th:nth-child(n), .all th:nth-child(n), .lines th:nth-child(n) { width: auto; }
   .v + span { display: inline; margin-left: 0.3rem; }
+  .two .lines thead { position: static; display: block; }
+  .two .lines thead tr { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+  .two .lines thead th { width: auto; padding: 0; border: 0; }
+  .two .lines thead button { min-height: 2.75rem; }
+  .two .lines td:empty { display: none; }
   #find p, #find :is(input, select) { width: 100%; }
   th code { white-space: normal; overflow-wrap: anywhere; }
 }
