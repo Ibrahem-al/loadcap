@@ -3,6 +3,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import sys
 import time
 
 import pytest
@@ -317,12 +318,12 @@ def test_uninstall_cli_exit_status(data, monkeypatch, capsys, options, incomplet
 
 @pytest.mark.parametrize("options", [[], ["--purge"]])
 def test_uninstall_ends_the_keep_awake_process(data, capsys, options):
-    holder = subprocess.Popen(["sleep", "60"])
+    holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])      # (Windows alone has no sleep)
     state = cli._awake_state()
     try:
         os.makedirs(os.path.dirname(state), exist_ok=True)
         with open(state, "w") as f:
-            json.dump({"pid": holder.pid, "cmd": "sleep", "until": time.time() + 3600}, f)
+            json.dump({"pid": holder.pid, "cmd": "time.sleep(60)", "until": time.time() + 3600}, f)
         with pytest.raises(SystemExit) as exited:
             cli.main(["uninstall"] + options)
         assert exited.value.code == 0
