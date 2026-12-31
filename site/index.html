@@ -157,9 +157,8 @@
     <li class="step">
       <h3><b aria-hidden="true">1</b> Install loadcap and see a job wait</h3>
       <div>
-<div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap
-loadcap start
-loadcap doctor</code></pre></div>
+<div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap &amp;&amp;
+  loadcap start &amp;&amp; loadcap doctor</code></pre></div>
         <p>Homebrew asks whether to trust the formula, and maybe also whether to install it. Without Homebrew, on macOS or Linux, this gets <a href="https://docs.astral.sh/uv/">uv</a> from its makers, loadcap with uv, and Python if there is none. <code>loadcap init</code> then starts loadcap, now and at every login:</p>
 <div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
   ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
