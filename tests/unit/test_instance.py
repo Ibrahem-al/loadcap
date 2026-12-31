@@ -5,6 +5,7 @@ import sys
 import signal
 import subprocess
 import time
+import urllib.error
 import urllib.request
 import pytest
 
@@ -17,6 +18,18 @@ def test_cleanup_removes_the_temporary_home():
     with inst:
         assert os.path.isfile(os.path.join(inst.home, "coordinator.log"))
     assert not os.path.exists(inst.home)
+
+
+@pytest.mark.parametrize("dev", [False, True])
+def test_only_with_dev_the_development_page_may_change_something(dev):
+    with Instance(dev=dev) as inst:
+        ask = urllib.request.Request(inst.url + "/settings", b"{}", {"Content-Type": "application/json", "Origin": "http://localhost:5173"},
+                                     method="PUT")
+        if dev:
+            assert urllib.request.urlopen(ask, timeout=10).status == 200
+        else:
+            with pytest.raises(urllib.error.HTTPError, match="403"):
+                urllib.request.urlopen(ask, timeout=10)
 
 
 @pytest.fixture

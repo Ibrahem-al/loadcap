@@ -1,6 +1,7 @@
 """An isolated coordinator for tests: a temporary LOADCAP_HOME and database on a port that is never 7777.
 
     python tests/instance.py [--port N]      # start one in the foreground (Ctrl-C or SIGTERM stops it)
+    python tests/instance.py --dev           # one that also answers the dashboard of `npm run dev`
 
 From Python:
 
@@ -67,7 +68,7 @@ def clean_env(**extra):
 class Instance(object):
     server_args = ["-m", "loadcap.server"]
 
-    def __init__(self, port=None, home=None, python=None, allow_relaunch=False):
+    def __init__(self, port=None, home=None, python=None, allow_relaunch=False, dev=False):
         port = port or os.environ.get("LOADCAP_TEST_PORT")
         self._own_port = not port
         self.port = int(port or free_port())
@@ -81,10 +82,13 @@ class Instance(object):
         self.log = None
         # off by default, as in a fresh install; suites that exercise the coordinator's relaunches turn it on
         self.allow_relaunch = allow_relaunch
+        self.dev = dev
 
     def env(self, **extra):
         if self.allow_relaunch:
             extra.setdefault("LOADCAP_ALLOW_RELAUNCH", "1")
+        if self.dev:
+            extra.setdefault("LOADCAP_DEV", "1")
         return clean_env(LOADCAP_PORT=str(self.port), LOADCAP_HOME=self.home,
                          LOADCAP_DB=os.path.join(self.home, "test.db"), LOADCAP_NO_SLEEPWATCH="1", **extra)
 
@@ -180,11 +184,12 @@ class Instance(object):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=None)
+    ap.add_argument("--dev", action="store_true", help="let the dashboard of `npm run dev` in (CONTRIBUTING.md)")
     a = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # (so that it doesn't leave the coordinator behind)
     if hasattr(signal, "SIGHUP"):
         signal.signal(signal.SIGHUP, lambda *_: sys.exit(129))
-    inst = Instance(port=a.port)
+    inst = Instance(port=a.port, dev=a.dev)
     try:
         inst.start()
         print("test instance up: %s (home %s)" % (inst.url, inst.home), flush=True)

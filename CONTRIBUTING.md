@@ -32,7 +32,8 @@ Your change is in `main` at once and reaches users with the next release. Releas
 
 ## Development setup
 
-You need Git, Python 3.9 or newer and about 100 MB. It takes a minute or two, and nothing is installed outside the folder. On macOS or Linux:
+You need Git, Python 3.9 or newer and about 100 MB. It takes a minute or two, and nothing is installed outside the folder.
+On Debian or Ubuntu first run `sudo apt install git python3-venv`. Then, on macOS or Linux:
 
 ```bash
 git clone https://github.com/Ibrahem-al/loadcap
@@ -50,8 +51,7 @@ The last line should end with `1 passed`. While you work, run the test file of t
 .venv/bin/python -m ruff check .
 ```
 
-- Debian or Ubuntu: if `python3 -m venv` fails, run `sudo apt install python3-venv` and then the line again.
-- A Mac without Apple's command line tools offers to install them at the first `git` or `python3`. Their Python is new enough.
+A Mac without Apple's command line tools offers to install them at the first `git` or `python3`. Their Python is new enough.
 
 On Windows (experimental), in PowerShell. If `py` is not found, write `python`:
 
@@ -65,7 +65,7 @@ py -3 -m venv .venv
 .venv\Scripts\python.exe -m pytest -q tests/unit/test_cli.py::test_version_flag
 ```
 
-For the other commands on this page, write `.venv\Scripts\python.exe` in place of `.venv/bin/python`. Some tests don't run on Windows. If pytest says `skipped`, it has checked nothing: `-rs` shows why. Say so in the pull request, or pick another task.
+For the other commands on this page, write `.venv\Scripts\python.exe` in place of `.venv/bin/python` and of `python3`. Some tests don't run on Windows. If pytest says `skipped`, it has checked nothing: `-rs` shows why. Say so in the pull request, or pick another task.
 
 ## Ground rules
 
@@ -146,19 +146,16 @@ You need Node.js and npm. The built files in `loadcap/dashboard/` belong into yo
 (cd web && npm ci && npm run build)
 ```
 
-To see changes live, stop the test instance and start the coordinator like this:
+On Windows, run the commands of this section in Git Bash, which comes with Git, and write `.venv/Scripts/python.exe`
+for the Python there. They don't work in PowerShell.
+
+To see changes live, start a temporary coordinator that lets the development page in:
 
 ```bash
-(
-  unset LOADCAP_DB LOADCAP_URL
-  tmp=$(mktemp -d) || exit 1
-  trap exit INT
-  trap 'rm -rf "$tmp"' EXIT
-  LOADCAP_HOME="$tmp" LOADCAP_PORT=7801 LOADCAP_DEV=1 .venv/bin/loadcap serve
-)
+.venv/bin/python tests/instance.py --port 7801 --dev
 ```
 
-Then run this in a second terminal, and open `http://localhost:5173`. Ctrl-C stops both.
+Then run this in a second terminal, and open `http://localhost:5173`. Ctrl-C stops each of the two.
 
 ```bash
 (cd web && LOADCAP_PORT=7801 npm run dev -- --port 5173 --strictPort)
