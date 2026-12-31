@@ -5,7 +5,7 @@
  "description": "In two folders, yes. In one folder two Sphinx builds can both report success and leave a search that misses pages. MkDocs was fine. Measured, with the way out.",
  "answer": [
   "In two folders, yes, all four. In one folder it depends on the tool: MkDocs was fine, and with Docusaurus and VitePress one build can stop with an error.",
-  "Sphinx can go wrong without a word: both builds report success, and the search no longer knows some of the pages. The next build doesn't repair it, `-E` does. An output folder for each build prevents it."
+  "Sphinx can lose part of its search: both builds succeed, one of them with a warning that the index will be incomplete, and the search no longer knows some of the pages. The next build says nothing and doesn't repair it, `-E` does. An output folder for each build prevents it."
  ],
  "published": "2026-12-31",
  "updated": "2026-12-31",
@@ -51,16 +51,18 @@
     }
    ],
    "messages": [
-    "FileNotFoundError: [Errno 2] No such file or directory: '_build/html/searchindex.js.tmp' -> '_build/html/searchindex.js'"
+    "FileNotFoundError: [Errno 2] No such file or directory: '_build/html/searchindex.js.tmp' -> '_build/html/searchindex.js'",
+    "WARNING: search index couldn't be loaded, but not all documents will be built: the index will be incomplete."
    ],
-   "silent": "the search page finds nothing on some pages, and every later build succeeds",
+   "silent": "after one warning (`search index couldn't be loaded, but not all documents will be built`), the search finds nothing on some pages, and every later build succeeds without a warning",
    "tried": "A build folder for each: 0 of 24 rounds bad. A build with `-E` (read all files again) repaired the search 10 of 10 times.",
    "shares": [
     "`_build/doctrees`",
     "`_build/html/searchindex.js`"
    ],
    "notes": [
-    "60 small pages; `sphinx-build -M html`, which is what `make html` calls. The rounds that count here started within 0.8 s of each other."
+    "60 small pages; `sphinx-build -M html`, which is what `make html` calls. The rounds that count here started within 0.8 s of each other.",
+    "The warning was looked at in a later trial: 47 of 80 rounds lost pages in the search, and in each of them one build had given it."
    ],
    "docs": [
     "https://www.sphinx-doc.org/en/master/man/sphinx-build.html"

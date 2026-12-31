@@ -96,7 +96,7 @@
 <ul>
 <li>In drizzle-orm’s source: a migration runs only if it is newer than the newest one in the database. An older one that comes later, from another branch, is passed over.</li>
 </ul>
-<p><strong>Documentation and source:</strong> <a href="https://orm.drizzle.team/docs/drizzle-kit-migrate">orm.drizzle.team/docs/drizzle-kit-migrate</a>.</p>
+<p><strong>Documentation and source:</strong> <a href="https://orm.drizzle.team/docs/drizzle-kit-migrate">orm.drizzle.team/docs/drizzle-kit-migrate</a>, <a href="https://github.com/drizzle-team/drizzle-orm/issues/5769">github.com/drizzle-team/drizzle-orm/issues/5769</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/migrations-together.py">migrations-together.py</a>.</p>
 </details>
 
@@ -149,7 +149,7 @@
 <tbody>
 <tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v waits">Waits</b> <span>none of 24 rounds bad</span></td><td>One database that Knex has migrated before: the second one waits, then says <code>Already up to date</code>.</td></tr>
 <tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>16 of 24 rounds bad</span></td><td>One database where Knex has never run: both want to make the table <code>knex_migrations</code>, and one fails.</td></tr>
-<tr><th scope="row">Beside it: the same with a database where Knex has never run</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>15 of 24 rounds bad</span></td><td>Both want to make the table <code>knex_migrations</code>, and one fails. The next run mostly works.</td></tr>
+<tr><th scope="row">Beside it: the same with a database where Knex has never run</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>15 of 24 rounds bad</span></td><td>Both want to make the table <code>knex_migrations</code>, and one fails. The next run mostly works. If both put a row into <code>knex_migrations_lock</code>, every later run says that the table is locked, until <code>npx knex migrate:unlock</code>.</td></tr>
 <tr><th scope="row">Beside it: a run after one that was killed in the middle</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The transaction was taken back, with the lock.</td></tr>
 <tr><th scope="row">Beside it: the same, the migration has <code>transaction: false</code></th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The lock stays, and every later run refuses until <code>migrate:unlock</code>.</td></tr>
 <tr><th scope="row">Beside it: <code>knex migrate:make</code> twice in one folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both files are there. Made within the same second, they have the same number.</td></tr>
@@ -165,7 +165,7 @@
 <summary>Details, limits and sources</summary>
 <p><strong>What two runs share:</strong> the database with its tables <code>knex_migrations</code> and <code>knex_migrations_lock</code>.</p>
 <p><strong>About the measurement:</strong> Twice in 288 rounds with a new database both failed, and so did the next run, with the message about the lock.</p>
-<p><strong>Documentation and source:</strong> <a href="https://knexjs.org/guide/migrations.html">knexjs.org/guide/migrations.html</a>.</p>
+<p><strong>Documentation and source:</strong> <a href="https://knexjs.org/guide/migrations.html">knexjs.org/guide/migrations.html</a>, <a href="https://github.com/knex/knex/issues/3538">github.com/knex/knex/issues/3538</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/migrations-together.py">migrations-together.py</a>.</p>
 </details>
 

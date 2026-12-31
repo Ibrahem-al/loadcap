@@ -58,7 +58,8 @@
     "In drizzle-orm's source: a migration runs only if it is newer than the newest one in the database. An older one that comes later, from another branch, is passed over."
    ],
    "docs": [
-    "https://orm.drizzle.team/docs/drizzle-kit-migrate"
+    "https://orm.drizzle.team/docs/drizzle-kit-migrate",
+    "https://github.com/drizzle-team/drizzle-orm/issues/5769"
    ],
    "scripts": [
     "scripts/migrations-together.py"
@@ -161,7 +162,7 @@
     {
      "with": "the same with a database where Knex has never run",
      "verdict": "breaks",
-     "says": "Both want to make the table `knex_migrations`, and one fails. The next run mostly works.",
+     "says": "Both want to make the table `knex_migrations`, and one fails. The next run mostly works. If both put a row into `knex_migrations_lock`, every later run says that the table is locked, until `npx knex migrate:unlock`.",
      "rounds": 24,
      "bad": 15
     },
@@ -207,7 +208,8 @@
     "the database with its tables `knex_migrations` and `knex_migrations_lock`"
    ],
    "docs": [
-    "https://knexjs.org/guide/migrations.html"
+    "https://knexjs.org/guide/migrations.html",
+    "https://github.com/knex/knex/issues/3538"
    ],
    "scripts": [
     "scripts/migrations-together.py"
