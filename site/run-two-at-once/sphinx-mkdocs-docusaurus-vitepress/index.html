@@ -57,7 +57,7 @@
 <h1>Can two documentation builds run at once?</h1>
 <div class="answer">
 <p>In two folders, yes, all four. In one folder it depends on the tool: MkDocs was fine, and with Docusaurus and VitePress one build can stop with an error.</p>
-<p>Sphinx can go wrong without a word: both builds report success, and the search no longer knows some of the pages. The next build doesn’t repair it, <code class="flag">-E</code> does. An output folder for each build prevents it.</p>
+<p>Sphinx can lose part of its search: both builds succeed, one of them with a warning that the index will be incomplete, and the search no longer knows some of the pages. The next build says nothing and doesn’t repair it, <code class="flag">-E</code> does. An output folder for each build prevents it.</p>
 </div>
 </div></div>
 <div class="wrap cols">
@@ -85,14 +85,15 @@
 <tr><th scope="row">Beside it: the same in a folder that was built before, after two pages changed</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>11 of 24 rounds bad</span></td><td>In 11 of 24 rounds one stopped with the same error. Both changes were on their pages after one more build.</td></tr>
 <tr><th scope="row">Beside it: <code>make doctest</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The pages were complete, and all 60 doctests ran.</td></tr>
 </tbody></table></div>
-<h3>The message</h3>
+<h3>The messages</h3>
 <pre class="says"><code>FileNotFoundError: [Errno 2] No such file or directory: '_build/html/searchindex.js.tmp' -&gt; '_build/html/searchindex.js'</code></pre>
+<pre class="says"><code>WARNING: search index couldn't be loaded, but not all documents will be built: the index will be incomplete.</code></pre>
 <h3>What helped, tried by us</h3>
 <p>A build folder for each: 0 of 24 rounds bad. A build with <code class="flag">-E</code> (read all files again) repaired the search 10 of 10 times.</p>
 <details>
 <summary>Details, limits and sources</summary>
 <p><strong>What two runs share:</strong> <code>_build/doctrees</code>; <code>_build/html/searchindex.js</code>.</p>
-<p><strong>About the measurement:</strong> 60 small pages; <code>sphinx-build -M html</code>, which is what <code>make html</code> calls. The rounds that count here started within 0.8 s of each other.</p>
+<p><strong>About the measurement:</strong> 60 small pages; <code>sphinx-build -M html</code>, which is what <code>make html</code> calls. The rounds that count here started within 0.8 s of each other. The warning was looked at in a later trial: 47 of 80 rounds lost pages in the search, and in each of them one build had given it.</p>
 <p><strong>Documentation and source:</strong> <a href="https://www.sphinx-doc.org/en/master/man/sphinx-build.html">sphinx-doc.org/en/master/man/sphinx-build.html</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/docs-together.py">docs-together.py</a>.</p>
 </details>

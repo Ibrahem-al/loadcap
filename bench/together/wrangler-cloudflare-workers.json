@@ -67,7 +67,8 @@
    ],
    "docs": [
     "https://developers.cloudflare.com/workers/wrangler/commands/",
-    "https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/"
+    "https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/",
+    "https://github.com/cloudflare/workers-sdk/issues/17333"
    ],
    "scripts": [
     "scripts/wrangler-together.py"
