@@ -196,7 +196,7 @@
    "messages": [
     "unzip:  cannot find or open <folder>/vendor/composer/tmp-<32 characters>.zip."
    ],
-   "tried": "A file lock around the command (PHP's flock, in the script): failed commands 0 of 20 instead of 20 of 20, 2.1 s for both.",
+   "tried": "A file lock around the command (PHP's flock, in the script): failed commands 0 of 20 instead of 20 of 20, 2.1 s for both. Different names for the zip files are not enough: with that change to Composer only 2 of 20 commands failed, but in 4 of 10 rounds `vendor/` was not the same as after one install.",
    "shares": [
     "`~/.composer/cache` or `~/.cache/composer`",
     "vendor/ in the same folder"
