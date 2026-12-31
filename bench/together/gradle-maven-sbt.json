@@ -147,9 +147,9 @@
    },
    "same_folder": {
     "verdict": "wrong-result",
-    "says": "In 28 of 180 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 2 of 130 rounds classes were missing in the app, at least once without an error from either command, and the next build alone reported success and left it like that.",
-    "rounds": 180,
-    "bad": 28
+    "says": "In 48 of 300 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 8 of 250 rounds classes were missing in the app, at least twice without an error from either command, and the next build alone reported success and left it like that.",
+    "rounds": 300,
+    "bad": 48
    },
    "beside": [
     {
@@ -178,20 +178,22 @@
     "java.nio.file.NoSuchFileException: .../app/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm",
     "Accessing unreadable inputs or outputs is not supported."
    ],
-   "tried": "`gradle clean assembleDebug` made the app whole again, in the one round where we tried it on an app with missing classes.",
+   "tried": "`gradle clean assembleDebug` made the app whole again, in all 7 rounds where we tried it on an app with missing classes.",
    "notes": [
     "Run with an installed Gradle, not with the wrapper.",
-    "In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50 and 15 of 80 bad rounds. Whether all classes are in the app was counted in the last 130 of them."
+    "In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50, 15 of 80 and 20 of 120 bad rounds. Whether all classes are in the app was counted in the last 250 of them."
    ],
    "shares": [
     "everything that two Gradle builds share, see above",
     "`~/.android/debug.keystore`, the key that signs debug builds"
    ],
    "read": [
-    "Not tried: `installDebug` and `connectedAndroidTest`. They work on the one device or emulator that is connected, so two runs would replace each other's app."
+    "Not tried: `installDebug` and `connectedAndroidTest`. They work on the one device or emulator that is connected, so two runs would replace each other's app.",
+    "Gradle's project knows since 2021 that two builds in one folder can spoil each other's files (issue 16303, open)."
    ],
    "docs": [
-    "https://developer.android.com/studio/publish/app-signing"
+    "https://developer.android.com/studio/publish/app-signing",
+    "https://github.com/gradle/gradle/issues/16303"
    ],
    "scripts": [
     "scripts/android-together.py"
