@@ -44,7 +44,7 @@ brew install ibrahem-al/tap/loadcap
 ```
 
 **With nothing but `curl`, on macOS or Linux.** This one line gets [uv](https://docs.astral.sh/uv/) from its makers, loadcap with uv, and Python if there is none.
-Then `loadcap init` starts loadcap, now and at every login, and asks before it sets up your agents. No root; the commands go into `~/.local/bin`.
+Then `loadcap init` starts loadcap, now and at every login, and asks before it sets up your agents. No root; the commands go into `~/.local/bin`. (NixOS: [with Nix](docs/faq.md#nixos-and-nix).)
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz && ~/.local/bin/loadcap init
@@ -209,7 +209,7 @@ uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```
 
 With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/loadcap`
-(it offers a new release after 24 hours).
+(it offers a new release after 24 hours). [With Nix, also on NixOS](docs/faq.md#nixos-and-nix)
 
 **Upgrade** with `brew update` and `brew upgrade loadcap`, `pipx upgrade loadcap`, `uv tool upgrade loadcap`,
 `mise upgrade pypi:Ibrahem-al/loadcap`, or `scoop update` and `scoop update loadcap`. On macOS and Linux, jobs that run or wait go on.

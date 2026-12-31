@@ -163,7 +163,7 @@ What can go wrong while a job is paused for moments (also with `loadcap cap` and
 - **zsh scripts can get a wrong exit code**, 19 or 145, from `$(...)` or `wait`, although the command was fine. Run them with bash or sh.
 - **Many short processes at once, each in a process group of its own,** can get above the limit.
 - **On Linux** a few programs report an error (`EINTR`) after a pause, or wait too long. Better let the system hold the limit: Ubuntu 24.04 does. On
-  Ubuntu 22.04 [allow it once](https://rootlesscontaine.rs/getting-started/common/cgroup2/), then `systemctl --user daemon-reexec`.
+  [openSUSE](faq.md#opensuse) and Ubuntu 22.04 [allow it once](https://rootlesscontaine.rs/getting-started/common/cgroup2/), then `systemctl --user daemon-reexec`.
 
 The smallest limit is 0.5 cores. `--max-cpu 4 --cpu 8` contradict each other: exit code 2. With `loadcap cap` or the fan limit the strictest counts. Inside
 another loadcap job `--max-cpu` works only if that job is held to no more itself.
