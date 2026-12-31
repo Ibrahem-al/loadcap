@@ -165,7 +165,7 @@
    ],
    "notes": [
     "Small repositories (200 files); a round took 0.1 to 6 s. Taken on a busy computer; compare times only with each other. Memory was not measured. `git gc` in a loop is much more often than in real life.",
-    "On Fedora 45 (Btrfs, Git 2.56.1): git gc beside commits had 7 of 10 bad rounds and 10 failed commands, with missing and inaccessible packfile errors."
+    "On Fedora 45 (Btrfs, git 2.56.1): in 7 of 10 rounds a command stopped with an error such as 'packfile cannot be accessed', and nothing was missing for good. In memory (tmpfs), 1 of 10 rounds lost an object for good."
    ],
    "again": "`git gc` beside commits: 8 of 20 rounds bad, in 4 something was missing for good.",
    "docs": [
