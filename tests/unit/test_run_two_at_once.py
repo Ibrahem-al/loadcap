@@ -1,6 +1,8 @@
 """scripts/together.py: the pages in site/run-two-at-once/ say what bench/together/ says, and a wrong entry is named."""
 import copy
+import csv
 import importlib.util
+import io
 import json
 import os
 import re
@@ -61,6 +63,32 @@ def test_every_entry_is_in_the_table_with_its_messages(families):
         path, anchor = url.split("#")
         assert 'id="%s"' % anchor in (together.SITE / path[len("/loadcap/"):] / "index.html").read_text(encoding="utf-8"), name
     assert '<form id="find" role="search" hidden>' in page      # without JavaScript there is only the table
+
+
+def test_the_page_with_all_numbers_counts_each_measured_pair_once(families):
+    page, sums = together.numbers_page(families), together.sums(families)
+    rows = list(csv.DictReader(io.StringIO(together.table_file(families))))
+    counted = [r for r in rows if r["in_totals"] == "yes"]
+    assert page.count("<tr data-v=") == len(rows) == sums["LINES"] and len(counted) == sums["MEASURED"] == sums["FINE"] + sums["BAD"]
+    assert all(r["rounds"] and r["verdict"] != "unknown" for r in counted)
+    assert sum(r["verdict"] == "wrong-result" for r in counted) == sums["WRONG"] and sum(r["verdict"] == "breaks" for r in counted) == sums["FAILS"]
+    assert sum(r["verdict"] in together.BAD and r["bad_rounds"] == r["rounds"] for r in counted) == sums["ALWAYS"]
+    npm = families[0]["tools"][0]["two_folders"]
+    for k in ("rounds", "bad"):
+        npm.pop(k)
+    assert together.sums(families)["MEASURED"] == sums["MEASURED"] - 1      # without a count of rounds it isn't measured
+
+
+def test_a_pair_that_works_or_waits_has_no_failed_round(families):
+    """A pair with a failed command counts as "fails", however seldom. "slower" may have a count: the rounds in which work was done again."""
+    assert not [(t["tool"], place, c.get("with")) for _, t, place, c in together.lines(families) if c["verdict"] in ("safe", "waits") and c.get("bad")]
+
+
+def test_an_example_that_is_no_wrong_result_any_more_is_named(families):
+    stash = next(t for f in families for t in f["tools"] if t["tool"] == "git stash")
+    stash["two_folders"].update(verdict="safe", bad=0)
+    with pytest.raises(ValueError, match="git stash"):
+        together.numbers_page(families)
 
 
 def test_the_sitemap_keeps_the_other_pages(families):

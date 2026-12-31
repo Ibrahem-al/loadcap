@@ -365,7 +365,7 @@
     "bad": 0
    },
    "same_folder": {
-    "verdict": "waits",
+    "verdict": "breaks",
     "says": "With a running server both commands go to it and take turns, and say so. If no server runs yet, both try to start one: in 2 of 45 rounds one or both ended with exit 1 and no reason, without having run a test.",
     "rounds": 60,
     "bad": 2
