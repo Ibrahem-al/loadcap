@@ -1,0 +1,261 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>npm installを2つ同時に実行するとどうなる？ npm、pnpm、Yarn、Bunで実測</title>
+<meta name="description" content="別々のフォルダーなら問題ありません。同じフォルダーでパッケージを追加するコマンドを2つ動かすと、どちらも成功と報告するのに、パッケージが1つ消えます。">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/npm-pnpm-yarn-bun/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/npm-pnpm-yarn-bun/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/npm-pnpm-yarn-bun/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/npm-pnpm-yarn-bun/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/npm-pnpm-yarn-bun/">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="npm installを2つ同時に実行するとどうなる？ npm、pnpm、Yarn、Bunで実測">
+<meta property="og:description" content="別々のフォルダーなら問題ありません。同じフォルダーでパッケージを追加するコマンドを2つ動かすと、どちらも成功と報告するのに、パッケージが1つ消えます。">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="このコマンド、2つ同時に実行できる？ npm、cargo、pytest、gitなどの実測結果。正常、待機、失敗、誤った結果。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "npm、pnpm、Yarn、Bunのインストールは2つ同時に実行できる？",
+  "description": "別々のフォルダーなら問題ありません。同じフォルダーでパッケージを追加するコマンドを2つ動かすと、どちらも成功と報告するのに、パッケージが1つ消えます。",
+  "url": "https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/npm-pnpm-yarn-bun/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "ja",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/ja/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="メイン">
+    <a href="/loadcap/ja/#install">インストール</a>
+    <a href="/loadcap/ja/#limits">できないこと</a>
+    <a href="/loadcap/ja/#guides">ガイド</a>
+    <a href="/loadcap/" lang="en" hreflang="en">English</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>npm、pnpm、Yarn、Bunのインストールは2つ同時に実行できる？</h1>
+<div class="answer">
+<p>別々のフォルダーなら、できます。どのツールも全フォルダーで1つのキャッシュを共有していますが、npm、pnpm、Yarn、Bunのインストールは一度も失敗しませんでした。</p>
+<p>同じフォルダーでは、できません。別々のパッケージを追加する2つのコマンドは、どちらも成功と報告します。ところが、ほぼ毎回、終了後の<code>package.json</code>にはパッケージが片方しかありませんでした。1つ終わってから、次を始めてください。</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">このページの内容</h2>
+<ul>
+<li><a href="#npm">npm</a></li>
+<li><a href="#pnpm">pnpm</a></li>
+<li><a href="#yarn">Yarn</a></li>
+<li><a href="#bun">Bun</a></li>
+<li><a href="#corepack">Corepack</a></li>
+<li><a href="#how-to-read">結果の見方</a></li>
+<li><a href="#where-loadcap-fits">loadcapが役立つ場面</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="npm">npm</h2>
+<p class="meta"><code>npm install</code>、バージョン12.2.3 (Node 24.22.2)</p>
+<p><strong>対処：</strong>ターミナルやエージェントごとにフォルダーを分けます。同じフォルダーでは、<code>npm install</code>や<code>npm ci</code>は1つずつ実行し、<code>npm ci</code>の間はテストを動かさないでください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>キャッシュがあってもなくても、両方とも正しいファイルになりました。同時に実行するとそれぞれ3.9秒、順番に実行すると合計6.2秒でした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>28回中6回で問題</span></td><td>ほとんどの回は正常でした。ただし28回中6回では、片方が<code>ENOTEMPTY</code>（終了コード190）で終わり、もう片方は成功と報告したのに、<code>node_modules</code>のファイルが欠けていました。</td></tr>
+<tr><th scope="row">同時に：<code>npm install &lt;別のパッケージ&gt;</code>、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>30回中30回で問題</span></td><td>どちらも終了コード0で終わりますが、<code>package.json</code>にはパッケージが片方しかありません。元の<code>package.json</code>を変えた測定では、25回中3回で、終了後のファイルが正しいJSONになっていませんでした。</td></tr>
+<tr><th scope="row">同時に：<code>npm ci</code>を2つ、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>22回中4回で問題</span></td><td>片方または両方が<code>ENOTEMPTY</code>（190）か<code>ENOENT</code>（254）で終わり、<code>node_modules</code>が不完全になります。</td></tr>
+<tr><th scope="row">同時に：<code>npm ci</code>の実行中に<code>npm test</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中6回で問題</span></td><td><code>npm ci</code>は最初に<code>node_modules</code>を削除します。テストは5回が「jest: command not found」（127）で終わり、1回はJestが固まったままになったので止めました。</td></tr>
+<tr><th scope="row">同時に：入れるものがない<code>npm install</code>の実行中に<code>npm test</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも正常です。</td></tr>
+<tr><th scope="row">同時に：<code>npm install &lt;パッケージ&gt;</code>の実行中に<code>package.json</code>を編集</th><td data-l="結果"><b class="v safe">正常</b> <span>23回とも問題なし</span></td><td>編集は残ります。npmは保存する前にファイルを読み直します。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーで<code>npm cache clean --force</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>インストールの結果は、変わらず正しいファイルになります。</td></tr>
+<tr><th scope="row">同時に：まだキャッシュにない<code>npx &lt;パッケージ&gt;</code>を2つ</th><td data-l="結果"><b class="v safe">正常</b> <span>30回とも問題なし</span></td><td>どちらも動きます。</td></tr>
+<tr><th scope="row">同時に：別々のパッケージの<code>npm install -g</code>を2つ</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらもインストールされ、動きます。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>npm error code ENOTEMPTY
+npm error syscall rmdir
+npm error path .../node_modules/webpack/lib
+npm error errno -66
+npm error ENOTEMPTY: directory not empty, rmdir '.../node_modules/webpack/lib'</code></pre>
+<h3>試して効果があった方法</h3>
+<p>どのコマンドの前にも、同じロックを付けます。macOSでは<code>lockf -k .install.lock &lt;コマンド&gt;</code>です（確認済み）。Linuxでは<code>flock .install.lock &lt;コマンド&gt;</code>で同じになるはずです（未確認）。追加を2つ同時に実行しても、パッケージが消えたのは35回中0回でした。2つ同時のインストールが失敗したあとで<code>npm install</code>を実行すると、成功と報告しますが、9回中3回はファイルが欠けたままでした。<code>npm ci</code>だけを実行してやり直してください（この3回で<code>npm ci</code>により直るかどうかは測っていません）。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>~/.npm</code>（キャッシュ。<code>npx</code>も使用） / プロジェクトの<code>package.json</code>、<code>package-lock.json</code>、<code>node_modules</code>。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li><code>npm ci</code>は、始める前に既存の<code>node_modules</code>を削除します（npmのドキュメント）。</li>
+<li>npmのinstall、ci、cacheのドキュメントには、2つ同時の実行についての記述がありません（2026年12月30日に確認）。</li>
+<li>測定では、127.0.0.1で動かしたregistry.npmjs.orgの小さなキャッシュ用ミラーを使い、コンピューターは混み合っていました。時間は互いの比較だけに使い、お使いの環境とは比べないでください。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://docs.npmjs.com/cli/v12/commands/npm-ci">docs.npmjs.com/cli/v12/commands/npm-ci</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-together.py">js-install-together.py</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-add.sh">js-install-lost-add.sh</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-edit.mjs">js-install-lost-edit.mjs</a>。</p>
+</details>
+
+<h2 id="pnpm">pnpm</h2>
+<p class="meta"><code>pnpm install</code>、バージョン12.31.0</p>
+<p><strong>対処：</strong>別々のフォルダーなら同時にインストールできますが、ストアが空のときは余分なファイルがいくつか残ります。<code>pnpm add</code>の実行中は、同じフォルダーで別の<code>pnpm add</code>を動かしたり、<code>package.json</code>を編集したりしないでください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>33回中23回で問題</span></td><td>ストアにパッケージがそろっていれば、いつも正しい結果でした（10回中10回）。macOSでストアが空のときは、どちらも成功し、パッケージもすべてそろいます。ただし23回中23回で、package.json_pacquet-stage_&lt;番号&gt;のような名前の余分なファイルが<code>node_modules</code>にいくつか残りました。それでもテストは成功しました。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>まっさらなフォルダーで<code>pnpm install</code>を2つ同時に実行すると、どちらも正しいファイルになりました。</td></tr>
+<tr><th scope="row">同時に：<code>pnpm add &lt;別のパッケージ&gt;</code>、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>30回中30回で問題</span></td><td>どちらも終了コード0で終わりますが、<code>package.json</code>にはパッケージが片方しかありません。ロックファイルの内容まで食い違うこともあります。</td></tr>
+<tr><th scope="row">同時に：<code>pnpm add</code>の実行中に<code>package.json</code>を編集</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>30回中27回で問題</span></td><td>編集した内容が、何の表示もなく消えます。</td></tr>
+<tr><th scope="row">同時に：<code>pnpm ci</code>を2つ、同じフォルダー</th><td data-l="結果"><b class="v safe">正常</b> <span>13回とも問題なし</span></td><td>どちらも正しいファイルになります。</td></tr>
+<tr><th scope="row">同時に：<code>pnpm ci</code>の実行中に<code>pnpm test</code>、同じフォルダー</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中10回で問題</span></td><td><code>pnpm ci</code>が最初に<code>node_modules</code>を削除するので、テストはモジュールが見つからずに失敗します。</td></tr>
+<tr><th scope="row">同時に：入れるものがない<code>pnpm install</code>の実行中に<code>pnpm test</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも正常です。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーでインストール中に<code>pnpm store prune</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>インストールの結果は、変わらず正しいファイルになります。</td></tr>
+<tr><th scope="row">同時に：まだキャッシュにない<code>pnpm dlx &lt;パッケージ&gt;</code>を2つ</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも動きます。</td></tr>
+<tr><th scope="row">同時に：別々のパッケージの<code>pnpm add -g</code>を2つ</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらもインストールされ、動きます。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーで<code>pnpm install</code>、どちらもグローバル仮想ストア（<code>enableGlobalVirtualStore</code>）を使用、ストアは空</th><td data-l="結果"><b class="v safe">正常</b> <span>5回とも問題なし</span></td><td>どちらのフォルダーも、リンクと起動用ファイルは単独でインストールしたときと同じで、<code>node_modules</code>に余分なファイルもありませんでした。ストアの中のファイルは比べていません。</td></tr>
+</tbody></table></div>
+<p><strong>メッセージは出ません：</strong>パッケージが消えても、編集した内容が消えても、何も表示されません。</p>
+<h3>試して効果があった方法</h3>
+<p>どのコマンドの前にも、同じロックを付けます。macOSでは<code>lockf -k .install.lock &lt;コマンド&gt;</code>です（確認済み）。Linuxでは<code>flock .install.lock &lt;コマンド&gt;</code>で同じになるはずです（未確認）。パッケージが消えたのは35回中0回でした。余分なファイルを防ぐには、<code>packageImportMethod: hardlink</code>を設定します（残ったのは10回中0回。ただし時間は8.8秒から10.8秒に増えました）。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>~/Library/pnpm/store</code>（macOS、パッケージ） / <code>~/Library/Caches/pnpm</code>（メタデータ） / <code>$XDG_RUNTIME_DIR</code>または<code>/tmp</code>のロックファイル。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>pnpmのドキュメント：「Ordinary installs can run in parallel and populate the same store on a local filesystem on the same machine.」（通常のインストールは並列に実行でき、同じマシンのローカルファイルシステムにある同じストアへ書き込める。settings/storeより）</li>
+<li>pnpmは、複数のworktreeにグローバル仮想ストアを勧めています（git-worktrees）。</li>
+<li>余分なファイルは、もう片方のインストールが作っている途中のパッケージのフォルダーをクローンするときにできます（ソースを読んで分かったことです。判別できた6回では、名前の中の番号はもう片方のプロセスのものでした）。</li>
+<li>測定では、127.0.0.1で動かしたregistry.npmjs.orgの小さなキャッシュ用ミラーを使い、コンピューターは混み合っていました。時間は互いの比較だけに使い、お使いの環境とは比べないでください。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://pnpm.io/settings/store">pnpm.io/settings/store</a>、<a href="https://pnpm.io/git-worktrees">pnpm.io/git-worktrees</a>、<a href="https://pnpm.io/cli/store">pnpm.io/cli/store</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-together.py">js-install-together.py</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-add.sh">js-install-lost-add.sh</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-edit.mjs">js-install-lost-edit.mjs</a>。</p>
+</details>
+
+<h2 id="yarn">Yarn</h2>
+<p class="meta"><code>yarn install</code>、バージョン4.19.0</p>
+<p><strong>対処：</strong>別々のフォルダーなら同時にインストールできます。同じフォルダーでは、<code>yarn install</code>や<code>yarn add</code>は1つずつ実行してください。何かをインストールしている間は、キャッシュを消さないでください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>40回とも問題なし</span></td><td>nodeLinkerがnode-modulesでもPlug’n’Playでも、キャッシュがあってもなくても、両方とも正しいファイルになりました。node-modulesでは、同時に実行するとそれぞれ2.8秒、順番に実行すると合計4.5秒でした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>20回中3回で問題</span></td><td><code>nodeLinker: node-modules</code>では、10回中3回で片方が失敗しました（ファイルはそれでもそろっていました）。Plug’n’Playでは10回中0回でした。</td></tr>
+<tr><th scope="row">同時に：<code>yarn add &lt;別のパッケージ&gt;</code>、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>30回中29回で問題</span></td><td>どちらも終了コード0で終わりますが、<code>package.json</code>にはパッケージが片方しかありません。</td></tr>
+<tr><th scope="row">同時に：<code>yarn add</code>の実行中に<code>package.json</code>を編集</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>30回中22回で問題</span></td><td>編集した内容が、何の表示もなく消えます。</td></tr>
+<tr><th scope="row">同時に：入れるものがない<code>yarn install --immutable</code>の実行中に<code>yarn test</code></th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>どちらのリンカーでも、両方とも正常です。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーでインストール中に<code>yarn cache clean --all</code></th><td data-l="結果"><b class="v breaks">失敗</b> <span>20回中13回で問題</span></td><td>インストールが失敗します。node-modulesでは10回中9回、Plug’n’Playでは10回中4回でした。そのあと単独でインストールし直すと、毎回直りました。</td></tr>
+<tr><th scope="row">同時に：まだキャッシュにない<code>yarn dlx &lt;パッケージ&gt;</code>を2つ</th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>どちらのリンカーでも、両方とも動きます。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>YN0001: │ Error: While persisting ~/.yarn/berry/cache/ajv-npm-8.21.0-2230a90164-10c0.zip/node_modules/ajv/ -&gt; .../node_modules/ajv ENOENT: no such file or directory, scandir '...'</code></pre>
+<h3>試して効果があった方法</h3>
+<p>どのコマンドの前にも、同じロックを付けます。macOSでは<code>lockf -k .install.lock &lt;コマンド&gt;</code>です（確認済み）。Linuxでは<code>flock .install.lock &lt;コマンド&gt;</code>で同じになるはずです（未確認）。追加を2つ同時に実行しても、パッケージが消えたのは45回中0回でした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>~/.yarn/berry/cache</code>（全プロジェクトのパッケージ）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>Yarnのキャッシュと設定のページには、2つ同時のインストールについての記述がありません（2026年12月30日に確認）。</li>
+<li>測定では、127.0.0.1で動かしたregistry.npmjs.orgの小さなキャッシュ用ミラーを使い、コンピューターは混み合っていました。時間は互いの比較だけに使い、お使いの環境とは比べないでください。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://yarnpkg.com/features/caching">yarnpkg.com/features/caching</a>、<a href="https://yarnpkg.com/configuration/yarnrc">yarnpkg.com/configuration/yarnrc</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-together.py">js-install-together.py</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-add.sh">js-install-lost-add.sh</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-edit.mjs">js-install-lost-edit.mjs</a>。</p>
+</details>
+
+<h2 id="bun">Bun</h2>
+<p class="meta"><code>bun install</code>、バージョン1.5.0</p>
+<p><strong>対処：</strong>別々のフォルダーなら同時にインストールできます。同じフォルダーでは、<code>bun add</code>や<code>bun install</code>は1つずつ実行してください。何かをインストールしている間は、絶対にキャッシュを消さないでください。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>20回とも問題なし</span></td><td>キャッシュがあってもなくても、両方とも正しいファイルになりました。キャッシュがあるときは、同時に実行しても（それぞれ1.7秒）、順番に実行するより（合計1.6秒）速くなりませんでした。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v breaks">失敗</b> <span>10回中1回で問題</span></td><td>10回中1回で片方が失敗しました。ファイルはそろっていました。</td></tr>
+<tr><th scope="row">同時に：<code>bun add &lt;別のパッケージ&gt;</code>、同じフォルダー</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>130回中128回で問題</span></td><td>どちらも終了コード0で終わりますが、<code>package.json</code>にはパッケージが片方しかありません。別の測定では一度、終了後の<code>package.json</code>が正しいJSONになっていませんでした（閉じ波かっこが2つ余分でした）。</td></tr>
+<tr><th scope="row">同時に：<code>bun add</code>の実行中に<code>package.json</code>を編集</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>24回中21回で問題</span></td><td>編集した内容が、何の表示もなく消えます。</td></tr>
+<tr><th scope="row">同時に：別々のパッケージの<code>bun add -g</code>を2つ</th><td data-l="結果"><b class="v wrong-result">誤った結果</b> <span>10回中5回で問題</span></td><td>どちらも0で終わり、両方のパッケージが動きますが、グローバルパッケージの一覧から片方が消えます。同時に始めると5回中5回、少しずらすと5回中0回でした。</td></tr>
+<tr><th scope="row">同時に：別のフォルダーでインストール中に<code>bun pm cache rm</code></th><td data-l="結果"><b class="v breaks">失敗</b> <span>14回中13回で問題</span></td><td>14回中12回でインストールが失敗しました。さらに1回は、ファイルが13個欠けているのに成功と報告しました。</td></tr>
+<tr><th scope="row">同時に：入れるものがない<code>bun install</code>の実行中に<code>bun run test</code></th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも正常です。</td></tr>
+<tr><th scope="row">同時に：まだキャッシュにない<code>bunx &lt;パッケージ&gt;</code>を2つ</th><td data-l="結果"><b class="v safe">正常</b> <span>10回とも問題なし</span></td><td>どちらも動きます。</td></tr>
+</tbody></table></div>
+<h3>エラーメッセージ</h3>
+<pre class="says"><code>ENOENT: failed opening cache/package/version dir for package p-locate</code></pre>
+<h3>試して効果があった方法</h3>
+<p>どのコマンドの前にも、同じロックを付けます。macOSでは<code>lockf -k .install.lock &lt;コマンド&gt;</code>です（確認済み）。Linuxでは<code>flock .install.lock &lt;コマンド&gt;</code>で同じになるはずです（未確認）。追加を2つ同時に実行しても、パッケージが消えたのは35回中0回でした。インストール中に<code>bun pm cache rm</code>を実行した場合は、次の<code>bun install</code>のあとも、10回中3回でファイルが欠けたままでした。</p>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>~/.bun/install/cache</code>（パッケージ） / <code>~/.bun/install/global</code>（グローバルパッケージ）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li>Bunは、任意で使えるグローバルストアについて「Several installs can fill the store at the same time, such as parallel CI jobs.」（並列のCIジョブなど、複数のインストールが同時にストアへ書き込める）と説明しています（この測定では有効にしていません）。</li>
+<li>測定では、127.0.0.1で動かしたregistry.npmjs.orgの小さなキャッシュ用ミラーを使い、コンピューターは混み合っていました。時間は互いの比較だけに使い、お使いの環境とは比べないでください。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://bun.sh/docs/pm/global-store">bun.sh/docs/pm/global-store</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-together.py">js-install-together.py</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-add.sh">js-install-lost-add.sh</a>、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-lost-edit.mjs">js-install-lost-edit.mjs</a>。</p>
+</details>
+
+<h2 id="corepack">Corepack</h2>
+<p class="meta"><code>corepack pnpm / corepack yarn</code>、バージョン0.37.0</p>
+<p><strong>対処：</strong>何もしなくて大丈夫です。</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">条件</th><th scope="col">結果</th><th scope="col">起きたこと</th></tr></thead>
+<tbody>
+<tr><th scope="row">2つのフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>26回とも問題なし</span></td><td>2つの初回起動を同時に行い、どちらも同じpnpmまたはyarnをダウンロードします。どちらも正しいバージョンを表示し、次の起動でも同じでした（空のフォルダー1つで試しました。ダウンロード先は共有のホームです）。</td></tr>
+<tr><th scope="row">同じフォルダーで</th><td data-l="結果"><b class="v safe">正常</b> <span>26回とも問題なし</span></td><td>上と同じ測定です。1つのフォルダーで実行しました。</td></tr>
+<tr><th scope="row">同時に：別バージョンのpnpmを使うcorepack</th><td data-l="結果"><b class="v safe">正常</b> <span>13回とも問題なし</span></td><td>それぞれが自分のバージョンをダウンロードして実行します。</td></tr>
+</tbody></table></div>
+<details>
+<summary>詳細、限界、出典</summary>
+<p><strong>2つの実行が共有するもの：</strong><code>~/.cache/node/corepack</code>または<code>COREPACK_HOME</code>（ダウンロードしたパッケージマネージャー）。</p>
+<p><strong>読んだだけのこと、試していないこと：</strong></p>
+<ul>
+<li><code>corepack use</code>と<code>corepack prepare</code>の同時実行は試していません。</li>
+</ul>
+<p><strong>ドキュメントとソース：</strong><a href="https://github.com/nodejs/corepack">github.com/nodejs/corepack</a>。</p>
+<p>測定環境：macOS 27.2.1、M5 Pro。もう一度測るには：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/js-install-together.py">js-install-together.py</a>。</p>
+</details>
+
+<h2 id="how-to-read">結果の見方</h2>
+<p>1回の測定ごとに、2つのコマンドを同時に、または少しだけずらして始めました。使ったのはほかの作業で混み合った1台のMacと、小さなプロジェクトです。終了コードと結果を、単独で実行したときと比べました。「10回とも問題なし」は、失敗を見なかったという意味で、保証ではありません。平均して10回に1回起こる不具合でも、10回試して一度も現れないことが3回に1回はあります。このページの内容は、LinuxやWindowsでは試していません。</p>
+<p><a href="/loadcap/ja/run-two-at-once/">すべてのツールの一覧表</a>と、<a href="/loadcap/ja/run-two-at-once/#how-we-measured">測定の方法、測定していないこと</a>も見てください。このページの数字は<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/npm-pnpm-yarn-bun.json">npm-pnpm-yarn-bun.json</a>にあります。間違いがあるとき、またはお使いのバージョンで動作が違うときは、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">そこで訂正できます（英語）</a>。</p>
+
+<p>関連ページ：<a href="/loadcap/git-worktrees-disk-space/" hreflang="en">Git worktrees fill the disk: what you can safely delete</a>（英語）、<a href="/loadcap/ja/git-worktrees-parallel-agents/">git worktreeで複数のコーディングエージェントを動かす</a>。</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">loadcapが役立つ場面</h2>
+<p>ここでは、ほとんどの場合loadcapは要りません。フォルダー、ポート、出力先のどれかを分ければ解決します。2つのコマンドが同じフォルダーを使うしかないなら、<a href="/loadcap/ja/run-two-at-once/#loadcap">loadcapで順番に実行できます</a>。ロックファイルでもかまいません。loadcapには、ツールが何を共有しているかは分かりません。loadcapを通さずに始まったコマンドを待たせることもできません。</p>
+</section>
+<p class="meta">この日本語版は、<a href="/loadcap/run-two-at-once/npm-pnpm-yarn-bun/">英語の原文</a>をもとにClaude Codeが翻訳したもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues">Issue</a>で教えてください。リンク先のほとんどは英語のページです。</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcapはApache-2.0ライセンスのオープンソースです。このサイトにトラッカーはありません。</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">ソースコード</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ（英語）</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">問題を報告する</a></li>
+    <li><a href="/loadcap/" lang="en" hreflang="en">English</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

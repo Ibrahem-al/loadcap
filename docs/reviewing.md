@@ -49,3 +49,4 @@ Send it as a review on GitHub (**Files changed**, then **Review changes**) befor
 - If a coding agent did the review, say so.
 
 Two or three sentences are enough for a small change. Merge when the review is there and the checks are green.
+Look at the pull request once more right before: somebody else may have written a review in the meantime. Answer it, also when nothing has to change.

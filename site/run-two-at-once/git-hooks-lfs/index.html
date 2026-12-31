@@ -7,6 +7,9 @@
 <title>Two git commands at once, in one folder or in worktrees</title>
 <meta name="description" content="In worktrees, yes with a current git, except for stash and gc. The git that comes with Xcode lost fresh commits. In one folder, commits mix.">
 <link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="en" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="ja" href="https://ibrahem-al.github.io/loadcap/ja/run-two-at-once/git-hooks-lfs/">
+<link rel="alternate" hreflang="zh-Hans" href="https://ibrahem-al.github.io/loadcap/zh/run-two-at-once/git-hooks-lfs/">
 <meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/git-hooks-lfs/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="loadcap">
@@ -342,7 +345,7 @@
 </details>
 
 <h2 id="how-to-read">How to read this</h2>
-<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work (five of the commands on Fedora, too), with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Windows.</p>
 <p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/git-hooks-lfs.json">git-hooks-lfs.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
 
 <p>More on this: <a href="/loadcap/git-worktrees-parallel-agents/">Run several coding agents in git worktrees</a>, <a href="/loadcap/git-worktrees-disk-space/">Git worktrees fill the disk: what you can safely delete</a>.</p>
@@ -351,6 +354,7 @@
 <h2 id="where-loadcap-fits">Where loadcap fits</h2>
 <p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
 </section>
+<p class="meta">Also in <a href="/loadcap/ja/run-two-at-once/git-hooks-lfs/" lang="ja" hreflang="ja">日本語</a> · <a href="/loadcap/zh/run-two-at-once/git-hooks-lfs/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a>.</p>
 </div>
 </div>
 </article></main>

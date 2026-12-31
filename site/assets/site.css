@@ -295,6 +295,7 @@ th code { white-space: nowrap; }
 .text .pairs { font-size: 1rem; }
 .text .pairs th:nth-child(1) { width: 32%; }
 .text .pairs th:nth-child(2) { width: 8.5rem; }
+.text .pairs th:nth-child(2):is(:lang(zh), :lang(ja)) { width: 10.5rem; }
 .words { list-style: none; }
 .text .words { padding-left: 0; }
 .words .v { margin-right: 0.4rem; }

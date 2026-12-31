@@ -41,4 +41,5 @@ New here? [Install loadcap](../README.md#install), do the [quickstart](../README
 | what it protects against, and what it doesn't | [Security review](SECURITY_REVIEW.md) |
 | how a script talks to it | [HTTP API](API.md) |
 | how changes to loadcap are reviewed | [Reviewing](reviewing.md) |
+| how a release is made, and which versions get repairs | [Releasing](releasing.md) |
 | what comes next | [Roadmap](ROADMAP.md) |

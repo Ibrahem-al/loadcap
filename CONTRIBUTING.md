@@ -21,6 +21,9 @@ For a problem or an idea that isn't listed, [open an issue](#filing-issues) firs
 
 ### After it is merged
 
+Your change is in `main` at once and reaches users with the next release. Releases have no fixed dates. The changelog and the release notes name you.
+[How a release is made](docs/releasing.md)
+
 - **Another one?** Take the next open task. If you want something larger, say so in your pull request, with what you like to work on: we look for
   a part that fits and write down what we know about it. Tasks marked "help wanted" without "good first issue" are the larger ones.
 - **Do you run several agents, or builds in several terminals?** Then [try loadcap](README.md#quickstart) with your own project. What got in your way is
