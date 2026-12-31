@@ -1,5 +1,5 @@
 {
- "name": "Gradle, Kotlin, Maven, sbt",
+ "name": "Gradle, Android, Kotlin, Maven, sbt",
  "title": "Two Gradle, Maven or sbt builds at once, measured",
  "heading": "Can two Gradle or Maven builds run at the same time?",
  "description": "In two folders, yes. In one folder a Gradle build failed in 50 of 50 rounds, and after mvn install one worktree can test the other one’s library.",
@@ -98,7 +98,7 @@
    "read": [
     "The documentation says the dependency cache may be used by several Gradle processes at once only if they can talk to each other, which is usually not so for builds in containers.",
     "Gradle's documentation pages we looked at (daemon, command line, incremental build, directory layout) don't say what happens with two builds in one project folder.",
-    "Not tried: gradlew downloading its distribution twice at once, Android builds."
+    "Not tried: gradlew downloading its distribution twice at once."
    ],
    "again": "`gradle --stop` 5 of 5, with a registry of its own 0 of 5, two builds in one folder failed in 10 of 10 rounds and 6 folders stayed broken, mavenLocal 5 of 5. In new checkouts started exactly together 0 of 10 failed (first run 8 of 15): it depends on the timing.",
    "numbers": {
@@ -133,6 +133,70 @@
     "scripts/jvm-gradle-stuck-repro.sh"
    ],
    "system": "macOS 27.2.1, M5 Pro; Zulu JDK 21.0.13.1; other jobs were running on the machine"
+  },
+  {
+   "tool": "Android app (Gradle)",
+   "version": "Android Gradle plugin 9.5.3, Gradle 9.9.4, Kotlin built in, Java 21",
+   "command": "./gradlew assembleDebug",
+   "do": "One folder (git worktree) for each build. After two builds met in one folder, run `./gradlew clean` once: the next build can say that it succeeded although classes are missing in the app.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both apps were complete and like the one from a build alone.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "wrong-result",
+    "says": "In 28 of 180 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 2 of 130 rounds classes were missing in the app, at least once without an error from either command, and the next build alone reported success and left it like that.",
+    "rounds": 180,
+    "bad": 28
+   },
+   "beside": [
+    {
+     "with": "`testDebugUnitTest` in the same folder",
+     "verdict": "breaks",
+     "says": "Seldom: in 2 of 50 rounds one of the two failed, because both compile the Kotlin code into the same folder.",
+     "rounds": 50,
+     "bad": 2
+    },
+    {
+     "with": "`testDebugUnitTest` in two folders",
+     "verdict": "safe",
+     "says": "All tests ran in both.",
+     "rounds": 10,
+     "bad": 0
+    },
+    {
+     "with": "`assembleDebug` in two folders, no `~/.android/debug.keystore` yet",
+     "verdict": "safe",
+     "says": "Both used the same new key, so either app can replace the other one on a device.",
+     "rounds": 10,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "java.nio.file.NoSuchFileException: .../app/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm",
+    "Accessing unreadable inputs or outputs is not supported."
+   ],
+   "tried": "`gradle clean assembleDebug` made the app whole again, in the one round where we tried it on an app with missing classes.",
+   "notes": [
+    "Run with an installed Gradle, not with the wrapper.",
+    "In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50 and 15 of 80 bad rounds. Whether all classes are in the app was counted in the last 130 of them."
+   ],
+   "shares": [
+    "everything that two Gradle builds share, see above",
+    "`~/.android/debug.keystore`, the key that signs debug builds"
+   ],
+   "read": [
+    "Not tried: `installDebug` and `connectedAndroidTest`. They work on the one device or emulator that is connected, so two runs would replace each other's app."
+   ],
+   "docs": [
+    "https://developer.android.com/studio/publish/app-signing"
+   ],
+   "scripts": [
+    "scripts/android-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
   },
   {
    "tool": "Kotlin (Gradle plugin and Kotlin daemon)",

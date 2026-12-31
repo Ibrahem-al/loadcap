@@ -1,5 +1,5 @@
 {
- "name": "uv, pip, pytest, mypy, Ruff, Poetry, tox",
+ "name": "uv, pip, pip-tools, pytest, mypy, Ruff, Poetry, tox",
  "title": "Two uv, pip, pytest or Poetry commands at once, measured",
  "heading": "Can two uv, pip or pytest commands run at once?",
  "description": "uv sync, pip install, pytest, mypy and Ruff went well twice. Two uv add or poetry add in one project lose a dependency and report success.",
@@ -195,6 +195,54 @@
     "scripts/python-together.py"
    ],
    "system": "macOS 27.2.1, M5 Pro, Python 3.13.18; the computer was busy with other work, so times are rough"
+  },
+  {
+   "tool": "pip-compile (pip-tools)",
+   "version": "7.7.0 (pip 26.3.1, Python 3.13)",
+   "command": "pip-compile requirements.in",
+   "do": "Compile the files of one project one after the other, the lowest layer first. Put several `--upgrade-package` into one command.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both files were the same as after a run alone, also with an empty cache.",
+    "rounds": 20,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "Twice the same command: the file was right.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`pip-compile dev.in`, which has `-c requirements.txt`, after a change in requirements.in",
+     "verdict": "wrong-result",
+     "says": "It read the old requirements.txt. Both succeed, and the two files name different versions of the same package.",
+     "rounds": 10,
+     "bad": 7
+    },
+    {
+     "with": "`pip-compile -P rich` beside `pip-compile -P urllib3`, one file",
+     "verdict": "wrong-result",
+     "says": "Both succeed, and one of the two upgrades is missing.",
+     "rounds": 10,
+     "bad": 7
+    }
+   ],
+   "silent": "the old version and the lost upgrade are silent; you see them in the file, or when `pip install` refuses both files together",
+   "shares": [
+    "`requirements.txt`, which each run reads at its start and replaces at its end"
+   ],
+   "read": [
+    "The documentation describes the layers with `-c` and says that pip-compile reads the existing output file."
+   ],
+   "docs": [
+    "https://pip-tools.readthedocs.io/en/stable/"
+   ],
+   "scripts": [
+    "scripts/alembic-piptools-buf-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
   },
   {
    "tool": "pytest",

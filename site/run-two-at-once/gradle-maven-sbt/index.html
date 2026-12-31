@@ -65,6 +65,7 @@
 <h2 id="toc-h">On this page</h2>
 <ul>
 <li><a href="#gradle">Gradle</a></li>
+<li><a href="#android-app-gradle">Android app (Gradle)</a></li>
 <li><a href="#kotlin-gradle-plugin-and-kotlin-daemon">Kotlin (Gradle plugin and Kotlin daemon)</a></li>
 <li><a href="#maven">Maven</a></li>
 <li><a href="#sbt">sbt</a></li>
@@ -104,11 +105,40 @@
 <ul>
 <li>The documentation says the dependency cache may be used by several Gradle processes at once only if they can talk to each other, which is usually not so for builds in containers.</li>
 <li>Gradle’s documentation pages we looked at (daemon, command line, incremental build, directory layout) don’t say what happens with two builds in one project folder.</li>
-<li>Not tried: gradlew downloading its distribution twice at once, Android builds.</li>
+<li>Not tried: gradlew downloading its distribution twice at once.</li>
 </ul>
 <p><strong>Tried a second time:</strong> <code>gradle --stop</code> 5 of 5, with a registry of its own 0 of 5, two builds in one folder failed in 10 of 10 rounds and 6 folders stayed broken, mavenLocal 5 of 5. In new checkouts started exactly together 0 of 10 failed (first run 8 of 15): it depends on the timing.</p>
 <p><strong>Documentation and source:</strong> <a href="https://docs.gradle.org/current/userguide/gradle_daemon.html">docs.gradle.org/current/userguide/gradle_daemon.html</a>, <a href="https://docs.gradle.org/current/userguide/dependency_caching.html">docs.gradle.org/current/userguide/dependency_caching.html</a>, <a href="https://docs.gradle.org/current/userguide/directory_layout.html">docs.gradle.org/current/userguide/directory_layout.html</a>.</p>
 <p>Measured on macOS 27.2.1, M5 Pro; Zulu JDK 21.0.13.1; other jobs were running on the machine. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/jvm-together.py">jvm-together.py</a>, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/jvm-gradle-stuck-repro.sh">jvm-gradle-stuck-repro.sh</a>.</p>
+</details>
+
+<h2 id="android-app-gradle">Android app (Gradle)</h2>
+<p class="meta"><code>./gradlew assembleDebug</code>, version Android Gradle plugin 9.5.3, Gradle 9.9.4, Kotlin built in, Java 21</p>
+<p><strong>What to do.</strong> One folder (git worktree) for each build. After two builds met in one folder, run <code>./gradlew clean</code> once: the next build can say that it succeeded although classes are missing in the app.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both apps were complete and like the one from a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>28 of 180 rounds bad</span></td><td>In 28 of 180 rounds something went wrong, mostly an error while Kotlin compiles or dex files are written. In 2 of 130 rounds classes were missing in the app, at least once without an error from either command, and the next build alone reported success and left it like that.</td></tr>
+<tr><th scope="row">Beside it: <code>testDebugUnitTest</code> in the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>2 of 50 rounds bad</span></td><td>Seldom: in 2 of 50 rounds one of the two failed, because both compile the Kotlin code into the same folder.</td></tr>
+<tr><th scope="row">Beside it: <code>testDebugUnitTest</code> in two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>All tests ran in both.</td></tr>
+<tr><th scope="row">Beside it: <code>assembleDebug</code> in two folders, no <code>~/.android/debug.keystore</code> yet</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 10 rounds bad</span></td><td>Both used the same new key, so either app can replace the other one on a device.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>java.nio.file.NoSuchFileException: .../app/build/kotlin/compileDebugKotlin/cacheable/caches-jvm/jvm</code></pre>
+<pre class="says"><code>Accessing unreadable inputs or outputs is not supported.</code></pre>
+<h3>What helped, tried by us</h3>
+<p><code>gradle clean assembleDebug</code> made the app whole again, in the one round where we tried it on an app with missing classes.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> everything that two Gradle builds share, see above; <code>~/.android/debug.keystore</code>, the key that signs debug builds.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code>installDebug</code> and <code>connectedAndroidTest</code>. They work on the one device or emulator that is connected, so two runs would replace each other’s app.</li>
+</ul>
+<p><strong>About the measurement:</strong> Run with an installed Gradle, not with the wrapper. In a first series of 10 rounds two builds in one folder had no trouble at all; the next ones, with other distances between the starts, had 10 of 40, 3 of 50 and 15 of 80 bad rounds. Whether all classes are in the app was counted in the last 130 of them.</p>
+<p><strong>Documentation and source:</strong> <a href="https://developer.android.com/studio/publish/app-signing">developer.android.com/studio/publish/app-signing</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/android-together.py">android-together.py</a>.</p>
 </details>
 
 <h2 id="kotlin-gradle-plugin-and-kotlin-daemon">Kotlin (Gradle plugin and Kotlin daemon)</h2>

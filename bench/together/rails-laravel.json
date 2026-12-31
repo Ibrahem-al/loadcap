@@ -1,0 +1,345 @@
+{
+ "name": "Ruby on Rails, Laravel",
+ "title": "Two rails test or artisan test runs at once, measured",
+ "heading": "Can two Rails or Laravel test runs happen at once?",
+ "description": "In two folders with SQLite, yes. With one PostgreSQL test database they break each other, and artisan config:cache lets tests empty your development database.",
+ "answer": [
+  "In two folders with the SQLite settings of a new app, yes. With one PostgreSQL server the runs need a test database each: otherwise Laravel's tests failed in 9 of 10 rounds, and those of Rails could fail when a run made or changed the database.",
+  "One trap costs data. After `php artisan config:cache`, `php artisan test` used the development database and emptied it, in 10 of 10 rounds, and the tests passed."
+ ],
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "rails test",
+   "version": "8.1.4.1, Ruby 4.0.10, PostgreSQL 19",
+   "command": "bin/rails test",
+   "do": "Give each run a test database of its own: a variable in `config/database.yml`, such as `database: shop_test<%= ENV[\"RUN\"] %>`. Two folders with the SQLite files of a new app need nothing.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "SQLite, as a new app has it: each folder has its own `storage/test.sqlite3`, and all tests passed.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "SQLite: both runs write into the same file, and in 19 of 30 rounds tests failed with `database is locked`, with one process and with two. It made no difference whether a test read or wrote first.",
+    "rounds": 30,
+    "bad": 19
+   },
+   "beside": [
+    {
+     "with": "the same in a second folder, both with the same PostgreSQL test database, which exists already",
+     "verdict": "safe",
+     "says": "All tests passed: Rails wraps each test in a transaction, so the other run doesn't see its rows.",
+     "rounds": 20,
+     "bad": 0
+    },
+    {
+     "with": "the same, but the databases of the parallel test processes (shop_test_0, shop_test_1) are still empty",
+     "verdict": "breaks",
+     "says": "Both runs drop them and create them again with the tables, and the slower one fails.",
+     "rounds": 20,
+     "bad": 12
+    },
+    {
+     "with": "the same with one process, and the test database is still empty",
+     "verdict": "breaks",
+     "says": "In 24 of 40 rounds one run printed that the database already exists. Mostly it went on and passed; in 7 rounds it ended without running its tests.",
+     "rounds": 40,
+     "bad": 7
+    },
+    {
+     "with": "the same, with tests that clean the tables themselves (`use_transactional_tests = false`, as with DatabaseCleaner's truncation)",
+     "verdict": "breaks",
+     "says": "Each run deletes the rows of the other. Both failed in every round, and the messages look like faults in the app.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "the same, and one branch has a migration more",
+     "verdict": "breaks",
+     "says": "Its run wants to drop and load the test database again and can't, because the other run is connected.",
+     "rounds": 10,
+     "bad": 10
+    }
+   ],
+   "messages": [
+    "SQLite3::BusyException: database is locked",
+    "PG::UniqueViolation: ERROR:  duplicate key value violates unique constraint \"pg_database_datname_index\"",
+    "PG::ObjectInUse: ERROR:  database \"shop_test\" is being accessed by other users"
+   ],
+   "tried": "A database name for each run: 0 of 10 rounds bad with SQLite in one folder, 0 of 10 rounds bad with PostgreSQL in two folders.",
+   "shares": [
+    "`storage/test.sqlite3` in one folder",
+    "the test database's name on one PostgreSQL server, and its numbered copies for parallel tests"
+   ],
+   "read": [
+    "From 50 tests on, Rails runs them in several processes and adds a number to the database name.",
+    "Not tried: MySQL, system tests, RSpec with Rails."
+   ],
+   "docs": [
+    "https://guides.rubyonrails.org/testing.html"
+   ],
+   "scripts": [
+    "scripts/rails-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "rails db:migrate",
+   "version": "8.1.4.1, Ruby 4.0.10, PostgreSQL 19",
+   "command": "bin/rails db:migrate",
+   "do": "Let one process migrate. Give each worktree a development database of its own, or `schema.rb` picks up the other branch's tables. Merge two branches with new migrations only after a look at the numbers in the file names.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One PostgreSQL database, the same new migration in both folders: Rails takes a lock, and the second command stops with an error while the first one works. Nothing ran twice.",
+    "rounds": 10,
+    "bad": 6
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "SQLite has no such lock: both start the migration, and one fails because the table is there already.",
+    "rounds": 10,
+    "bad": 6
+   },
+   "beside": [
+    {
+     "with": "`db:migrate` in another folder with another new migration, one PostgreSQL database",
+     "verdict": "wrong-result",
+     "says": "In 8 rounds both reported success and one `db/schema.rb` had the other branch's table in it; in 2 the second one stopped at the lock. The wrong `schema.rb` appears one after the other, too.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "`rails generate migration` twice in one folder",
+     "verdict": "wrong-result",
+     "says": "The name of a migration begins with the second in which it was made. Two in the same second get the same number, and the next `db:migrate` refuses.",
+     "rounds": 10,
+     "bad": 5
+    },
+    {
+     "with": "`rails generate migration` in two folders, then both files in one branch",
+     "verdict": "wrong-result",
+     "says": "The same: nobody notices before the merge.",
+     "rounds": 10,
+     "bad": 6
+    }
+   ],
+   "messages": [
+    "ActiveRecord::ConcurrentMigrationError",
+    "Cannot run migrations because another migration process is currently running.",
+    "SQLite3::SQLException: table \"tags\" already exists",
+    "Multiple migrations have the version number 20261231071917."
+   ],
+   "shares": [
+    "the development database",
+    "`db/schema.rb`",
+    "the second on the clock"
+   ],
+   "read": [
+    "A migration can be renamed to another number as long as it has run nowhere."
+   ],
+   "docs": [
+    "https://guides.rubyonrails.org/active_record_migrations.html"
+   ],
+   "scripts": [
+    "scripts/rails-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "rails server",
+   "version": "8.1.4.1, Ruby 4.0.10, Puma 8.2.1",
+   "command": "bin/rails server",
+   "do": "Give each server a port (`-p`), and in one folder also a pid file (`--pid`).",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "Both want the same port, 3000 if you say nothing: the second server ends with an error and doesn't look for another port.",
+    "rounds": 10,
+    "bad": 10
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "Even with a port of its own the second one refuses, because of `tmp/pids/server.pid`.",
+    "rounds": 10,
+    "bad": 10
+   },
+   "beside": [
+    {
+     "with": "`rails server -p <another port>` in another folder",
+     "verdict": "safe",
+     "says": "Each port was answered by its own folder's app.",
+     "rounds": 10,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Address already in use - bind(2) for \"127.0.0.1\" port 3000 (Errno::EADDRINUSE)",
+    "A server is already running (pid: 17163, file: .../tmp/pids/server.pid)."
+   ],
+   "tried": "In one folder, a port and a pid file for each (`--pid tmp/pids/two.pid`): 0 of 10 rounds bad.",
+   "shares": [
+    "port 3000",
+    "`tmp/pids/server.pid`"
+   ],
+   "notes": [
+    "The trials used port 8861 instead of 3000."
+   ],
+   "docs": [
+    "https://guides.rubyonrails.org/command_line.html"
+   ],
+   "scripts": [
+    "scripts/rails-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "php artisan test (Laravel)",
+   "version": "13.50.0, PHP 8.6.1, PHPUnit 13.5, PostgreSQL 19",
+   "command": "php artisan test",
+   "do": "Tests on SQLite in memory, as in a new app, can run anywhere. On a real server put another `DB_DATABASE=...` in front of the command in each folder. And never run `config:cache` or `optimize` in a folder where tests run.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "SQLite in memory, as `phpunit.xml` of a new app sets it: all tests passed.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same in one folder, also with `--parallel`.",
+    "rounds": 20,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`php artisan config:cache` in the same folder",
+     "verdict": "wrong-result",
+     "says": "The cached settings win over `phpunit.xml`, so the tests ran against the development database, and `RefreshDatabase` emptied it. The tests passed, and all rows were gone. This happens one after the other, too.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "the same in a second folder, `RefreshDatabase`, one PostgreSQL test database",
+     "verdict": "breaks",
+     "says": "Each run drops the tables under the other one.",
+     "rounds": 10,
+     "bad": 9
+    },
+    {
+     "with": "the same with `--parallel`",
+     "verdict": "breaks",
+     "says": "The numbered databases (shop_test_test_1, shop_test_test_2) have the same names in both runs.",
+     "rounds": 10,
+     "bad": 8
+    }
+   ],
+   "messages": [
+    "SQLSTATE[42P01]: Undefined table: 7 ERROR:  relation \"notes\" does not exist",
+    "SQLSTATE[42P07]: Duplicate table: 7 ERROR:  relation \"migrations\" already exists"
+   ],
+   "tried": "`DB_DATABASE=shop_test_a php artisan test` with another name in each folder: 0 of 10 rounds bad; the variable won over `phpunit.xml`. The same tests without `config:cache` left the development database alone (0 of 10 rounds bad).",
+   "shares": [
+    "the test database's name on one server",
+    "`bootstrap/cache/config.php` in one folder"
+   ],
+   "read": [
+    "Laravel's documentation says to run `config:clear` before the tests. The script `composer test` of a new app does that, `php artisan test` alone does not.",
+    "Not tried: MySQL, Pest, Laravel Sail."
+   ],
+   "docs": [
+    "https://laravel.com/docs/13.x/testing",
+    "https://laravel.com/docs/13.x/configuration"
+   ],
+   "scripts": [
+    "scripts/laravel-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "php artisan migrate (Laravel)",
+   "version": "13.50.0, PHP 8.6.1, PHPUnit 13.5, PostgreSQL 19",
+   "command": "php artisan migrate",
+   "do": "Use `php artisan migrate --isolated` where two could start at once.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One PostgreSQL database, the same new migration: both start it, and one fails because the table is there already.",
+    "rounds": 10,
+    "bad": 7
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same with SQLite.",
+    "rounds": 10,
+    "bad": 7
+   },
+   "messages": [
+    "Illuminate\\Database\\UniqueConstraintViolationException",
+    "The [migrate] command is already running."
+   ],
+   "tried": "`--isolated` with the file cache of one folder: 0 of 10 rounds bad. The second command says that migrate is already running and ends without an error, before the first one is done.",
+   "shares": [
+    "the development database"
+   ],
+   "read": [
+    "`--isolated` keeps its lock in the application's cache. Two folders with a file cache each don't see each other's lock; that needs a cache which both use, such as Redis or the database."
+   ],
+   "docs": [
+    "https://laravel.com/docs/13.x/migrations"
+   ],
+   "scripts": [
+    "scripts/laravel-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "php artisan serve (Laravel)",
+   "version": "13.50.0, PHP 8.6.1",
+   "command": "php artisan serve",
+   "do": "Read the address that it prints: the second server moves to the next port.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Without `--port` the second server takes the next free port and says so. Each printed address was answered by its own folder.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same in one folder.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`php artisan serve --port=8871` in two folders",
+     "verdict": "breaks",
+     "says": "With a port on the command line it doesn't look for another one: the second server ends.",
+     "rounds": 10,
+     "bad": 10
+    }
+   ],
+   "messages": [
+    "Failed to listen on 127.0.0.1:8871 (reason: Address already in use)"
+   ],
+   "shares": [
+    "port 8000"
+   ],
+   "notes": [
+    "The trials began at port 8871 instead of 8000."
+   ],
+   "read": [
+    "Tests or a front end with a fixed `http://localhost:8000` reach the server that came first."
+   ],
+   "docs": [
+    "https://laravel.com/docs/13.x/installation"
+   ],
+   "scripts": [
+    "scripts/laravel-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

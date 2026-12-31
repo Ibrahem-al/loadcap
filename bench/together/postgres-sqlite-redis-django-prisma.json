@@ -1,5 +1,5 @@
 {
- "name": "SQLite, PostgreSQL, Redis, Django, Prisma",
+ "name": "SQLite, PostgreSQL, Redis, Django, Alembic, Prisma",
  "title": "Two test runs, one database: PostgreSQL, SQLite, Redis",
  "heading": "Can two test runs share one database?",
  "description": "No, but one server is enough if each run has a database, a number or a file of its own. Measured with PostgreSQL, SQLite, Redis, Django and Prisma.",
@@ -309,6 +309,60 @@
     "scripts/data-together.py"
    ],
    "system": "macOS 27.2.1, M5 Pro"
+  },
+  {
+   "tool": "Alembic",
+   "version": "1.20.1 (SQLAlchemy 2.1.10, psycopg 3.3.11, Python 3.13)",
+   "command": "alembic upgrade head",
+   "do": "Let one process migrate, or take a lock in `env.py`. After a merge of two branches run `alembic heads`; if it names two, `alembic merge -m \"both\" heads`.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One PostgreSQL database, the same new migration: both start it, and one fails. The other one's work is complete, nothing ran twice.",
+    "rounds": 10,
+    "bad": 7
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same with SQLite.",
+    "rounds": 10,
+    "bad": 7
+   },
+   "beside": [
+    {
+     "with": "`alembic revision` twice in one folder",
+     "verdict": "wrong-result",
+     "says": "Both are made on top of the same revision, so there are two heads, and the next `alembic upgrade head` refuses.",
+     "rounds": 10,
+     "bad": 2
+    },
+    {
+     "with": "`alembic revision` in two folders, then both files in one branch",
+     "verdict": "wrong-result",
+     "says": "The same, always: each worktree only knows its own revision. That is so one after the other, too.",
+     "rounds": 10,
+     "bad": 10
+    }
+   ],
+   "messages": [
+    "Multiple head revisions are present for given argument 'head'; please specify a specific target revision",
+    "sqlalchemy.exc.IntegrityError: (psycopg.errors.UniqueViolation) duplicate key value violates unique constraint \"pg_type_typname_nsp_index\"",
+    "sqlalchemy.exc.OperationalError: (sqlite3.OperationalError) table tags already exists"
+   ],
+   "tried": "`SELECT pg_advisory_xact_lock(4711)` on the connection in `env.py`, inside `context.begin_transaction()` and before `context.run_migrations()`: 0 of 10 rounds bad. `alembic merge heads` repaired every case with two heads.",
+   "shares": [
+    "the database and its table alembic_version"
+   ],
+   "read": [
+    "Alembic's documentation describes two heads after a merge of source trees as normal, and `alembic merge` as the way out.",
+    "Not tried: MySQL, `--autogenerate`."
+   ],
+   "docs": [
+    "https://alembic.sqlalchemy.org/en/latest/branches.html"
+   ],
+   "scripts": [
+    "scripts/alembic-piptools-buf-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
   },
   {
    "tool": "Prisma",

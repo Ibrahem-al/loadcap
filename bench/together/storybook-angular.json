@@ -1,0 +1,186 @@
+{
+ "name": "Storybook, Angular",
+ "title": "Two storybook or ng build and serve at once, measured",
+ "heading": "Can two Storybook or Angular commands run at once?",
+ "description": "In two folders the builds are fine. In one folder a second storybook build can stop with EEXIST, and ng serve on a taken port can hang after its error.",
+ "answer": [
+  "Builds in two folders, yes. In one folder a second `storybook build` can stop with an error, and two `ng build` were fine.",
+  "The dev servers need a port each. `storybook dev --ci` takes the next port only if the first server is up already, and `ng serve` can print that its port is in use and then hang."
+ ],
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "storybook build",
+   "version": "11.1.2 (React, Vite 8.4.6), Node 24.22.2",
+   "command": "npx storybook build",
+   "do": "Give the second build in a folder an output of its own (`-o`).",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "Both build into storybook-static, and one of them stops with an error. The other one's output was complete.",
+    "rounds": 10,
+    "bad": 6
+   },
+   "messages": [
+    "Error: EEXIST: file already exists, mkdir"
+   ],
+   "tried": "`-o` with another folder for each: 0 of 10 rounds bad.",
+   "shares": [
+    "`storybook-static`"
+   ],
+   "docs": [
+    "https://storybook.js.org/docs/api/cli-options"
+   ],
+   "scripts": [
+    "scripts/storybook-angular-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "storybook dev",
+   "version": "11.1.2 (React, Vite 8.4.6), Node 24.22.2",
+   "command": "npx storybook dev -p 6006",
+   "do": "Give each folder a port of its own with `-p`. With `--ci` read the address that it prints.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "The same port with `--ci`: if the first server is up already, the second one takes the next port. If both start at nearly the same moment, both choose the same port and one ends with an error.",
+    "rounds": 20,
+    "bad": 13
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "With two ports both showed all stories.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "the same port in both folders with `--exact-port`",
+     "verdict": "breaks",
+     "says": "The second one ends, as the option promises.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "`storybook build` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on.",
+     "rounds": 10,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Error: listen EADDRINUSE: address already in use 127.0.0.1:6006",
+    "Broken build, fix the error above."
+   ],
+   "shares": [
+    "port 6006"
+   ],
+   "read": [
+    "Without `--ci` it asks whether another port is fine. An agent can't answer that."
+   ],
+   "notes": [
+    "The trials used port 8881 instead of 6006."
+   ],
+   "docs": [
+    "https://storybook.js.org/docs/api/cli-options"
+   ],
+   "scripts": [
+    "scripts/storybook-angular-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "ng build (Angular)",
+   "version": "Angular CLI 22.3.2, Node 24.22.2",
+   "command": "npx ng build",
+   "do": "Nothing to do in two folders or for the same build twice. Give different configurations an output of their own (`--output-path`).",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both `dist` folders were the same as after a build alone.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same: a new app builds in about a second, and both runs write the same files.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`ng build --configuration development` in the same folder",
+     "verdict": "safe",
+     "says": "Both succeed, and `dist` holds one of the two builds, whole: the one that ended last. Look before you deploy it.",
+     "rounds": 10,
+     "bad": 0
+    },
+    {
+     "with": "`ng test --watch=false` twice in one folder",
+     "verdict": "safe",
+     "says": "Both runs reported their tests.",
+     "rounds": 10,
+     "bad": 0
+    }
+   ],
+   "shares": [
+    "`dist`",
+    "`.angular/cache`"
+   ],
+   "read": [
+    "Not tried: a large app, whose builds overlap for longer."
+   ],
+   "docs": [
+    "https://angular.dev/cli/build"
+   ],
+   "scripts": [
+    "scripts/storybook-angular-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "ng serve (Angular)",
+   "version": "Angular CLI 22.3.2, Node 24.22.2",
+   "command": "npx ng serve",
+   "do": "Give each folder a `--port`, and don't wait for the command to end: look for the address in its output.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "The same port, 4200 if you say nothing: the second one says so and doesn't look for another. If both started at nearly the same moment, it printed the error and then didn't end: in 7 rounds it was still there after 30 seconds, serving nothing.",
+    "rounds": 10,
+    "bad": 10
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "With two ports both showed the app.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "messages": [
+    "Port 4200 is already in use. Use '--port' to specify a different port.",
+    "An unhandled exception occurred: Port 4200 is already in use"
+   ],
+   "shares": [
+    "port 4200"
+   ],
+   "notes": [
+    "The trials used port 8885 instead of 4200. By hand, once each: 60 seconds after the error the process was still there; with a server that had been up for 8 seconds, the second one ended with exit code 127."
+   ],
+   "docs": [
+    "https://angular.dev/cli/serve"
+   ],
+   "scripts": [
+    "scripts/storybook-angular-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

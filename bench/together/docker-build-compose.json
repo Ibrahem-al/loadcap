@@ -1,0 +1,172 @@
+{
+ "name": "Docker, Docker Compose",
+ "title": "Two docker build or docker compose up at once, measured",
+ "heading": "Can two docker build or compose up run at once?",
+ "description": "docker build, yes, if each worktree has its own tag. docker compose up collides over ports, project names and container names. Measured, with the fix.",
+ "answer": [
+  "`docker build`, yes, if each folder has a tag of its own. With the same tag a folder can run the other folder's image, without a message.",
+  "`docker compose up` in two worktrees fails as soon as both publish the same port. And if both have the same project name, because of `name:` or because both folders are called the same, one replaces the other's containers."
+ ],
+ "machine": "one of GitHub's Linux machines (Ubuntu 26.04, 4 cores)",
+ "elsewhere": "Docker Desktop, macOS or Windows",
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "docker build",
+   "version": "29.4.2, buildx 0.39.1",
+   "command": "docker build",
+   "do": "Give each folder a tag of its own (`-t shop-$(basename \"$PWD\")`), and write `sharing=locked` on cache mounts for apt.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Different tags: each folder ran its own image, and two builds took less than half the time of one after the other.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same tag and the same files: both builds and both runs were right.",
+    "rounds": 10,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`docker build -t shop . && docker run shop` in another folder, the same tag",
+     "verdict": "wrong-result",
+     "says": "The tag belongs to the build that ended last. In 6 of 10 rounds a folder ran the other folder's image, without a message.",
+     "rounds": 10,
+     "bad": 6
+    },
+    {
+     "with": "a build in another folder, both with `RUN --mount=type=cache` for apt",
+     "verdict": "breaks",
+     "says": "The cache mount is shared by all builds, and apt's lock lies in it: one build fails.",
+     "rounds": 10,
+     "bad": 9
+    },
+    {
+     "with": "`docker system prune -af` from another terminal",
+     "verdict": "breaks",
+     "says": "It deletes every image that no container uses. In 3 of 20 rounds that was the image which had just been built and not yet started.",
+     "rounds": 20,
+     "bad": 3
+    }
+   ],
+   "messages": [
+    "E: Could not get lock /var/lib/apt/lists/lock. It is held by process 0",
+    "Unable to find image 'shop:latest' locally"
+   ],
+   "tried": "`sharing=locked` on both cache mounts: 0 of 10 rounds bad. The second build waits, so two take as long as one after the other.",
+   "shares": [
+    "image tags",
+    "BuildKit's cache and its cache mounts"
+   ],
+   "read": [
+    "The Dockerfile reference: `sharing` is `shared` if you say nothing, `private` makes a second cache, `locked` waits. Its own example for apt uses `locked`.",
+    "`max-parallelism` in `buildkitd.toml` limits the parallel steps of a builder."
+   ],
+   "docs": [
+    "https://docs.docker.com/reference/dockerfile/",
+    "https://docs.docker.com/reference/cli/docker/system/prune/",
+    "https://docs.docker.com/build/buildkit/configure/"
+   ],
+   "scripts": [
+    "scripts/docker-together.py"
+   ],
+   "system": "Ubuntu 26.04 (GitHub's runner, 4 cores), ext4"
+  },
+  {
+   "tool": "Docker Compose",
+   "version": "5.1.3, Docker 29.4.2",
+   "command": "docker compose up -d",
+   "do": "Publish only the container's port (`ports: [\"80\"]`) and ask with `docker compose port web 80`. Set another `COMPOSE_PROJECT_NAME` in each worktree, and leave out `container_name`.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "A fixed port such as \"8080:80\" in both: the second one fails while it starts its container.",
+    "rounds": 10,
+    "bad": 10
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "From nothing, both create the network and the container: one of the two commands failed in 6 of 10 rounds.",
+    "rounds": 10,
+    "bad": 6
+   },
+   "beside": [
+    {
+     "with": "the same command in the same folder, everything runs already",
+     "verdict": "safe",
+     "says": "Both have nothing to do.",
+     "rounds": 20,
+     "bad": 0
+    },
+    {
+     "with": "the same in another folder, `name: shop` in both files",
+     "verdict": "wrong-result",
+     "says": "One project for both. Mostly one command fails; in 6 of 20 rounds both reported success, and one folder's service had been replaced by the other folder's.",
+     "rounds": 20,
+     "bad": 20
+    },
+    {
+     "with": "the same without `name:`, but both folders are called app (one/app, two/app)",
+     "verdict": "wrong-result",
+     "says": "The project's name is the folder's name, so this is the same case: a failed command in 7 rounds, the wrong service without a message in 3.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "the same in another folder, `container_name` in both files",
+     "verdict": "breaks",
+     "says": "The name exists once for the whole Docker.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "tests with `docker compose run`, beside `docker compose down` in the same folder",
+     "verdict": "breaks",
+     "says": "The services disappear under the tests.",
+     "rounds": 10,
+     "bad": 10
+    },
+    {
+     "with": "tests with `docker compose run`, beside `down` in another folder or `docker system prune -af --volumes`",
+     "verdict": "safe",
+     "says": "Neither touched the running project or its volume.",
+     "rounds": 20,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Bind for 0.0.0.0:8080 failed: port is already allocated",
+    "network with name shop_default already exists",
+    "Conflict. The container name \"/shop-web\" is already in use by container",
+    "wget: bad address 'web'"
+   ],
+   "tried": "Only the container's port: 0 of 10 rounds bad. `COMPOSE_PROJECT_NAME` with another value for each folder: 0 of 20 rounds bad, although `name: shop` stayed in both files.",
+   "shares": [
+    "host ports",
+    "the project name, from `name:` or the folder",
+    "`container_name`"
+   ],
+   "read": [
+    "Order of the project name: `-p`, `COMPOSE_PROJECT_NAME`, `name:` in the file, folder name."
+   ],
+   "notes": [
+    "The trials used port 8891 instead of 8080.",
+    "The services were small web servers, no databases."
+   ],
+   "docs": [
+    "https://docs.docker.com/compose/how-tos/project-name/",
+    "https://docs.docker.com/reference/compose-file/services/",
+    "https://docs.docker.com/reference/cli/docker/compose/up/"
+   ],
+   "scripts": [
+    "scripts/docker-together.py"
+   ],
+   "system": "Ubuntu 26.04 (GitHub's runner, 4 cores), ext4"
+  }
+ ]
+}
