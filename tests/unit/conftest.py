@@ -134,7 +134,22 @@ WINDOWS_SKIPS = {
     "test_doctor.py::test_the_token_counts_as_the_coordinator_counts_it": "a file's mode says nothing about its readers there",
     "test_doctor.py::test_the_start_at_login": _SERVICE + "; test_unsupported.py has the Windows one",
 }
-# (these can't even be imported there: pty, os.getuid)
+# What fails in a macOS sandbox (sandbox-exec, the one of a coding agent): there no program with a setuid bit starts, and /bin/ps is one.
+# The watchdog needs it, and without a watchdog the coordinator stops nothing (docs/architecture.md): a Pause stays "pausing".
+NEEDS_PS = {
+    "test_background_priority.py::test_the_watchdog_also_brings_back_what_inherited_it",
+    "test_job_limits.py::test_it_is_held_with_a_real_watchdog_too",
+    "test_job_limits.py::test_a_real_job_is_held_and_its_memory_limit_can_be_changed",
+    "test_max_ram.py::test_a_paused_job_keeps_its_limit_and_stop_ends_it",
+    "test_mcp.py::test_pause_resume_and_stop_a_real_job",
+    "test_run_guard.py::test_only_the_end_of_loadcap_run_counts",
+    "test_run_nested.py::test_the_command_of_a_nested_run_gets_a_signal_once[limit1]",
+    "test_sandbox_queue.py::test_with_a_running_coordinator",
+    "test_training_client.py::test_a_process_is_the_same_one_in_every_language_and_time_zone",
+    "test_training_client.py::test_a_training_that_an_older_client_started_is_still_alive",
+    "test_watchdog.py::test_commands_that_end_just_now_do_not_leave_the_others_without",
+}
+# (these can't even be imported on Windows: pty, os.getuid)
 collect_ignore = ["test_init_asks.py", "test_max_ram.py"] if os.name == "nt" else []
 
 
@@ -164,6 +179,15 @@ def pytest_configure(config):
         raise pytest.UsageError("--part: 1/3, 2/3 or 3/3, for example, not %r" % part)
 
 
+def _no_ps():
+    """Does this sandbox refuse to start it? (Not: is there one. A Mac always has it.)"""
+    try:
+        subprocess.run(["/bin/ps", "-p", str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except PermissionError:
+        return True
+    return False
+
+
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--part"):
         k, n = parts.which(config.getoption("--part"))
@@ -175,6 +199,10 @@ def pytest_collection_modifyitems(config, items):
         why = WINDOWS_SKIPS.get(file) or WINDOWS_SKIPS.get("%s::%s" % (file, getattr(item, "originalname", None) or item.name))
         if why:
             item.add_marker(pytest.mark.skip(reason="Windows: " + why))
+    if sys.platform == "darwin" and _no_ps():
+        for item in items:
+            if "%s::%s" % (os.path.basename(str(item.fspath)), item.name) in NEEDS_PS:
+                item.add_marker(pytest.mark.skip(reason="this sandbox does not start /bin/ps, which the watchdog needs"))
 
 
 _ended = [0]

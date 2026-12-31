@@ -227,6 +227,24 @@ def reader_gone():
     return False
 
 
+def leave(code):
+    """sys.exit(code) for a program whose threads may still be there: a request that waits for its answer, a wait that is just over.
+    When Python before 3.14 ends, it frees what such a thread goes on with, and one that comes back at that moment crashes the whole
+    process (python/cpython#124878): SIGSEGV, and not the exit code of a build that had passed. So: what is left to write, and gone."""
+    if not (code is None or isinstance(code, int)):
+        return                  # (words to print: sys.exit does that)
+    atexit._run_exitfuncs()
+    reader_gone()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except AttributeError:          # (it was closed from the start)
+            pass
+        except (OSError, ValueError):       # (a full disk: Python says that itself)
+            return
+    os._exit(code or 0)
+
+
 def private_folder(path):
     """Make a folder for this user alone. Not with 0o700 on Windows: there Python 3.12.4 and newer then lets in only the owner and
     administrators, and what a program makes that runs as administrator belongs to the administrators. After that the same user could
