@@ -195,7 +195,7 @@ def gpu_pct():
     if not (MAC or LINUX):
         return None
     now = time.time()
-    if now - _gpu_cache["t"] < 6.0:
+    if abs(now - _gpu_cache["t"]) < 6.0:        # (abs: the clock was set back)
         return _gpu_cache["v"]
     _gpu_cache["t"] = now
     if MAC:
@@ -227,7 +227,7 @@ def _gpu_without_waiting():
     global _gpu_asked
     if not LINUX:
         return gpu_pct()
-    age = time.time() - _gpu_cache["t"]
+    age = abs(time.time() - _gpu_cache["t"])
     if _gpu_asked is None or not _gpu_asked.is_alive():
         if age >= 6.0:
             asks = threading.Thread(target=gpu_pct, daemon=True)

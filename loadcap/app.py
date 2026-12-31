@@ -922,7 +922,7 @@ def _relay_mac(force_mac):
     """-> (a live cloud job depends on the Mac being seen, the 'Mac seen' heartbeat is due now)."""
     live = [j for j in cloud_jobs_live() if j["state"] != "finished"]
     mac_needed = any(j["needs_mac"] for j in live) or bool(core.settings()["pause_cloud_on_sleep"] and live)
-    return mac_needed, bool(mac_needed and (force_mac or time.time() - _relay["last_mac_push"] > 60))
+    return mac_needed, bool(mac_needed and (force_mac or abs(time.time() - _relay["last_mac_push"]) > 60))
 
 
 def _relay_push_blocking(url, token, force_mac):
@@ -1185,7 +1185,7 @@ async def loop_slow():
             LOG.exception("housekeeping")
         try:
             await relay_push()
-            if time.time() - _relay["last_drain"] >= 60:
+            if abs(time.time() - _relay["last_drain"]) >= 60:       # (abs: the clock was set back)
                 _relay["last_drain"] = time.time()
                 await relay_drain()
             kaggle_dispatch()

@@ -380,14 +380,51 @@ def test_the_whole_of_it_in_a_sandbox(boxes):
     assert p.returncode == 0 and boxes.jobs()[0]["claimed"] is False and run_retry.last_look      # (claimed, and over)
 
 
-def test_a_pause_that_took_it_for_gone_is_still_a_pause(core, started):
+def test_a_pause_with_a_quiet_session_while_the_command_starts(core, started):
     """(its session had gone quiet: a laptop that slept, say)"""
     a, b = ask(core), ask(core)
     core.claim(a[0])
     core.db.x("UPDATE sessions SET status='stale'")
     core.request_pause(a[0])
-    assert core.job(a[0])["exited"] and holds(core, a, b) == [True, False]
+    assert core.job(a[0])["state"] == "paused" and holds(core, a, b) == [True, False]
     p = started(core, a[0])
     assert a[0] in core._frozen and holds(core, a, b) == [True, False]
     core.request_resume(a[0])
     assert p.poll() is None
+
+
+@pytest.mark.parametrize("claimed", [True, False])
+def test_paused_right_after_its_loadcap_run_was_killed_it_is_over(core, waiters, claimed):
+    """(and its session had gone quiet) A Pause and a Resume left it as "needs relaunch" for good."""
+    jid, lid = ask(core, waiter=5)
+    if claimed:
+        core.claim(jid)
+    waiters.discard(5)
+    core.db.x("UPDATE sessions SET status='stale'")
+    core.request_pause(jid)
+    core.request_resume(jid)
+    for _ in range(2):
+        core.check_jobs()
+    assert core.job(jid)["state"] == "finished" and lease(core, lid)["status"] == "released"
+
+
+def test_paused_right_after_its_loadcap_run_was_killed_its_command_is_frozen(core, waiters, started, monkeypatch):
+    """...when it had started one, which nobody had heard of yet."""
+    jid = ask(core, waiter=5)[0]
+    core.claim(jid)
+    waiters.discard(5)
+    core.db.x("UPDATE sessions SET status='stale'")
+    monkeypatch.setattr(core, "_unheard", lambda j: started(core, j["id"]) is not None)
+    core.request_pause(jid)
+    assert jid in core._frozen and core.job(jid)["state"] == "paused"
+
+
+def test_a_pause_leaves_a_loadcap_run_that_waits_in_the_queue_although_its_session_was_quiet(core):
+    """(the computer has just woken up, or its clock was set) It was taken to be stopped, and a Resume asked for a relaunch."""
+    ask(core)
+    jid, lid = ask(core)
+    core.db.x("UPDATE sessions SET status='stale'")
+    core.request_pause(jid)
+    assert not core.job(jid)["exited"] and lease(core, lid)["status"] == "queued"
+    core.request_resume(jid)
+    assert core.job(jid)["state"] == "running" and lease(core, lid)["status"] == "queued"

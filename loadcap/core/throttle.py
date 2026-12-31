@@ -308,7 +308,7 @@ class ThrottleMixin(object):
                 # (also: another process has taken the job over.) Handed over to another throttler: our own stop
                 # is undone, the background priority stays for it to manage.
                 self._throttle_release(jid, sync=False, keep_bg=jid in handed)
-        do_desc_scan = (t - self._desc_scan_at >= DESC_SCAN_S)
+        do_desc_scan = abs(t - self._desc_scan_at) >= DESC_SCAN_S        # (abs: the clock was set back)
         if do_desc_scan:
             self._desc_scan_at = t
         peer_ok = self._peer_fresh()
