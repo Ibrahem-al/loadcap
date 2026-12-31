@@ -115,6 +115,10 @@ def write(agent):
                 return 0
         except (OSError, ValueError):
             old = None
+        if agent == "cursor" and cursor_cut(old or ""):
+            print("%s was not changed, as it has more in it than loadcap's hook. But Cursor refuses every command because of loadcap's line there: "
+                  "replace that line, the one with `hook cursor`, with the one that `loadcap hook cursor --file` prints" % path, file=sys.stderr)
+            return 1
         if old != new:
             print("%s is there already and was not changed. `loadcap hook %s --file` prints loadcap's" % (path, agent), file=sys.stderr)
             return 1

@@ -6,7 +6,7 @@
     "notes": [
         "Windows support is experimental: https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows",
         "Start loadcap now and at every login: loadcap init",
-        "Before 'scoop update loadcap': loadcap shutdown. Afterwards: loadcap init",
+        "Upgrade, when 'loadcap status' shows no job: loadcap shutdown, scoop update, scoop update loadcap, loadcap init",
         "Before 'scoop uninstall loadcap', if you set up agents: loadcap agents uninstall --all"
     ],
     "depends": "python",
