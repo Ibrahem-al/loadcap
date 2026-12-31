@@ -117,6 +117,7 @@ sudo journalctl -k | grep -i 'killed process'</code></pre></div>
     sudo dmesg -T | grep -i 'killed process' ||
     echo 'no out-of-memory kill'</code></pre></div>
 <p>If memory runs out badly enough, the runner can disappear and take that step with it. In a first attempt at <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">our own benchmark</a>, six of eight overloaded runners shut down in the middle of the job.</p>
+<p>On your own Linux machine, a build that is killed for memory also takes a self-hosted runner offline, and the log speaks of a shutdown signal. <a href="/loadcap/several-github-runners-one-machine/#oompolicy">One setting prevents that</a>.</p>
 
 <h2 id="on-a-mac">On a Mac</h2>
 <p>The number means the same, and zsh prints <code>zsh: killed</code>. But macOS compresses memory and uses swap first, so a shortage normally shows up as <a href="/loadcap/see-what-is-using-memory-mac/">a slow Mac</a> or a window saying that <a href="/loadcap/mac-out-of-application-memory/">your system has run out of application memory</a>.</p>
