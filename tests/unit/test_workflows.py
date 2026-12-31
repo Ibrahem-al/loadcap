@@ -44,9 +44,16 @@ def test_each_job_of_a_release_has_the_permissions_it_uses():
     }
 
 
-def test_the_commands_of_a_release_take_values_from_variables():
-    found = list(scripts((GITHUB / "workflows/release.yml").read_text(encoding="utf-8")))
-    assert any("gh release create" in s for s in found)
+def test_only_the_jobs_that_publish_the_vscode_extension_get_an_identity():
+    found = {name: permissions(job, 4) for name, job in jobs((GITHUB / "workflows/vscode.yml").read_text(encoding="utf-8")).items()}
+    publishes = {"contents": "read", "id-token": "write"}
+    assert found == {"package": None, "try": None, "marketplace": publishes, "open-vsx": publishes}
+
+
+@pytest.mark.parametrize("name, command", [("release.yml", "gh release create"), ("vscode.yml", "publish --oidc")])
+def test_the_commands_of_a_release_take_values_from_variables(name, command):
+    found = list(scripts((GITHUB / "workflows" / name).read_text(encoding="utf-8")))
+    assert any(command in s for s in found)
     assert not [s for s in found if "${{" in s]
 
 

@@ -1,0 +1,10 @@
+{
+  "name": "loadcap-test",
+  "displayName": "Tests loadcap's extension",
+  "version": "0.0.0",
+  "publisher": "test",
+  "private": true,
+  "engines": {"vscode": "^1.93.0"},
+  "main": "./inside.js",
+  "activationEvents": []
+}

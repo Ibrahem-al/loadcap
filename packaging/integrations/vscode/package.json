@@ -1,7 +1,7 @@
 {
   "name": "loadcap",
   "displayName": "loadcap: build and test queue",
-  "description": "For several coding agents on one computer: see in the status bar which builds and tests run and which wait, pause and resume them. Needs loadcap, a free local queue.",
+  "description": "Claude Code, Codex and other agents all build at once? See in the status bar which builds and tests run and which wait, pause and resume them. Needs loadcap, a free queue on your own computer: two clicks and Enter set it up.",
   "version": "0.1.0",
   "publisher": "ibrahem-al",
   "license": "Apache-2.0",
@@ -11,8 +11,8 @@
   "icon": "icon.png",
   "preview": true,
   "categories": ["Other"],
-  "keywords": ["build", "test", "queue", "memory", "cpu", "coding agents", "parallel agents", "claude code", "codex", "worktree", "status bar"],
-  "engines": {"vscode": "^1.90.0"},
+  "keywords": ["build", "test", "queue", "memory", "cpu", "out of memory", "coding agents", "parallel agents", "multiple agents", "claude code", "codex", "copilot cli", "worktree", "git worktree", "status bar"],
+  "engines": {"vscode": "^1.93.0"},
   "extensionKind": ["workspace"],
   "capabilities": {"untrustedWorkspaces": {"supported": true}, "virtualWorkspaces": true},
   "main": "./extension.js",
@@ -22,7 +22,38 @@
       {"command": "loadcap.menu", "category": "loadcap", "title": "Show the Queue"},
       {"command": "loadcap.dashboard", "category": "loadcap", "title": "Open Dashboard"},
       {"command": "loadcap.pauseAll", "category": "loadcap", "title": "Pause All Jobs"},
-      {"command": "loadcap.resumeAll", "category": "loadcap", "title": "Resume All Jobs"}
+      {"command": "loadcap.resumeAll", "category": "loadcap", "title": "Resume All Jobs"},
+      {"command": "loadcap.start", "category": "loadcap", "title": "Install or Start"},
+      {"command": "loadcap.run", "category": "loadcap", "title": "Put a Build in the Queue"},
+      {"command": "loadcap.init", "category": "loadcap", "title": "Set Up Your Agents"},
+      {"command": "loadcap.steps", "category": "loadcap", "title": "First Steps"}
+    ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Let your coding agents take turns",
+        "description": "Three steps with loadcap. Each button only types a line into a terminal. You read it and press Enter.",
+        "steps": [
+          {
+            "id": "wait",
+            "title": "Watch one job wait for another",
+            "description": "Installs loadcap if it isn't here yet, starts it and runs two tiny jobs.\n[Type the line](command:loadcap.start)\nThen press Enter in the terminal.",
+            "media": {"markdown": "steps/wait.md"}
+          },
+          {
+            "id": "build",
+            "title": "Put a build of your own in the queue",
+            "description": "`loadcap run --` goes in front of any command.\n[Type it for this project](command:loadcap.run)\nThe status bar at the bottom counts what runs and what waits. Click it for the jobs.",
+            "media": {"markdown": "steps/build.md"}
+          },
+          {
+            "id": "agents",
+            "title": "Let your agents do it by themselves",
+            "description": "It asks before it changes an agent's files.\n[Type the line](command:loadcap.init)",
+            "media": {"markdown": "steps/agents.md"}
+          }
+        ]
+      }
     ],
     "configuration": {
       "title": "loadcap",

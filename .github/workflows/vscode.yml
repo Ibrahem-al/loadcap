@@ -1,0 +1,159 @@
+# The VS Code extension in packaging/integrations/vscode: packed once, tried in a real VS Code on three systems, and that same file is what
+# can be published. Publishing is started by hand on main:   gh workflow run vscode.yml -f publish=true
+# Each marketplace is skipped, with a notice, until it is set up:
+#   - Visual Studio Marketplace: a Trusted Publishing policy there for this repository, vscode.yml and the environment "vscode", then the
+#     repository variable VSCODE_MARKETPLACE=true. No token: Microsoft ends the ones that can publish on 27 January 2027.
+#   - Open VSX: the secret OVSX_PAT in the environment "vscode", or a trusted publisher there (only for the verified owner of the
+#     namespace) and the repository variable OPEN_VSX_TRUSTED=true. A token wins.
+name: VS Code
+
+on:
+  push:
+    branches: [main, "try/**"]
+    paths: ["packaging/integrations/vscode/**", ".github/workflows/vscode.yml"]
+  pull_request:
+    paths: ["packaging/integrations/vscode/**", ".github/workflows/vscode.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this version where it isn't yet
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vscode-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packaging/integrations/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test test.js
+      - name: Pack it
+        run: |
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/npm" @vscode/vsce@4.1.1
+          "$RUNNER_TEMP/npm/node_modules/.bin/vsce" package
+          unzip -l loadcap-*.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: packaging/integrations/vscode/loadcap-*.vsix
+
+  try:
+    # From the installation of the extension to the first job that waits, with the loadcap of this checkout. Outside pull requests also
+    # with the line that the extension types: it installs loadcap as a user gets it, from main or from the Homebrew tap.
+    name: try (${{ matrix.os }}, VS Code ${{ matrix.vscode }}, loadcap ${{ matrix.loadcap }})
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        loadcap: ${{ fromJSON(github.event_name == 'pull_request' && '["of this checkout"]' || '["of this checkout", "as typed"]') }}
+        vscode: [stable]
+        include:
+          - {os: ubuntu-latest, loadcap: of this checkout, vscode: 1.93.1}      # the oldest that package.json allows
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: packaging/integrations/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/python
+        if: matrix.loadcap == 'of this checkout'
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: packaging/integrations/vscode
+      - run: npm install --no-save --ignore-scripts --no-package-lock @vscode/test-electron@4.0.0
+      - name: A screen for Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy xvfb imagemagick
+      - name: From the installation to the first job that waits
+        env:
+          VSCODE: ${{ matrix.vscode }}
+          PROGRAM: ${{ matrix.loadcap == 'of this checkout' && 'yes' || '' }}
+        run: |
+          screen=(); if [ "$RUNNER_OS" = Linux ]; then screen=(xvfb-run -a -s "-screen 0 1280x800x24"); fi
+          "${screen[@]}" node test/real.js loadcap-*.vsix ${PROGRAM:+"$(dirname "$(command -v loadcap)")"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures (${{ matrix.os }}, VS Code ${{ matrix.vscode }}, loadcap ${{ matrix.loadcap }})
+          path: packaging/integrations/vscode/shots
+          if-no-files-found: ignore
+
+  marketplace:
+    needs: try
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vscode
+    permissions:
+      contents: read
+      id-token: write      # Trusted Publishing
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - name: Visual Studio Marketplace
+        env:
+          READY: ${{ vars.VSCODE_MARKETPLACE }}
+        run: |
+          if [ "$READY" != true ]; then echo "::notice::Visual Studio Marketplace skipped: the variable VSCODE_MARKETPLACE is not true"; exit; fi
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/npm" @vscode/vsce@4.1.1
+          "$RUNNER_TEMP/npm/node_modules/.bin/vsce" publish --oidc --skip-duplicate --packagePath loadcap-*.vsix
+
+  open-vsx:
+    needs: try
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: vscode
+    permissions:
+      contents: read
+      id-token: write      # Trusted Publishing
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - name: Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          TRUSTED: ${{ vars.OPEN_VSX_TRUSTED }}
+        run: |
+          if [ -z "$OVSX_PAT" ] && [ "$TRUSTED" != true ]; then
+            echo "::notice::Open VSX skipped: no OVSX_PAT secret, and the variable OPEN_VSX_TRUSTED is not true"; exit
+          fi
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/npm" ovsx@1.5.0
+          ovsx="$RUNNER_TEMP/npm/node_modules/.bin/ovsx"
+          if [ -n "$OVSX_PAT" ]; then
+            "$ovsx" create-namespace ibrahem-al || echo "(it is there already, or the next line says what is wrong)"
+            "$ovsx" publish --skip-duplicate loadcap-*.vsix
+          else
+            unset OVSX_PAT
+            "$ovsx" publish --trusted-publishing --skip-duplicate loadcap-*.vsix
+          fi
