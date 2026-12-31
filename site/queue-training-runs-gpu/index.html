@@ -62,7 +62,7 @@ tsp python train.py --lr 0.01</code></pre></div>
 <div class="code"><pre tabindex="0"><code>pueued -d
 pueue parallel 2
 pueue add -- 'CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python train.py --lr 0.1'</code></pre></div>
-<p>Several people on one computer need Slurm. If memory or cores run out because builds, tests or coding agents work beside the training, our own tool <a href="#where-loadcap-fits">loadcap</a> counts those too.</p>
+<p>For several people on one computer, use Slurm. If memory or cores run out because builds, tests or coding agents work beside the training, our own tool <a href="#where-loadcap-fits">loadcap</a> counts those too.</p>
 <p>We had no NVIDIA card. We ran all of these on Linux with a stand-in training program that fails with “CUDA out of memory” when its card is taken.</p>
 </div>
 </div></div>
@@ -91,7 +91,7 @@ pueue add -- 'CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python train.py --lr 0.1'</c
 <li><strong>Several people:</strong> Slurm.</li>
 <li><strong>Trainings beside builds, tests or coding agents:</strong> loadcap.</li>
 </ul>
-<p>We gave each queue six runs for two cards. The second one failed on purpose.</p>
+<p>We gave each queue six runs for two cards. The second one failed on purpose. “Doesn’t look” is how those tools work; we didn’t try that case with them.</p>
 <div class="tablewrap"><table>
 <thead><tr><th scope="col">Queue</th><th scope="col">Six runs on two cards</th><th scope="col">Its server is killed</th><th scope="col">Somebody trains without it</th></tr></thead>
 <tbody>
@@ -125,6 +125,7 @@ gpu1 python train.py --lr 0.1</code></pre></div>
 <p>The list is only in memory. We killed its server: the training went on, and the two runs that waited were gone.</p>
 
 <h2 id="pueue">Pueue</h2>
+<p>Take it from your package manager, or both programs, <code>pueue</code> and <code>pueued</code>, from its <a href="https://github.com/Nukesor/pueue/releases">release page</a>.</p>
 <div class="code"><pre tabindex="0"><code>pueue add -- 'CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python train.py --lr 0.1'
 pueue status
 pueue log 3
@@ -148,7 +149,7 @@ simple_gpu_scheduler --gpus 0 1 &lt; runs.txt</code></pre></div>
 <p>There is no server and nothing to learn. There is also no list to look at and no way to change the order. Start it in tmux if you want to log out.</p>
 
 <h2 id="slurm">Slurm on one computer</h2>
-<p>Slurm has users, time limits and rights, and it <a href="https://slurm.schedmd.com/gres.html">hands out cards</a>. With Ubuntu’s package <code>slurm-wlm</code>, a <code>slurm.conf</code> of 13 lines and one line in <code>gres.conf</code>, our six runs each got a card. One user could not cancel the runs of another.</p>
+<p>Slurm has users, time limits and rights, and it <a href="https://slurm.schedmd.com/gres.html">hands out cards</a>. With Ubuntu’s package <code>slurm-wlm</code>, a <code>slurm.conf</code> of 13 lines and one line in <code>gres.conf</code>, our six runs each got a card, though some of them started half a minute late with these few settings. One user could not cancel the runs of another.</p>
 <div class="code"><pre tabindex="0"><code>sbatch --gres=gpu:1 --mem=16G -c 4 \
   --wrap "python train.py --lr 0.1"</code></pre></div>
 <p>It is also the only one here that an administrator has to look after. For one person it is too much.</p>
@@ -169,7 +170,7 @@ exec loadcap run --slot gpu --cpu 4 --ram 16 --label "$*" -- \
 loadcap status</code></pre></div>
 <ul>
 <li>loadcap has no server that takes over a run: each one waits as a program of its own, hence <code>nohup</code>. Our runs went on after we logged out. After a restart of the computer you enter them again.</li>
-<li>If loadcap itself is gone for more than a minute, waiting runs end with exit code 69 and don’t start. A crash alone isn’t enough: its login service started it again within seconds.</li>
+<li>If loadcap itself is gone for more than a minute, waiting runs end with exit code 69 and don’t start. A crash alone isn’t enough: its login service, which <code>loadcap init</code> sets up, started it again within seconds.</li>
 <li>Each waiting run takes about 15 MB of memory.</li>
 <li>Builds that need no card go past a run that waits for one.</li>
 <li>For a run on both cards, use two slots, <code>gpu0</code> and <code>gpu1</code>, instead of one. Then you choose the card of each run yourself.</li>
@@ -185,7 +186,7 @@ loadcap status</code></pre></div>
 <li><strong>Try the way out:</strong> queue two runs of a minute, log out, come back and look. On some servers <a href="https://www.freedesktop.org/software/systemd/man/latest/logind.conf.html"><code>KillUserProcesses=yes</code></a> ends everything at logout.</li>
 <li><strong>“Killed” without a CUDA message</strong> means that main memory ran out, not the card’s. <a href="/loadcap/exit-code-137-killed/">How to tell</a>.</li>
 </ul>
-<p class="meta">Tried on 31 December 2026 on GitHub’s Ubuntu 24.04 computers, which have no graphics card: Task Spooler 1.0.1, Pueue 4.0.5, GPU Task Spooler 1522ab0 with a stand-in for NVIDIA’s library, simple_gpu_scheduler from PyPI, Slurm 23.11.4 and loadcap 0.7.1. The runs only slept for some seconds. We haven’t tried a real training, a real card, AMD’s cards or a restart of the whole computer. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/gpu-queues">The scripts and what they printed</a>. AI helped run the tests and write this guide.</p>
+<p class="meta">Tried on 31 December 2026 on GitHub’s Ubuntu 24.04 computers, which have no graphics card: Task Spooler 1.0.1, Pueue 4.0.5, GPU Task Spooler 1522ab0 with a stand-in for NVIDIA’s library, simple_gpu_scheduler from PyPI, Slurm 23.11.4 and loadcap 0.7.1 with later changes from its main branch. The runs only slept for some seconds. We haven’t tried a real training, a real card, AMD’s cards or a restart of the whole computer. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/gpu-queues">The scripts and what they printed</a>. AI helped run the tests and write this guide.</p>
 </div>
 </div>
 </article></main>

@@ -869,7 +869,7 @@ def build_parser():
     run_max_time.add_option(r)
     slots_cmd.add_option(r)
     run_max_wait.add_options(r, rare)
-    rare.add_argument("--gpu", action="store_true", help="the command uses the GPU: one such job at a time")
+    rare.add_argument("--gpu", action="store_true", help="the command uses the GPU: by default one such job at a time")
     rare.add_argument("--vram", type=_gigabytes("--vram"), default=0.0, metavar="GB", help="GPU memory it needs (only shown, nothing waits for it)")
     rare.add_argument("--disk", type=_gigabytes("--disk"), default=None, metavar="GB",
                       help="wait until this much disk space is free on the volume of this folder, next to what running jobs asked "

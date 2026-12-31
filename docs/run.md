@@ -316,6 +316,12 @@ loadcap run: got simulator=UDID1
 
 The `sh -c '...'` is needed, or your own shell fills in the variable too early. `loadcap slots set simulator 2` makes two places without values, `loadcap slots remove simulator` goes back to one.
 
+- **The name is only an agreement.** loadcap doesn't look at the simulator or the port. A command without the `--slot` can still get in the way.
+- **Up to 4 slots** for one job.
+- **It ends with the command.** A paused job keeps its slot. A server that the command leaves in the background isn't covered.
+- **Never without it:** if loadcap can't give the slot, the command isn't started: exit code 69.
+- **Inside another loadcap job** give the slot to the outer command. An inner one can only use what the outer one holds.
+
 <a id="graphics-cards"></a>**Graphics cards.** With one card, `--gpu` is enough. With two, `--gpu` can't say which one is free, and most programs then take the first. Use a slot
 with the numbers of the cards:
 
@@ -331,12 +337,6 @@ also want the slot, or `--gpu --strict`: if loadcap is gone for over a minute, a
 Use one of the two for all your trainings: a `--gpu` job and one with the slot don't know of each other.
 loadcap doesn't look at the card's own memory. [A script for it, and when another queue fits better](https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/).
 Tried with stand-in cards, not with a real NVIDIA card.
-
-- **The name is only an agreement.** loadcap doesn't look at the simulator or the port. A command without the `--slot` can still get in the way.
-- **Up to 4 slots** for one job.
-- **It ends with the command.** A paused job keeps its slot. A server that the command leaves in the background isn't covered.
-- **Never without it:** if loadcap can't give the slot, the command isn't started: exit code 69.
-- **Inside another loadcap job** give the slot to the outer command. An inner one can only use what the outer one holds.
 
 ## Waiting and giving up
 
