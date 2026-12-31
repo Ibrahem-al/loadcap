@@ -1094,7 +1094,7 @@ async def loop_fast():
             core.check_awake()
             sample = await asyncio.to_thread(sysmon.sample)
             core.guard_tick(sample)
-            core.memory_tick(try_disk=n % 30 == 0)
+            core.memory_tick(try_disk=n % 3 == 0)       # (often: on Windows `loadcap shutdown` gives no time to write anything)
             # the fan limit & CPU cap: refresh the peer throttler's list when active
             if peer_due(mono):
                 _peer["at"] = mono
