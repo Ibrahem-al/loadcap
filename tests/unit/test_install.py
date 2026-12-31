@@ -36,6 +36,16 @@ def test_unit_file_runs_the_server(home):
     assert "ExecStart=" in text and "-m loadcap.server" in text and "KillMode=process" in text
 
 
+def test_the_service_finds_the_programs_of_nixos(home, tmp_path, monkeypatch):
+    """nvidia-smi, gdbus and systemd-inhibit are in none of the usual folders there."""
+    folder = str(tmp_path / "sw" / "bin")
+    monkeypatch.setattr(install, "NIXOS", folder)
+    assert folder not in install.unit_text()
+    os.makedirs(folder)
+    path = next(ln for ln in install.unit_text().splitlines() if "PATH=" in ln).split("PATH=")[1].strip('"').split(":")
+    assert folder in path and path.index("/usr/bin") < path.index(folder)
+
+
 def test_service_is_not_installed_for_a_non_default_instance(home, monkeypatch):
     monkeypatch.setenv("LOADCAP_PORT", "7809")
     assert install.install_service(load=False).startswith("skipped")
