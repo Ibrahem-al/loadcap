@@ -276,7 +276,7 @@ def test_a_codex_hook_that_another_program_moved_gets_no_second_copy(home, capsy
     assert len(said) == 3 and "another loadcap version" in said[2]
     with pytest.raises(SystemExit) as e:
         cli.main(["agents", "install", "--codex", "--hooks"])
-    assert not e.value.code and "trust it" in capsys.readouterr().out and not p.exists()
+    assert not e.value.code and "press t on the hook whose command names loadcap" in capsys.readouterr().out and not p.exists()
     config.write_text("")
     assert agent_hooks.install("codex", **quiet) == "added" and (str(p), "hook") in init_asks.files("codex")
 
@@ -430,7 +430,7 @@ def test_codex_users_are_told_to_trust_the_hook_only_while_they_have_not(home, c
         assert e.value.code == 0
         return capsys.readouterr().out
     out = said()
-    assert "asks to review the hook" in out and "trust it" in out and "only while the coordinator runs: loadcap start" in out
+    assert "asks to review the hook" in out and "press t on the hook" in out and "only while the coordinator runs: loadcap start" in out
     assert "asks to review the hook" in said()              # (unchanged, and still not trusted)
     place = "[hooks.state.'%s:pre_tool_use:0:0']\n" % (home / ".codex" / "hooks.json")
     config = home / ".codex" / "config.toml"

@@ -17,7 +17,8 @@ python3 scripts/check_site.py    # says if something doesn't fit
 ```
 
 Open a pull request with the JSON file and the pages. Say in it what you ran, on which system and how often, and paste the output. Raise the family's `updated` date.
-A result from Linux or Windows is welcome: we only have one Mac. Add it to `notes`, with the system and the version.
+A result from Linux or Windows is welcome: we only have one Mac. Add it to `notes`, with the system, the file system and the version.
+On Linux `/tmp` is often in memory (`df -T /tmp` says tmpfs). To measure on your disk, name a folder that doesn't exist yet with `--root`, if the script has it, or set `TMPDIR`.
 Without a pull request, [an issue](https://github.com/Ibrahem-al/loadcap/issues/new/choose) with the same facts helps as well.
 
 ## Add a tool

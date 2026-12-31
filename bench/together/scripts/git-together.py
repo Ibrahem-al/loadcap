@@ -24,6 +24,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -834,6 +835,14 @@ def missing(needs, args):
     return None
 
 
+def file_system(folder):
+    """The kind of file system on Linux: /tmp is often in memory there (tmpfs)."""
+    if not sys.platform.startswith("linux"):
+        return "file system not looked up"
+    out = subprocess.run(["stat", "-f", "-c", "%T", str(folder)], text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return "file system " + (out.stdout.strip() or "unknown")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("cases", nargs="*")
@@ -869,7 +878,7 @@ def main():
         world.init = ["--ref-format=reftable"]
     version = subprocess.run([args.git, "--version"], text=True, stdout=subprocess.PIPE).stdout.strip()
     print(f"{version}; {platform.platform()}; {args.rounds} rounds, {args.steps} steps; config {args.config or '-'}"
-          f"{'; reftable' if args.reftable else ''}", flush=True)
+          f"{'; reftable' if args.reftable else ''}; {file_system(root)}", flush=True)
     results = []
     try:
         for name in wanted:

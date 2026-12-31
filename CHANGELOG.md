@@ -20,6 +20,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `loadcap init` says when only a new terminal finds the command.
+- The first day: loadcap says which key makes Codex trust the hook, when a quick command isn't queued, and what to do when nothing was ever queued. It answers `loadcap logs`, `update` and `dashboard`, and `loadcap doctor` sees the plugin of Copilot CLI.
 - `loadcap priority` and `loadcap stop-after-save` without a job say which jobs there are. Thanks to @infokabir0616.
 - **`loadcap status` and `loadcap report` stay fast after a busy week.** Both got slower with each job that had run: with 35,000 jobs in seven days, `status` took 1.8 s on a busy Mac. Now it takes
   0.3 s, and the dashboard's older pages, `loadcap top` and the coordinator with many waiting jobs need less, too.

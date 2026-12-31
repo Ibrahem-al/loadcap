@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 INIT = ("import sys; from loadcap import check, cli, install; install.install = lambda **k: True; "
         "check.show = lambda *a: print('CHECKED'); sys.argv = ['loadcap', 'init'] + sys.argv[1:]; sys.exit(cli.main())")
 QUESTION = "too? [y/N] "
-OLD_TEXT = "Agents use loadcap when their instructions say so"
+OLD_TEXT = "Not set up for loadcap yet: "
 
 
 @pytest.fixture(autouse=True)
@@ -140,7 +140,7 @@ def test_init_again_names_only_agents_that_have_nothing_yet(home):
     assert rc == 0 and OLD_TEXT not in out and "agents install" not in out
     (home / ".codex").mkdir()
     out, rc = init(args=["--no-load"])
-    assert rc == 0 and "loadcap agents install --codex\n" in out and "loadcap init --agents codex --hooks" in out
+    assert rc == 0 and OLD_TEXT + "Codex. This adds" in out and "  loadcap agents install --codex --hooks\n" in out and "loadcap init --agents" not in out
 
 
 @pytest.mark.parametrize("how", [
