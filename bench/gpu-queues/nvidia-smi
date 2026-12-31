@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+# stand-in for NVIDIA's: two cards, busy while train.py holds them
+import os
+for c in "01":
+    p, b = "/srv/t/cards/" + c, 0
+    try:
+        os.kill(int(open(p).read()), 0); b = 1
+    except PermissionError:
+        b = 1
+    except (OSError, ValueError):
+        pass
+    print(97 if b else 0)

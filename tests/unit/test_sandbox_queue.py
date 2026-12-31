@@ -273,6 +273,29 @@ def test_the_folder_is_removed_while_it_is_used(world, monkeypatch):
     assert q.returncode == 0 and len(world.jobs()) == 2
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux has containers")
+def test_a_coordinator_in_a_container_that_does_not_see_the_other_one(world, monkeypatch):
+    """Two containers that share the folder: each command lost 10 s, and nobody said why. The kernel names no process then."""
+    getlk = sq.getlk
+
+    def blind(*a):
+        lock = getlk(*a)
+        return lock and lock[:2] + (0,) + lock[3:]
+    monkeypatch.setattr(sq, "getlk", blind)
+    t = time.monotonic()
+    p = world.ended(world.run("--", sys.executable, "-c", "print('it ran')"))
+    out, err = p.communicate()
+    assert out == "it ran\n" and sq.CANNOT_SEE in err and time.monotonic() - t < 8
+    assert world.jobs() == []
+
+
+def test_a_container_with_another_user_is_told_so(world, monkeypatch):
+    monkeypatch.setattr(os, "getuid", lambda: 0)
+    with pytest.raises(OSError) as e:
+        sq.Client(world.path).open()
+    assert sq.why(e.value) == sq.OTHER_USER and "--user" in sq.OTHER_USER
+
+
 # ------------------------------------------------------------------------------------------- sizes, and what it waits for
 # (while there is a file `hold` in its folder it goes on: until the test has seen it run, however slow the machine is)
 BUSY = "import os, time; time.sleep(0.2)\nwhile os.path.exists('hold'): time.sleep(0.05)"

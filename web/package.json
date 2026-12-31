@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:public": "VITE_PUBLIC=1 vite build --outDir ../relay/dist --emptyOutDir",
+    "build:public": "node scripts/build-public.mjs",
     "preview": "vite preview",
     "check:public": "node scripts/check-public.mjs",
     "check:controls": "node scripts/check-controls.mjs",

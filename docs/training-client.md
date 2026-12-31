@@ -38,6 +38,8 @@ Start it through the queue:
 loadcap run --cpu 8 --ram 16 --gpu --label "resnet18-cifar" -- python train.py
 ```
 
+`--gpu` lets one such job run at a time. [With two cards](run.md#graphics-cards) use a slot. To log out meanwhile, put `nohup` in front and `> run.log 2>&1 &` behind, or use tmux.
+
 **After a crash or a stop, enter the same command again:** it prints `[loadcap] resumed from ckpt-160.pt (step 160)` and goes on. After a training that reached
 `ctl.finish()`, the same `loadcap run` begins a new one from step 0. Without `loadcap run` it differs: after a pause or stop, `python train.py` waits until
 you press Resume, and a finished training is loaded again (use another `checkpoint_dir` for a new one).

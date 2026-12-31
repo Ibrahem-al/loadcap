@@ -34,6 +34,11 @@ def words(names):
     return "the slot%s %s" % ("" if len(names) == 1 else "s", " and ".join(names))
 
 
+def held(given):
+    """The same with the value that it got of each, such as "the slot gpu=1"."""
+    return words([n if v is None else "%s=%s" % (n, v) for n, v in given.items()])
+
+
 def without_holder(reason):
     """A reason without the label of the job that holds the slot (for the short status in a sandbox)."""
     m = re.match(WAITS + r"[a-z0-9-]+", reason)

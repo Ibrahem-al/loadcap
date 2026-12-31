@@ -23,7 +23,7 @@ Then open a new session. **Codex skips the hook until you trust it:** start `cod
 | [Claude Code](#claude-code) | the two lines above |
 | [Gemini CLI](#gemini-cli) | `loadcap init`, then `gemini extensions install https://github.com/Ibrahem-al/loadcap` |
 | [Cursor](works-with.md#cursor) | `loadcap hook cursor --write`, and `loadcap agents install --cursor .` in each project |
-| Antigravity, Cline, Copilot CLI, Kilo Code, opencode, Qwen Code | one command each: [Works with](works-with.md) |
+| Antigravity, Cline, Copilot CLI, Crush, Kilo Code, opencode, Pi, Qwen Code | one command each: [Works with](works-with.md) |
 | Others, and apps that run several agents | [Works with](works-with.md): rules, or [shims](#shims-for-everything-without-a-hook) |
 
 On Windows the hook is [experimental](#on-windows).
@@ -272,7 +272,7 @@ restart Gemini CLI. `loadcap agents install --gemini` adds only the rules: use o
 - **Long waits behind a pipe:** Gemini CLI ends a command that prints nothing for 5 minutes, and `npm run build | tail` prints nothing while it is queued.
   Raise `tools.shell.inactivityTimeout` in its settings if your queue is that long.
 - **`gemini -s` on macOS** skipped all extensions in our test (without a keychain). If you always use it, install the rules instead, and
-  start loadcap before. In a container there is no queue.
+  start loadcap before. In its container there is no queue.
 - **`security.toolSandboxing`** (off by default): on Linux commands queue in there, [as in Codex's sandbox](#codex-and-its-sandbox), if loadcap runs outside
   already (tried with 0.74.1).
 - **Don't edit the installed copy:** Gemini CLI switches off an extension whose files have changed.

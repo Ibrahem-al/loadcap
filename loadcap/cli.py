@@ -154,7 +154,7 @@ def _about(j, state, position, reason, st):
         out += [run_wait.needs(dict(l, reason=reason)) for l in st.get("leases") or [] if l.get("job_id") == j["id"]]
     slots = next((l["slots"] for l in st.get("leases") or [] if l.get("job_id") == j["id"] and l.get("status") == "granted" and l.get("slots")), None)
     if slots and not paused:
-        out.append("holds %s" % slots_cmd.words(list(slots)))
+        out.append("holds %s" % slots_cmd.held(slots))
     return [x for x in out if x]
 
 
@@ -879,8 +879,8 @@ def build_parser():
     run_max_time.add_option(r)
     slots_cmd.add_option(r)
     run_max_wait.add_options(r, rare)
-    rare.add_argument("--gpu", action="store_true", help="the command uses the GPU")
-    rare.add_argument("--vram", type=_gigabytes("--vram"), default=0.0, metavar="GB", help="GPU memory it needs")
+    rare.add_argument("--gpu", action="store_true", help="the command uses the GPU: by default one such job at a time")
+    rare.add_argument("--vram", type=_gigabytes("--vram"), default=0.0, metavar="GB", help="GPU memory it needs (only shown, nothing waits for it)")
     rare.add_argument("--disk", type=_gigabytes("--disk"), default=None, metavar="GB",
                       help="wait until this much disk space is free on the volume of this folder, next to what running jobs asked "
                            "for. A check before the command starts, not a limit on what it writes. Can't be checked: exit code %d"
@@ -1026,7 +1026,7 @@ def build_parser():
 
     h = sub.add_parser("hook", help="the hook for other agents, such as Cline and opencode",
                        description="For other agents (Cline, opencode, ...): put heavy commands behind `loadcap run`. See docs/works-with.md")
-    h.add_argument("agent", choices=("antigravity", "cline", "copilot", "cursor", "kilo", "opencode", "qwen"))
+    h.add_argument("agent", choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
     what = h.add_mutually_exclusive_group()
     what.add_argument("--write", action="store_true", help="save the file that the agent needs in its place; never over another file")
     what.add_argument("--file", action="store_true", help="print that file; installs nothing")

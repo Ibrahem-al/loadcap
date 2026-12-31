@@ -1,0 +1,3 @@
+# With CR LF, as Git for Windows gives them to its users, the dashboard's build differs from the one that CI makes.
+/web/** text=auto eol=lf
+/loadcap/dashboard/** text=auto eol=lf

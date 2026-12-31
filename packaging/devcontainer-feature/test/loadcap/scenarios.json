@@ -1,0 +1,6 @@
+{
+    "alpine": {"image": "mcr.microsoft.com/devcontainers/base:alpine", "features": {"loadcap": {}}},
+    "fedora": {"image": "fedora:43", "features": {"loadcap": {}}},
+    "ubuntu_with_a_user": {"image": "mcr.microsoft.com/devcontainers/base:ubuntu", "remoteUser": "vscode", "features": {"loadcap": {}}},
+    "with_python": {"image": "python:3.13-slim", "features": {"loadcap": {}}}
+}

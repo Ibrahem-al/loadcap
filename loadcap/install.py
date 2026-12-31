@@ -99,9 +99,14 @@ def compile_helpers(say=print):
     return out
 
 
+NIXOS = "/run/current-system/sw/bin"
+
+
 def _path_env():
     dirs = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin",
             os.path.dirname(service.stable_path(sys.executable))]
+    if os.path.isdir(NIXOS):        # (there nvidia-smi, gdbus and systemd-inhibit are in none of the others)
+        dirs.insert(-1, NIXOS)
     return ":".join(dict.fromkeys(dirs))
 
 

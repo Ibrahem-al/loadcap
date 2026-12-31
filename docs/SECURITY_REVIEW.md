@@ -88,6 +88,11 @@ It can hide the messages of other sandboxed commands, which then run without the
 sees whether the computer is busy, what a command it can name needed before, and the label and id of a job that it waits for. Its own label, which other agents may
 read, is text of its choice.
 
+**A container** that you [show `~/.loadcap/run`](containers.md) uses the same way, read-only, and can do the same. The folder also has the number of the coordinator's process,
+its network and, in subfolders, notes about running jobs: their ids, processes and exit codes, no command. If you relaunch
+Kaggle notebooks by their name, a copy of each is in it too. Don't show a container all of `~/.loadcap`, which has your history and perhaps
+a relay token.
+
 [`"sandbox_queue": false`](configuration.md#commands-in-an-agents-sandbox-sandbox_queue) turns all this off, and the short status too.
 
 ### The short status

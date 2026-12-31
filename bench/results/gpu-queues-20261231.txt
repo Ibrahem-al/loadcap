@@ -1,0 +1,212 @@
+What the scripts in bench/gpu-queues/ printed on 31 December 2026 on GitHub's Ubuntu 24.04 computers (4 cores, 16 GB, no graphics card), shortened
+to the headings, the result lines and the events. OOM: the stand-in training found its card taken, or no card at all ("visible -1" or empty).
+In the part "basic", GPU Task Spooler ran without -G 1 and so without a card, and the two queues of Task Spooler (tsp2) had a mistake of ours: the part "more" has both right.
+In "crash" it ran without -G 1 too. The last trial of "more", a restart of the computer, didn't work and is left out. loadcap: 0.7.1 plus later changes on its main branch.
+train.py had no lock then: two that started at the same moment could both find a card free. It has one since, and Pueue's two trials of six gave the same again on a Mac.
+
+==== basic
+######## control: three trainings at once without a queue
+RESULT started 1 ended 1 out-of-memory 2; most at once 1; per card {'0': 1}; order b a(OOM) c(OOM); still running []
+######## loadcap: start
+######## the script before the cards have numbers
+gpu: 1: LOADCAP_SLOT_GPU: no card number. Say which there are: loadcap slots set gpu --values 0,1
+exit 2
+######## loadcap --gpu, two GPU jobs allowed, nothing else said
+RESULT started 1 ended 1 out-of-memory 1; most at once 1; per card {'0': 1}; order a b(OOM); still running []
+######## loadcap --gpu, one
+RESULT started 2 ended 2 out-of-memory 0; most at once 1; per card {'0': 2}; order a b; still running []
+######## pueue, ts, sgs: start
+######## loadcap: six on two cards, the second exits 3
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order r1 r2 r3 r4 r5 r6; still running []
+######## tsp: six on two cards, the second exits 3
+RESULT started 1 ended 1 out-of-memory 5; most at once 1; per card {'0': 1}; order r1 r2(OOM) r3(OOM) r4(OOM) r5(OOM) r6(OOM); still running []
+######## tsp2: six on two cards, the second exits 3
+RESULT started 0 ended 0 out-of-memory 6; most at once 0; per card {}; order r1(OOM) r2(OOM) r3(OOM) r4(OOM) r5(OOM) r6(OOM); still running []
+######## pueue: six on two cards, the second exits 3
+RESULT started 1 ended 1 out-of-memory 5; most at once 1; per card {'0': 1}; order r1 r2(OOM) r3(OOM) r4(OOM) r5(OOM) r6(OOM); still running []
+######## pueuecard: six on two cards, the second exits 3
+ 2    Queued    r3      CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python3 /home/ana/train.py r3 4     /home/ana                  
+ 3    Queued    r4      CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python3 /home/ana/train.py r4 4     /home/ana                  
+ 4    Queued    r5      CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python3 /home/ana/train.py r5 4     /home/ana                  
+ 5    Queued    r6      CUDA_VISIBLE_DEVICES=$PUEUE_WORKER_ID python3 /home/ana/train.py r6 4     /home/ana                  
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order r1 r2 r3 r4 r5 r6; still running []
+######## gts: six on two cards, the second exits 3
+RESULT started 0 ended 0 out-of-memory 6; most at once 0; per card {}; order r1(OOM) r2(OOM) r3(OOM) r4(OOM) r5(OOM) r6(OOM); still running []
+######## sgs: six on two cards, the second exits 3
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'1': 3, '0': 3}; order r1 r2 r3 r4 r5 r6; still running []
+######## both cards for one training, in between of two for one card
+gts
+RESULT started 1 ended 1 out-of-memory 2; most at once 1; per card {'0,1': 1}; order x(OOM) both y(OOM); still running []
+1798727901.8 x OOM card -1 visible -1
+1798727901.8 both start card 0,1
+1798727901.8 y OOM card -1 visible -1
+1798727905.8 both end rc 0
+loadcap2
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 1, '0,1': 1, '1': 1}; order x both y; still running []
+1798727905.9 x start card 0
+1798727909.9 x end rc 0
+1798727910.4 both start card 0,1
+1798727914.4 both end rc 0
+1798727914.8 y start card 1
+1798727918.8 y end rc 0
+tsp
+RESULT started 2 ended 2 out-of-memory 1; most at once 1; per card {'0': 1, '0,1': 1}; order x y(OOM) both; still running []
+1798727919.7 x start card 0
+1798727919.7 y OOM card 0 visible None
+1798727923.7 x end rc 0
+1798727923.8 both start card 0,1
+1798727927.8 both end rc 0
+######## an urgent one: five wait, the last is to go first
+loadcap
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order h1 h2 urgent w1 w2 w3; still running []
+tsp
+RESULT started 1 ended 1 out-of-memory 5; most at once 1; per card {'0': 1}; order h1 h2(OOM) urgent(OOM) w1(OOM) w2(OOM) w3(OOM); still running []
+gts
+RESULT started 0 ended 0 out-of-memory 6; most at once 0; per card {}; order h1(OOM) h2(OOM) w1(OOM) urgent(OOM) w2(OOM) w3(OOM); still running []
+pueuecard
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order h1 h2 urgent w1 w2 w3; still running []
+######## another program has card 0 (nobody asked a queue)
+gts
+RESULT started 1 ended 1 out-of-memory 2; most at once 1; per card {'0': 1}; order foreign k1(OOM) k2(OOM); still running []
+1798727955.2 foreign start card 0
+1798727956.2 k1 OOM card -1 visible -1
+1798727956.2 k2 OOM card -1 visible -1
+1798727964.2 foreign end rc 0
+loadcap
+RESULT started 1 ended 1 out-of-memory 2; most at once 1; per card {'0': 1}; order foreign k1(OOM) k2(OOM); still running []
+1798727964.3 foreign start card 0
+1798727965.4 k1 OOM card 0 visible 0
+1798727965.8 k2 OOM card 0 visible 0
+1798727973.3 foreign end rc 0
+######## a project file for agents
+######## what waiting costs
+MEMORY loadcap: 25 processes, 381 MB together (PSS)
+MEMORY tsp: 3 processes, 0 MB together (PSS)
+MEMORY pueued: 1 processes, 8 MB together (PSS)
+RESULT started 3 ended 2 out-of-memory 20; most at once 2; per card {'0': 2, '1': 1}; order h1 h2 t1(OOM) t2(OOM) t3(OOM) t4(OOM) t5(OOM) t6(OOM) t7(OOM) t8(OOM) t9(OOM) t10(OOM) t11(OOM) t12(OOM) t13(OOM) t14(OOM) t15(OOM) t16(OO
+==== more
+######## tsp2: six on two cards, the second exits 3
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order r1 r2 r4 r3 r6 r5; still running []
+######## gts: six on two cards, the second exits 3
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order r1 r2 r3 r4 r5 r6; still running []
+######## gts: both cards
+RESULT started 3 ended 3 out-of-memory 0; most at once 2; per card {'1': 1, '0': 1, '1,0': 1}; order x y both; still running []
+1798728634.1 x start card 1
+1798728634.1 y start card 0
+1798728638.1 x end rc 0
+1798728638.1 y end rc 0
+1798728638.1 both start card 1,0
+1798728642.1 both end rc 0
+######## gts: urgent
+RESULT started 6 ended 6 out-of-memory 0; most at once 2; per card {'0': 3, '1': 3}; order h1 h2 urgent w1 w2 w3; still running []
+######## gts: another program has card 0
+RESULT started 3 ended 3 out-of-memory 0; most at once 2; per card {'0': 1, '1': 2}; order foreign k1 k2; still running []
+1798728650.3 foreign start card 0
+1798728651.3 k1 start card 1
+1798728653.3 k1 end rc 0
+1798728653.3 k2 start card 1
+1798728655.3 k2 end rc 0
+1798728662.3 foreign end rc 0
+######## gts: training killed
+1798728662.4 v1 start card 1
+1798728662.4 v2 start card 0
+1798728665.4 next start card 0
+1798728667.4 next end rc 0
+######## gts: server killed
+(not all done after 20 s)
+RESULT started 2 ended 2 out-of-memory 0; most at once 2; per card {'0': 1, '1': 1}; order a b; still running []
+######## gts without -G
+1798728694.5 noG OOM card -1 visible -1
+==== crash
+######## the running training is killed (kill -9), as by the kernel when memory runs out
+loadcap
+1798727814.9 v1 start card 0
+1798727815.3 v2 start card 1
+1798727819.2 next start card 0
+1798727821.2 next end rc 0
+RESULT started 3 ended 1 out-of-memory 0; most at once 3; per card {'0': 2, '1': 1}; order v1 v2 next; still running ['v1', 'v2']
+tsp
+1798727828.0 v1 start card 0
+1798727831.0 next start card 0
+1798727833.3 next end rc 0
+RESULT started 2 ended 1 out-of-memory 0; most at once 2; per card {'0': 2}; order v1 next; still running ['v1']
+gts
+1798727840.1 v1 OOM card -1 visible -1
+1798727840.1 v2 OOM card -1 visible -1
+1798727840.1 next OOM card -1 visible -1
+RESULT started 0 ended 0 out-of-memory 3; most at once 0; per card {}; order v1(OOM) v2(OOM) next(OOM); still running []
+pueue
+1798727852.6 v1 start card 0
+1798727855.6 next start card 0
+1798727857.6 next end rc 0
+RESULT started 2 ended 1 out-of-memory 0; most at once 2; per card {'0': 2}; order v1 next; still running ['v1']
+######## loadcap: the coordinator is away for longer than a minute, two run, two wait
+--slot
+RESULT started 1 ended 0 out-of-memory 0; most at once 1; per card {'0': 1}; order a; still running ['a']
+loadcap run: --slot gpu can't be confirmed without the coordinator, which is unavailable (no answer for a minute): the command was NOT started. Run `loadcap start`, then the same command again. Leave out --slot gpu to run it all t
+loadcap run: --slot gpu can't be confirmed without the coordinator, which is unavailable (no answer for a minute): the command was NOT started. Run `loadcap start`, then the same command again. Leave out --slot gpu to run it all t
+RESULT started 1 ended 1 out-of-memory 0; most at once 1; per card {'0': 1}; order a; still running []
+--gpu
+RESULT started 1 ended 0 out-of-memory 2; most at once 1; per card {'0': 1}; order a b(OOM) c(OOM); still running ['a']
+loadcap run: coordinator unavailable (no answer for a minute), running the command directly
+loadcap run: coordinator unavailable (no answer for a minute), running the command directly
+RESULT started 1 ended 1 out-of-memory 2; most at once 1; per card {'0': 1}; order a b(OOM) c(OOM); still running []
+######## the queue's own process is killed (kill -9) while one runs and two wait, then started again
+loadcap: kill -9 3672
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+tsp: kill -9 3316
+(not all done after 50 s)
+RESULT started 1 ended 1 out-of-memory 0; most at once 1; per card {'0': 1}; order a; still running []
+gts: kill -9 
+RESULT started 0 ended 0 out-of-memory 3; most at once 0; per card {}; order a(OOM) b(OOM) c(OOM); still running []
+pueue: kill -9 3307
+Group "default" (1 parallel): paused
+ 2    Killed         a       python3 /home/ana/train.py a 12     /home/ana   14:43:54   14:44:00 
+ 3    Queued         b       python3 /home/ana/train.py b 12     /home/ana                       
+ 4    Queued         c       python3 /home/ana/train.py c 12     /home/ana                       
+ 2    Killed         a       python3 /home/ana/train.py a 12     /home/ana   14:43:54   14:44:00 
+ 3    Queued         b       python3 /home/ana/train.py b 12     /home/ana                       
+ 4    Queued         c       python3 /home/ana/train.py c 12     /home/ana                       
+RESULT started 1 ended 1 out-of-memory 2; most at once 1; per card {'0': 1}; order a b(OOM) c(OOM); still running []
+==== login
+######## logout: loadcap plain
+Linger=no
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+######## logout: loadcap nohup
+Linger=no
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+######## logout: loadcap tmux
+Linger=no
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+######## logout: loadcap-nosvc nohup
+Linger=no
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+######## logout: tsp x
+Linger=no
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+######## logout: gts x
+Linger=no
+RESULT started 0 ended 0 out-of-memory 3; most at once 0; per card {}; order a(OOM) b(OOM) c(OOM); still running []
+######## logout: pueue x
+Linger=no
+RESULT started 3 ended 3 out-of-memory 0; most at once 1; per card {'0': 3}; order a b c; still running []
+==== two
+######## a second person on the same computer
+loadcap run: ended by SIGTERM while it waited; the command was NOT started; this is not a failure of the command
+RESULT started 2 ended 0 out-of-memory 0; most at once 2; per card {'0': 1, '1': 1}; order ana1 ana2; still running ['ana1', 'ana2']
+==== slurm
+slurm-wlm 23.11.4
+(not all done after 60 s)
+RESULT started 4 ended 4 out-of-memory 0; most at once 2; per card {'1': 2, '0': 2}; order r2 r1 r3 r4; still running []
+RESULT started 4 ended 3 out-of-memory 0; most at once 2; per card {'0': 2, '1': 2}; order r5 r6 y x; still running ['x']
+1798728463.7 r5 start card 0
+1798728463.7 r6 start card 1
+1798728467.7 r5 end rc 0
+1798728467.7 r6 end rc 0
+1798728493.7 y start card 1
+1798728493.7 x start card 0
+1798728497.7 y end rc 0
+scancel: error: Kill job error on job id 8: Access/permission denied
+scancel: error: Kill job error on job id 10: Access/permission denied
+scancel: error: Kill job error on job id 11: Access/permission denied
+RESULT started 0 ended 0 out-of-memory 0; most at once 0; per card {}; order ; still running []

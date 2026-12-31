@@ -5,10 +5,10 @@ How to use loadcap in your coding agent, or in an app that runs several of them.
 [Install loadcap](../README.md#install) and run `loadcap init` once. Then find your tool, do what its section says, and [check it](#set-up-a-hook-and-check-it):
 
 - **With a hook:** heavy commands such as `cargo build` are queued although the agent didn't ask for it.
-  [Antigravity](#antigravity) · [Claude Code](#claude-code) · [Cline](#cline) (CLI) · [Codex](#codex) · [Copilot CLI](#github-copilot-cli) · [Cursor](#cursor) ·
-  [Gemini CLI](#gemini-cli) · [Kilo Code](#kilo-code) · [opencode](#opencode) · [Qwen Code](#qwen-code)
+  [Antigravity](#antigravity) · [Claude Code](#claude-code) · [Cline](#cline) (CLI) · [Codex](#codex) · [Copilot CLI](#github-copilot-cli) · [Crush](#crush) ·
+  [Cursor](#cursor) · [Gemini CLI](#gemini-cli) · [Kilo Code](#kilo-code) · [opencode](#opencode) · [Pi](#pi) · [Qwen Code](#qwen-code)
 - **With rules or shims:** [Aider](#aider) · [goose](#goose) · [OpenHands](#openhands) · [Warp](#warp) · [Zed](#zed) · [Zoo Code, Roo Code](#zoo-code-and-roo-code) ·
-  and [Amp, Auggie, Continue, Crush, Devin, Droid, Grok Build, Junie, Kimi Code, Kiro, Mistral Vibe, Pi, Trae](#agents-with-rules-only)
+  and [Amp, Auggie, Continue, Devin, Droid, Grok Build, Junie, Kimi Code, Kiro, Mistral Vibe, Trae](#agents-with-rules-only)
 - **Apps that run Claude Code or Codex for you:** [cmux, Conductor, Emdash, Orca, T3 Code and others](#apps-that-run-several-agents)
 - [Another tool?](#another-tool)
 
@@ -32,8 +32,8 @@ otherwise. *Read* means only its source or documentation.
 - **Waiting counts** where an agent ends commands after a time. <a id="time-limits"></a>`export LOADCAP_MAX_WAIT=90` before you start the agent makes a command
   [give up in time and keep its place](run.md#giving-up-after-a-while---max-wait) for 10 minutes. The build's own time counts too, so let the agent ask for a longer limit.
 - **Silence counts** in some agents. While it waits, `loadcap run` prints a line about every 30 seconds, but nothing behind a pipe such as `| tail`.
-- **Containers, other machines and cloud agents** don't reach your loadcap: commands there run without the queue. Limit the container instead. With
-  `docker run --network host` they do wait in your queue, but Pause, Stop and `--max-cpu` don't reach them.
+- **Containers** don't reach your loadcap by themselves. On Linux they do if you [show them one folder](containers.md); on a Mac they can share a queue among
+  themselves. **Other machines and cloud agents** can't: commands there run without the queue.
 - **Setup scripts and buttons** of an app don't go through an agent. Write `loadcap run -- npm ci` there, but not for a dev server, which would keep its place.
   If it says `loadcap: command not found`, put `export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"` at the beginning.
 - **A second account or settings folder** (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) has no hook yet. Run `loadcap agents install` again with that variable set.
@@ -41,7 +41,8 @@ otherwise. *Read* means only its source or documentation.
 
 ### Set up a hook, and check it
 
-Claude Code, Codex and Gemini CLI have commands of their own, below. For the others `NAME` is `antigravity`, `cline`, `copilot`, `cursor`, `kilo`, `opencode` or `qwen`:
+Claude Code, Codex and Gemini CLI have commands of their own, below. For the others `NAME` is `antigravity`, `cline`, `copilot`, `crush`, `cursor`, `kilo`, `opencode`,
+`pi` or `qwen`:
 
 ```bash
 loadcap hook NAME --write
@@ -140,6 +141,20 @@ Tried: the CLI 0.180.0, also its sandbox. Read: the desktop app. [Using loadcap 
 
 - **Another hook that changes commands** can undo loadcap's: the one that ends last wins (read).
 
+### Crush
+
+```bash
+loadcap hook crush --write
+```
+
+[Rules](#add-the-rules): `~/.config/crush/CRUSH.md`. Tried: `crush run` 1.2.1 on macOS. Not tried: the interactive screen, Linux.
+
+- **Your lists count:** the hook leaves a command alone that `permissions safe` or `permissions block` names, in `crushrc`, a plugin or `crush.json`. It doesn't see
+  lists in other files that your `crushrc` loads. A `$variable` in such a line switches the queue off.
+- **Crush asks as before,** but about the queued command. What Crush itself calls dangerous, such as `cargo install` or `env PATH=... cargo build`, stays as it is and isn't queued.
+- **Waiting** is no problem on the screen: after a minute a command goes on in the background (read). But `crush run` doesn't wait for background commands: the build may never run.
+- **After an update of Crush** [check it](#set-up-a-hook-and-check-it) again: Crush calls its hooks preliminary.
+
 ### Cursor
 
 ```bash
@@ -216,6 +231,21 @@ Tried with 1.19.6 and 2.7.0.
   keeps waiting. But if the agent itself starts a command in the background with a time limit, that limit ends it, even while it waits.
 - **Rules** such as `"cargo build*": "deny"` keep a command out of the queue, `"*"` alone doesn't. Your earlier "always" answers are invisible to the hook.
 - **opencode 2 shows the old command** on the screen, although the queued one runs.
+
+### Pi
+
+```bash
+loadcap hook pi --write
+```
+
+[Rules](#add-the-rules): `~/.pi/agent/AGENTS.md`. Tried: `pi -p` 1.12.0 on macOS, from npm and as the binary from its releases. Not tried: the hook on the interactive screen, Linux.
+
+- **Pi has no permission rules.** An extension of yours that blocks commands sees them as the agent wrote them, if it is a file in `~/.pi/agent/extensions`. One from `pi install`
+  sees `loadcap run -- cargo build` (read): a pattern that must match the beginning no longer does.
+- **Pi's own binary** (not the one from npm) loads the files in that folder in any order. When it loads one after loadcap's, nothing is queued, as that one may block commands.
+  To have both, name yours under `extensions` in `~/.pi/agent/settings.json` and keep it in another folder: Pi loads those first.
+- **Waiting:** Pi ends a command only when the agent set a time limit. Then the hook waits for half of it at most, and the agent reads that the place is kept.
+- **The screen shows the old command** (read). Commands that you type yourself with `!` are not queued.
 
 ### Qwen Code
 
@@ -305,20 +335,22 @@ Read. The shims were tried in zsh without Warp.
 | <a id="amp"></a>Amp | `~/.config/amp/AGENTS.md` | only if the agent sets a limit | read |
 | <a id="auggie"></a>Auggie | `~/.augment/rules/loadcap.md` | not known | read |
 | <a id="continue"></a>Continue (no longer maintained) | `~/.continue/rules/loadcap.md` | CLI: after 3 minutes without output. VS Code: after 2 minutes (read) | CLI 1.5.47 tried |
-| <a id="crush-droid-grok-build-junie-and-pi"></a>Crush | `~/.config/crush/CRUSH.md` | not known | 1.2.1 tried |
 | <a id="devin-and-windsurf"></a>Devin, Windsurf | `~/.config/devin/AGENTS.md` ¹ | goes on in the background | read |
-| Droid | `~/.factory/AGENTS.md` | after 60 seconds, unless the agent asks for more: [`LOADCAP_MAX_WAIT=30`](#time-limits) | 1.42.0 tried |
+| <a id="crush-droid-grok-build-junie-and-pi"></a>Droid | `~/.factory/AGENTS.md` | after 60 seconds, unless the agent asks for more: [`LOADCAP_MAX_WAIT=30`](#time-limits) | 1.42.0 tried |
 | Grok Build's terminal program (`grok`) | `~/.grok/rules/loadcap.md` ¹ | not known | 1.0.122 tried |
 | Junie CLI | `~/.junie/AGENTS.md` | as Droid | 26.12.2 tried |
-| <a id="kimi-code"></a>Kimi Code | `~/.kimi-code/AGENTS.md` | goes on in the background | 2.11.1 tried |
+| <a id="kimi-code"></a>Kimi Code | `~/.kimi-code/AGENTS.md` | goes on in the background | 2.12.0 tried |
 | <a id="kiro"></a>Kiro | `~/.kiro/steering/loadcap.md` ² | IDE: after 2 minutes (`kiroAgent.terminalCommandTimeout`). CLI: goes on in the background | read |
 | <a id="mistral-vibe"></a>Mistral Vibe | `~/.vibe/AGENTS.md` | after 2 minutes, 5 at most: [`LOADCAP_MAX_WAIT=90`](#time-limits) | 3.2.9 tried |
-| Pi | `~/.pi/agent/AGENTS.md` | not known | 1.12.0 tried |
 | <a id="trae"></a>Trae | paste them under Settings > Rules & Memories | not known | read |
 
 ¹ Not needed after `loadcap agents install --claude`: it reads `~/.claude/CLAUDE.md` too.
 
 ² Agents of your own need `"file://~/.kiro/steering/**/*.md"` in their `resources`.
+
+**Amp, Auggie, Devin, Droid, Grok Build, Junie, Kimi Code, Kiro and Mistral Vibe** have hooks that can change a command too (read). loadcap has none for them: for some it isn't
+documented how a changed command meets your permission rules, and others can't be tried without an account or need much code of their own. Do you use one and can try it after its updates?
+[Tell us](https://github.com/Ibrahem-al/loadcap/issues), or [connect it yourself](#another-tool).
 
 **A deny rule in Continue** needs a star in front: `--exclude "Bash(cargo*)"` doesn't stop `loadcap run -- cargo build`, `"Bash(*cargo*)"` does.
 
@@ -352,7 +384,7 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 | [Orca](#orca) ✓ | Settings → Agents | version of 28 December 2026 tried |
 | [Paradev (Superset)](#paradev) ✓ | in front of the command: Settings → Terminal → Agent settings → Claude | 2.2.0 tried |
 | [paseo](#paseo) ✓ | `~/.paseo/config.json`, see below | 0.23.0 tried |
-| <a id="sculptor"></a>Sculptor | not needed; Pi in it has only the [rules](#agents-with-rules-only) | read |
+| <a id="sculptor"></a>Sculptor | not needed; whether its Pi loads [the hook](#pi) is not known | read |
 | [T3 Code](#t3-code) ✓ | Settings → Providers → Claude → Environment variables; not for Full access, the default | 0.1.18 tried |
 | <a id="vibe-kanban"></a>Vibe Kanban ✓ | for "Ask" and "Plan": Settings > Agents > Environment Variables | 0.1.48 tried |
 | Visual Studio Code, Claude's desktop app | not needed | their settings tried, not the apps |
@@ -361,7 +393,7 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 - **Codex wants your trust once more** in three of them, which move or add hooks. Agent of Empires: start Codex in it and trust the hook there. Emdash: `loadcap doctor`
   says when. Paradev: install the hook, quit and open Paradev, then trust it in an ordinary terminal.
 - **Codex in cmux** runs the hook without your trust, although `loadcap doctor` says `TO DO`. Not after `cmux hooks setup` (read).
-- **Containers:** Agent of Empires' sandbox is one: set `cpu_limit` and `memory_limit` under `[sandbox]` (read).
+- **Containers:** Agent of Empires' sandbox is one: set `cpu_limit` and `memory_limit` under `[sandbox]` (read). [One queue for several](containers.md)
 - **Other `LOADCAP_*` variables** often don't reach the agents from your shell. Claude Squad, cao and herdr keep those of the moment when their server or tmux started.
   Sculptor reads `~/.sculptor/.env`, Emdash its Project Settings (read).
 - **Closing a tab or session** ends the builds in cmux, Emdash (not with its tmux setting, read), Orca, workmux and Worktrunk. They go on after `c` in Claude Squad, Cmd-Q in Orca (read), and

@@ -6,7 +6,8 @@ For a fixed list of jobs, a loop may be enough, and for jobs that should never o
 
 A coding agent tried the tools below for the loadcap project on an Apple silicon Mac with 64 GB of RAM and macOS 27.2.1: ahenobarbus, Ramroom and
 Takt on 30 December 2026, the others on 26 December. These were small tests of when commands start and end, not of speed or memory. Newer versions may differ. For a lock file, GNU `sem`, Task Spooler and
-Pueue, see [the guide to build queues](https://ibrahem-al.github.io/loadcap/build-queue-for-coding-agents/).
+Pueue, see [the guide to build queues](https://ibrahem-al.github.io/loadcap/build-queue-for-coding-agents/). For training runs on one or two graphics
+cards, Task Spooler or Pueue often fit better than loadcap: [which one for whom](https://ibrahem-al.github.io/loadcap/queue-training-runs-gpu/).
 
 ## Which queue fits your workflow?
 

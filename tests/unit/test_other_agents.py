@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -23,8 +24,8 @@ sys.path.remove(HOOKS)
 
 @pytest.fixture
 def proj(tmp_path, home, monkeypatch):
-    for k in ("LOADCAP_HOOK", "LOADCAP_MAX_WAIT", "PYTHONPATH", "XDG_CONFIG_HOME", "COPILOT_HOME", "CURSOR_CONFIG_DIR",
-              "QWEN_HOME", "QWEN_CODE_SYSTEM_SETTINGS_PATH"):
+    for k in ("LOADCAP_HOOK", "LOADCAP_MAX_WAIT", "PYTHONPATH", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG",
+              "CRUSH_GLOBAL_DATA", "CURSOR_CONFIG_DIR", "QWEN_HOME", "QWEN_CODE_SYSTEM_SETTINGS_PATH"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("PATH", programs(tmp_path / "bin", "loadcap cargo npx npm ctest pytest make vitest nohup nice sh"))
     monkeypatch.setattr(other_agents.hook, "coordinator_settings", lambda: dict(SETTINGS))
@@ -38,14 +39,17 @@ EVENTS = {
     "antigravity": lambda proj, args: {"hookEventName": "PreToolUse", "cwd": proj, "workspacePaths": [proj], "stepIdx": 2,     # CLI 1.6.5
                                        "toolCall": {"id": "t", "name": "run_command", "args": args}},
     "copilot": lambda proj, args: {"sessionId": "s", "timestamp": 1, "cwd": proj, "toolName": "bash", "toolArgs": args},       # CLI 1.0.129
+    "crush": lambda proj, args: {"event": "PreToolUse", "hook_event_name": "PreToolUse", "session_id": "s", "cwd": proj, "tool_name": "bash",     # 1.2.1
+                                 "tool_input": args, "tool_use_id": "call_1"},
     # cursor-agent 2026.12.23, and the desktop app 3.36 has it in its code
     "cursor": lambda proj, args: {"conversation_id": "c", "generation_id": "g", "model": "m", "tool_name": "Shell", "tool_input": args, "tool_use_id": "t",
                                   "cwd": args["cwd"], "hook_event_name": "preToolUse", "cursor_version": "2026.12.23", "workspace_roots": [proj],
                                   "user_email": None, "transcript_path": None},
     "qwen": lambda proj, args: {"hook_event_name": "PreToolUse", "cwd": proj, "tool_name": "run_shell_command", "tool_input": args}}     # 0.33.1, 0.34.0
 INPUTS = {"antigravity": {"WaitMsBeforeAsync": 10000, "toolSummary": "Build"}, "copilot": {"description": "Build it", "initial_wait": 60},
-          "cursor": {"cwd": "", "timeout": 30000}, "qwen": {"is_background": False}}
-ANSWERS = {"antigravity": "overwrite", "copilot": "modifiedArgs", "cursor": "updated_input"}
+          "crush": {"description": "Build it"}, "cursor": {"cwd": "", "timeout": 30000}, "qwen": {"is_background": False}}
+ANSWERS = {"antigravity": "overwrite", "copilot": "modifiedArgs", "crush": "updated_input", "cursor": "updated_input"}
+ONLY_THE_COMMAND = ("antigravity", "crush")         # (these agents keep the rest of the input themselves)
 
 
 def tool(event, name=None):
@@ -69,11 +73,11 @@ def ask(agent, proj, command, name=None, **more):
         assert list(out) == ["hookSpecificOutput"] and out["hookSpecificOutput"].pop("hookEventName") == "PreToolUse"
         out = out["hookSpecificOutput"]
     new = out.pop(ANSWERS.get(agent, "updatedInput"))
-    assert out == {} and dict(new, **{key: command}) == ({key: command} if agent == "antigravity" else args)      # (it keeps the rest of the input itself)
+    assert out == {} and dict(new, **{key: command}) == ({key: command} if agent in ONLY_THE_COMMAND else args)
     return new[key]
 
 
-antigravity, copilot, cursor, qwen = (functools.partial(ask, a) for a in sorted(EVENTS))
+antigravity, copilot, crush, cursor, qwen = (functools.partial(ask, a) for a in sorted(EVENTS))
 
 
 @pytest.mark.parametrize("agent", sorted(EVENTS))
@@ -88,10 +92,11 @@ def test_only_the_shell_tool_and_only_a_command_is_touched(proj, agent):
         assert getattr(other_agents, agent)(event) is None, args
 
 
-@pytest.mark.parametrize("agent, option", [("cursor", "cwd"), ("qwen", "directory")])
+@pytest.mark.parametrize("agent, option", [("crush", "working_dir"), ("cursor", "cwd"), ("qwen", "directory")])
 def test_the_folder_of_the_call_counts(proj, agent, option):
     put(proj / "web" / "package.json", {"scripts": {"build": "make -j8"}})
     assert ask(agent, proj, "npm run build") is None and "loadcap run" in ask(agent, proj, "npm run build", **{option: str(proj / "web")})
+    assert agent != "crush" or crush(proj, "npm run build", working_dir="web")
 
 
 def cline_event(proj, tool_input, name="run_commands"):
@@ -219,8 +224,9 @@ def test_all_agents_get_the_same_command(proj, monkeypatch, command, leases):
     for agent in set(EVENTS) - {"copilot"}:
         assert ask(agent, proj, command) == claude, agent
     assert copilot(proj, command) == (claude and claude.replace(str(proj / "bin" / "loadcap"), "loadcap"))
-    kilo = other_agents.kilo({"command": command, "cwd": str(proj)})
-    assert (kilo and kilo["command"]) == claude
+    for agent in (other_agents.kilo, other_agents.pi):
+        new = agent({"command": command, "cwd": str(proj), "timeout": 60})
+        assert (new and new["command"]) == claude
 
 
 def test_antigravity_only_changes_commands_that_end(proj):
@@ -266,6 +272,58 @@ def test_rules_in_cursors_files(proj, home, monkeypatch, name, text):
     (proj / "settings").mkdir()
     (proj / "settings" / name.replace("cli.", "cli-config.")).write_text(text)
     assert cursor(proj, "cargo build --release") is None
+
+
+@pytest.mark.parametrize("name, text", [
+    ("crushrc", "# mine\npermissions allow view\npermissions block kubectl \\\n  cargo; option debug true\n"),
+    (".crushrc", "if true; then permissions safe 'ls -l' \"cargo build\"; fi"),
+    ("crushrc", "for c in cargo; do permissions block $c; done"),       # (nobody but Crush can read this)
+    ("plugins/mine.sh", "permissions block /usr/bin/Cargo"), ("plugins/team/rules.sh", "permissions block cargo"),
+    ("crush.json", '{"permissions": {"safe_commands": ["x]", "cargo build"]}}'), ("crush.json", '{"permissions": {"blocked_commands": ["cargo"]}}'),
+])
+def test_names_in_crushs_settings(proj, home, monkeypatch, capsys, name, text):
+    def said(where):
+        path = put(where / name, text)
+        feed(monkeypatch, {"cwd": str(proj), "tool_name": "bash", "tool_input": {"command": "cd . && nice cargo build"}})
+        assert other_agents.main("crush") == 0
+        path.unlink()
+        return capsys.readouterr().out
+    assert said(home / ".config" / "crush") == ""
+    assert said(proj / ".crush" if "/" in name else proj) == ""
+    assert name != "crush.json" or said(home / ".local" / "share" / "crush") == ""
+    assert "loadcap run" in said(proj / "elsewhere")
+
+
+def test_names_in_crushs_settings_that_are_no_reason(proj):
+    put(proj / "crushrc", "# permissions block cargo\npermissions safe 'cd web' 'cargo test' # cargo\npermissions block git\npermissions unblock cargo\npermissions allow bash\n")
+    assert crush(proj, "cd web && git pull; cargo build") and crush(proj, "cargo test") is None and crush(proj, "make -j8")
+    assert crush(proj, "cargo test && cargo build").endswith(" -- cargo build")
+
+
+def test_a_program_that_crush_blocks_is_blocked_in_every_folder(proj):
+    tool = program(proj / "tools" / "cargo")
+    assert crush(proj, "%s build" % tool)
+    put(proj / "crushrc", "permissions block cargo\n")
+    assert crush(proj, "%s build" % tool) is None and crush(proj, "sh -c 'cargo build'") is None
+
+
+def test_what_crush_calls_dangerous_itself_stays_visible(proj):
+    program(proj / "bin" / "go")
+    assert crush(proj, "go test ./...") and crush(proj, "nice env A=1 cargo build") and crush(proj, "cargo build && curl x").endswith(" -- cargo build && curl x")
+    for command in ("cargo install ripgrep", "go install ./...", "go test -exec=./x ./...", "go test ./... --exec ./x", "cargo --locked install x",
+                    "nice -5 cargo build", "env -i cargo build", "sudo make -j8", "env PATH=/x cargo build", "env A=1 'PATH=/x y' cargo build",
+                    'env "PATH=$PWD/bin:$PATH" cargo build', "nice env PATH=/x cargo build", "/usr/bin/env cargo build", "/usr/bin/nice cargo build",
+                    "/usr/bin/nohup cargo build", "nohup /usr/bin/env cargo build", "cd . && env PATH=/x cargo build", "sh -c 'env PATH=/x cargo build'"):
+        assert crush(proj, command) is None, command
+
+
+def test_pi_waits_at_most_half_of_a_time_limit(proj, monkeypatch):
+    def ask(**more):
+        return other_agents.pi(dict({"command": "cargo build", "cwd": str(proj)}, **more))["command"]
+    assert "--max-wait" not in ask() and " run --max-wait 60 --" in ask(timeout=120)
+    assert " run --max-wait 1 --" in ask(timeout=0.5) and " run --max-wait 45 --" in ask(timeout=90.5)
+    monkeypatch.setenv("LOADCAP_MAX_WAIT", "5")
+    assert "--max-wait" not in ask(timeout=120)
 
 
 def test_vitest_watches_in_qwen_code(proj, monkeypatch):
@@ -424,6 +482,7 @@ def named_by(agent, proj, home, monkeypatch, rule):
     monkeypatch.setattr(agent_rules, "MAC", str(proj / "nothing"))
     files = {"cursor": (".cursor/cli-config.json", {"permissions": {"deny": ["Shell(%s)" % rule]}}),
              "qwen": (".qwen/settings.json", {"permissions": {"deny": ["Bash(%s)" % rule]}}),
+             "crush": (".config/crush/crush.json", {"permissions": {"safe_commands": [rule]}}),
              "antigravity": (".gemini/config/config.json", {"permissions": {"deny": ["command(%s)" % rule]}})}
     if agent in files:
         put(home / files[agent][0], files[agent][1])
@@ -434,7 +493,7 @@ def named_by(agent, proj, home, monkeypatch, rule):
     return lambda command: ask(agent, proj, command)
 
 
-RULED = ("antigravity", "copilot", "cursor", "kilo", "opencode", "qwen")
+RULED = ("antigravity", "copilot", "crush", "cursor", "kilo", "opencode", "qwen")
 
 
 @pytest.mark.parametrize("agent", RULED)
@@ -544,11 +603,15 @@ def test_the_files_are_printed_complete(capsys):
     ("opencode", "OPENCODE_CONFIG_DIR", "plugins/loadcap.js"),
     ("kilo", None, ".config/kilo/plugins/loadcap.js"), ("kilo", "KILO_CONFIG_DIR", "plugins/loadcap.js"),
     ("copilot", None, ".copilot/hooks/loadcap.json"), ("copilot", "COPILOT_HOME", "hooks/loadcap.json"),
+    ("crush", None, ".config/crush/plugins/loadcap.sh"), ("crush", "XDG_CONFIG_HOME", "crush/plugins/loadcap.sh"),
+    ("crush", "CRUSH_GLOBAL_CONFIG", "plugins/loadcap.sh"),
     ("cursor", None, ".cursor/hooks.json"),
+    ("pi", None, ".pi/agent/extensions/zz-loadcap.js"), ("pi", "PI_CODING_AGENT_DIR", "extensions/zz-loadcap.js"),
     ("qwen", None, ".qwen/extensions/loadcap/qwen-extension.json"), ("qwen", "QWEN_HOME", "extensions/loadcap/qwen-extension.json"),
 ])
 def test_write_saves_the_file_and_never_replaces_another(home, tmp_path, monkeypatch, capsys, agent, variable, path):
-    for v in ("CLINE_DIR", "XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR", "KILO_CONFIG_DIR", "COPILOT_HOME", "QWEN_HOME"):
+    for v in ("CLINE_DIR", "XDG_CONFIG_HOME", "OPENCODE_CONFIG_DIR", "KILO_CONFIG_DIR", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG",
+              "PI_CODING_AGENT_DIR", "QWEN_HOME"):
         monkeypatch.delenv(v, raising=False)
     if variable:
         monkeypatch.setenv(variable, str(tmp_path / "other"))
@@ -571,6 +634,10 @@ def shell_line(agent):
     text = other_agents.text(agent)
     if agent == "cline":
         return text
+    if agent == "crush":
+        *words, line = shlex.split(text, comments=True)
+        assert words == "hook add PreToolUse --name loadcap --matcher ^bash$ --timeout 10 --command".split()
+        return line
     hooks = json.loads(text)
     hooks = hooks.get("loadcap" if agent == "antigravity" else "hooks", hooks)
     if agent == "cursor":
@@ -579,7 +646,7 @@ def shell_line(agent):
 
 
 @without_loadcap
-@pytest.mark.parametrize("agent", ["antigravity", "cline", "copilot", "cursor", "qwen"])
+@pytest.mark.parametrize("agent", ["antigravity", "cline", "copilot", "crush", "cursor", "qwen"])
 def test_the_files_are_silent_without_loadcap(tmp_path, agent):
 
     def run():
@@ -695,6 +762,60 @@ console.log(JSON.stringify([one.args.command, other.args.command, hook[0], two.c
     assert INSTALLED or node(tmp_path, script) == ["c1", "c1", "create.before", "c2", "c3", "c4"]
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_pi_file(tmp_path):
+    """Events as Pi 1.12.0 sends them. An error in the handler would make Pi refuse the command, so there must be none."""
+    put(tmp_path / "pi" / "package.json", {"type": "module"})
+    put(tmp_path / "pi" / "zz-loadcap.js", other_agents.text("pi"))
+    fake = program(tmp_path / ".local" / "bin" / "loadcap", ECHO)
+    script = """
+import extension from "./pi/zz-loadcap.js"
+let name, handler
+extension({ on: (n, h) => { name = n; handler = h } })
+const event = (toolName, input) => ({ type: "tool_call", toolName, toolCallId: "call_1", input })
+const events = [event("bash", { command: "c1", timeout: 90 }), event("bash", { command: "c2" }), event("other", { command: "c3" }), event("bash", {})]
+const answers = []
+for (const e of events) answers.push(await handler(e, { cwd: "/d" }) ?? null)
+console.log(JSON.stringify([name, answers, events.map((e) => e.input.command ?? null)]))
+"""
+
+    def run():
+        name, answers, commands = node(tmp_path, script)
+        assert name == "tool_call" and answers == [None] * 4 and commands[2:] == ["c3", None]
+        return commands[:2]
+    one, two = run()
+    assert one[:2] == "pi" and json.loads(one[2:]) == {"command": "c1", "cwd": "/d", "timeout": 90}
+    assert json.loads(two[2:]) == {"command": "c2", "cwd": "/d"}
+    fake.write_text(OLD)
+    assert run() == ["c1", "c2"]
+    fake.unlink()
+    assert INSTALLED or run() == ["c1", "c2"]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
+def test_the_pi_file_does_nothing_when_another_extension_is_loaded_after_it(tmp_path):
+    """That one may block `cargo build`, and would see `loadcap run -- cargo build`."""
+    folder = tmp_path / "extensions"
+    put(folder / "zz-loadcap.js", other_agents.text("pi"))
+    put(folder / "package.json", {"type": "module"})
+    script = """
+import extension from "./extensions/zz-loadcap.js"
+let handlers = 0
+extension({ on: () => handlers++ })
+console.log(handlers)
+"""
+    for name in ("a.ts", "guard/index.ts", "zzz.md", ".zzz.js"):
+        put(folder / name, "")
+    assert node(tmp_path, script) == 1
+    for name in ("zzz.ts", "zzz/index.ts"):
+        path = put(folder / name, "")
+        assert node(tmp_path, script) == 0, name
+        path.unlink()
+        if path.parent != folder:
+            path.parent.rmdir()
+    assert node(tmp_path, script) == 1
+
+
 TEMPORARY = {".js": ('"/tmp", "/var/tmp", "/var/folders", "/dev/shm", tmpdir()', ""),
              "": ("/tmp/* | /var/tmp/* | /private/tmp/* | /private/var/tmp/* | /private/var/folders/* | /dev/shm/*", "/none/*")}
 
@@ -703,7 +824,7 @@ TEMPORARY = {".js": ('"/tmp", "/var/tmp", "/var/folders", "/dev/shm", tmpdir()',
 @pytest.mark.parametrize("agent", sorted(other_agents.FILES))
 def test_the_files_start_no_loadcap_of_the_project(tmp_path, agent):
     """The agent runs these files without asking, and a command it was allowed to run can write to the project's .venv/bin."""
-    js = agent in ("kilo", "opencode")
+    js = agent in ("kilo", "opencode", "pi")
     if js and not shutil.which("node"):
         pytest.skip("needs node")
     home = tmp_path / "home"
@@ -725,12 +846,19 @@ def test_the_files_start_no_loadcap_of_the_project(tmp_path, agent):
         text = text.replace(old, old.replace("/tmp", str(tmp_path) if js else '"%s"' % tmp_path, 1) if temporary else new)
         argv = ["/bin/sh", "-c", text]
         if js:
-            (tmp_path / "plugin.mjs").write_text(text)
+            put(tmp_path / "plugin" / "package.json", {"type": "module"})
+            put(tmp_path / "plugin" / "plugin.js", text)
             (tmp_path / "try.mjs").write_text("""
-import plugin from "./plugin.mjs"
+import plugin from "./plugin/plugin.js"
 const args = { command: "" }
-const hooks = await plugin.server({ directory: process.cwd(), client: { config: { get: async () => ({ data: {} }) } } })
-await hooks["tool.execute.before"]({ tool: "bash" }, { args })
+if (plugin.server) {
+  const hooks = await plugin.server({ directory: process.cwd(), client: { config: { get: async () => ({ data: {} }) } } })
+  await hooks["tool.execute.before"]({ tool: "bash" }, { args })
+} else {
+  let handler
+  plugin({ on: (_, h) => (handler = h) })
+  await handler({ toolName: "bash", input: args }, { cwd: process.cwd() })
+}
 console.log(JSON.stringify(args))
 """)
             argv = [shutil.which("node"), str(tmp_path / "try.mjs")]

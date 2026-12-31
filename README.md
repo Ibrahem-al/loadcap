@@ -44,7 +44,7 @@ brew install ibrahem-al/tap/loadcap
 ```
 
 **With nothing but `curl`, on macOS or Linux.** This one line gets [uv](https://docs.astral.sh/uv/) from its makers, loadcap with uv, and Python if there is none.
-Then `loadcap init` starts loadcap, now and at every login, and asks before it sets up your agents. No root; the commands go into `~/.local/bin`.
+Then `loadcap init` starts loadcap, now and at every login, and asks before it sets up your agents. No root; the commands go into `~/.local/bin`. (NixOS: [with Nix](docs/faq.md#nixos-and-nix).)
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz && ~/.local/bin/loadcap init
@@ -55,7 +55,7 @@ Open a new terminal afterwards: the old one doesn't find `loadcap` yet.
 **With [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html), Git and Python 3.9 or newer:** `pipx install git+https://github.com/Ibrahem-al/loadcap`
 
 This page describes 0.7.1 (`loadcap --version` shows yours).
-[Windows, also in one line (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, containers, WSL](docs/faq.md#does-it-run-on-linux) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
+[Windows, also in one line (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, WSL](docs/faq.md#does-it-run-on-linux) · [containers](docs/containers.md) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
 
 ## Quickstart
 
@@ -121,7 +121,7 @@ Undo: `loadcap agents uninstall --codex --claude`.
 |---|---|
 | Codex, Claude Code | the line above, or [a plugin](docs/agent-integration.md#install-it). [More on Codex](docs/codex.md) |
 | <a id="gemini-cli"></a>Gemini CLI | `gemini extensions install https://github.com/Ibrahem-al/loadcap` ([details](docs/agent-integration.md#gemini-clis-extension)) |
-| <a id="cursor-copilot-opencode-and-other-agents"></a>Cursor, Copilot CLI, opencode, Cline, Antigravity, Kilo Code, Qwen Code | `loadcap hook cursor --write`, with [the name of your agent](docs/works-with.md#set-up-a-hook-and-check-it); macOS and Linux |
+| <a id="cursor-copilot-opencode-and-other-agents"></a>Cursor, Copilot CLI, opencode, Cline, Antigravity, Crush, Kilo Code, Pi, Qwen Code | `loadcap hook cursor --write`, with [the name of your agent](docs/works-with.md#set-up-a-hook-and-check-it); macOS and Linux |
 | Others, and apps that run several | [Works with](docs/works-with.md) |
 | <a id="an-mcp-server"></a>Any agent with MCP | [`loadcap mcp`](docs/agent-integration.md#mcp-server) lets it ask how busy the machine is |
 
@@ -209,7 +209,7 @@ uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```
 
 With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/loadcap`
-(it offers a new release after 24 hours).
+(it offers a new release after 24 hours). [With Nix, also on NixOS](docs/faq.md#nixos-and-nix)
 
 **Upgrade** with `brew update` and `brew upgrade loadcap`, `pipx upgrade loadcap`, `uv tool upgrade loadcap`,
 `mise upgrade pypi:Ibrahem-al/loadcap`, or `scoop update` and `scoop update loadcap`. On macOS and Linux, jobs that run or wait go on.

@@ -59,7 +59,8 @@ A build that ignores the request to stop is killed 5 seconds after `loadcap run`
 
 - **Different users for the runners.** Their jobs should wait for each other, but loadcap can't stop, pause or slow down
   a job of another user, and every user sees all jobs. Use one user for all runners. (Read in the code, not tried.)
-- **Jobs in containers or virtual machines.** They don't reach loadcap on the host. [`act`](https://github.com/nektos/act) uses containers too, unless you
+- **Jobs in containers or virtual machines.** They don't reach loadcap on the host by themselves. On Linux a container can be [shown one folder](containers.md)
+  (not tried with a runner). [`act`](https://github.com/nektos/act) uses containers too, unless you
   start it with `-P ubuntu-latest=-self-hosted`: then its steps queue (tried on macOS).
 - **Runners that don't trust each other.** loadcap has no password.
 - **`--ram 12` as a limit.** It only reserves memory. [`--max-ram 12`](run.md#a-hard-memory-limit) holds the build to it.

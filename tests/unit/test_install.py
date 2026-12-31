@@ -36,6 +36,17 @@ def test_unit_file_runs_the_server(home):
     assert "ExecStart=" in text and "-m loadcap.server" in text and "KillMode=process" in text
 
 
+@pytest.mark.skipif(os.name == "nt", reason="a folder there has a colon, which PATH on Linux divides at")
+def test_the_service_finds_the_programs_of_nixos(home, tmp_path, monkeypatch):
+    """nvidia-smi, gdbus and systemd-inhibit are in none of the usual folders there."""
+    folder = str(tmp_path / "sw" / "bin")
+    monkeypatch.setattr(install, "NIXOS", folder)
+    assert folder not in install.unit_text()
+    os.makedirs(folder)
+    path = next(ln for ln in install.unit_text().splitlines() if "PATH=" in ln).split("PATH=")[1].strip('"').split(":")
+    assert folder in path and path.index("/usr/bin") < path.index(folder)
+
+
 def test_service_is_not_installed_for_a_non_default_instance(home, monkeypatch):
     monkeypatch.setenv("LOADCAP_PORT", "7809")
     assert install.install_service(load=False).startswith("skipped")
@@ -180,7 +191,7 @@ def test_uninstall_says_that_it_stopped_the_coordinator_and_what_comes_next(home
 
 def test_uninstall_names_the_files_that_loadcap_hook_saved(home, monkeypatch, capsys):
     monkeypatch.setattr(service, "healthy", lambda **_: False)
-    for k in ("CLINE_DIR", "COPILOT_HOME", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "QWEN_HOME"):
+    for k in ("CLINE_DIR", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "QWEN_HOME"):
         monkeypatch.delenv(k, raising=False)
     others, said = shims.other_agents(), []
     assert others.left() is None
@@ -200,7 +211,7 @@ def test_uninstall_names_the_files_that_loadcap_hook_saved(home, monkeypatch, ca
 
 
 def test_uninstall_all_deletes_what_loadcap_hook_saved_unless_it_was_changed(home, monkeypatch, capsys):
-    for k in ("CLINE_DIR", "COPILOT_HOME", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "QWEN_HOME", "XDG_CONFIG_HOME"):
+    for k in ("CLINE_DIR", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "QWEN_HOME", "XDG_CONFIG_HOME"):
         monkeypatch.delenv(k, raising=False)
     others = shims.other_agents()
     (home / ".config").mkdir()
