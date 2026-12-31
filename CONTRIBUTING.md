@@ -96,6 +96,7 @@ export LOADCAP_PORT=7801 LOADCAP_HOME=/tmp/loadcap-test-abc123
 unset LOADCAP_URL
 .venv/bin/loadcap limits --jobs 1
 .venv/bin/loadcap run -- sleep 10 &
+sleep 1
 .venv/bin/loadcap run -- echo "it works"
 ```
 
