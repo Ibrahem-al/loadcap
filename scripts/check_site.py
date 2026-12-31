@@ -34,6 +34,7 @@ SITE = REPO / "site"
 BASE = "/loadcap/"
 ORIGIN = "https://ibrahem-al.github.io"
 SOURCE = "https://github.com/Ibrahem-al/loadcap/blob/main/"
+FOLDER = SOURCE.replace("/blob/", "/tree/")
 VERSION = re.search(r'__version__ = "(.+?)"', (REPO / "loadcap" / "__init__.py").read_text(encoding="utf-8")).group(1)
 THIS_RELEASE = "https://github.com/Ibrahem-al/loadcap/releases/tag/v" + VERSION      # made only after the pull request that raises the version
 
@@ -124,7 +125,7 @@ def check():
                     bad("broken link " + ref)
                 elif frag and frag not in pages[f].ids:
                     bad("no such anchor " + ref)
-            elif bare.startswith(SOURCE):
+            elif bare.startswith((SOURCE, FOLDER)):      # a file or folder of ours may come only with this pull request
                 if not (REPO / bare[len(SOURCE):]).exists():
                     bad("not in this repository: " + ref)
             elif bare != THIS_RELEASE:
