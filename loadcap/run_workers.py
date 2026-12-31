@@ -31,6 +31,16 @@ def _cores():
         return os.cpu_count() or 1
 
 
+class AllCores(float):
+    """`--cpu all`: as many as the coordinator counts here (sysmon.py), and once `total` is known no more than that: all that jobs may
+    have. Whoever has them all runs alone."""
+
+    def __new__(cls, total=None):
+        import psutil
+        n = psutil.cpu_count(logical=True) or 1
+        return float.__new__(cls, min(n, total or n))
+
+
 def named(cpu, limit, source, total):
     """The cores that the user named for a run. -> (cores or None, where they are from, for the note)
     cpu: --cpu. limit, source: run_limits.Cpu. total: what all jobs together may have now, 0 or None without one (also from an

@@ -235,6 +235,8 @@ class Run(object):
     def register(self, most):
         """The job, with what is known of the command. -> the coordinator's answer"""
         args, cmd = self.args, self.cmd
+        if isinstance(args.cpu, run_workers.AllCores):
+            args.cpu = run_workers.AllCores(most)
         cores, source = run_workers.named(args.cpu, self.cpu.cores, self.cpu.source, most)
         self.workers = run_workers.Workers(cores, cmd, self.cwd, off=args.no_worker_limits, flag=source)
         self.about = run_sizes.job_fields(cmd, self.cwd, self.workers.size_word())

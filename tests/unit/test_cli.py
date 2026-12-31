@@ -786,7 +786,7 @@ def test_status_shows_a_cap_only_when_one_is_set(monkeypatch, capsys):
     (["stop-after-save"], ["loadcap stop-after-save: which job? `loadcap status`", "loadcap stop-after-save ID"]),
     (["priority"], ["loadcap priority: which job? `loadcap status`", "loadcap priority ID 1 (first), 2 or 3 (last)"]),
     (["run"], ["missing command after --", "loadcap run -- npm run build"]),
-    (["run", "--cpu", "many", "--", "true"], ["expected a number of cores for --cpu, for example 4 (got many)"]),
+    (["run", "--cpu", "many", "--", "true"], ["expected a number of cores for --cpu, for example 4, or all (got many)"]),
     (["fan", "100"], ["quiet, balanced, full or a speed from 1500 to 7000 RPM (got '100')"])])
 def test_a_wrong_line_is_answered_with_a_right_one(monkeypatch, capsys, argv, said):
     monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing is asked of the coordinator"))

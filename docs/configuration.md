@@ -99,6 +99,7 @@ If you do, **add the key to it**: replacing the file drops what was in there, al
 | [`limits_locked`](#lock-your-limits-limits_locked) | `false` | limits can only be made stricter | after a restart |
 | [`job_max_cpu_cores`](#a-limit-for-every-run-job_max_cpu_cores-job_max_ram_gb) | none | holds every `loadcap run` to this many cores | at once, for new runs |
 | [`job_max_ram_gb`](#a-limit-for-every-run-job_max_cpu_cores-job_max_ram_gb) | none | ends a `loadcap run` that uses more | at once, for new runs |
+| [`job_nice`](#low-priority-for-every-run-job_nice) | `0` | runs every `loadcap run` at a lower priority, `1` to `19` | at once, for new runs |
 | [`sandbox_queue`](#commands-in-an-agents-sandbox-sandbox_queue) | `true` | `false`: no queue from inside an agent's sandbox | after a restart |
 | [`allow_relaunch`](#relaunch-allow_relaunch) | `false` | Resume may start an ended job again | after a restart |
 
@@ -135,6 +136,18 @@ more memory [is ended](run.md#a-hard-memory-limit) with exit code 122.
 - A command with a `--cpu` or `--ram` above the limit may use that much.
 - Where nobody can hold the limit, the command runs without it, and a line says so.
 - `0`, `false` or `null` is no limit. With any other value that isn't a positive number **no command starts**.
+
+### Low priority for every run (`job_nice`)
+
+With `"job_nice": 10`, everything that a `loadcap run` starts gets the priority that `nice -n 10` gives. When the cores are all busy, the system then serves
+other programs first: your editor, your browser and the agents. A job that has the computer to itself is as fast as before.
+
+- For one command, without the setting: `loadcap run -- nice -n 10 npm run build`.
+- It counts for a command's whole life: an ordinary user can lower a priority, but not raise it again.
+- It saves no memory. A computer that swaps stays slow: [keep some of it for yourself](control.md#keep-some-of-the-computer-for-me) too.
+- **On Linux** it counts mostly among the programs of one terminal or app: a desktop with systemd shares the cores between apps by itself.
+- **On Windows** any number from 1 on means "below normal", the only step that fits.
+- With another value no priority is changed, and a line says so.
 
 ### Commands in an agent's sandbox (`sandbox_queue`)
 

@@ -23,7 +23,8 @@ EXIT = 122                      # `loadcap run`'s exit code when it ended the co
 CANNOT = "--max-ram cannot be held here"
 KEY = "job_max_ram_gb"          # in config.json: the limit of every run that does not say --max-ram
 CPU_KEY = "job_max_cpu_cores"   # ...or --max-cpu (run_limits.py)
-CONFIG_KEYS = (KEY, CPU_KEY, "allow_relaunch", "limits_locked", "sandbox_queue")
+NICE_KEY = "job_nice"           # ...and the priority that the system gives every run (as `nice -n`)
+CONFIG_KEYS = (KEY, CPU_KEY, NICE_KEY, "allow_relaunch", "limits_locked", "sandbox_queue")
 GB = 1024 ** 3
 GOES_FIRST = 500                # Linux: oom_score_adj of a command (0 for most programs, 200 for a service such as the coordinator)
 NO_LIMIT = 1 << 62               # for a watcher whose limit was taken away while the job runs
@@ -104,6 +105,36 @@ def default(key=KEY, unit="GB"):
     return float(most) if most else None
 
 
+def _nice_ok(v):
+    return v is None or v is False or (isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 19)
+
+
+def nice():
+    """job_nice in config.json, 0 without one. A wrong value stops no command, unlike that of a limit: nothing relies on it."""
+    try:
+        data = _config()
+    except (OSError, ValueError):       # (default() has said what is wrong)
+        return 0
+    n = data.get(NICE_KEY) if isinstance(data, dict) else None
+    if not _nice_ok(n):
+        _say_once('loadcap: %s: "%s" must be a whole number from 0 to 19; the command runs at the usual priority' % (config_path(), NICE_KEY))
+        return 0
+    return n or 0
+
+
+def at_low_priority(n, first=None):
+    """-> what the new process has to call before it becomes the command: first, and the priority, which all that it starts has too.
+    Not of this process: it passes on signals, and starts the watcher of a memory limit."""
+    def lower():
+        if first:
+            first()
+        try:
+            os.setpriority(os.PRIO_PROCESS, 0, max(n, os.getpriority(os.PRIO_PROCESS, 0)))      # (`nice loadcap run` counts too)
+        except OSError:
+            pass
+    return lower
+
+
 def _limit_ok(v):
     return v is None or v is False or (isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < math.inf)
 
@@ -132,6 +163,8 @@ def config_problems():
         out.append('"limits_locked" must be true or false; until then your limits are locked')
     out += ['"%s" must be a number of %s, or 0 for no limit; until then `loadcap run` starts nothing' % (k, unit)
             for k, unit in ((KEY, "GB"), (CPU_KEY, "cores")) if not _limit_ok(data.get(k))]
+    if not _nice_ok(data.get(NICE_KEY)):
+        out.append('"%s" must be a whole number from 0 to 19; until then jobs run at the usual priority' % NICE_KEY)
     return out + ['unknown setting "%s" (known: %s)' % (k, ", ".join(CONFIG_KEYS)) for k in sorted(data) if k not in CONFIG_KEYS]
 
 
@@ -209,6 +242,11 @@ class Limit(object):
 
     def popen(self, cmd, env=None, own_group=True, first=None):
         """system.start, with the limit in force from the start of the command. first: called in the new process (run_guard.naming)."""
+        n = nice()
+        if n and system.WINDOWS:
+            system.low_priority()
+        elif n:
+            first = at_low_priority(n, first)
         try:
             self.child = self._popen(cmd, env, own_group, first)
         except OSError as e:

@@ -196,7 +196,7 @@ Where jobs [fit anyway](docs/benchmark.md#when-the-jobs-would-have-fit-anyway), 
 
 <a id="compared-with"></a>**Do you need it?** For a known list of jobs a loop is enough, and for one job at a time a lock file.
 [`make -j4`, `nice`, `systemd-run` and others](docs/faq.md#why-not-make--j4-nice-systemd-run-gnu-parallel-or-a-semaphore) ·
-[Other queues for agents, tried](docs/comparison.md)
+[Other queues for agents, tried](docs/comparison.md) · [You already have a script for this?](docs/own-queue.md)
 
 ## Other installs and upgrades
 
