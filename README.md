@@ -2,10 +2,12 @@
 
 **Your coding agents all build at once. loadcap makes them take turns.**
 
-<sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)</sub>
+<sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)<br>
+The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap). A fork can be older.</sub>
 
-Several builds at once can slow a computer to a crawl or run it out of memory. Put `loadcap run --` in front of each one:
-it starts when [its cores and memory](docs/run.md#sizes) fit, and waits otherwise. Agents can [do this by themselves](#how-agents-use-it).
+Claude Code in one terminal, Codex in another, each in a Git worktree of its own: when they build and test at the same time,
+the computer can slow to a crawl or run out of memory. Put `loadcap run --` in front of each command: it starts when
+[its cores and memory](docs/run.md#sizes) fit, and waits otherwise. Agents can [do this by themselves](#how-agents-use-it).
 With [`loadcap limits 50%`](docs/control.md), it shares out only half of your cores and memory.
 
 **See a job wait, without installing anything.** On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/).
@@ -17,7 +19,7 @@ uvx --from git+https://github.com/Ibrahem-al/loadcap \
 ```
 
 **Keep it:** `brew install ibrahem-al/tap/loadcap`, then `loadcap init`, which asks before it sets up your agents.
-[Linux and Windows](#install) · [Do you need it?](#compared-with) · [Remove it](#uninstall)
+[Without Homebrew, Linux, Windows](#install) · [Do you need it?](#compared-with) · [Remove it](#uninstall)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="site/assets/readme-demo-dark.svg">
@@ -35,16 +37,25 @@ loadcap. Jobs that would have fit anyway finish later with it. [All results](doc
 
 ## Install
 
-On macOS, with Homebrew: `brew install ibrahem-al/tap/loadcap`
-
-On Linux, with [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html) and Python 3.9 or newer:
+**With [Homebrew](https://brew.sh), on macOS or Linux.** This takes a minute or two. It asks whether to trust the formula, and maybe also whether to install it:
 
 ```bash
-pipx install git+https://github.com/Ibrahem-al/loadcap
+brew install ibrahem-al/tap/loadcap
 ```
 
+**With nothing but `curl`, on macOS or Linux.** This one line gets [uv](https://docs.astral.sh/uv/) from its makers, loadcap with uv, and Python if there is none.
+Then `loadcap init` starts loadcap, now and at every login, and asks before it sets up your agents. No root; the commands go into `~/.local/bin`.
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz && ~/.local/bin/loadcap init
+```
+
+Open a new terminal afterwards: the old one doesn't find `loadcap` yet.
+
+**With [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html), Git and Python 3.9 or newer:** `pipx install git+https://github.com/Ibrahem-al/loadcap`
+
 This page describes 0.6.2 (`loadcap --version` shows yours).
-[Windows (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, containers, WSL](docs/faq.md#does-it-run-on-linux) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
+[Windows, also in one line (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, containers, WSL](docs/faq.md#does-it-run-on-linux) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
 
 ## Quickstart
 
@@ -185,7 +196,7 @@ Where jobs [fit anyway](docs/benchmark.md#when-the-jobs-would-have-fit-anyway), 
 
 <a id="compared-with"></a>**Do you need it?** For a known list of jobs a loop is enough, and for one job at a time a lock file.
 [`make -j4`, `nice`, `systemd-run` and others](docs/faq.md#why-not-make--j4-nice-systemd-run-gnu-parallel-or-a-semaphore) ·
-[Other queues for agents, tried](docs/comparison.md)
+[Other queues for agents, tried](docs/comparison.md) · [You already have a script for this?](docs/own-queue.md)
 
 ## Other installs and upgrades
 
@@ -196,7 +207,7 @@ Where jobs [fit anyway](docs/benchmark.md#when-the-jobs-would-have-fit-anyway), 
 uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```
 
-The [Homebrew command](#install) works on Linux too. With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/loadcap`
+With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/loadcap`
 (it offers a new release after 24 hours).
 
 **Upgrade** with `brew update` and `brew upgrade loadcap`, `pipx upgrade loadcap`, `uv tool upgrade loadcap` or

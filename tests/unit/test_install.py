@@ -340,3 +340,21 @@ def test_init_without_loading_says_whether_loadcap_runs(home, monkeypatch, capsy
     with pytest.raises(SystemExit) as e:
         cli.main(["init", "--no-load"])
     assert e.value.code == 0 and words in capsys.readouterr().out.splitlines()[-1]
+
+
+@pytest.mark.parametrize("left_by, found, line", [
+    ("uv-receipt.toml", False, "`uv tool update-shell`"), ("pipx_metadata.json", False, "`pipx ensurepath`"),
+    ("uv-receipt.toml", True, None), (None, False, None)])
+def test_init_says_that_only_a_new_terminal_finds_the_command(home, tmp_path, monkeypatch, capsys, left_by, found, line):
+    """uv and pipx put `loadcap` in a folder that a new computer doesn't have in PATH: the next thing typed was "command not found"."""
+    from loadcap import check
+    monkeypatch.setattr(install, "install", lambda **_: True)
+    monkeypatch.setattr(check, "show", lambda *_: None)
+    monkeypatch.setattr(install.sys, "prefix", str(tmp_path))
+    monkeypatch.setattr(install.shutil, "which", lambda name: "/somewhere/" + name if found else None)
+    if left_by:
+        (tmp_path / left_by).write_text("")
+    with pytest.raises(SystemExit) as e:
+        cli.main(["init"])
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert e.value.code == 0 and (line in last and "Open a new one" in last if line else last.startswith("Done in "))

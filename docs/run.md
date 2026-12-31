@@ -55,6 +55,10 @@ you type is not cut. If it can never fit (more than all cores, than the memory m
 [what stays free](configuration.md#settings), or than your `loadcap limits`), the command isn't started: exit code 1. A
 [limit by situation](configuration.md#limits-by-situation) only makes it wait.
 
+<a id="alone"></a>**`--cpu all` runs the command alone**, for a benchmark: `loadcap run --cpu all -- cargo bench`. It takes all cores that jobs may
+have now, so it waits until no other job holds one, and later jobs wait for it. What doesn't take cores in the queue still runs beside it: your other programs,
+jobs with `--cpu 0`, and commands that an agent's hook starts directly because they are quick.
+
 If a refusal says `your cap of 6561 MB` and the job fits in that much memory, retry with `--ram 6561MB` or `--ram "6561 MB"`.
 
 **Say a number when** the work happens outside the command (Docker, a Gradle or Bazel server that was there before), when the memory peak lasts
@@ -318,6 +322,8 @@ counts as a [turn](architecture.md#held-back-taking-turns). The kept place holds
 - Take at least 40 seconds. With less it gives up before the 30 seconds above are over.
 - A number alone means seconds. `90s`, `5m` and `1.5h` work too.
 - For all commands: `export LOADCAP_MAX_WAIT=90`. `--max-wait 0` lifts it for one.
+- <a id="a-command-that-hangs"></a>It doesn't end a command that runs. One that hangs keeps its place until somebody stops it, or `timeout`, counted from its
+  start: `loadcap run -- timeout 40m npm test` (macOS 27 and Linux).
 
 **Which value for an agent?** None for Claude Code and Codex CLI: normally they let a long command go on in the background. For an agent that ends commands after a
 time, about 30 seconds less than that: 90 for 2 minutes. The command's own running time counts too, so let the agent ask for a longer timeout.
@@ -486,7 +492,7 @@ To take back every yes, delete the folder `~/.loadcap/trusted-projects`.
 
 ## Shell scripts, Makefiles and npm scripts
 
-A Makefile that also works where loadcap isn't installed:
+You have a script of your own that all builds go through? [Keep its name, change the inside](own-queue.md). A Makefile that also works where loadcap isn't installed:
 
 ```make
 # $(call GOVERN,cores,gb,label): "loadcap run ... --" when loadcap is installed, nothing otherwise

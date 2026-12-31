@@ -1,2 +1,4 @@
+.gitignore
 test.js
+test/**
 queue.png

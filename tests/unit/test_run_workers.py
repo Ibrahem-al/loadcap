@@ -4,6 +4,7 @@ import os
 import signal
 import sys
 
+import psutil
 import pytest
 
 from loadcap import cli, run_cmd, run_sizes, run_workers, system
@@ -159,6 +160,26 @@ def run(monkeypatch, capfd):
 def test_the_command_gets_the_variables(run):
     env = run("--cpu", "4", "--ram", "1")
     assert {k: env.get(k) for k in ALWAYS} == {k: "4" for k in ALWAYS} and env["LOADCAP_JOB_ID"] == "j_1"
+
+
+@pytest.mark.parametrize("total, asked, workers", [(0, 16, None), (6, 6, "6"), (40, 16, None)])
+def test_cpu_all_takes_every_core_that_jobs_may_have(run, monkeypatch, total, asked, workers):
+    monkeypatch.setattr(psutil, "cpu_count", lambda logical=True: 16)
+    leases, answers = [], cli.api
+
+    def api(method, path, body=None, **kw):
+        if path == "/leases" and method == "POST":
+            leases.append(body["cpu_cores"])
+        return {"session_id": "s_1", "max_cpu_cores": total} if path == "/sessions" else answers(method, path, body, **kw)
+    monkeypatch.setattr(cli, "api", api)
+    assert run("--cpu", "all", "--ram", "1").get("CARGO_BUILD_JOBS") == workers
+    assert leases == [asked]
+
+
+def test_another_word_for_cpu_is_refused(capsys):
+    with pytest.raises(SystemExit):
+        cli.build_parser().parse_args(["run", "--cpu", "most", "--", "true"])
+    assert "for example 4, or all (got most)" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("options", [(), ("--approx-cpu", "4"), ("--cpu", "4", "--no-worker-limits")])

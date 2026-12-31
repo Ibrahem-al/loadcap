@@ -174,7 +174,7 @@ copilot plugin marketplace add Ibrahem-al/loadcap
 copilot plugin install loadcap@loadcap
 ```
 
-[Rules](#add-the-rules): `~/.copilot/copilot-instructions.md`. Tried with 1.0.129 (`copilot -p`). Not tried: the interactive screen, VS Code.
+[Rules](#add-the-rules): `~/.copilot/copilot-instructions.md`. Tried with 1.0.129 (`copilot -p`, on macOS and Linux). Not tried: a real model, the interactive screen, VS Code.
 
 - **`loadcap` must be on the `PATH`** that Copilot was started with, or nothing is queued.
 - **Waiting:** after 30 seconds the command goes on in the background. But `copilot -p` ends it 10 minutes after its last answer:

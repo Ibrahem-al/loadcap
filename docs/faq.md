@@ -19,6 +19,7 @@ In PowerShell: `The term 'loadcap' is not recognized ...`
 
 - **Installed with pipx or uv:** run `pipx ensurepath` or `uv tool update-shell`, then open a new terminal.
 - **Installed from a clone:** run `source .venv/bin/activate` in its folder, in every new terminal. On Windows call `.venv\Scripts\loadcap.exe`.
+- **uv or pipx says that Git isn't found:** install Git, or write `https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz` instead of `git+https://github.com/Ibrahem-al/loadcap`.
 - **pipx says "requires a different Python":** loadcap needs 3.9 or newer. Name one with `pipx install --python python3.12 ...`, or let
   `uv tool install --python 3.12 git+https://github.com/Ibrahem-al/loadcap` fetch it.
 - **Only the agent can't find it:** start the agent from a terminal where `loadcap --version` works.
@@ -239,12 +240,14 @@ These ran as containers on an ARM computer. In a virtual machine with Fedora, SE
 
 ### Does it run on Windows?
 
-Yes, but that is **experimental**. You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (or pipx) and [Git](https://git-scm.com/install/windows). In PowerShell:
+Yes, but that is **experimental**. In PowerShell, this one line gets [uv](https://docs.astral.sh/uv/) from its makers, loadcap with uv, and Python if there is none.
+Then `loadcap init` starts loadcap, now and at every login. No administrator rights:
 
 ```powershell
-uv tool install git+https://github.com/Ibrahem-al/loadcap
-uv tool update-shell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"; & $HOME\.local\bin\uv.exe tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz; & $HOME\.local\bin\loadcap.exe init
 ```
+
+Have uv already? `uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz`, then `uv tool update-shell`.
 
 Open a new terminal, so that it finds `loadcap`, and try it in the folder of a project, with your own build command in the last line:
 
@@ -254,7 +257,7 @@ loadcap doctor
 loadcap run -- npm run build
 ```
 
-To keep it, run `loadcap init`: loadcap then starts at every login (an entry under Settings > Apps > Startup). It also asks whether to set up your
+`loadcap init` makes an entry under Settings > Apps > Startup. It also asks whether to set up your
 agents. If it doesn't, as in Git Bash's own window, [one line does it for Codex and Claude Code](../README.md#how-agents-use-it).
 
 **Why experimental:** builds, the queue, pause, stop and limits were tried on one Windows 11 desktop and on GitHub's test machines. The hook ran in the real

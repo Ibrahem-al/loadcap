@@ -1,7 +1,8 @@
 # Choosing a queue for local builds
 
 For a fixed list of jobs, a loop may be enough, and for jobs that should never overlap, one shared lock.
-[`make -j4`, `nice`, `systemd-run` and others](faq.md#why-not-make--j4-nice-systemd-run-gnu-parallel-or-a-semaphore)
+[`make -j4`, `nice`, `systemd-run` and others](faq.md#why-not-make--j4-nice-systemd-run-gnu-parallel-or-a-semaphore) ·
+[You already have a script for this](own-queue.md)
 
 A coding agent tried the tools below for the loadcap project on an Apple silicon Mac with 64 GB of RAM and macOS 27.2.1: ahenobarbus, Ramroom and
 Takt on 30 December 2026, the others on 26 December. These were small tests of when commands start and end, not of speed or memory. Newer versions may differ. For a lock file, GNU `sem`, Task Spooler and

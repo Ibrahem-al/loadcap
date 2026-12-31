@@ -7,18 +7,20 @@ const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
-const seen = { commands: {}, said: [], opened: [], pick: null, port: 0 }
+const seen = { commands: {}, said: [], opened: [], typed: [], pick: null, port: 0, answer: undefined }
 const item = { show() {} }
 const nothing = { dispose() {} }
 const vscode = {
   StatusBarAlignment: { Left: 1 }, QuickPickItemKind: { Separator: -1 }, ThemeIcon: class { constructor(id) { this.id = id } },
   Uri: { parse: (s) => s },
-  env: { openExternal: async (uri) => { seen.opened.push(uri) } },
-  commands: { registerCommand: (name, does) => { seen.commands[name] = does; return nothing } },
+  env: { shell: '/bin/zsh', openExternal: async (uri) => { seen.opened.push(uri) } },
+  commands: { registerCommand: (name, does) => { seen.commands[name] = does; return nothing },
+    executeCommand: async () => {} },
   workspace: { workspaceFolders: undefined, getConfiguration: () => ({ get: () => seen.port }), onDidChangeConfiguration: () => nothing },
   window: {
     state: { focused: true }, onDidChangeWindowState: () => nothing, createStatusBarItem: () => item,
-    showInformationMessage: (m) => { seen.said.push(m) }, showWarningMessage: (m) => { seen.said.push(m) },
+    showInformationMessage: async (m) => { seen.said.push(m); return seen.answer }, showWarningMessage: (m) => { seen.said.push(m) },
+    createTerminal: ({ cwd }) => ({ shellIntegration: {}, show() {}, sendText: (line, enter) => { seen.typed.push({ line, enter, cwd }) } }),
     createQuickPick() {
       const on = {}, set = (name) => (does) => { on[name] = does }
       seen.pick = { selectedItems: [], on, onDidTriggerItemButton: set('button'), onDidAccept: set('accept'), onDidHide: set('hide'),
@@ -29,7 +31,7 @@ const vscode = {
 }
 const load = Module._load
 Module._load = (name, ...rest) => name === 'vscode' ? vscode : load(name, ...rest)
-const { activate, words, jobs } = require('./extension.js')
+const { activate, words, jobs, firstLine, build, LATE } = require('./extension.js')
 
 const IDLE = { running: 0, paused: 0, waiting: [], cores: [0, 18], ram_gb: [0, 56] }
 const STATE = {
@@ -70,7 +72,69 @@ test('the menu has this computer\'s jobs: those that run first, then the queue i
     ['$(clock) a script', 'no. 3 in the queue', 'waiting for its turn', undefined]])
 })
 
-test('from a click to loadcap and back', async () => {
+/** A computer with these programs in PATH, and these where installers put them later. */
+function computer(t, inPath, late = []) {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'loadcap-vscode-'))
+  const before = [process.env.PATH, [...LATE], vscode.env.shell]
+  for (const [dir, names] of [['bin', inPath], ['late', late]]) {
+    fs.mkdirSync(path.join(top, dir))
+    for (const name of names) fs.writeFileSync(path.join(top, dir, process.platform === 'win32' ? `${name}.exe` : name), '')
+  }
+  process.env.PATH = path.join(top, 'bin')
+  LATE.splice(0, LATE.length, path.join(top, 'late'))
+  t.after(() => {
+    process.env.PATH = before[0]
+    LATE.splice(0, LATE.length, ...before[1])
+    vscode.env.shell = before[2]
+    fs.rmSync(top, { recursive: true })
+  })
+  return top
+}
+const GIT = 'git+https://github.com/Ibrahem-al/loadcap'
+
+test('the line that installs loadcap with what is here, and then shows one job waiting', (t) => {
+  const top = computer(t, ['brew', 'uv', 'pipx', 'git'])
+  for (const name of ['UV_TOOL_BIN_DIR', 'PIPX_BIN_DIR']) delete process.env[name]
+  assert.equal(firstLine('darwin'), 'brew install ibrahem-al/tap/loadcap && loadcap start && loadcap doctor')
+  const file = path.join(top, 'late', process.platform === 'win32' ? 'loadcap.exe' : 'loadcap')         // where uv puts it isn't in PATH
+  assert.equal(firstLine('linux'), `uv tool install ${GIT} && '${file}' start && '${file}' doctor`)
+  process.env.PATH += path.delimiter + LATE[0]
+  assert.equal(firstLine('linux'), `uv tool install ${GIT} && loadcap start && loadcap doctor`)
+  vscode.env.shell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
+  assert.equal(firstLine('win32'), `uv tool install ${GIT}; loadcap start; loadcap doctor`)
+})
+
+test('no installer, or no Git for it', (t) => {
+  computer(t, ['uv', 'pipx'])
+  for (const system of ['darwin', 'linux', 'win32']) assert.equal(firstLine(system), undefined)
+})
+
+test('a loadcap that the terminal would not find is called by its path, in the quotes of its shell', (t) => {
+  const file = path.join(computer(t, ['brew'], ['loadcap']), 'late', process.platform === 'win32' ? 'loadcap.exe' : 'loadcap')
+  assert.equal(firstLine(), `'${file}' start && '${file}' doctor`)
+  vscode.env.shell = 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'
+  assert.equal(firstLine(), `& '${file}' start && & '${file}' doctor`)
+  vscode.env.shell = 'C:\\Windows\\System32\\cmd.exe'
+  assert.equal(firstLine(), `"${file}" start && "${file}" doctor`)
+})
+
+test('what builds a project', (t) => {
+  const top = computer(t, [])
+  const say = (files) => {
+    const folder = fs.mkdtempSync(path.join(top, 'p-'))
+    for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text)
+    return build(folder)
+  }
+  assert.equal(say({ 'package.json': '{"scripts": {"build": "x; rm -rf /", "test": "y"}}' }), 'npm run build')
+  assert.equal(say({ 'package.json': '{"scripts": {"test": "y"}}', 'pnpm-lock.yaml': '' }), 'pnpm run test')
+  assert.equal(say({ 'package.json': '{"scripts": {"start": "y"}}', 'Cargo.toml': '' }), 'cargo build')
+  assert.equal(say({ 'package.json': 'null', gradlew: '' }), './gradlew build')
+  assert.equal(say({ 'README.md': '' }), undefined)
+  assert.equal(build(path.join(top, 'gone')), undefined)
+})
+
+test('from a click to loadcap and back', async (t) => {
+  const top = computer(t, ['brew', 'uv', 'git'])
   const asked = []
   const answers = { 'GET /line': [200, { ...IDLE, running: 1 }], 'GET /state': [200, STATE],
     'POST /pause-all': [200, { ok: true, jobs: 1, direct: 2 }], 'POST /jobs/j_4/resume': [409, { error: 'the job has finished' }] }
@@ -82,7 +146,7 @@ test('from a click to loadcap and back', async () => {
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   seen.port = server.address().port
-  const context = { subscriptions: [] }
+  const context = { subscriptions: [], extension: { id: 'ibrahem-al.loadcap' } }
   const run = (name) => seen.commands[`loadcap.${name}`]()
   const open = async () => {
     const shown = new Promise((resolve) => { seen.shown = resolve })
@@ -124,9 +188,32 @@ test('from a click to loadcap and back', async () => {
     assert.equal(await says(200, { hello: 1 }), "loadcap doesn't answer")
     server.close()
     server.closeAllConnections()
+    assert.equal(await says(200, IDLE), 'loadcap: set up')
+    const choose = async (n) => {
+      ;[pick, over] = await open()
+      pick.selectedItems = [pick.items.filter((i) => i.label)[n]]
+      pick.on.accept()
+      await over
+    }
+    await choose(0)
+    assert.match(pick.selectedItems[0].label, /^Install loadcap/)
+    assert.deepEqual(seen.typed, [{ line: pick.selectedItems[0].detail, enter: false, cwd: undefined }])
+    fs.rmSync(path.join(top, 'bin'), { recursive: true })         // now nothing here can install it
+    seen.answer = 'Get uv'
+    await run('start')
+    assert.match(seen.said.pop(), /^loadcap: to install it you need /)
+    assert.equal(seen.opened.pop(), 'https://docs.astral.sh/uv/getting-started/installation/')
+    assert.equal(seen.typed.length, 1)
+
+    fs.writeFileSync(path.join(top, 'late', process.platform === 'win32' ? 'loadcap.exe' : 'loadcap'), '')
     assert.equal(await says(200, IDLE), 'loadcap off')
-    await run('menu')
-    assert.equal(seen.said.pop(), 'loadcap is off. Start it in a terminal: loadcap start')
+    fs.writeFileSync(path.join(top, 'go.mod'), '')
+    vscode.workspace.workspaceFolders = [{ uri: { fsPath: top } }]
+    await choose(1)
+    assert.match(seen.typed[1].line, /loadcap(\.exe)?' run -- go build \.\/\.\.\.$/)
+    assert.deepEqual([seen.typed[1].enter, seen.typed[1].cwd], [false, top])
+    await run('pauseAll')
+    assert.equal(seen.said.pop(), 'loadcap is off.')
   } finally {
     for (const s of context.subscriptions) s.dispose && s.dispose()
     server.close()

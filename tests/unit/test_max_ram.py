@@ -13,9 +13,9 @@ from types import SimpleNamespace
 import psutil
 import pytest
 
-from loadcap import cli, job_cgroup, job_memory, run_limits, run_memory, run_sizes
+from loadcap import cli, job_cgroup, job_memory, run_limits, run_memory, run_sizes, system
 from loadcap.job_memory import Job
-from instance import clean_env
+from instance import clean_env, ROOT
 from quick_queue import FrequentChecks
 from real_runs import cmdline, ask, RUN, until
 
@@ -289,6 +289,42 @@ def test_an_unknown_setting_is_named_once_also_when_the_job_ends_at_its_limit(co
     config.write_text('{"job_max_ram": 8}')
     assert "allow more with --max-ram" in run_memory.Limit(None, None, ["x"], project=2.0).words({})
     assert capsys.readouterr().err.count("unknown setting") == 1
+
+
+def test_job_nice_is_the_priority_of_every_command_and_of_what_it_starts(config, capfd):
+    says = [sys.executable, "-c", "import os, subprocess, sys; print(os.nice(0), flush=True); "
+            "subprocess.call([sys.executable, '-c', 'import os; print(os.nice(0))'])"]
+    if system.WINDOWS:
+        pytest.skip("the priority class of this very process would stay")
+    mine = os.nice(0)
+
+    def nice(first=None):
+        run_memory.Limit(None, None, says).popen(says, first=first).wait()
+        return [int(x) for x in capfd.readouterr().out.split()]
+    assert nice() == [mine] * 2
+    config.write_text('{"job_nice": 12}')
+    assert nice() == nice(first=lambda: None) == [max(12, mine)] * 2
+    assert os.nice(0) == mine                           # not `loadcap run`, which passes on Ctrl-C and watches the memory
+    config.write_text('{"job_nice": 0}')
+    assert nice() == [mine] * 2                         # (`nice loadcap run ...` counts too)
+    assert run_memory.config_problems() == []
+
+
+@pytest.mark.parametrize("text", ['"10"', "-5", "20", "true", "2.5"])
+def test_a_job_nice_that_makes_no_sense_is_said_and_the_command_runs(config, text, capsys):
+    config.write_text('{"job_nice": %s}' % text)
+    assert run_memory.nice() == 0 and "from 0 to 19" in capsys.readouterr().err
+    assert ["job_nice" in x for x in run_memory.config_problems()] == [True]
+
+
+@pytest.mark.skipif(not system.WINDOWS, reason="Windows has priority classes")
+def test_job_nice_on_windows(config):
+    """In a process of its own: the class stays with whoever asked for it."""
+    config.write_text('{"job_nice": 10}')
+    child = "import psutil; print(int(psutil.Process().nice()))"
+    code = "import sys; from loadcap import run_memory; run_memory.Limit(None, None, ['x']).popen([sys.executable, '-c', %r]).wait()" % child
+    p = subprocess.run([sys.executable, "-c", code], cwd=ROOT, stdout=subprocess.PIPE, universal_newlines=True, timeout=60)
+    assert int(p.stdout) == int(psutil.BELOW_NORMAL_PRIORITY_CLASS)
 
 
 def test_broken_json_reports_location_and_ignores_files_without_the_key(config, capsys):

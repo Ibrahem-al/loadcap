@@ -40,6 +40,9 @@ Undo: loadcap limits when active --cpu off --ram off --cap off
 
 For exact numbers: `loadcap limits --cpu 9 --ram 32GB`. Or half of everything, but 40 GB: `loadcap limits 50% --ram 40GB`.
 
+**Without slowing anything down:** [`"job_nice": 10`](configuration.md#low-priority-for-every-run-job_nice) in `~/.loadcap/config.json` gives all jobs a lower
+priority. They use every core that nobody else wants, and your editor goes first.
+
 **Slowed jobs stand still for up to half a second at a time**, so a test with a tight timeout may fail ([what else can go wrong](run.md#a-cpu-limit)).
 
 ## Only slow the jobs, without a limit on what they ask for

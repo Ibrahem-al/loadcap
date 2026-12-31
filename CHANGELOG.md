@@ -11,9 +11,15 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `loadcap slots --json`, for scripts. Thanks to @Ankitkumar1141.
 - `loadcap awake -m` also reads `2h` and `90m`. Thanks to @jamalstingray.
+- Install with one line, on a computer without Homebrew, pipx, uv, Git and Python (macOS, Linux, Windows).
+- `"job_nice": 10` in `config.json` starts every job at a lower priority, so that your editor goes first.
+- `loadcap run --cpu all` waits until it has all cores that jobs may use, for a benchmark.
+- A page for people who already have [a lock or queue script of their own](docs/own-queue.md).
+- The VS Code extension helps you install loadcap, watch one job wait and queue your first build. It types the lines into a terminal, and you press Enter.
 
 ### Changed
 
+- `loadcap init` says when only a new terminal finds the command.
 - `loadcap priority` and `loadcap stop-after-save` without a job say which jobs there are. Thanks to @infokabir0616.
 - **`loadcap status` and `loadcap report` stay fast after a busy week.** Both got slower with each job that had run: with 35,000 jobs in seven days, `status` took 1.8 s on a busy Mac. Now it takes
   0.3 s, and the dashboard's older pages, `loadcap top` and the coordinator with many waiting jobs need less, too.
