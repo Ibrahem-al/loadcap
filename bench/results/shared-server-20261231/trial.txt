@@ -1,0 +1,215 @@
+bench/shared-server/trial.sh, 31 December 2026, a virtual machine with Ubuntu 24.04 (arm64). anna is account 1000, ben 1001, ci 1002, 501 the one that ran the script.
+
+=== The machine
+Ubuntu 24.04.5 LTS
+systemd 255 (255.4-1ubuntu8.19)
+2
+Mem:            3905         313        3509           1         228        3591
+Swap:              0           0           0
+
+=== CPU without any setting: 8 processes against 1, then 8 with nice against 8
+ben| 1 processes got 0.98 cores
+anna| 8 processes got 1.02 cores
+ben| 8 processes got 1.00 cores
+anna| 8 processes got 1.00 cores
+
+=== CPUWeight=20 for anna
+ben| 8 processes got 1.66 cores
+anna| 8 processes got 0.37 cores
+
+=== Memory without limits: 11 workers of anna (0.25 GB each), then one process of ben (1.5 GB); three times
+ben| exit 137
+ben| bash: line 1: 20894 Killed                  fill 1.5 3
+     11 anna| 0.25 GB held to the end
+ben| exit 137
+ben| bash: line 1: 21041 Killed                  fill 1.5 3
+     11 anna| 0.25 GB held to the end
+ben| exit 137
+ben| bash: line 1: 21198 Killed                  fill 1.5 3
+     11 anna| 0.25 GB held to the end
+Killed process 20894 (python3) UID:1001
+Killed process 21041 (python3) UID:1001
+Killed process 21198 (python3) UID:1001
+
+=== Who takes what
+user.slice/user-1000.slice                      5      -  1021.1M        -        -
+user.slice/user-501.slice                      12      -    22.0M        -        -
+MemoryCurrent=22568960
+MemoryPeak=593240064
+CPUUsageNSec=24990743000
+Id=user-501.slice
+
+MemoryCurrent=1070764032
+MemoryPeak=2949713920
+CPUUsageNSec=21479263000
+Id=user-1000.slice
+anna| 1.0 GB held to the end
+
+=== earlyoom instead of limits; twice
+ben| exit 143
+ben| Terminated
+     11 anna| 0.25 GB held to the end
+ben| exit 143
+ben| Terminated
+     11 anna| 0.25 GB held to the end
+sending SIGTERM when mem <= 10.00% and swap <= 10.00%,
+sending SIGTERM to process 21410 uid 1001 "python3": badness 744, VmRSS 459 MiB
+sending SIGTERM to process 21557 uid 1001 "python3": badness 744, VmRSS 459 MiB
+
+=== A limit for each account
+[Slice]
+MemoryMax=40%
+MemorySwapMax=0
+TasksMax=4000
+of a session that was already open: 1638203392
+ben| 1.4 GB held to the end
+ben| exit 0
+      6 anna| 0.25 GB held to the end
+      1 anna| bash: line 1: 21745 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21746 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21747 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21748 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21751 Killed                  fill 0.25 14
+ben| 1.4 GB held to the end
+ben| exit 0
+      1 anna| bash: line 1: 21893 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21894 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21898 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21899 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 21900 Killed                  fill 0.25 14
+      6 anna| 0.25 GB held to the end
+ben| 1.4 GB held to the end
+ben| exit 0
+      1 anna| bash: line 1: 22062 Killed                  fill 0.25 14
+      3 anna| 0.25 GB held to the end
+      1 anna| bash: line 1: 22065 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 22066 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 22069 Killed                  fill 0.25 14
+      1 anna| bash: line 1: 22070 Killed                  fill 0.25 14
+      3 anna| 0.25 GB held to the end
+
+=== More for ci
+[Slice]
+MemoryMax=60%
+anna| 1638203392
+ci| 2457305088
+
+=== Two accounts, each below its own limit: ci 2.2 GB, ben 1.4 GB, together more than there is
+ben| 1.4 GB held to the end
+ben| exit 0
+ci| 2.2 GB held to the end
+ci| exit 0
+
+=== MemoryHigh=30%, 1.4 GB wanted, given up after 40 s
+[Slice]
+MemoryHigh=30%
+anna| exit 124
+anna| 
+anna| real	0m40.037s
+anna| user	0m0.078s
+anna| sys	0m0.206s
+
+=== The same with systemd-oomd
+[Slice]
+MemoryHigh=30%
+ManagedOOMMemoryPressure=kill
+ManagedOOMMemoryPressureLimit=50%
+anna| Connection to 127.0.0.1 closed by remote host.
+after 21 s
+Killed /user.slice/user-1000.slice/session-276.scope due to memory pressure for /user.slice/user-1000.slice being 83.39% > 50.00% for > 20s with reclaim activity
+
+=== One lock for all accounts
+anna| exit 0
+ben| flock: cannot open lock file /tmp/heavy.lock: Permission denied
+ben| exit 66
+anna| 1.4 GB held to the end
+anna| ended 21:27:05
+ben| asked 21:26:59
+ben| began 21:27:05
+ben| 1.4 GB held to the end
+
+=== After the logout
+ben| active
+a user service, 15 s after the logout: 0 left
+the same with linger: 1 left
+tmux without linger: 1 left
+
+=== /tmp and ports
+ben| bash: line 1: /tmp/build.log: Permission denied
+ben| rm: cannot remove '/tmp/build.log': Operation not permitted
+ben| anna
+ben| /home/ben/tmp/tmp.AUKr4SLzp7
+ben| a page of anna
+ben| OSError: [Errno 98] Address already in use
+ben| 20010
+36K	/home/anna
+48K	/home/ben
+28K	/home/ci
+64K	/home/admin.guest
+
+=== Slurm on this one machine
+ClusterName=one
+SlurmctldHost=lima-lc
+SlurmUser=slurm
+StateSaveLocation=/var/lib/slurm/slurmctld
+SlurmdSpoolDir=/var/lib/slurm/slurmd
+ReturnToService=1
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup
+DefMemPerCPU=500
+NodeName=lima-lc CPUs=2 RealMemory=3000
+PartitionName=build Nodes=lima-lc Default=YES MaxTime=2:00:00
+ConstrainRAMSpace=yes
+ben|              JOBID PARTITION     NAME     USER ST       TIME  NODES NODELIST(REASON)
+ben|                  9     build      ben      ben PD       0:00      1 (InvalidAccount)
+ben|                  8     build     anna     anna  R       0:04      1 lima-lc
+ben| scancel: error: Kill job error on job id 8: Access/permission denied
+anna| 1.5 GB held to the end
+anna| exit 0, ended 21:28:15
+ben| asked 21:28:08
+ben| srun: job 9 queued and waiting for resources
+ben| srun: job 9 has been allocated resources
+ben| began 21:28:31
+ben| 1.5 GB held to the end
+anna| srun: error: lima-lc: task 0: Out Of Memory
+anna| slurmstepd-lima-lc: error: Detected 1 oom_kill event in StepId=10.0. Some of the step tasks have been OOM Killed.
+anna| exit 1
+anna| 0::/system.slice/lima-lc_slurmstepd.scope/job_11/step_0/user/task_0
+
+=== loadcap 0.7.1, one account that runs the builds
+ci| loadcap 0.7.1
+ci| What limits loadcap's jobs now (this machine: 2 CPU cores, 3.8 GB of memory)
+ci|   Memory        0 GB   0 GB  2.31 GB   all but the memory kept free
+ci| Memory: 2 GB now in force (set by you), was 2.31 GB
+ci| No job runs or waits now; this counts for the next one.
+ci| Undo: loadcap limits --ram off
+ci|   Memory        0 GB   0 GB  2 GB      set by you
+ci| Machine: CPU 5.0% (2 cores) | RAM 2.09/3.81 GB free | Swap 0.0 MB | Fans: n/a | Free for jobs: 1 core, 0.4 GB
+ci| Active jobs (2):
+ci|   j_b0aeff3ccdd8  running         pid=24533   anna
+ci|   j_f094e0f276fb  queued          pid=-       ben [number 1 in the queue, waiting for RAM (1.4 of your cap of 2 GB asked for), needs 1 core and 1.4 GB]
+ci| Jobs: 1 running, 1 waiting
+ci| Last 7 days: 2 jobs, none waited 3 s or more except the 1 still waiting
+ci| 1.3 GB held to the end
+ci| anna: exit 0, 21:28:49
+ci| loadcap run: queued, number 1 in the queue (waiting for RAM (1.4 of your cap of 2 GB asked for)); needs 1 core and 1.4 GB, free for jobs: 1 core and 0.4 GB; held by 'anna' (running 1 s)
+ci| loadcap run: queued for 7 s, number 1 in the queue (would leave 0.7 GB free, under the 1.5 GB headroom; it starts alone if that stays so for 30 s); needs 1 core and 1.4 GB, free for jobs: 2 cores and 0.6 GB; no loadcap job is running
+ci| loadcap run: starting now, after 7 s in the queue
+ci| 1.3 GB held to the end
+ci| ben: exit 0, 21:28:51
+
+=== loadcap run in other accounts, while that of ci is running
+ben|   j_11da833af916  running         pid=25184   of-anna
+ben| j_11da833af916: cancel requested (now stopping)
+ben|   j_11da833af916  stopping        pid=25184   of-anna
+anna| 1.3 GB held to the end
+anna| loadcap run: this command was ended with `loadcap stop`, `loadcap cancel` or in the dashboard (exit code 143). It did not fail by itself. An agent that didn't do this asks its user before it starts the command again
+anna| exit 143
+
+=== loadcap and a limit that systemd sets for its account
+ci| 1638203392
+ci|   Memory        0 GB   0 GB  2.31 GB   all but the memory kept free
+ci| loadcap run: the system killed this command because memory ran out (exit code 137). Before you run it again, close other programs or give it fewer workers. With --ram N it waits until N GB are free
+ci| exit 137

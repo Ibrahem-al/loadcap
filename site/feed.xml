@@ -80,6 +80,14 @@
 <summary>Each runner takes a job, and nobody adds up the memory. Labels, flock and systemd limits, tried on Ubuntu, and why a killed build takes its runner offline.</summary>
 </entry>
 <entry>
+<title>Several people’s coding agents and builds on one Linux server</title>
+<id>https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/</id>
+<link href="https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/"/>
+<published>2026-12-31T00:00:00Z</published>
+<updated>2026-12-31T00:00:00Z</updated>
+<summary>One big build should not kill a colleague’s. A memory limit for each account, a common queue, tmux, /tmp and ports, tried with three accounts on Ubuntu 24.04.</summary>
+</entry>
+<entry>
 <title>The tests passed. Do they still count, or must the agent run them again?</title>
 <id>https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/</id>
 <link href="https://ibrahem-al.github.io/loadcap/skip-tests-that-already-passed/"/>

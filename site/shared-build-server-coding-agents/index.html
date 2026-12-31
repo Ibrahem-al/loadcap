@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Several people and coding agents on one build server</title>
+<meta name="description" content="One big build should not kill a colleague’s. A memory limit for each account, a common queue, tmux, /tmp and ports, tried with three accounts on Ubuntu 24.04.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Several people and coding agents on one build server">
+<meta property="og:description" content="One big build should not kill a colleague’s. A memory limit for each account, a common queue, tmux, /tmp and ports, tried with three accounts on Ubuntu 24.04.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Several people’s coding agents and builds on one Linux server",
+  "description": "One big build should not kill a colleague’s. A memory limit for each account, a common queue, tmux, /tmp and ports, tried with three accounts on Ubuntu 24.04.",
+  "url": "https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Several people’s coding agents and builds on one Linux server</h1>
+<div class="answer">
+<p>Linux shares the processor fairly between accounts, but not the memory. When it runs out, one big build dies, often not that of the person who took most. In this order:</p>
+<ol>
+<li><strong>Always:</strong> <a href="#limits">a memory limit for each account</a>. One file, no restart. Whoever takes too much then loses their own build, not a colleague’s, as long as the limits together fit into the machine.</li>
+<li><strong>Two big builds don’t fit at once:</strong> let them take turns with <a href="#queue">one lock file</a>, or with Slurm if you need a real queue between accounts.</li>
+<li><strong>One account runs all the builds:</strong> a queue such as <a href="#where-loadcap-fits">loadcap</a> is enough.</li>
+</ol>
+<p><strong>Our own tool, loadcap, is not for several accounts.</strong> It has no common queue for them, and it doesn’t check who asks: anybody with an account on the server can see and cancel its jobs.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#killed">Who gets killed when memory runs out</a></li>
+<li><a href="#who">See who takes what</a></li>
+<li><a href="#limits">A memory limit for each account</a></li>
+<li><a href="#oom">Do earlyoom or systemd-oomd help?</a></li>
+<li><a href="#queue">Take turns: one lock for everybody</a></li>
+<li><a href="#logout">Builds that go on after the logout</a></li>
+<li><a href="#share">/tmp, ports, caches and the disk</a></li>
+<li><a href="#which">What for whom</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<p>People have asked for years how to <a href="https://unix.stackexchange.com/questions/351466/set-a-default-resource-limit-for-all-users-with-systemd-cgroups">limit every user</a> of a server or <a href="https://unix.stackexchange.com/questions/732408/configure-cgroups-v2-for-fair-resources-sharing-between-users">share it fairly</a>. Coding agents make it more pressing: MIT’s computer science lab <a href="https://tig.csail.mit.edu/shared-computing/agentic-coding/">warns its users</a> that agents can make a shared machine “unresponsive for everyone”.</p>
+<p>We tried this on 31 December 2026 with three accounts on a small virtual machine: Ubuntu 24.04, 2 cores, 3.8 GB of memory, no swap. The accounts logged in by SSH. The “builds” were small programs that fill memory or keep cores busy. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/shared-server">The scripts and the output of their last runs</a>; the numbers of tries here include earlier runs.</p>
+
+<h2 id="killed">Who gets killed when memory runs out</h2>
+<p>We gave one account, anna, eleven small workers of 0.25 GB each, as a test run has them. Then a second account, ben, started one build of 1.5 GB. That was more than the machine had. In all nine tries the kernel killed ben’s build, although anna held almost twice as much, and all her workers went on to the end.</p>
+<p>The kernel looks for one big process, not for the person who takes most. So whoever compiles with many small workers wins, and whoever links one big program loses. This shows what was killed, with the number of its account:</p>
+<div class="code"><pre tabindex="0"><code>sudo journalctl -k | grep 'Killed process'</code></pre></div>
+<p><code>id -nu 1001</code> turns the number after <code>UID:</code> into a name.</p>
+
+<h2 id="who">See who takes what</h2>
+<p>systemd puts all processes of an account into a group of its own, <code>user-1000.slice</code> for the account with the number 1000. Sorted by memory, live, for everybody without <code>sudo</code>:</p>
+<div class="code"><pre tabindex="0"><code>systemd-cgtop -m --depth=2</code></pre></div>
+<p>Memory now, the most so far, and processor time, for every account that is logged in:</p>
+<div class="code"><pre tabindex="0"><code>systemctl show 'user-*.slice' \
+  -p Id,MemoryCurrent,MemoryPeak,CPUUsageNSec</code></pre></div>
+<p>The memory is in bytes and includes cached files, which the kernel gives back when it needs them. <code>MemoryPeak</code> needs systemd 255 for this, as in Ubuntu 24.04. It starts again from zero when an account has logged out everywhere, so look at it while people work. A few days of that tell you which limits are possible.</p>
+
+<h2 id="limits">A memory limit for each account</h2>
+<p>One file is enough for all accounts, also for those you create later. <strong>Do it when no big build is running:</strong> whoever is over the new limit at that moment loses a process at once. In our trial that was a build of 2 GB.</p>
+<div class="code"><pre tabindex="0"><code>sudo mkdir -p /etc/systemd/system/user-.slice.d
+sudo tee /etc/systemd/system/user-.slice.d/20-limits.conf &lt;&lt;'X'
+[Slice]
+MemoryMax=40%
+MemorySwapMax=0
+TasksMax=4000
+X
+sudo systemctl daemon-reload</code></pre></div>
+<p>That is 40% of the machine’s memory for each account, no swap, and 4,000 processes and threads. It counted at once, also for sessions that were already open, and also for you: for <code>root</code>’s own login, and for what you start with <code>sudo</code>. Check it as the user:</p>
+<div class="code"><pre tabindex="0"><code>cd /sys/fs/cgroup/user.slice
+cat user-$(id -u).slice/memory.max</code></pre></div>
+<p>With this, the same trial ended the right way round in all six tries: ben’s build (1.4 GB, to stay below his limit) went through, and the kernel killed workers of anna, who was over hers.</p>
+<p>To undo it, delete the file and run <code>sudo systemctl daemon-reload</code> again. That counts at once too.</p>
+<h3 id="tmux">With tmux: keep the agent alive</h3>
+<p>The kernel ends one process, but on Ubuntu 24.04 systemd may then end everything else in that <code>tmux</code> window. We let a program, in the place of an agent, start too many workers there. In six of eight tries the program itself was gone too, and its window with it. This prevents it:</p>
+<div class="code"><pre tabindex="0"><code>sudo mkdir -p /etc/systemd/user.conf.d
+sudo tee /etc/systemd/user.conf.d/oom.conf &lt;&lt;'X'
+[Manager]
+DefaultOOMPolicy=continue
+X</code></pre></div>
+<p>It counts for an account once it has logged out everywhere, which also ends services without linger, and logs in again. After that the program went on in 16 of 17 tries; we don’t know why not in the other one. The build tool has to notice by itself that a worker is missing.</p>
+<h3>More for one account</h3>
+<p>Here one named <code>ci</code>:</p>
+<div class="code"><pre tabindex="0"><code>d=/etc/systemd/system/user-$(id -u ci).slice.d
+sudo mkdir -p $d
+printf '[Slice]\nMemoryMax=60%%\n' |
+  sudo tee $d/30-more.conf
+sudo systemctl daemon-reload</code></pre></div>
+<p>What to know:</p>
+<ul>
+<li><strong>Limits don’t make anybody wait.</strong> Whoever goes over is killed, not queued.</li>
+<li><strong>They can add up to more than 100%.</strong> Then two accounts can still fill the machine, each below its own limit. In two of three tries one of two such builds was killed. Limits that add up to about 80% are safe, but nobody can use the whole machine when the others sleep.</li>
+<li><strong><code>MemoryHigh</code> can make a build hang.</strong> systemd’s <a href="https://www.freedesktop.org/software/systemd/man/latest/systemd.resource-control.html">manual</a> recommends it as the first limit: it slows down instead of killing. On our machine without swap a build that needed a little more than that was not done after 60 seconds and used almost no processor time. Without the limit it takes a second or two.</li>
+<li><strong>The name of the file counts.</strong> We first called it <code>50-limits.conf</code>. A later <code>systemctl set-property user-1002.slice MemoryMax=3G</code> then had no effect, because that writes <code>50-MemoryMax.conf</code>, and the last name in the alphabet wins (capitals come first).</li>
+<li><strong>Only what runs in the account’s own group counts.</strong> Containers that Docker’s service starts don’t belong to it (read, not tried). They need <a href="https://docs.docker.com/engine/containers/resource_constraints/">limits of their own</a>, and whoever may use Docker can go around yours.</li>
+</ul>
+<h3>The processor is shared already</h3>
+<p>On Ubuntu 24.04 we had to set nothing. While anna ran eight busy processes on two cores, ben’s single one still got a whole core. With eight each, both got one core. Three logins at once didn’t get anna more than one. <code>nice</code> made no difference between accounts: anna’s eight with <code>nice -n 19</code> still got their half. It only orders the processes of one session.</p>
+<p>To give an account less, set <code>CPUWeight=20</code> in a file like the one for <code>ci</code> (the default is 100). anna then got 0.37 cores and ben 1.66. When nobody else is busy, she still gets everything.</p>
+
+<h2 id="oom">Do earlyoom or systemd-oomd help?</h2>
+<p>They end something before the machine freezes. That is a good safety net, but it is not fair between people.</p>
+<ul>
+<li><strong>earlyoom</strong> (<code>sudo apt install earlyoom</code>) also looks for one process. In five of six tries it ended ben’s build, as the kernel had. In the sixth it first chose a service of 1 MB, because systemd marks the services of users as the first to go; that helped nobody, and the kernel killed ben’s build.</li>
+<li><strong>systemd-oomd</strong> ends a whole group, not one process. As installed, and without swap, it did nothing in our trial. With <code>MemoryHigh</code> and <code>ManagedOOMMemoryPressure=kill</code> for the accounts it ended the hanging build after about 20 seconds of standing still, and the SSH session around it as well.</li>
+</ul>
+
+<h2 id="queue">Take turns: one lock for everybody</h2>
+<p>If every heavy build should wait for the one before, <code>flock</code> is enough, and it works between accounts. Not with a file in <code>/tmp</code>, though: the second account got “Permission denied”. Create the file once, for a group:</p>
+<div class="code"><pre tabindex="0"><code>sudo groupadd builders
+sudo usermod -aG builders anna
+sudo usermod -aG builders ben
+sudo install -d -m 2775 -g builders /srv/build
+sudo install -m 664 -g builders /dev/null \
+  /srv/build/heavy.lock</code></pre></div>
+<p>After the next login, everybody puts this in front of the heavy command:</p>
+<div class="code"><pre tabindex="0"><code>flock -o /srv/build/heavy.lock make -j8</code></pre></div>
+<p>ben’s build began in the second in which anna’s ended. The <code>-o</code> matters when a build leaves something running, as Gradle does with its daemon: without it, the program left behind kept the lock, and ben waited for nothing. The price: if somebody ends <code>flock</code> itself and not the build, the lock is free while the build goes on.</p>
+<p> Tell the agents too, in <a href="/loadcap/agents-md-builds-and-tests/">the project’s <code>AGENTS.md</code></a>. The limits of this way: one build at a time, also when three small ones would fit; no list of who waits; and it is a promise, not a lock on the machine. Whoever leaves it out just builds.</p>
+<h3>Slurm, also on a single machine</h3>
+<p>For several accounts that need a real queue, this is what we would take. Slurm knows who asks, starts what fits side by side, and holds each job to its memory. With Ubuntu’s package, thirteen lines were enough. Put your server’s name (<code>hostname -s</code>) into the second line and the last two, and there also its cores and its memory in MB. <code>slurmd -C</code> shows what it has. Give a few GB less than that: with more than it has, no job started at all.</p>
+<div class="code"><pre tabindex="0"><code>sudo apt install slurm-wlm
+sudo mkdir -p /var/lib/slurm/slurmctld \
+  /var/lib/slurm/slurmd
+sudo chown -R slurm /var/lib/slurm
+sudo tee /etc/slurm/slurm.conf &lt;&lt;'X'
+ClusterName=one
+SlurmctldHost=buildbox
+SlurmUser=slurm
+StateSaveLocation=/var/lib/slurm/slurmctld
+SlurmdSpoolDir=/var/lib/slurm/slurmd
+ReturnToService=1
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup
+DefMemPerCPU=500
+NodeName=buildbox CPUs=16 RealMemory=60000
+PartitionName=build Nodes=buildbox Default=YES MaxTime=2:00:00
+X
+echo 'ConstrainRAMSpace=yes' |
+  sudo tee /etc/slurm/cgroup.conf
+sudo systemctl restart munge slurmctld slurmd</code></pre></div>
+<p>Then, in the project’s folder:</p>
+<div class="code"><pre tabindex="0"><code>srun -c 4 --mem=8G make -j4</code></pre></div>
+<p>Always say how much memory: without <code>--mem</code> a job gets 500 MB for each core here. <strong>After two hours Slurm ends a job</strong>; that is <code>MaxTime</code>. And Slurm listens on ports 6817 and 6818 for the whole network, so close them in the firewall if this is your only machine.</p>
+<p>In our trial ben’s job waited until anna’s had ended, and then up to 20 seconds more. He could not cancel hers (“Access/permission denied”). A job that took more than its <code>--mem</code> was killed. Slurm’s jobs don’t count for the limit of the account above. So give the accounts little, and Slurm the rest: then the queue is the only way to a big build. We tried this for some minutes, not for a working week.</p>
+
+<h2 id="logout">Builds that go on after the logout</h2>
+<p>What an agent runs in <code>tmux</code> goes on when the connection breaks. On Ubuntu 24.04 that needed nothing else, except <a href="#tmux">one setting for when memory runs out</a>. A service of your own (<code>systemctl --user</code>) is different: it was gone within 15 seconds of the last logout. This keeps it, and we needed no <code>sudo</code> for our own account:</p>
+<div class="code"><pre tabindex="0"><code>loginctl enable-linger</code></pre></div>
+<p>If <code>KillUserProcesses=yes</code> is set in <code>/etc/systemd/logind.conf</code>, tmux ends with the logout as well (<a href="https://man7.org/linux/man-pages/man5/logind.conf.5.html">read</a>, not tried).</p>
+
+<h2 id="share">/tmp, ports, caches and the disk</h2>
+<ul>
+<li><strong><code>/tmp</code> belongs to everybody.</strong> anna’s script wrote <code>/tmp/build.log</code>. ben’s script could then neither write nor delete it, but it could read it: his next command showed him anna’s result. Give each account its own folder, in <code>~/.profile</code>: <code>mkdir -p ~/tmp; export TMPDIR=~/tmp</code>. Names written out in scripts <a href="/loadcap/agents-overwrite-files-in-tmp/">need more than that</a>.</li>
+<li><strong>So do ports.</strong> Two dev servers on port 3000 don’t work: “Address already in use”. Ten ports for each account, from its number: <code>PORT=$((20000 + $(id -u) % 1000 * 10))</code>.</li>
+<li><strong><code>127.0.0.1</code> is not private here.</strong> ben could open the page of anna’s server. Test servers with real data need a password.</li>
+<li><strong>Caches stay in the home folders,</strong> where npm, Cargo and Gradle put them by themselves. That costs disk space, but <a href="/loadcap/shared-build-cache-git-worktrees/">a shared cache can give wrong results</a>, and between accounts you also have to sort out who may write.</li>
+<li><strong>Disk:</strong> <code>sudo du -xsh /home/* | sort -h</code> shows who has most. Agents leave <a href="/loadcap/git-worktrees-disk-space/">worktrees</a> behind.</li>
+</ul>
+
+<h2 id="which">What for whom</h2>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">You have</th><th scope="col">Take</th></tr></thead>
+<tbody>
+<tr><th scope="row">Several accounts, enough memory on most days</th><td data-l="Take">A limit for each account</td></tr>
+<tr><th scope="row">Now and then two big builds at once</th><td data-l="Take">The limit, and <code>flock</code></td></tr>
+<tr><th scope="row">Several accounts, a queue every day, people who should not end each other’s jobs</th><td data-l="Take">Slurm</td></tr>
+<tr><th scope="row">Several servers</th><td data-l="Take">Slurm, or <a href="https://developer.hashicorp.com/nomad/docs/concepts/scheduling/schedulers">Nomad’s batch jobs</a> if you use Nomad already (not tried)</td></tr>
+<tr><th scope="row">Builds that start with a push</th><td data-l="Take">A CI service, also <a href="/loadcap/several-github-runners-one-machine/">with runners on your own server</a></td></tr>
+<tr><th scope="row">Several agents, one account</th><td data-l="Take"><a href="#where-loadcap-fits">loadcap</a></td></tr>
+</tbody></table></div>
+
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p><a href="/loadcap/">loadcap</a> is our own queue for builds. <strong>It is made for one account, not for several.</strong> It has no password and does not check who asks. We tried what happens anyway: when one account’s loadcap was running, <code>loadcap run</code> of the others went into the same queue. But ben saw anna’s command and could cancel it. Her build still ran to its end, and was then reported as cancelled. When two accounts have both set up a loadcap, one gets the port. When that one stopped, the other took over in the middle of a job, and a waiting command lost its queue for some seconds. So don’t build on that.</p>
+<p>This also holds when only one account uses it: everybody else with an account on that server reaches it. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/SECURITY.md#scope-and-security-model">Treat that like letting them run commands as this account.</a> If you don’t trust all of them, take Slurm.</p>
+<p>It fits when one account runs the builds of a team that trusts each other. Everybody in that account shares its files, keys and logins. Create it, put each person’s SSH key into its <code>authorized_keys</code>, <a href="https://github.com/Ibrahem-al/loadcap#install">install loadcap</a> there, and once, logged in as that account:</p>
+<div class="code"><pre tabindex="0"><code>loginctl enable-linger
+loadcap init
+loadcap limits --ram 32</code></pre></div>
+<p>The last line is the memory in GB for all its builds together. Set it below the account’s limit from above: loadcap does not see that one. Without it, our build started at once and was killed. Then everybody works in a folder of their own, and types this, or lets the agent do it:</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 --label anna -- make -j4</code></pre></div>
+<p>In our trial with version 0.7.1, the second of two logins waited for 7 seconds, was told for whom, and both builds ended well. Two builds that fit run side by side. To see the queue in your browser, run this on your own computer and open <code>http://127.0.0.1:7777</code>:</p>
+<div class="code"><pre tabindex="0"><code>ssh -N -L 7777:127.0.0.1:7777 ci@server</code></pre></div>
+<p>The number has to be the same on both sides. If a loadcap runs on your own computer too, its port is taken: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#how-do-i-see-the-dashboard-of-a-computer-i-reach-by-ssh">what to do then</a>. Without this line, the port did not answer from outside.</p>
+</section>
+<p class="meta">Tried on 31 December 2026 on Ubuntu 24.04.5 (arm64, systemd 255, tmux 3.4, earlyoom 1.7, Slurm 23.11.4). Not tried: other distributions, a machine with swap, a restart of the server, real compilers, Nomad, Docker. Documentation read on the same day.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

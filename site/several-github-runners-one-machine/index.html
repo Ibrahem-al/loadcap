@@ -154,7 +154,7 @@ systemctl show -p Id,OOMPolicy 'actions.runner.*'</code></pre></div>
 MemoryMax=24G
 MemorySwapMax=0</code></pre></div>
 <p>Then add <code>Slice=runners.slice</code> below <code>OOMPolicy=continue</code> in each <code>oom.conf</code>, run <code>sudo systemctl daemon-reload</code>, and restart the runners when they are idle.</p>
-<p><strong>A limit is not a queue.</strong> With 8 GB for both runners, our two builds started together as before, and both were killed. Once the kernel also killed the runner’s own process for the job, and the server never heard how that job ended. So use it as a wall around the runners, not instead of the ways above.</p>
+<p><strong>A limit is not a queue.</strong> With 8 GB for both runners, our two builds started together as before, and both were killed. Once the kernel also killed the runner’s own process for the job, and the server never heard how that job ended. So use it as a wall around the runners, not instead of the ways above. If people log in to the machine too, <a href="/loadcap/shared-build-server-coding-agents/">give each account its own limit</a>.</p>
 
 <section class="with">
 <h2 id="where-loadcap-fits">Where loadcap fits</h2>

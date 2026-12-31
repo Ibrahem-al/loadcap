@@ -342,7 +342,8 @@ Yes, self-hosted ones. GitHub's own runner was tried on macOS and Ubuntu, others
 
 Several agents of one account: yes. Several accounts: no. loadcap doesn't check who asks, so anybody with an account there can see and cancel the
 jobs. Everyone can have [a loadcap of their own](configuration.md#another-port), but those don't share a queue. For a build machine, let one
-account run all the builds.
+account run all the builds. [What works for several accounts](https://ibrahem-al.github.io/loadcap/shared-build-server-coding-agents/): a memory limit for
+each, a lock file, or Slurm.
 
 ### How do I see the dashboard of a computer I reach by SSH?
 
