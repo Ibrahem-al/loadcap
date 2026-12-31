@@ -9,9 +9,9 @@
     "options": {
         "version": {
             "type": "string",
-            "proposals": ["latest"],
+            "proposals": ["latest", "main"],
             "default": "latest",
-            "description": "A release such as 0.7.1, or latest: the newest state of the main branch"
+            "description": "latest is the newest release. Or a release such as 0.7.1, or main: the newest state of the main branch"
         }
     },
     "installsAfter": [
