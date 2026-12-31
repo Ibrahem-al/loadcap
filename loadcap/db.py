@@ -408,9 +408,10 @@ class DB:
 
     def tx(self, statements):
         """Run several (sql, args) statements as one transaction: all of them or none."""
-        with self.write_tx():
+        def store():
             for sql, args in statements:
                 self.conn.execute(sql, args)
+        self.whole(store)
 
     @contextlib.contextmanager
     def write_tx(self):
