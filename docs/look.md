@@ -328,7 +328,7 @@ One JSON object, here with one of its three jobs and the last one that ended. Yo
 | `max_cpu`, `max_ram` | the limits of this one job, in cores and GB |
 | `unwaited` | `"run_gone"` or `"agent_gone"` when [nobody waits for the job any more](architecture.md#jobs-that-nobody-waits-for) |
 | `paused` | only for a job paused after its start: since when, by whom, what it keeps, how many wait for it ([fields](API.md#state-shape)) |
-| `ended` | the 20 newest that ended. `started`: did the command run at all? [`result`](for-tool-makers.md#did-it-fail-or-did-it-never-start) |
+| `ended` | the 20 newest that ended. `started`: did the command run at all? `null`: not known. [`result`](for-tool-makers.md#did-it-fail-or-did-it-never-start) |
 
 - A stopped job that can go on later, such as a training, is `paused` here and `stopped` in the text.
 - **In an agent's sandbox** that blocks 127.0.0.1 the answer comes from a [small file](agent-integration.md#codex-and-its-sandbox).

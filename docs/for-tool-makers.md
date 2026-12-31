@@ -28,7 +28,8 @@ On this page: [what to put in the queue](#what-to-put-in-the-queue), [code to co
 
 ## Code to copy
 
-Each does the same: find loadcap, run a command through it or directly, tell the state every 2 seconds, and say at the end whether the command had started.
+Each finds loadcap and runs a command through it, or directly. All but the one for the shell also tell the state every 2 seconds, and say at the end whether
+a failed command had started.
 The tests of this repository run them on macOS and Linux. On Windows loadcap is [experimental](faq.md#does-it-run-on-windows), and this code wasn't tried.
 
 **The label must be one that no other run has,** for example with your task's number: by it your tool finds its job. One line, at most 200 characters, no double spaces.
@@ -359,8 +360,9 @@ You get the command's own exit code. loadcap adds a few of its own, and a comman
 Three things to know:
 
 - `result` is `done`, `failed`, `stopped`, `cancelled` (also your own SIGTERM while it waited, and `--max-wait`), `refused`, `not_started` or `unknown`.
+  After your SIGTERM to a running command it is mostly `failed`, so remember that it was you.
 - Only the 20 newest are there. A command that ran without the queue, because loadcap's background process didn't answer, isn't.
-- `started` is `null` for jobs that didn't come from `loadcap run`.
+- `started` is `null` when nobody knows, for example because `loadcap run` was killed at a bad moment, and for jobs that didn't come from `loadcap run`.
 
 ## What stays as it is
 

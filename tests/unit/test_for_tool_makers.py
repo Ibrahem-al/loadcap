@@ -110,6 +110,8 @@ def test_only_the_newest_that_ended_are_in_it():
     ended = cli._ended_json(jobs)
     assert [j["id"] for j in ended[:3]] == ["j_cloud", "j_29", "j_28"] and len(ended) == 20
     assert ended[0]["started"] is None and ended[0]["ended_at"] is None
+    lost = {"id": "j_lost", "state": "finished", "label": "z", "end_reason": "unknown", "waiter_pid": 7}
+    assert [cli._ended_json([dict(lost, **more)])[0]["started"] for more in ({}, {"pid": 8}, {"end_reason": "cancelled"})] == [None, True, False]
     assert (ended[1]["started"], ended[1]["label"], ended[1]["ended_at"]) == (True, "a b", "1970-01-01T00:00:29Z")
 
 
