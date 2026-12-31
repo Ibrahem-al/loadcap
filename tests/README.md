@@ -28,6 +28,7 @@ fan monitor and never asks a peer throttler. The runner also clears the job vari
 | `unit/` | CLI, agent rules installer, service files, start/stop safety, the sandbox queue and attacks on it, and `test_liveness.py`: the queue, the guard, pauses and stops on a simulated machine |
 | `order_sim.py` | by hand: the order of the queue, by age against agents that take turns, on many made-up mixes of jobs (`unit/test_order.py` runs a few) |
 | `claude_code.py` | by hand, and on Windows in `windows-agent.yml`: the hook in the real Claude Code, with a stand-in for the model (needs `claude` and `npm`; no login) |
+| `unit/test_for_tool_makers.py` | what other people's tools build on, and the code of `docs/for-tool-makers.md`. TypeScript, Go and Rust only where `node`, `go` and `cargo` are; Rust fetches a crate, so only on CI or with `LOADCAP_TEST_CARGO=1` |
 | `chaos.py` | by hand: real processes and real trouble, see below |
 | `codex_sandbox.py` | by hand only: `loadcap run` in the real sandbox of Codex CLI (needs `codex`; no login, no model) |
 

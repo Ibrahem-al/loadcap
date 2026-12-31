@@ -12,7 +12,7 @@ $ curl -s 'http://127.0.0.1:7777/leases/check?cpu_cores=2&ram_gb=3'
 
 Two jobs run and one waits; they asked for 2 of 18 cores and 2 of 56 GB.
 
-**To queue a command, use [`loadcap run`](run.md).** The API is for work that has no command, for your own display, and for changing
+**To queue a command, use [`loadcap run`](run.md)**, also [from a tool of your own](for-tool-makers.md). The API is for work that has no command, for your own display, and for changing
 settings from a program.
 
 [Rules for all requests](#rules-for-all-requests) · [Your own job](#a-job-that-you-manage-yourself) · [Look](#health-and-state) ·

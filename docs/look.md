@@ -317,7 +317,8 @@ For these there are files to copy or install, each with its own page that says w
 
 ## The queue for other tools: `loadcap status --json`
 
-One JSON object, here with one of its three jobs:
+One JSON object, here with one of its three jobs and the last one that ended. You make a tool that starts builds or agents?
+[How to offer loadcap in it](for-tool-makers.md), with code to copy.
 
 ```json
 {
@@ -327,30 +328,36 @@ One JSON object, here with one of its three jobs:
   "age_seconds": 0,
   "counts": {"running": 2, "queued": 1},
   "jobs": [
-    {"id": "j_27bff4edf59e", "label": "ui tests", "state": "running", "position": null, "reason": null,
+    {"id": "j_27bff4edf59e", "label": "ui tests", "state": "running", "position": null, "reason": null, "cwd": "/w/app",
      "asked": {"cpu_cores": 6.0, "ram_gb": 8.0}, "used": {"cpu_cores": 1.0, "ram_gb": 1.21},
      "max_cpu": null, "max_ram": null, "unwaited": null}
+  ],
+  "ended": [
+    {"id": "j_1c15fe7220c2", "label": "next build", "cwd": "/w/shop", "result": "failed", "started": true, "reason": "exit code 1",
+     "ended_at": "2026-12-29T14:52:41Z"}
   ]
 }
 ```
 
-**When `snapshot_status` isn't `"fresh"`, there are no `counts` and no `jobs`, and the exit code is 1.** Don't show that as an empty queue.
+**When `snapshot_status` isn't `"fresh"`, there are no `counts`, `jobs` and `ended`, and the exit code is 1.** Don't show that as an empty queue.
 `"unavailable"`: no answer, `error` says why. `"stale"`: see the sandbox below.
 
 | Field | Meaning |
 |---|---|
 | `counts` | jobs per state. `running` and `queued` are always there, others such as `paused` when a job has them |
 | `position`, `reason` | the place in the queue and, when known, why the job waits. A job can have a position and a `null` reason. For a running job, `reason` says when its limit can't be held |
+| `cwd` | the folder where it was started, with links resolved |
 | `asked`, `used` | for running jobs. `used` is now, its cores an average over 30 seconds; `null`: not measured (yet) |
 | `max_cpu`, `max_ram` | the limits of this one job, in cores and GB |
 | `unwaited` | `"run_gone"` or `"agent_gone"` when [nobody waits for the job any more](architecture.md#jobs-that-nobody-waits-for) |
 | `paused` | only for a job paused after its start: since when, by whom, what it keeps, how many wait for it ([fields](API.md#state-shape)) |
+| `ended` | the 20 newest that ended. `started`: did the command run at all? `null`: not known. [`result`](for-tool-makers.md#did-it-fail-or-did-it-never-start) |
 
 - A stopped job that can go on later, such as a training, is `paused` here and `stopped` in the text.
 - **In an agent's sandbox** that blocks 127.0.0.1 the answer comes from a [small file](agent-integration.md#codex-and-its-sandbox).
-  `id` is `null` there, `asked`, `used` and the limits are missing, and `not_shown` counts jobs, such as private ones,
+  `id` is `null` there, `cwd`, `asked`, `used`, the limits and `ended` are missing, and `not_shown` counts jobs, such as private ones,
   that are left out of `jobs` and `counts`. After a minute without news the answer is `"stale"`.
-- New fields can come. `schema` changes only when an old field changes its meaning.
+- `cwd` and `ended` came after loadcap 0.7.1. New fields can come. `schema` changes only when an old field changes its meaning.
 - **A label can contain part of a command.** Think about that before you send it to another machine.
 
 For the whole state there is [`GET /state`](API.md).
