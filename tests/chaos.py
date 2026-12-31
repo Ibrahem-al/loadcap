@@ -10,7 +10,11 @@ is set; `loadcap run` gets SIGKILL, SIGTERM or Ctrl-C, also at the points in cha
 cancelled. Then all trouble ends, and `check` compares what the jobs themselves left (a file at their start and at their end) with
 the exit codes, the history and the queue. tests/unit/liveness_sim.py does the like on a simulated machine, thousands of times faster.
 
-The full disk and the clock are stand-ins (chaos_site/sitecustomize.py). Signals go only to processes of the trial.
+The full disk and the clock are stand-ins (chaos_site/sitecustomize.py). With --disk FOLDER the loadcap home lies in that folder, which must be a
+small disk of its own (some 60 MB), and the disk is really filled. Signals go only to processes of the trial.
+
+On Windows a job is a Python script, `loadcap run` and the coordinator are ended the way Windows does it (TerminateProcess), Ctrl-Break stands for
+Ctrl-C, and "stop" is `loadcap shutdown`.
 """
 import argparse
 import collections
@@ -34,6 +38,8 @@ sys.path.insert(0, HERE)
 from instance import ROOT, clean_env, free_port  # noqa: E402
 
 SITE = os.path.join(HERE, "chaos_site")
+WINDOWS = os.name == "nt"
+KILL = getattr(signal, "SIGKILL", 9)        # (Windows has none: os.kill with a 9 is TerminateProcess there)
 AT_ONCE = 3                     # jobs that may run at the same time (max_mac_jobs)
 CLIENTS = 7                     # `loadcap run` commands at a time
 END_S = 150                     # when all trouble is over, everything has to end within this time
@@ -45,12 +51,28 @@ if [ "$5" = workers ]; then sleep "$3" & sleep "$3" & wait; else sleep "$3"; fi
 : > "$d/$n.end"
 exit "$4"
 """
+JOB_PY = """import os, subprocess, sys, time
+d, n, secs, code, kind = sys.argv[1:]
+open(os.path.join(d, "%s.start.%d" % (n, os.getpid())), "w").close()
+if kind == "workers":
+    for p in [subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(%s)" % secs]) for _ in range(2)]:
+        p.wait()
+else:
+    time.sleep(float(secs))
+open(os.path.join(d, n + ".end"), "w").close()
+sys.exit(int(code))
+"""
 POINTS = ("job-before", "job-after", "lease-before", "lease-after", "claim-before", "claim-after", "start-before", "started", "noted",
           "guarded", "told-before", "told-after", "end-before", "end-between", "end-after", "tidy-after")
 # After these the command goes on, or had ended already. ("started" and "noted": less than a millisecond, before the small process that ends it has
 # been told which one it is. After "noted" the coordinator finds it and keeps its place; after "started" nobody knows of it.)
 NOT_ENDED = ("started", "noted", "end-before", "end-between", "end-after", "tidy-after")
-SENT = (signal.SIGKILL, signal.SIGKILL, signal.SIGTERM, signal.SIGINT)
+SENT = (KILL, KILL, signal.CTRL_BREAK_EVENT) if WINDOWS else (KILL, KILL, signal.SIGTERM, signal.SIGINT)
+AT_POINTS = (KILL,) if WINDOWS else SENT       # (a Ctrl-Break to oneself arrives some time later)
+
+
+def called(sig):
+    return "SIGKILL" if sig == KILL else signal.Signals(sig).name if not WINDOWS else "SIGBREAK"
 
 
 class Client(object):
@@ -66,15 +88,18 @@ class Client(object):
 
 
 class Trial(object):
-    def __init__(self, seed, ticks, port, versions, folder, log, only=None, points=False, often=0.3):
+    def __init__(self, seed, ticks, port, versions, folder, log, only=None, points=False, often=0.3, disk=None):
         self.rng, self.seed, self.ticks, self.port, self.versions, self.say, self.only, self.points, self.often = random.Random(seed), seed, ticks, port, versions, log, only, points, often
         self.top = os.path.join(folder, "trial-%d" % seed)
         self.home, self.jobs, self.out, self.app = (os.path.join(self.top, n) for n in ("home", "jobs", "out", "app"))
+        self.ballast = disk and os.path.join(disk, "ballast")
+        if disk:
+            self.home = os.path.join(disk, "trial-%d" % seed)
         for d in (self.home, self.jobs, self.out):
             os.makedirs(d)
-        self.job = os.path.join(self.top, "job.sh")
+        self.job = os.path.join(self.top, "job.py" if WINDOWS else "job.sh")
         with open(self.job, "w") as f:
-            f.write(JOB)
+            f.write(JOB_PY if WINDOWS else JOB)
         self.url = "http://127.0.0.1:%d" % port
         self.t0, self.room_at, self.clients, self.off, self.frozen_until, self.down_until, self.full_until = time.time(), 0, [], 0, 0, 0, 0
         self.version, self.forgot, self.away, self.wrong, self.server = -1, [], [], [], None
@@ -114,7 +139,11 @@ class Trial(object):
         return None
 
     def start(self):
-        subprocess.run([sys.executable, "-m", "loadcap", "start"], cwd="/", env=self.env(), stdin=subprocess.DEVNULL,
+        self.loadcap("start")
+
+    def loadcap(self, *args):
+        # (not from a folder above the stand-ins: `loadcap start` takes such folders out of the coordinator's PYTHONPATH)
+        subprocess.run([sys.executable, "-m", "loadcap"] + list(args), cwd=os.path.expanduser("~") if WINDOWS else "/", env=self.env(), stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
 
     def settings(self):
@@ -139,11 +168,21 @@ class Trial(object):
             return False
         if self.in_memory():
             self.forgot.append(time.time())         # (what it had only in memory is lost: db.DB says so)
-        p.send_signal(signal.SIGCONT)
-        p.send_signal(sig)
+        try:
+            p.resume()
+            self.tell(p, sig)
+        except psutil.NoSuchProcess:        # (it was just about to die by itself)
+            pass
         self.frozen_until, self.down_until = 0, time.time() + down
         self.away.append(time.time())
         return True
+
+    def tell(self, p, sig):
+        """sig to the coordinator. Windows has no SIGTERM: there somebody types `loadcap shutdown`."""
+        if WINDOWS and sig == signal.SIGTERM:
+            self.loadcap("shutdown")
+        else:
+            p.kill() if sig == KILL else p.send_signal(sig)
 
     def upgrade(self):
         """Another version of the package in the same place, as an installer does it: gone for a moment, then there."""
@@ -156,7 +195,7 @@ class Trial(object):
             time.sleep(0.2)
             log = os.path.join(self.home, "logs", "coordinator.log")
             self.log_from = os.path.getsize(log) if os.path.exists(log) else 0      # (what the older one says is past help)
-        os.symlink(self.versions[self.version], self.app)
+        os.symlink(self.versions[self.version], self.app, target_is_directory=True)
 
     # ---------------------------------------------------------------------------------------- `loadcap run`
     def spawn(self, point=None, sig=None):
@@ -171,14 +210,15 @@ class Trial(object):
             args += ["--max-wait", "20s"]
             c.done.append("--max-wait")
         elif r.random() < 0.3 and self.version == len(self.versions) - 1:
-            point, sig = r.choice(POINTS), r.choice(SENT)
+            point, sig = r.choice(POINTS), r.choice(AT_POINTS)
         if point:
             module = ["-m", "chaos_run", point, str(int(sig))]
-            c.done.append("%s at %s" % (signal.Signals(sig).name, point))
+            c.done.append("%s at %s" % (called(sig), point))
         with open(os.path.join(self.out, "%d.txt" % c.n), "wb") as f:
-            c.proc = subprocess.Popen([sys.executable] + module + args + ["--", "/bin/sh", self.job, self.jobs, str(c.n), "%.2f" % c.secs,
+            c.proc = subprocess.Popen([sys.executable] + module + args + ["--", sys.executable if WINDOWS else "/bin/sh", self.job, self.jobs, str(c.n), "%.2f" % c.secs,
                                                                           str(c.code), c.kind],
-                                      cwd=self.top, env=self.env(), stdin=subprocess.DEVNULL, stdout=f, stderr=f, start_new_session=True)
+                                      cwd=self.top, env=self.env(), stdin=subprocess.DEVNULL, stdout=f, stderr=f,
+                                      **{"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True})
         c.at = time.time()
         self.clients.append(c)
 
@@ -199,11 +239,11 @@ class Trial(object):
 
     # ---------------------------------------------------------------------------------------- the trouble
     def t_kill(self):
-        return self.end_it(signal.SIGKILL, self.rng.choice((0.1, 1, 3, 8)))
+        return self.end_it(KILL, self.rng.choice((0.1, 1, 3, 8)))
 
     def t_kill_for_long(self):
         """(After a minute the waiting commands run without it.)"""
-        return self.rng.random() < 0.25 and self.end_it(signal.SIGKILL, 75)
+        return self.rng.random() < 0.25 and self.end_it(KILL, 75)
 
     def t_die_between(self):
         n = self.rng.randint(1, 60)
@@ -222,7 +262,7 @@ class Trial(object):
         if p is None or self.frozen_until:
             return False
         s = self.rng.choice((2, 6, 25))
-        p.send_signal(signal.SIGSTOP)
+        p.suspend()
         self.frozen_until = time.time() + s
         self.away.append(time.time())
         return "for %d s" % s
@@ -236,18 +276,35 @@ class Trial(object):
     def t_full(self):
         if self.full_until:
             return False
-        open(os.path.join(self.top, "full"), "w").close()
+        if self.ballast:
+            self.fill()
+        else:
+            open(os.path.join(self.top, "full"), "w").close()
         self.full_until = time.time() + self.rng.choice((3, 15, 40))
         return "for %d s" % (self.full_until - time.time())
+
+    def fill(self):
+        """Every last block of the disk that the home is on."""
+        with open(self.ballast, "wb", 0) as f:
+            for size in (1 << 20, 4096, 1):
+                while True:
+                    try:
+                        f.write(b"x" * size)
+                    except OSError:
+                        break
+            os.fsync(f.fileno())
 
     def t_signal(self):
         c = self.rng.choice(self.alive() or [None])
         if c is None:
             return False
         sig = self.rng.choice(SENT)
-        c.done.append("%s after %.1f s" % (signal.Signals(sig).name, time.time() - c.at))
-        c.proc.send_signal(sig)
-        return "%s to chaos-%d" % (signal.Signals(sig).name, c.n)
+        c.done.append("%s after %.1f s" % (called(sig), time.time() - c.at))
+        if WINDOWS and sig != KILL:
+            os.kill(c.proc.pid, sig)
+        else:
+            c.proc.kill() if sig == KILL else c.proc.send_signal(sig)
+        return "%s to chaos-%d" % (called(sig), c.n)
 
     def ask(self, what):
         jobs = [(j, c) for j, c in self.its_jobs() if (j["desired"] == "paused") == (what == "resume")]
@@ -282,13 +339,13 @@ class Trial(object):
         """Ends the trouble whose time is over."""
         now = time.time()
         if self.full_until and (all_of_it or now > self.full_until):
-            os.unlink(os.path.join(self.top, "full"))
+            os.unlink(self.ballast or os.path.join(self.top, "full"))
             self.full_until, self.room_at = 0, time.time()
             self.log("room on the disk")
         if self.frozen_until and (all_of_it or now > self.frozen_until):
             p = self.coordinator()
             if p:
-                p.send_signal(signal.SIGCONT)
+                p.resume()
             self.frozen_until = 0
         p = self.coordinator()
         if p is None and not self.frozen_until and (all_of_it or now > self.down_until):
@@ -298,6 +355,11 @@ class Trial(object):
             p = self.coordinator()
         if p is not None and not self.frozen_until and p.pid != self.server:
             self.server, self.down_until = p.pid, 0
+            try:
+                if SITE not in p.environ().get("PYTHONPATH", "").split(os.pathsep):
+                    raise SystemExit("the coordinator runs without %s, so half of the trouble would not reach it" % SITE)
+            except psutil.Error:
+                pass
             self.settings()
 
     def run(self):
@@ -305,7 +367,7 @@ class Trial(object):
             self.start()
             self.calm()
             names, weights = zip(*[(n, w) for n, w in self.TROUBLE if not self.only or n in self.only])
-            for point, sig in [(p, s) for s in sorted(set(SENT)) for p in POINTS] if self.points else ():
+            for point, sig in [(p, s) for s in sorted(set(AT_POINTS)) for p in POINTS] if self.points else ():
                 while len(self.alive()) >= CLIENTS:
                     time.sleep(0.1)
                     self.look()
@@ -345,12 +407,15 @@ class Trial(object):
                 break
             time.sleep(1)
         self.look()
+        if WINDOWS:             # (there `loadcap shutdown` is TerminateProcess: what the coordinator has only in memory is lost)
+            while self.in_memory():
+                time.sleep(1)
         time.sleep(3)
         p = self.coordinator()          # (as `loadcap shutdown`: then everything is in the file)
         if p is None:
             self.wrong.append("NO COORDINATOR at the end")
         else:
-            p.terminate()
+            self.tell(p, signal.SIGTERM)
             try:
                 p.wait(15)
             except psutil.TimeoutExpired:
@@ -419,6 +484,9 @@ class Trial(object):
             words = f.read()
         for part in words.split("Traceback (most recent call last):")[1:]:
             # (one that was started at the moment when an upgrade took the package away: it ends, and the next one starts)
+            # (Python's own words on Windows about a client that was gone before it was heard: windows.keep_accepting deals with it)
+            if "in accept_coro" in part.partition("OSError:")[0]:
+                continue
             if len(self.versions) == 1 or "ImportError" not in part and "ModuleNotFoundError" not in part:
                 bad("TRACEBACK in the coordinator's log: %s" % part[:1800])
         self.counts.update(jobs=len(self.clients), ran=len(left), directly=len(directly),
@@ -467,7 +535,7 @@ class Trial(object):
         """Ends only what belongs to this trial: the coordinator that works in its home, its `loadcap run` commands and its jobs."""
         p = self.coordinator()
         if p is not None:
-            p.send_signal(signal.SIGCONT)
+            p.resume()
             p.terminate()
             try:
                 p.wait(10)
@@ -480,8 +548,12 @@ class Trial(object):
         time.sleep(0.5)
         for starts, _end in self.left().values():
             for _at, pid in starts:
-                if self.is_job(pid) and os.getpgid(pid) == pid:
-                    os.killpg(pid, signal.SIGKILL)
+                if WINDOWS and self.is_job(pid):
+                    psutil.Process(pid).kill()
+                elif self.is_job(pid) and os.getpgid(pid) == pid:
+                    os.killpg(pid, KILL)
+        if self.ballast and os.path.exists(self.ballast):
+            os.unlink(self.ballast)
 
 
 def main():
@@ -494,6 +566,7 @@ def main():
     ap.add_argument("--only", default="", help="only this trouble: " + ", ".join(n for n, _ in Trial.TROUBLE))
     ap.add_argument("--often", type=float, default=0.3, help="trouble in this share of the half-seconds")
     ap.add_argument("--points", action="store_true", help="no chance: each signal once at each point of chaos_site/chaos_run.py")
+    ap.add_argument("--disk", help="a folder on a small disk of its own, for the loadcap home: that disk is really filled")
     ap.add_argument("--folder", help="where the trials go, and stay (default: a temporary folder, kept if something is wrong)")
     a = ap.parse_args()
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # (so that it doesn't leave a trial behind)
@@ -509,7 +582,8 @@ def main():
             def log(line):
                 f.write(line + "\n")
                 f.flush()
-            trial = Trial(seed, a.ticks, a.port or free_port(), versions, folder, log, set(filter(None, a.only.split(","))), a.points, a.often)
+            trial = Trial(seed, a.ticks, a.port or free_port(), versions, folder, log, set(filter(None, a.only.split(","))), a.points, a.often,
+                          a.disk and os.path.abspath(a.disk))
             wrong = trial.run()
             for w in wrong:
                 log("WRONG  " + w)
@@ -519,7 +593,11 @@ def main():
             print("   " + w.replace("\n", "\n      "), flush=True)
         failed += [seed] if wrong else []
         if not wrong and not a.folder:
-            shutil.rmtree(trial.top)
+            shutil.rmtree(trial.top, ignore_errors=WINDOWS)     # (a file may still be open there)
+        if a.disk:
+            if wrong:
+                shutil.copytree(trial.home, os.path.join(trial.top, "home"))
+            shutil.rmtree(trial.home)
         seed += 1
         if time.time() >= until:
             break

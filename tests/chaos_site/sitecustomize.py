@@ -48,6 +48,15 @@ def _install():
     except (ImportError, AttributeError):       # (Linux counts from the start of the machine)
         pass
 
+    if os.name == "nt":         # Windows notes it by the clock of that moment, too
+        import psutil
+        of_windows = psutil._pswindows.Process.create_time
+
+        def created(self, fast_only=False):
+            t = of_windows(self, fast_only=fast_only)
+            return t + off(t)
+        psutil._pswindows.Process.create_time = created
+
     if os.environ.get("LOADCAP_CHAOS_PS"):      # a sandbox that forbids /bin/ps: the one on PATH
         there = os.path.exists
         os.path.exists = functools.partial(lambda path: path != "/bin/ps" and there(path))
@@ -97,7 +106,7 @@ def _install():
                 left[0] = left[0] - 1 if left[0] is not None else int(REAL_OPEN(die_in).read() or 0)
                 if left[0] <= 0:
                     os.unlink(die_in)
-                    os.kill(os.getpid(), signal.SIGKILL)
+                    os.kill(os.getpid(), getattr(signal, "SIGKILL", 9))
             return r
 
     def connect(path, *a, **kw):
