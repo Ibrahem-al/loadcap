@@ -10,7 +10,7 @@ import urllib.error
 
 import pytest
 
-from loadcap import cli, external_cap, job_words, run_cmd, run_limits, run_memory, run_retry, sandbox_queue, service, system
+from loadcap import cli, external_cap, job_words, report, run_cmd, run_limits, run_memory, run_retry, sandbox_queue, service, system
 from loadcap.core import settings_table
 
 
@@ -773,7 +773,16 @@ def test_status_shows_a_cap_only_when_one_is_set(monkeypatch, capsys):
             (dict(off, active=True, duty=0.5), dict(no_fan, status="cooling"),
              ["Live CPU target: off, but jobs are still slowed", "Fan limit: off. Now: the fans are under it again, and the jobs get faster step by step"])):
         assert status(monkeypatch, {"cpu_cap": cap, "heat": heat, "jobs": []}) == 0
-        assert capsys.readouterr().out.splitlines()[1:] == shown + ["Active jobs: none"]
+        assert capsys.readouterr().out.splitlines()[1:] == shown + ["Active jobs: none", report.NO_JOB]
+
+
+def test_status_says_what_to_do_when_nothing_was_ever_queued(monkeypatch, capsys):
+    """After a day with a hook that Codex skips, "Active jobs: none" looked as if all was well."""
+    doctors = {"id": "j_1", "label": job_words.TEST_LABELS[0], "resume_cmd": cli.system.command_line(cli.system.TEST_JOBS[0]), "state": "finished", "end_reason": "done"}
+    for doc, said in (({"jobs": []}, True), ({"jobs": [doctors]}, True), ({"jobs": [], "jobs_left_out": 5}, False),
+                      ({"jobs": [doctors, dict(doctors, label="train", resume_cmd="python train.py")]}, False)):
+        assert status(monkeypatch, doc) == 0
+        assert ("`loadcap doctor` says why it wasn't queued" in capsys.readouterr().out) == said, doc
 
 
 @pytest.mark.parametrize("argv, said", [

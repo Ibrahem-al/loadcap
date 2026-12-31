@@ -203,6 +203,8 @@ def cmd_status(args):
     week = report.last_days(api, st)
     if week:
         print(week)
+    elif not active and not st.get("jobs_left_out") and all(map(report.of_doctor, st.get("jobs") or [])):
+        print(report.NO_JOB)
     return 0
 
 
