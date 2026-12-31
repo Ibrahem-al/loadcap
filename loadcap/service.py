@@ -431,8 +431,9 @@ def home_taken(keep=False):
         _lock.execute("BEGIN EXCLUSIVE")
     except sqlite3.Error as e:
         if "locked" in str(e):
-            return "LOADCAP_PORT=%d needs its own data folder (a coordinator on another port or computer uses %s); set LOADCAP_HOME to another folder\n%s" % (
-                port(), home(), system.set_both_help(port()))
+            return ("LOADCAP_PORT=%d needs its own data folder (a coordinator on another port or computer uses %s); set LOADCAP_HOME to another "
+                    "folder. In a sandbox without network nothing is wrong: loadcap can't be reached from there\n%s"
+                    % (port(), home(), system.set_both_help(port())))
     finally:
         if _lock and not keep:
             _lock.close()

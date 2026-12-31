@@ -27,6 +27,8 @@ BACKGROUND = re.compile(r"([^;\n]*[^;\n&|<>\\\s])(\s*&(?:\s*echo\s[^;&|<>\n]*)?\
 # Copilot asks (and with -p refuses, also with --allow-all-tools) when a command names a file outside the project, such as
 # /home/me/.local/bin/loadcap. So it gets the bare name, and only when its own PATH has it: that is PATH without what copilot.json adds.
 COPILOT_ADDS = ":%s/.local/bin:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin"
+# Cursor deletes `/* ... */` and `// ...` from its hooks.json before it reads it, also inside a text. As \u002a they stay.
+COMMENT_SIGNS = re.compile(r"(?<=/)[*/]|\*(?=/)")
 FILES = {               # (the names are also in cli.py; each has a function here that answers its agent; text() fills in the blanks)
     "antigravity": "antigravity.json",
     "cline": "cline.sh",
@@ -50,8 +52,29 @@ def text(agent):
     line = " ".join(s.strip() + ("" if s.endswith(("{", " do")) else ";") for s in find.splitlines())
     run = line + ' PATH="$PATH%s" PYTHONPATH= PYTHONHOME= "$l" hook %s 2>/dev/null; exit 0' % (
         COPILOT_ADDS % "$HOME", agent)
+    run = json.dumps(run)[1:-1]
+    if agent == "cursor":
+        run = COMMENT_SIGNS.sub(lambda m: "\\u%04x" % ord(m.group()), run)
     return re.sub(r"@QUEUED (.+)@\n", lambda m: _part("queued.js").replace("@AGENT@", agent).replace("@MORE@", m.group(1)),
-                  _part(FILES[agent]).replace("@RUN@", json.dumps(run)[1:-1]).replace("@FIND@", find))
+                  _part(FILES[agent]).replace("@RUN@", run).replace("@FIND@", find))
+
+
+def cursor_cut(old):
+    """Has the hooks.json of Cursor loadcap's line as 0.6.0 to 0.7.0 saved it? Cursor cuts it at the comment signs, and then
+    refuses every command of the agent, with "syntax error"."""
+    return any("hook cursor" in line and COMMENT_SIGNS.search(line) for line in old.splitlines())
+
+
+def _only_cut(agent, old):
+    """Such a file with nothing else in it: write() may replace it, and remove() delete it."""
+    if agent != "cursor" or not cursor_cut(old):
+        return False
+    try:
+        found, new = json.loads(old), json.loads(text(agent))
+        found["hooks"]["preToolUse"][0]["command"] = new["hooks"]["preToolUse"][0]["command"]
+    except (ValueError, LookupError, TypeError):
+        return False
+    return found == new
 
 
 def place(agent):
@@ -84,10 +107,15 @@ def write(agent):
     except FileExistsError:
         try:
             with open(path, encoding="utf-8") as f:
-                same = f.read() == new
+                old = f.read()
+            if _only_cut(agent, old):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new)
+                print("renewed %s: with the one of an older loadcap, Cursor refused every command" % path)
+                return 0
         except (OSError, ValueError):
-            same = False
-        if not same:
+            old = None
+        if old != new:
             print("%s is there already and was not changed. `loadcap hook %s --file` prints loadcap's" % (path, agent), file=sys.stderr)
             return 1
         print("%s is there already" % path)
@@ -105,8 +133,9 @@ def remove():
         path = place(agent)
         try:
             with open(path, encoding="utf-8") as f:
-                if os.path.islink(path) or f.read() != text(agent):
-                    continue
+                old = f.read()
+            if os.path.islink(path) or (old != text(agent) and not _only_cut(agent, old)):
+                continue
             os.unlink(path)
             gone.append(path)
             folder = os.path.dirname(path)
