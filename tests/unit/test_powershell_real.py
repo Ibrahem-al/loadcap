@@ -46,17 +46,22 @@ exit $ret
 """     # (as npm, pnpm and yarn write them)
 
 HEAVY = ["cargo build", "cargo.exe test", "dotnet publish", "cmake --build", "Cargo BUILD", "mvn package", "mvn.cmd test", "npx next build", "npx vite build",
-         ".\\gradlew assemble", ".\\gradlew.bat build", "./gradlew test"]
+         ".x\\gradlew assemble", ".\\gradlew assemble", ".\\gradlew.bat build", "./gradlew test"]
 WORDS = ["--release", "-j 4", "-j8", "x", "a/b.c", "a\\b", ".\\src", "..", ".", "./x", "-p:Configuration=Release", "/p:X=1", "-Dfoo.bar=1", "-foo.bar", "-foo:bar",
          "-foo: bar", "--a=b", "--a=b.c", "--a:b", "/a:b", "a=b", "=b", "1.0", "010", "0x10", "1kb", "1e3", "007", "-1", "-1.5", "1", "42", "--", "--x-y", "-X", "'a b'", '"a b"',
          "'it''s'", '"say ""x"""', "'$x'", "'a;b'", "'a|b'", "'a&b'", "'%PATH%'", "'a^b'", "'!x!'", "'(a)'", "'a,b'", "a,b", "'a\\b c'", "'c:\\d e\\'", "''",
          "--name='a b'", '--name="a b"', "'-x'", "'--x'", "'\u00fc \u4e16'", "a@b", "x@1.2", "a+b", "a%b", "a^b", "a~b", "*.c", "true", "null", "exit3", "exit0",
          "exit1", "build:prod", "C:\\x\\y.z", "\\\\srv\\share", "'a`b'", "'#x'", "a:b", "@x"]
 BEFORE = ["", "", "", "echo hi; ", "cd sub; ", "cd ..; ", "git --version; ", "args.exe exit2; ", "echo 'a b' | ", "echo a b | ", "args.exe one\r\n", "mkdir made > $null; ",
-          "Get-Location | Out-Null; ", "args.exe && ", "args.exe exit1 && ", "args.exe exit1 || "]
+          "Get-Location | Out-Null; ", "args.exe && ", "args.exe exit1 && ", "args.exe exit1 || ", "& ", "cd sub; & ", "$env:CI = '1'; ", "$env:CI=1; $env:X=\"a b\"; & ",
+          "args.exe exit3; if ($?) { echo not here } else { ", "cd ..; if ($?) { ", "args.exe exit2; if ($LASTEXITCODE -ne 0) { & "]
 AFTER = ["", "", "", "; echo done", " | Select-Object -Last 2", " | Out-String", " 2>$null", " > out.txt", " > out.txt; Get-Content out.txt", " >> out.txt", " *>$null",
          " 2>&1", " 2>err.txt", " 2>&1 | Select-Object -Last 3", " && echo yes", " || echo no", "; args.exe exit4", " | Out-Null", " | Sort-Object", " >'o u t.txt'",
-         " | Tee-Object out.txt", "\necho next", " | args.exe last", " | Select-Object -First 1"]
+         " | Tee-Object out.txt", "\necho next", " | args.exe last", " | Select-Object -First 1",
+         " # why", "; echo \"code $LASTEXITCODE\"", "; echo $?", "; exit $LASTEXITCODE", "; if ($?) { echo yes }", "; if (-not $?) { echo no; exit 7 }; echo on",
+         "; if ($LASTEXITCODE -eq 0) { echo yes } else { echo \"no: $LASTEXITCODE\" }", " 2>&1 | Out-String", " 2>&1 | Out-File out.txt", " 2>&1 | Tee-Object out.txt"]
+# Windows PowerShell 5.1 puts the name of the program and the line in front of what it reads from stderr
+RECORD = re.compile(r"(?m)^\S[^\n]* : (an error line) *\n(At [^\n]*:\d+ char:\d+ *\n(\+ [^\n]*\n)+)?")
 
 
 @pytest.fixture(scope="module")
@@ -100,8 +105,8 @@ def does(shell, line, env, folder, tools):
     """What a line does, run as Claude Code runs it: (exit code, stdout, stderr, files). The folder is made for it, and gone
     afterwards: both runs of a line are to have the same one, because messages show its name."""
     work = folder / "sub"
-    work.mkdir(parents=True, exist_ok=True)
-    for d in (folder, work):
+    for d in (folder, work, folder / ".x", work / ".x"):
+        d.mkdir(parents=True, exist_ok=True)
         (d / "gradlew.bat").write_text('@"%s" %%*\r\n' % (tools / "args.exe"))
     p = run_tree([shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", line], cwd=str(work), env=env, stdin=subprocess.DEVNULL,
                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
@@ -110,6 +115,11 @@ def does(shell, line, env, folder, tools):
     err = re.sub(rb"At line:\d+ char:\d+\n\+ .*\n\+ +~+\n", b"", err)
     files = {str(f.relative_to(folder)): f.read_bytes() for f in folder.rglob("*") if f.is_file() and f.name != "gradlew.bat"}
     shutil.rmtree(str(folder))
+    if shell == "powershell" and "2>&1" in line:
+        def plain(b):
+            text = b.decode("utf-16" if b[:2] == b"\xff\xfe" else "utf-8", "surrogateescape").replace("\r\n", "\n")
+            return RECORD.sub(r"\1\n", text)
+        return p.returncode, plain(p.stdout), plain(err), {n: plain(b) for n, b in files.items()}
     return p.returncode, p.stdout, err, files
 
 
@@ -127,14 +137,15 @@ def changed(line, folder, seven):
 def test_a_changed_line_does_the_same(shell, env, tools, tmp_path):
     want, rnd = int(os.environ.get("LOADCAP_PS_LINES") or 60), random.Random(int(os.environ.get("LOADCAP_PS_SEED") or 1))
     known = tmp_path / "known" / "sub"
-    known.mkdir(parents=True)
-    for d in (known, known.parent):
+    for d in (known, known.parent, known / ".x", known.parent / ".x"):
+        d.mkdir(parents=True, exist_ok=True)
         (d / "gradlew.bat").write_text("")
     lines, made = {}, 0
     while len(lines) < want and made < want * 400:
         made += 1
         one = [rnd.choice(HEAVY)] + [rnd.choice(WORDS) for _ in range(rnd.choice((0, 1, 1, 1, 2, 2, 3)))]
         line = rnd.choice(BEFORE) + " ".join(one) + rnd.choice(AFTER)
+        line += " }" * (line.count("{") - line.count("}"))
         new = changed(line, str(known), shell == "pwsh")
         if new:
             lines[line] = new
@@ -155,7 +166,9 @@ def test_a_changed_line_does_the_same(shell, env, tools, tmp_path):
 def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules["heavy_commands"], "_package_script", lambda *a: ("npm", 1, 1))
     lines = ["npm run build", "npm run fails", "npm run build | Select-Object -Last 1", "npm run fails; echo after", "npm run build > out.txt", "npm run build > $null", "npm run build 2>&1 | Out-String",
-             "npm run build:x", "npm.cmd run build", "npm run -s build x y-z ./q"]
+             "npm run build:x", "npm.cmd run build", "npm run -s build x y-z ./q", "npm run build -- --mode x", "npm run fails -- --a=b c/d; if (-not $?) { echo no }", "npm run fails 2>&1 | Out-String",
+             "& npm run build; exit $LASTEXITCODE", "$env:CI = '1'; & npm run build -- --mode x", "npm run -s build; if ($?) { npm run build -- --a=b x | Out-String }",
+             "echo a | npm run build -- --mode x"]
 
     def run(k, line):
         folder = tmp_path / k
@@ -164,7 +177,11 @@ def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
             "build": "args.exe built", "build:x": "args.exe other", "fails": "args.exe exit3"}}))
         return does(shell, line, env, folder, tools)
     made, bad = [(n, line, changed(line, str(tmp_path), shell == "pwsh")) for n, line in enumerate(lines)], []
-    assert [line for _, line, new in made if not new] == [lines[4] if shell == "pwsh" else lines[6]]
+    npm = shutil.which("npm.ps1", path=env["PATH"]) or os.path.join(os.path.dirname(shutil.which("npm", path=env["PATH"])), "npm.ps1")
+    with open(npm, encoding="utf-8") as f:
+        keeps = "$MyInvocation.Statement" in f.read()               # (npm from 10.9 on)
+    left = {lines[-1]} | ({lines[4]} if shell == "pwsh" else {ln for ln in lines if "2>&1" in ln})
+    assert {line for _, line, new in made if not new} == left | (set() if keeps else {ln for ln in lines if " -- " in ln})
     for n, line, new in made:
         if new:
             a, b = run(str(n), line), run(str(n), new)

@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
 from types import SimpleNamespace
 
 import pytest
@@ -170,7 +171,16 @@ def test_a_hook_file_of_codex_gets_its_bytes_back(codex):
 def test_both_agents_at_once(codex, settings, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["agents", "install", "--hooks", "--codex", "--claude"])
-    assert not e.value.code and settings.exists() and codex.exists() and "/hooks" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert not e.value.code and settings.exists() and codex.exists() and "/hooks" in said
+    # (in the sandbox that Codex calls its default there, nothing queues, whether or not the coordinator runs)
+    assert "can't reach the queue" in said and "only while the coordinator runs" not in said
+
+
+def test_in_a_sandbox_nothing_is_promised_that_only_works_elsewhere(monkeypatch):
+    monkeypatch.setenv("CODEX_SANDBOX_NETWORK_DISABLED", "1")
+    said = cli.connection_error_text(urllib.error.URLError("refused"))
+    assert "without the queue" in said and "loadcap status" not in said
 
 
 def test_init_sees_a_hook_that_is_there_without_rules(codex, settings):

@@ -166,7 +166,9 @@ def unwrap(argv, seen=None):
             if not started:
                 return argv
             argv = started
-        elif re.match(r"python[0-9.]*$", prog):
+        elif re.match(r"python[0-9.]*$", prog) or prog == "py":
+            while prog == "py" and rest and re.match(r"-[23](\.[0-9]+)?(-(32|64|arm64))?$|-V:", rest[0]):
+                rest = rest[1:]             # (`py -3.12 -m pytest`: Windows' own way to choose a Python)
             while rest and re.match(r"-([BEIOsSu]+|[XW].*)$", rest[0]):
                 rest = rest[2 if rest[0] in ("-X", "-W") else 1:]
             if rest[:1] == ["-m"]:

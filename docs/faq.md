@@ -297,9 +297,10 @@ loadcap run -- npm run build
 `loadcap init` makes an entry under Settings > Apps > Startup. It also asks whether to set up your
 agents. If it doesn't, as in Git Bash's own window, [one line does it for Codex and Claude Code](../README.md#how-agents-use-it).
 
-**Why experimental:** builds, the queue, pause, stop and limits were tried on one Windows 11 desktop and on GitHub's test machines. The hook ran in the real
-Codex CLI and Claude Code, but with a stand-in for the model. Not tried yet: a real model, the start after a restart of the
-computer, a computer that really runs short of memory or goes to sleep, and weeks of use.
+**Why experimental:** in the sandbox that Codex sets up as its default there, commands [can't reach the queue](agent-integration.md#codexs-sandbox-on-windows).
+Builds, the queue, pause, stop and limits were tried on one Windows 11 desktop, and on GitHub's test machines (Windows Server 2025) with .NET, Node, Rust, Python and
+Gradle, from PowerShell 5.1 and 7, cmd and Git Bash. The start at login was tried there with a real login. The hook ran in the real Codex CLI and Claude Code, but with a stand-in for the model. Not tried
+yet: a real model, a restart of the whole computer, a computer that really runs short of memory or goes to sleep, and weeks of use.
 
 **What you type differently:**
 
@@ -311,20 +312,22 @@ computer, a computer that really runs short of memory or goes to sleep, and week
 | A program in the current folder | With its path, also in cmd: `loadcap run -- .\gradlew build` |
 | `.ps1` and `.sh` scripts | Need their shell in front: `loadcap run -- powershell -File .\build.ps1`. For `loadcap run -- bash ./build.sh` use Git Bash: elsewhere `bash` can be the one of WSL, whose programs loadcap can't limit. |
 | Options with a colon | PowerShell cuts `-tl:off` or `-m:2` in two behind a `--`, and the build fails. Put them in quotes, `loadcap run -- dotnet build '-tl:off'`, or leave out the `--`. |
+| `2>&1` in Windows PowerShell 5.1 | `loadcap run -q -- npm test 2>&1 \| Select-Object -Last 20`. Without `-q`, a script or agent can see exit code 1 after a good build, because loadcap wrote a line too. |
+| A folder with `&` in its name | npm can't build there, without loadcap either. Spaces, brackets and umlauts are fine. |
 | Upgrades | Windows doesn't replace a program in use. Wait until `loadcap status` shows no job, run `loadcap shutdown`, upgrade, and run `loadcap start`. Scoop finds a new version only after `scoop update`, and skips it while a `loadcap run` goes on. If uv says that `loadcap.exe` is in use, look at `loadcap --version`: it may be upgraded all the same. If loadcap doesn't start any more (`No module named 'loadcap'`), run `uv tool upgrade loadcap`. |
 
 **What works differently:**
 
 | | On Windows |
 |---|---|
-| The hook | Changes only [simple PowerShell lines](agent-integration.md#on-windows), and in Claude Code also those for Git Bash. Commands in [Codex's `elevated` and `mxc` sandboxes](agent-integration.md#codexs-sandbox-on-windows) don't queue. |
+| The hook | Reads the [PowerShell lines that agents usually write](agent-integration.md#on-windows), not all of PowerShell, and in Claude Code also lines for Git Bash. Commands in [Codex's `elevated` and `mxc` sandboxes](agent-integration.md#codexs-sandbox-on-windows) don't queue. |
 | Limits | Windows itself holds `loadcap cap`, `--max-cpu` and `--max-ram`. `--max-ram` counts [committed memory](run.md#a-hard-memory-limit), which can be much more than a program uses. For a running job it can't be changed. |
 | Stop, and the memory guard | End a job with exit code 143. It gets no chance to save. Stop does it at once. The guard goes by free memory, not by swap. It first asks, which a plain command doesn't notice, and ends the job 45 seconds later if memory is still short. |
 | Ctrl-C with npm and other `.cmd` programs | The program ends, then cmd.exe may ask `Terminate batch job (Y/N)?`. In cmd it does so without loadcap too, in PowerShell only with it. `loadcap run` waits until you answer. |
 | When a command ends | Everything it left running in the background ends too, such as a dev server, also when `loadcap run` is killed. |
 | If the agent is killed | Its command goes on and keeps its place in the queue. `loadcap status` shows it, `loadcap cancel ID` ends it. |
 | Visual C++, MSBuild, C# | Each job gets build helpers of its own, so a C# build may take a few seconds longer. |
-| `sccache`, an idle Gradle daemon | A build may fail when the job that started them ends (not tried). Run `sccache --start-server` first, outside loadcap. Use Gradle with `--no-daemon`. |
+| A Gradle daemon, `sccache` | Ends with the job that started it, so each Gradle build starts a new one (a few seconds). A build in a second job that uses the same daemon then fails: "daemon disappeared unexpectedly". `--no-daemon` avoids that. For `sccache`, run `sccache --start-server` first, outside loadcap. |
 | A command started as administrator | Can only be paused or stopped if loadcap was started as administrator too. |
 | If loadcap was started by an agent or CI runner | It may end with that program. Starting at login avoids this. After a crash the next `loadcap run` starts it. |
 | WSL | Is like a second computer: loadcap in Windows doesn't see what runs in there. If you install it in both, give the one in WSL [another port](configuration.md#another-port), since Windows programs can reach WSL's port 7777 too (not tried). |

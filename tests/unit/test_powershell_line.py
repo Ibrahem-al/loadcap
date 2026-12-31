@@ -66,7 +66,7 @@ def change(line, pc, folder="web"):
         return None
     if new is None:
         return None
-    return re.sub(re.escape(EXE) + r" run (-q )?--", lambda m: "RUN-q" if m.group(1) else "RUN", new)
+    return re.sub(re.escape(EXE) + r" run (-q )?(--)?", lambda m: "RUN-q"[:5 if m.group(1) else 3] + ("" if m.group(2) else "-nodash "), new)
 
 
 @pytest.mark.parametrize("line, want", [
@@ -85,20 +85,50 @@ def change(line, pc, folder="web"):
     ("cargo build;", "RUN cargo build;"),
     ("cargo build; npm run build", "RUN cargo build; RUN npm run build"),
     ("cargo build | cargo test", "cargo build | RUN-q cargo test"),     # (never two: each could wait for the other)
+    # what agents write around a build
+    ("$env:CI = '1'; npm run build", "$env:CI = '1'; RUN npm run build"),
+    ("$env:CI=1; $env:RUSTFLAGS=\"-D warnings\"; cargo test", "$env:CI=1; $env:RUSTFLAGS=\"-D warnings\"; RUN cargo test"),
+    ("& cargo build", "& RUN cargo build"),
+    ("cd ..; & \"HERE\\cargo.exe\" build --release", "cd ..; & RUN \"HERE\\cargo.exe\" build --release"),
+    ("cargo build # why, and what (else)", "RUN cargo build # why, and what (else)"),
+    ("cargo build; echo \"exit code: $LASTEXITCODE\"", "RUN cargo build; echo \"exit code: $LASTEXITCODE\""),
+    ("cargo build; Write-Host $LASTEXITCODE", "RUN cargo build; Write-Host $LASTEXITCODE"),
+    ("cargo build; exit $LASTEXITCODE", "RUN cargo build; exit $LASTEXITCODE"), ("cargo build; exit", "RUN cargo build; exit"),
+    ("cargo build; if ($?) { cargo test }", "RUN cargo build; if ($?) { RUN cargo test }"),
+    ("cargo build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; cargo test", "RUN cargo build; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; RUN cargo test"),
+    ("cd ..\\web; if ($?) { npm run build }", "cd ..\\web; if ($?) { RUN npm run build }"),
+    ("cargo build; if (-not $?) { echo no; exit 1 } else { cd ../web; npm run build }", "RUN cargo build; if (-not $?) { echo no; exit 1 } else { cd ../web; RUN npm run build }"),
+    # PowerShell would cut these in two behind our --
+    ("dotnet publish -p:Configuration=Release", "RUN-nodash dotnet publish -p:Configuration=Release"),
+    ("dotnet build -v:q | Out-String", "RUN-q-nodash dotnet build -v:q | Out-String"),
+    # Windows PowerShell: only its message about the program differs
+    ("cargo build 2>&1 | Select-Object -Last 20", "RUN-q cargo build 2>&1 | Select-Object -Last 20"),
+    ("npx next build --profile=yes", "RUN npx next build --profile=yes"),
 ])
 def test_heavy_commands_get_the_prefix_and_nothing_else_changes(pc, line, want):
-    assert change(line, pc) == want
+    here = str(pc.parent / "tools").replace("/", "\\")
+    if "HERE" in line and os.name != "nt":
+        here = "../tools"
+    assert change(line.replace("HERE", here), pc) == want.replace("HERE", here)
 
 
 @pytest.mark.parametrize("line", [
     # not heavy, or not there
     "npm run lint", "git status", "cargo --version", "make -j8", "Get-ChildItem", "",
     # another language than plain words
-    "$env:CI = '1'; npm run build", "& cargo build", "& 'C:\\x\\cargo.exe' build", ". .\\env.ps1; cargo build", "cargo build $args",
+    "& 'C:\\x\\cargo.exe' build", ". .\\env.ps1; cargo build", "cargo build $args", ". cargo build", "& $x build", "&", "&& & cargo build", "& ; cargo build",
+    # these variables change which program it is, or what happens to loadcap itself
+    "$env:PATH = 'C:\\x'; cargo build", "$env:Path=\"C:\\x\"; cargo build", "$env:PYTHONPATH = 'src'; cargo build", "$env:LOADCAP_URL='x'; cargo build",
+    "$env:CI = $true; cargo build", "$env:CI = \"$x\"; cargo build", "$env:CI = '1' + 'x'; cargo build", "$env:CI; cargo build", "$env:CI += '1'; cargo build",
+    "$CI = '1'; cargo build", "cargo build $env:X", "cargo build | $env:CI = '1'",
+    # an `if` about anything else, or one that isn't whole
+    "if (Test-Path x) { cargo build }", "if ($?) { cargo build", "if ($?) cargo build", "cargo build }", "if ($?) { cargo build } | Out-String", "if ($?) { cargo build } cargo test",
+    "if ($?) { if ($?) { cargo build } }", "if ($?) { cargo build } elseif ($?) { x }", "if ($?) { cargo build } else { echo x } else { echo y }", "if ($?) { cargo build | }",
+    "cd ..; if ($?) { cd web }; npm run build", "cargo build; exit $x", "cargo build $LASTEXITCODE", "cargo build; echo \"$x\"",
     "cargo build (Get-Location)", "cargo build @flags", "if ($true) { cargo build }", "cargo build --% x", "cargo `\n build",
-    "cargo build # why", "cargo build &", "Start-Process cargo build", "\"cargo\" build", "cargo build \"$x\"", "cargo build \"a`tb\"",
+    "cargo build &", "Start-Process cargo build", "\"cargo\" build", "cargo build \"$x\"", "cargo build \"a`tb\"",
     "cargo build 'a", "cargo build a'b'", "cargo build 'a'b", "cargo build [x]", "x=1 cargo build", "return cargo build", "cargo build !",
-    "cargo build; exit", "@'\ncargo build\n'@", "cargo build | ForEach-Object { $_ }", "cargo build\n| Out-Null", "| cargo build", "cargo build |",
+    "@'\ncargo build\n'@", "cargo build | ForEach-Object { $_ }", "cargo build\n| Out-Null", "| cargo build", "cargo build |",
     "&& cargo build", "cargo build ;; && x", "cargo build <in.txt", "cargo build >", "cargo build 1>&2", "cargo build > $x",
     "cargo build 2>$null:x",
     # typographic characters that PowerShell takes for quotes, dashes and spaces
@@ -109,13 +139,13 @@ def test_heavy_commands_get_the_prefix_and_nothing_else_changes(pc, line, want):
     # the program could be given other arguments than without loadcap
     "npm run build -- --mode x", "npm run build --x=1", "npm run build 1.0", "npm run build 010", "npm run build a,b", "npm run build 'a&b'",
     "mvn package '-Dx=a b'", "cargo build ''", "cargo build 'a\\'", "cargo build 'say \"hi\"'", "cargo build *.rs", "cargo build ~/x",
-    "ninja", ".\\cargo build", "dotnet publish -p:Configuration=Release",
+    "ninja", ".\\cargo build", "npm run build -p:x=y",
     # Windows PowerShell has no && and ||
     "git pull && cargo build", "cargo build || echo failed",
     # the errors of a script's own programs
     "npm run build 2>$null", "npm run build *>$null",
     # Windows PowerShell writes the program's name and the line into redirected errors
-    "cargo build 2>&1 | Select-Object -Last 20", "cargo build 2>err.txt", "cargo build *> all.txt", "cargo build > a.txt 2>&1",
+    "cargo build 2>err.txt", "cargo build *> all.txt", "npm run build 2>&1", "npm run build 2>&1 | Select-Object -Last 20", "cargo build 2>&1 | Select-Object -First 9", "cargo build > a.txt 2>&1",
     # it is ended early
     "cargo build | Select-Object -First 5", "cargo build | select -Index 1", "cargo build | git x",
 ])
@@ -265,8 +295,7 @@ def for_codex(line, pc, folder="web"):
         new = ps.rewrite(line, str(pc / folder), hook, "codex", env={})
     except ps.Unsure:
         return None
-    return new and re.sub(r"loadcap run (-q )?--(?= )",
-                          lambda m: "RUN-q" if m.group(1) else "RUN", new)
+    return new and re.sub(r"loadcap run (-q )?(--(?= ))?", lambda m: "RUN-q"[:5 if m.group(1) else 3] + ("" if m.group(2) else "-nodash "), new)
 
 
 @pytest.mark.parametrize("line, want", [
@@ -285,6 +314,12 @@ def for_codex(line, pc, folder="web"):
     ("..\\gradlew.bat assembleDebug", "RUN ..\\gradlew.bat assembleDebug"),
     ("npm ci && npm run build", "npm ci && RUN npm run build"),
     ("cargo build; cargo test", "RUN cargo build; cargo test"),       # (for cmd the second is no command)
+    ("cargo build 2>&1 | Select-Object -Last 20", "RUN-q cargo build 2>&1 | Select-Object -Last 20"),
+    ("dotnet build -p:X=y", "RUN-nodash dotnet build -p:X=y"),
+    ("cargo test; echo \"exit: $LASTEXITCODE\"", "RUN cargo test; echo \"exit: $LASTEXITCODE\""),
+    # lines that only PowerShell can read
+    ("$env:CI = '1'; npm run build", "$env:CI = '1'; RUN npm run build"), ("$env:CI=1; npm run build", "$env:CI=1; RUN npm run build"),
+    ("& cargo build", "& RUN cargo build"), ("cargo build; if ($?) { cargo test }", "RUN cargo build; if ($?) { RUN cargo test }"),
 ])
 def test_codex_a_line_that_can_be_changed_whatever_shell_runs_it(codex, line, want):
     assert for_codex(line, codex) == want
@@ -300,9 +335,9 @@ def test_codex_a_line_that_can_be_changed_whatever_shell_runs_it(codex, line, wa
     # shell words of bash that are plain ones for PowerShell
     "time cargo build", "cargo build *>$null", "cargo build 3> x",
     # what only one version of PowerShell keeps the same
-    "cargo build 2>&1 | Select-Object -Last 20", "cargo build 2>err.txt", "npm run build > out.txt", "npm run build 2>$null",
+    "cargo build 2>err.txt", "npm run build > out.txt", "npm run build 2>$null",
     # and all that is left alone for Claude Code too
-    "$env:CI = '1'; npm run build", "$env:CI=1; npm run build", "& cargo build", "npm run build -- --mode x", "cargo build $args",
+    "npm run build -- --mode x", "cargo build $args",
     "cargo --version", "cargo build &", "set CI=1&& cargo build", "CI=1 cargo build", "cargo build | cargo test | x",
     'powershell -Command "cargo build"', 'cmd /c "npm run build"', "bash -lc 'cargo build'", "cmd /c npm run build",
 ])
@@ -473,15 +508,52 @@ def test_every_line_that_is_changed_can_be_changed_back(codex, change, monkeypat
     if change is not for_codex:
         monkeypatch.setattr(hook, "find_loadcap", lambda: EXE)
     parts = ["cargo build", "git status", "'x'", "--a=\"b c\"", ";", "|", "&&", "||", "2>&1", ">", "out.txt", "2>$null", "\n", "$x", "(", "{", "`", "echo", "-j", "4",
-             "\"q\"", "npm run build", "Out-Null", "&", "#", ",", "'"]
+             "\"q\"", "npm run build", "Out-Null", "&", "#", ",", "'", "if ($?) {", "}", "} else {", "$env:A = '1'", "exit 1"]
     for k in range(6000):
         line = " ".join(rnd.choice(parts) for _ in range(rnd.randint(1, 7)))
         new = change(line, codex)
         if new is not None:
             n += 1
             assert new.replace("RUN-q ", "").replace("RUN ", "") == line and "RUN" in new
-            assert not any(c in line for c in "(){`#,"), line
+            code = " ".join(ln.split("#")[0] for ln in line.split("\n"))
+            assert "`" not in code and "," not in code and "(" not in code.replace("if ($?) {", ""), line
+            assert code.count("{") == code.count("}"), line
     assert n > 100, n
+
+
+def test_an_activated_environment_comes_before_the_path(pc, home):
+    scripts = pc / "web" / ".venv" / "Scripts"
+    lines = (".\\.venv\\Scripts\\Activate.ps1; pytest -q", ". .\\.venv\\Scripts\\Activate.ps1; pytest -q", "& .\\.venv\\Scripts\\activate; pytest -q",
+             ".venv\\Scripts\\activate; pytest -q")
+    assert [change(line, pc) for line in lines] == [None] * 4
+    for name in ("Activate.ps1", "python.exe", "pytest.exe"):
+        put(scripts / name, "")
+    assert [change(line, pc) for line in lines] == [line.replace("pytest", "RUN pytest") for line in lines]
+    assert change("if ($?) { .\\.venv\\Scripts\\Activate.ps1 }; pytest -q", pc) is None       # (maybe, maybe not)
+    assert change("pytest -q", pc) is None
+    assert change(".venv\\Scripts\\pytest -x tests", pc) == "RUN .venv\\Scripts\\pytest -x tests"
+    assert change(".venv; pytest -q", pc) is None
+
+
+def test_npm_gets_its_two_dashes(pc):
+    """PowerShell takes the first `--` away from a script. npm's own of 10.9 and later looks at the line again."""
+    line = "npm run build -- --mode x"
+    assert change(line, pc) is None
+    put(pc.parent / "tools" / "npm.ps1", "if ($MyInvocation.Statement) { }")
+    assert change(line, pc) == "RUN " + line
+    assert change("echo a | npm run build", pc) == "echo a | RUN-q npm run build"
+    assert change("echo a | " + line, pc) is None       # (it looks only when nothing is piped into it)
+
+
+@pytest.mark.parametrize("rule, line, left", [
+    ("cargo test *", "git status; if ($?) { cargo test --release }", True), ("cargo test", "git status; if ($?) { cargo test }", True),
+    ("& cargo *", "git status; & cargo build", True), ("cargo build", "& cargo build", True), ("cargo build *", "$env:CI = '1'; & cargo build --release", True),
+    ("dotnet build -p:X=*", "dotnet build -p:X=1", True), ("cargo fmt *", "cargo build; if ($?) { cargo test }", False),
+])
+def test_a_rule_counts_in_these_lines_too(pc, home, rule, line, left):
+    for kind in ("allow", "ask", "deny"):
+        put(home / ".claude" / "settings.json", {"permissions": {kind: ["PowerShell(%s)" % rule]}})
+        assert (change(line, pc) is None) == left, kind
 
 
 def test_never_in_a_project_file(pc, home, monkeypatch, tmp_path):
