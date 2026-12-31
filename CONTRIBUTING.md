@@ -121,7 +121,8 @@ Close the second terminal to discard the temporary settings.
 
 ## Tests and lint
 
-`make test` runs everything: the unit tests and the regression suites. That takes several minutes, and you rarely need it. For all suites
+`make test` runs everything: the unit tests and the regression suites. That takes several minutes, and you rarely need it. A new
+Debian or Ubuntu has no `make`: `sudo apt install make`. For all suites
 have Node.js on your PATH (CI uses version 24); without it `relay-compat` is skipped. `make lint` runs ruff.
 
 `tests/run_all.py` runs the suites, each against a coordinator of its own on a free port:
