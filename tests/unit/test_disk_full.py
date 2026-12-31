@@ -122,7 +122,7 @@ def test_a_transaction_is_undone_as_a_whole_and_works_the_next_time(full):
 
 
 def test_a_stopped_job_is_over_when_its_end_is_the_first_thing_after_the_disk_is_full(full):
-    """What was learned of it is written before anything else then, and in a transaction."""
+    """What was learned of it is then written before anything else, and in a transaction."""
     p = system.start([sys.executable, "-c", "import time; time.sleep(300)"])
     sid = full.register_session({"name": "s"})["session_id"]
     jid = full.create_job({"session_id": sid, "label": "tests", "backend": "mac", "size_keys": ["a" * 32], "size_name": "pytest",
@@ -131,6 +131,7 @@ def test_a_stopped_job_is_over_when_its_end_is_the_first_thing_after_the_disk_is
     full._learning[jid]["n"] = 1                        # (its memory was measured)
     full.request_stop(jid)
     p.wait(20)
+    assert full._group_state(jid) == "dead"             # (seen already, so that this writes nothing any more)
     full.fill()
     full.report_state(jid, {"state": "finished", "exited": True, "wrapper": True, "end_reason": "stopped", "cpu_s": 40, "run_s": 40})
     assert (full.job(jid)["state"], full.job(jid)["end_reason"]) == ("finished", "stopped") and full.db.in_memory
