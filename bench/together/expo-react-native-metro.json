@@ -1,0 +1,116 @@
+{
+ "name": "Expo, React Native, Metro",
+ "title": "Two expo start or expo export at once, measured",
+ "heading": "Can two Expo commands run at once?",
+ "description": "Exports in two folders and in one were fine. Two platforms into one dist lose one of them, and two expo start need a port each. Measured, with the message.",
+ "answer": [
+  "In two folders, yes, if each `expo start` has its own port. Two exports into one `dist` are fine only if both are for the same platforms.",
+  "A second `expo start` on a taken port ends with an error when nobody can answer its question, as with an agent."
+ ],
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "expo export",
+   "version": "Expo 58.1.5 (React Native 0.89.1), Node 24.22.2",
+   "command": "npx expo export --platform web",
+   "do": "Name all platforms in one command (`--platform web --platform ios`), or give each export its own `--output-dir`.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were complete, for the web and for iOS.",
+    "rounds": 48,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same export twice: the output was the same as after one alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`expo export --platform ios` in the same folder, both into `dist`",
+     "verdict": "wrong-result",
+     "says": "Both report success, and `metadata.json` knows only one of the two platforms. In some rounds the other one's files were gone, too. One after the other they are always gone.",
+     "rounds": 24,
+     "bad": 24
+    },
+    {
+     "with": "`expo start` in the same folder",
+     "verdict": "safe",
+     "says": "The export was complete, and the server went on.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "silent": "both exports report success, and one platform is missing",
+   "tried": "`--output-dir` with another folder for each platform: 0 of 24 rounds bad.",
+   "shares": [
+    "`dist`",
+    "Metro's cache in the temporary folder"
+   ],
+   "read": [
+    "Not tried: `npx expo install` twice. It lets your package manager add the package, and two of those can lose one: see npm, pnpm, Yarn and Bun."
+   ],
+   "notes": [
+    "An app of 60 small screens. For iOS only the JavaScript bundle, without Xcode."
+   ],
+   "docs": [
+    "https://docs.expo.dev/more/expo-cli/"
+   ],
+   "scripts": [
+    "scripts/expo-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "expo start",
+   "version": "Expo 58.1.5 (React Native 0.89.1), Node 24.22.2",
+   "command": "npx expo start --port 8081",
+   "do": "Give each folder its own `--port`.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "The same port, with `CI=1`: the second one ends with an error and exit code 1.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "With two ports both delivered the app's bundle.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`expo start` in another folder with another port",
+     "verdict": "safe",
+     "says": "Each port delivered the bundle of its own folder.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Error: listen EADDRINUSE: address already in use 127.0.0.1:8081"
+   ],
+   "shares": [
+    "port 8081"
+   ],
+   "read": [
+    "Not tried: a simulator, a phone, `expo run`, and `expo start` in a terminal where somebody can answer."
+   ],
+   "notes": [
+    "The trials used port 8821 instead of 8081."
+   ],
+   "docs": [
+    "https://docs.expo.dev/more/expo-cli/"
+   ],
+   "scripts": [
+    "scripts/expo-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

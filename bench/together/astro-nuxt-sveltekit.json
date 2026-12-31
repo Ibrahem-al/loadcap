@@ -1,0 +1,257 @@
+{
+ "name": "Astro, Nuxt, SvelteKit",
+ "title": "Two Astro, Nuxt or SvelteKit builds at once, measured",
+ "heading": "Can two Astro, Nuxt or SvelteKit commands run at once?",
+ "description": "In two folders the builds are fine. In one folder a second build stops with an error, and a second dev server often refuses. What each one says, measured.",
+ "answer": [
+  "In two folders or worktrees, yes. In one folder a second build is refused or stops with an error. We saw no wrong output without an error.",
+  "A build beside a running dev server in the same folder was fine with all three. If a second dev server refuses, its message shows how to stop the first one. That one may belong to another agent: use its address instead."
+ ],
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "astro build",
+   "version": "Astro 7.5.5, Node 24.22.2",
+   "command": "npx astro build",
+   "do": "One folder (git worktree) for each build. If one stopped in a shared folder, run it again alone.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both `dist` folders were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "Both write into `dist` and `node_modules/.astro`, and in 10 of 24 rounds one of them stopped with an error. The other one's output was complete.",
+    "rounds": 24,
+    "bad": 10
+   },
+   "messages": [
+    "ENOTEMPTY: directory not empty, rename 'node_modules/.astro/vite-sync/deps_temp_59ddc4fb' -> 'node_modules/.astro/vite-sync/deps'",
+    "[ERR_MODULE_NOT_FOUND]: Cannot find module 'dist/.prerender/chunks/index_Cil581wu.mjs' imported from dist/.prerender/prerender-entry.Cml-T3kM.mjs"
+   ],
+   "shares": [
+    "`dist`",
+    "`node_modules/.astro`"
+   ],
+   "notes": [
+    "A small site: 25 pages, about half a second for a build. A large site gives two builds more time to meet."
+   ],
+   "docs": [
+    "https://docs.astro.build/en/reference/cli-reference/"
+   ],
+   "scripts": [
+    "scripts/sites-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "astro dev",
+   "version": "Astro 7.5.5, Node 24.22.2",
+   "command": "npx astro dev",
+   "do": "Read the address that it prints. In one folder use the server that runs already.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "The same port: the second server took the next one and said so, and each address showed its own folder.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "If the first server is up, the second one refuses and names its address. If both started at nearly the same moment, both ran, each on its own port.",
+    "rounds": 24,
+    "bad": 8
+   },
+   "beside": [
+    {
+     "with": "`astro build` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on and showed a later change.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Another astro dev server is already running.",
+    "Run `astro dev stop` to stop it, or use `astro dev --force` to replace it."
+   ],
+   "shares": [
+    "port 4321 (the next free one is taken)"
+   ],
+   "notes": [
+    "The trials used port 8861 instead of 4321, and gave each server in one folder a port of its own."
+   ],
+   "docs": [
+    "https://docs.astro.build/en/reference/cli-reference/"
+   ],
+   "scripts": [
+    "scripts/sites-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "nuxt build",
+   "version": "Nuxt 4.7.1 (Nitro 2.14.0, Vite 8.4.6), Node 24.22.2",
+   "command": "npx nuxt build",
+   "do": "One folder for each build. If it says that another build is running, wait for that one. The `kill` line in the message would end somebody else's work.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both `.output` folders were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The second one refuses, every time. The first one's output was complete.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "messages": [
+    "Another Nuxt build is already running:",
+    "Another Nuxt build is already writing to .output:",
+    "Set NUXT_IGNORE_LOCK=1 to bypass this check."
+   ],
+   "shares": [
+    "`.nuxt`",
+    "`.output`"
+   ],
+   "read": [
+    "Not tried: `NUXT_IGNORE_LOCK=1`, and `nuxt generate`."
+   ],
+   "docs": [
+    "https://nuxt.com/docs/4.x/api/commands/build"
+   ],
+   "scripts": [
+    "scripts/sites-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "nuxt dev",
+   "version": "Nuxt 4.7.1 (Nitro 2.14.0, Vite 8.4.6), Node 24.22.2",
+   "command": "npx nuxt dev",
+   "do": "Give each folder a `--port`, and read the address that it prints. In one folder use the server that runs already.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "The same port: if the first server is up, the second one takes port 3000 and says so. If both started at nearly the same moment, the second one ended with an error, in 5 of 24 rounds.",
+    "rounds": 24,
+    "bad": 5
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The second one refuses, every time, also with another port.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "beside": [
+    {
+     "with": "`nuxt build` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on and showed a later change.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "[error] Port 8861 is already in use.",
+    "Another Nuxt dev server is already running:"
+   ],
+   "shares": [
+    "the port",
+    "`.nuxt`"
+   ],
+   "notes": [
+    "The trials asked for port 8861."
+   ],
+   "docs": [
+    "https://nuxt.com/docs/4.x/api/commands/dev"
+   ],
+   "scripts": [
+    "scripts/sites-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "SvelteKit build",
+   "version": "SvelteKit 3.7.1 (Svelte 5.64.0, Vite 8.4.6, adapter-static 4.0.3), Node 24.22.2",
+   "command": "npx vite build",
+   "do": "One folder (git worktree) for each build. If one stopped in a shared folder, build again alone before you use the output.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "In 13 of 24 rounds one of them stopped with an error: Vite noticed the other build, or both cleaned up the same folder. In one of those rounds files were missing in the output, too.",
+    "rounds": 24,
+    "bad": 13
+   },
+   "messages": [
+    "Error: Found another Vite build process for this project",
+    "Error: ENOTEMPTY, Directory not empty: 'build'"
+   ],
+   "shares": [
+    "`.svelte-kit`",
+    "the adapter's output, here `build`"
+   ],
+   "docs": [
+    "https://svelte.dev/docs/kit/building-your-app"
+   ],
+   "scripts": [
+    "scripts/sites-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "SvelteKit dev server",
+   "version": "SvelteKit 3.7.1 (Svelte 5.64.0, Vite 8.4.6), Node 24.22.2",
+   "command": "npx vite dev",
+   "do": "Read the address that it prints. In one folder use the server that runs already.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "The same port: the second server took the next one and said so, and each address showed its own folder.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "If the first server is up, Vite refuses to start a second one and names its address. If both started at nearly the same moment, both ran.",
+    "rounds": 24,
+    "bad": 11
+   },
+   "beside": [
+    {
+     "with": "`vite build` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on and showed a later change.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Error: Found another Vite dev process for this project at http://127.0.0.1:5173/",
+    "Pass --bypass-lock to bypass this check."
+   ],
+   "shares": [
+    "port 5173 (the next free one is taken)",
+    "`.svelte-kit`"
+   ],
+   "notes": [
+    "The trials used port 8861 instead of 5173."
+   ],
+   "docs": [
+    "https://vite.dev/config/server-options"
+   ],
+   "scripts": [
+    "scripts/sites-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

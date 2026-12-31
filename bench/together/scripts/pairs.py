@@ -8,6 +8,7 @@ Standard library only, macOS and Linux.
 """
 import argparse
 import collections
+import hashlib
 import json
 import os
 import re
@@ -113,7 +114,7 @@ def alone(cmd, cwd=BASE, check=True, **env):
     r = Run(cmd, cwd, **env)
     r.work()
     if check and r.code:
-        raise SystemExit("alone it fails already: %s\n%s" % (cmd, r.out[-4000:]))
+        raise SystemExit("alone it fails already: %s\n%s" % (cmd, r.out[:1500] + "\n...\n" + r.out[1500:][-2500:]))
     return r
 
 
@@ -220,6 +221,8 @@ def play(name, rounds, step, controls):
             if r.secs is not None and how != "damaged":
                 secs[how].append(r.secs)
             if how != "together":
+                if r.wrong and how == "after":
+                    d.setdefault("after_notes", []).append(r.notes)
                 if r.wrong:
                     d.setdefault(how + "_says", []).append(r.wrong)
                     samples += [clean(x.out)[-700:] for x in r.runs if x.code and how == "after"]
@@ -274,6 +277,138 @@ def main(doc, step=0.1, prepare=None, end=None):
         else:
             shutil.rmtree(BASE, ignore_errors=True)
         shutil.rmtree(SOCK, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- projects with an output, for the cases that build something
+class Text:
+    """The output of a server, kept as a sample."""
+    code = 1
+
+    def __init__(self, out):
+        self.out = out
+
+
+def tree(folder):
+    """{path: hash} of every file in it."""
+    out = {}
+    for d, _, names in os.walk(folder):
+        for n in names:
+            try:
+                with open(os.path.join(d, n), "rb") as f:
+                    out[os.path.relpath(os.path.join(d, n), folder)] = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                pass                                          # (a temporary file that is gone already)
+    return out
+
+
+def size(folder):
+    return sum(os.path.getsize(os.path.join(folder, n)) for n in tree(folder))
+
+
+def clone(template, *folders):
+    """As fresh(), but quick with a large node_modules: a folder that has this project already keeps its node_modules, without the caches in it."""
+    for f in folders:
+        mark = os.path.join(f, ".from")
+        if read(mark) != template:
+            wipe(f)
+            # (-c and --reflink: a copy that shares the blocks on the disk)
+            subprocess.run(["cp", "-Rc", template, f] if os.uname().sysname == "Darwin" else ["cp", "-R", "--reflink=auto", template, f], check=True)
+            write(mark, template)
+            continue
+        for n in os.listdir(f):
+            if n not in ("node_modules", ".from"):
+                wipe(os.path.join(f, n))
+        for n in os.listdir(f + "/node_modules"):
+            if n.startswith(".") and not os.path.lexists(template + "/node_modules/" + n):
+                wipe(f + "/node_modules/" + n)
+        for n in os.listdir(template):
+            if n != "node_modules":
+                a, b = os.path.join(template, n), os.path.join(f, n)
+                shutil.copytree(a, b, symlinks=True) if os.path.isdir(a) else shutil.copy2(a, b)
+
+
+class Build:
+    """A project, a command and the folder it writes. What three builds alone have in common is what every later one must have.
+    loose: for an output that is a little different each time. Then only the number of files and their size count."""
+
+    def __init__(self, project, cmd, out, loose=False, **env):
+        self.project, self.cmd, self.out, self.env, self.loose = project, cmd, out, env, loose
+        trees = []
+        for f in (B, A, None):                                # (the third time once more in A, over the first output)
+            if f:
+                clone(project, f)
+            alone(cmd, f or A, limit=900, **env)
+            trees.append(tree((f or A) + "/" + out))
+            self.size = size((f or A) + "/" + out)
+        self.want = {k: v for k, v in trees[0].items() if all(t.get(k) == v for t in trees)}
+        self.count = min(map(len, trees))
+        if len(trees[1]) != self.count or not self.want and not loose:
+            raise SystemExit("three builds alone have little in common: %s" % cmd)
+        print("# %s: %d files, %d the same in every build" % (cmd, self.count, len(self.want)), flush=True)
+
+    def run(self, folder, **more):
+        return Run(self.cmd, folder, limit=900, **dict(self.env, **more))
+
+    def check(self, r, folder, out=None):
+        have = tree(folder + "/" + (out or self.out))
+        if self.loose:
+            r.bad("files are missing", len(have) < self.count)
+            r.bad("the output is much smaller", size(folder + "/" + (out or self.out)) < 0.97 * self.size)
+            return
+        r.bad("files are missing", bool(set(self.want) - set(have)) or len(have) < self.count)
+        other = sorted(k for k in set(self.want) & set(have) if have[k] != self.want[k])
+        r.bad("files have other contents", bool(other))
+        for k in other[:3] + sorted(set(self.want) - set(have))[:3]:
+            r.note("differs or is missing: " + k)
+        r.note("there are more files than after one build", len(have) > self.count)
+
+    def spoil(self, folder, out=None):
+        files = tree(os.path.join(folder, out or self.out))
+        os.unlink(os.path.join(folder, out or self.out, sorted(set(self.want) & set(files) or files)[0]))
+
+    def play(self, r, folders):
+        """The build in both folders (or twice in one), and is the output right?"""
+        clone(self.project, *dict.fromkeys(folders))
+        r.two(*(self.run(f) for f in folders))
+        if r.damaged:
+            self.spoil(folders[1])
+        for f in dict.fromkeys(folders):
+            self.check(r, f)
+
+
+def serve(r, folders, commands, address, shows, limit=60, **env):
+    """A development server in each folder. address: how it prints its address, with the port as group 1. shows(url, folder): is it that folder's page?"""
+    servers = []
+    for f, cmd in zip(folders, commands):
+        servers.append((Server(cmd, f, delay=r.delay if servers else 0, **env), f))
+        if r.how != "together":
+            look(r, *servers.pop(), address, shows, limit).stop()
+    for s, f in servers:
+        look(r, s, f, address, shows, limit)
+    return servers
+
+
+def look(r, s, folder, address, shows, limit=60):
+    up = s.says(address, limit)
+    r.bad("a server did not start", not up)
+    r.note("a server that did not start went on running", not up and not s.ended())
+    if up:
+        port = re.search(address, s.out).group(1)
+        r.note("port " + port)
+        r.bad("the address on the screen shows something else", not shows("http://127.0.0.1:" + port, "/nowhere" if r.damaged else folder))
+    if r.wrong:
+        r.runs.append(Text(s.out))
+    return s
+
+
+def npm(folder, *packages, **fields):
+    """A new project with these packages; says their versions."""
+    write(folder + "/package.json", json.dumps(dict({"name": os.path.basename(folder), "version": "1.0.0", "private": True, "type": "module"}, **fields), indent=2).replace(',\n  "type": null', "") + "\n")
+    ENV.update(npm_config_cache=HOME + "/npm", npm_config_update_notifier="false", npm_config_fund="false", npm_config_audit="false")
+    alone(["npm", "install", "--silent"] + list(packages), folder, limit=1200)
+    names = [re.sub(r"(?<=.)@.*", "", p) for p in packages]
+    print("# node %s, %s" % (alone("node --version").out.strip(), ", ".join(
+        "%s %s" % (n, json.loads(read("%s/node_modules/%s/package.json" % (folder, n)))["version"]) for n in names)), flush=True)
 
 
 # ---------------------------------------------------------------- PostgreSQL, for the cases that need one

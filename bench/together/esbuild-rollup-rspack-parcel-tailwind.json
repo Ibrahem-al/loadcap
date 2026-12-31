@@ -1,0 +1,295 @@
+{
+ "name": "esbuild, Rollup, Rspack, Parcel, Tailwind CSS",
+ "title": "Two esbuild, Rollup, Rspack or Parcel builds at once, measured",
+ "heading": "Can two esbuild, Rollup, Rspack, Parcel or Tailwind builds run at once?",
+ "description": "The same build twice was fine, in two folders and in one. Two different builds into one dist can lose a bundle, as with Rspack. Measured, with the messages.",
+ "answer": [
+  "The same build twice, yes: in two folders and in one folder every output was complete.",
+  "Two different builds into one `dist` are another matter, if each of them empties it first. And a Parcel dev server on a taken port can print an address that shows the other folder's page."
+ ],
+ "related": [
+  "address-already-in-use-parallel-tests"
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "esbuild",
+   "version": "0.28.2, Node 24.22.2",
+   "command": "npx esbuild src/index.js --bundle --outdir=dist",
+   "do": "Nothing to do. If two builds write into one folder, give their entry points different names.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "esbuild with another entry point into the same `dist`",
+     "verdict": "safe",
+     "says": "Both bundles were there and whole.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "shares": [
+    "the output folder"
+   ],
+   "read": [
+    "Not tried: `--watch` and `--serve`."
+   ],
+   "notes": [
+    "Measured with a page with 400 small modules, splitting and source maps. A build took about 0.2 s."
+   ],
+   "docs": [
+    "https://esbuild.github.io/api/"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Rollup",
+   "version": "5.2.1, Node 24.22.2",
+   "command": "npx rollup -i src/index.js -d dist",
+   "do": "Nothing to do for the same build twice.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "shares": [
+    "the output folder"
+   ],
+   "read": [
+    "Not tried: `--watch`, and plugins that empty the output folder or keep a cache."
+   ],
+   "notes": [
+    "Measured with a page with 400 small modules, without plugins."
+   ],
+   "docs": [
+    "https://rollupjs.org/command-line-interface/"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Rspack",
+   "version": "2.4.0 (@rspack/cli 2.4.0), Node 24.22.2",
+   "command": "npx rspack build",
+   "do": "The same build twice needs nothing. Give two configurations an `output.path` each, or build them in one run.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same, also with a persistent cache from before and a file that had changed since. Only one of the two can use the cache; the other one says so and builds without it.",
+    "rounds": 48,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`rspack build` with another configuration and `output.clean`, into the same `dist`",
+     "verdict": "wrong-result",
+     "says": "One of the two bundles is missing afterwards, and mostly both report success. That is so one after the other, too: `clean` empties the folder.",
+     "rounds": 24,
+     "bad": 24
+    }
+   ],
+   "messages": [
+    "Filesystem cache unavailable for this session: Cache database node_modules/.cache/rspack/production is already in use",
+    "Rspack FS Error: IO error: Directory not empty (os error 66)"
+   ],
+   "shares": [
+    "the output folder",
+    "`node_modules/.cache/rspack`"
+   ],
+   "notes": [
+    "Measured with a page with 400 small modules."
+   ],
+   "docs": [
+    "https://rspack.rs/config/cache"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Rspack dev server",
+   "version": "@rspack/dev-server 2.2.5 (Rspack 2.4.0), Node 24.22.2",
+   "command": "npx rspack dev --port 8080",
+   "do": "Give each folder a `--port` of its own.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "The same port, given with `--port`: the second one ends with an error.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "With two ports both showed the page.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "messages": [
+    "Error: listen EADDRINUSE: address already in use 127.0.0.1:8080"
+   ],
+   "shares": [
+    "the port"
+   ],
+   "read": [
+    "Not tried: no `--port` at all."
+   ],
+   "notes": [
+    "The trials used port 8851."
+   ],
+   "docs": [
+    "https://rspack.rs/config/dev-server"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Parcel",
+   "version": "2.16.4, Node 24.22.2",
+   "command": "npx parcel build src/index.html",
+   "do": "Nothing to do for the same build twice.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were complete.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same, also with a cache from before and a file that had changed since.",
+    "rounds": 48,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`parcel build` with its own `--cache-dir` and `--dist-dir`",
+     "verdict": "safe",
+     "says": "Both outputs were complete.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "shares": [
+    "`.parcel-cache`",
+    "`dist`"
+   ],
+   "notes": [
+    "Measured with a page with 400 small modules.",
+    "Installed new on 31 December, Parcel 2.16.4 didn't build here at all, also alone: `Undefined dialect json specified`. With `\"overrides\": {\"@lezer/lr\": \"1.4.2\"}` in `package.json` it did, and so we measured it.",
+    "Its file names differ from folder to folder, so we compared the number of files and their size, not each byte."
+   ],
+   "docs": [
+    "https://parceljs.org/features/cli/"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Parcel dev server",
+   "version": "2.16.4, Node 24.22.2",
+   "command": "npx parcel serve src/index.html --port 1234",
+   "do": "Give each folder a `--port` of its own, and look for an error after the address: Parcel can print both.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "The same port, given with `--port`. If the first server is up, the second one refuses at once. If both started at nearly the same moment, the second one printed the address and `Built`, and only then an error. The address shows the other folder's page.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "With two ports both showed the page.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`parcel build` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Error: Port \"1234\" could not be used",
+    "@parcel/reporter-dev-server: There is already a process listening on port 1234."
+   ],
+   "shares": [
+    "the port",
+    "`.parcel-cache`"
+   ],
+   "notes": [
+    "The trials used port 8851."
+   ],
+   "docs": [
+    "https://parceljs.org/features/cli/"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Tailwind CSS",
+   "version": "4.3.5 (@tailwindcss/cli), Node 24.22.2",
+   "command": "npx @tailwindcss/cli -i src/app.css -o dist/app.css",
+   "do": "Nothing to do.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both files were the same as after a run alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "shares": [
+    "the output file"
+   ],
+   "read": [
+    "Not tried: `--watch`."
+   ],
+   "docs": [
+    "https://tailwindcss.com/docs/installation/tailwind-cli"
+   ],
+   "scripts": [
+    "scripts/bundlers-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

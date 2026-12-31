@@ -1,0 +1,206 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two coverage, Black, isort, Pylint or Pyright runs at once</title>
+<meta name="description" content="In two folders, yes. In one folder two isort runs emptied source files and ended with exit code 0, and coverage --append lost a run. Measured, with the way out.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/coverage-black-isort-pylint-pyright/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/coverage-black-isort-pylint-pyright/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two coverage, Black, isort, Pylint or Pyright runs at once">
+<meta property="og:description" content="In two folders, yes. In one folder two isort runs emptied source files and ended with exit code 0, and coverage --append lost a run. Measured, with the way out.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two coverage.py, Black, isort, Pylint or Pyright runs meet?",
+  "description": "In two folders, yes. In one folder two isort runs emptied source files and ended with exit code 0, and coverage --append lost a run. Measured, with the way out.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/coverage-black-isort-pylint-pyright/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two coverage.py, Black, isort, Pylint or Pyright runs meet?</h1>
+<div class="answer">
+<p>In two folders, yes. In one folder the checkers Pylint and Pyright are fine, too, and so is Black twice.</p>
+<p>Two things need care in one folder. Two <code>isort</code> runs left source files empty, with a warning and exit code 0. And <code>coverage run --append</code> lost one of the two runs, mostly without a message.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#coverage-py">coverage.py</a></li>
+<li><a href="#black">Black</a></li>
+<li><a href="#isort">isort</a></li>
+<li><a href="#pylint">Pylint</a></li>
+<li><a href="#pyright">Pyright</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="coverage-py">coverage.py</h2>
+<p class="meta"><code>coverage run</code>, version 7.18.1, Python 3.13</p>
+<p><strong>What to do.</strong> Use <code>coverage run --parallel-mode</code> and then <code>coverage combine</code>, or a <code>COVERAGE_FILE</code> for each run. Don’t use <code class="flag">--append</code> for two at once.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each folder had its own report.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>6 of 24 rounds bad</span></td><td>Both write <code>.coverage</code>. The report mostly has only one of the two runs, as it would one after the other, and in 6 of 24 rounds a command failed.</td></tr>
+<tr><th scope="row">Beside it: <code>coverage run --append</code> for both, in the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>18 of 24 rounds bad</span></td><td>One of the two runs is missing in the report, mostly without any message.</td></tr>
+<tr><th scope="row">Beside it: <code>coverage run --parallel-mode</code> for both, then <code>coverage combine</code></th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both runs were in the report.</td></tr>
+<tr><th scope="row">Beside it: <code>coverage combine</code> while another <code class="flag">--parallel-mode</code> run is still at work</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Nothing was lost. The later run isn’t in this report, its file waits for the next <code>coverage combine --append</code>.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>coverage.exceptions.DataError: Couldn't use data file '.coverage': no such table: coverage_schema: (SQLITE_ERROR)</code></pre>
+<pre class="says"><code>sqlite3.OperationalError: table coverage_schema already exists</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.coverage</code> in the folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li><code>pytest --cov</code> is on the page of uv, pip and pytest.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://coverage.readthedocs.io/en/latest/cmd.html">coverage.readthedocs.io/en/latest/cmd.html</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-checks-together.py">python-checks-together.py</a>.</p>
+</details>
+
+<h2 id="black">Black</h2>
+<p class="meta"><code>black .</code>, version 26.12.0, Python 3.13</p>
+<p><strong>What to do.</strong> Two runs need nothing. Don’t format the whole folder while somebody else edits in it: name your own files.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each file was as after one run.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+<tr><th scope="row">Beside it: somebody who saves files in the folder meanwhile</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>9 of 24 rounds bad</span></td><td>Black reads a file, formats it and writes it back. What was saved in between was gone in 9 of 24 rounds, and Black reported success.</td></tr>
+</tbody></table></div>
+<p><strong>There is no message:</strong> with an edit in between, Black reports success and the saved text is gone.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>~/.cache/black</code>; the source files.</p>
+<p><strong>About the measurement:</strong> 60 files of 150 lines, one saved about every 0.012 s while Black ran. That is far more often than anybody saves; the point is that it can happen.</p>
+<p><strong>Documentation and source:</strong> <a href="https://black.readthedocs.io/en/stable/usage_and_configuration/index.html">black.readthedocs.io/en/stable/usage_and_configuration/index.html</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-checks-together.py">python-checks-together.py</a>.</p>
+</details>
+
+<h2 id="isort">isort</h2>
+<p class="meta"><code>isort .</code>, version 9.0.2, Python 3.13</p>
+<p><strong>What to do.</strong> Never two at once in one folder. Commit before you run it, and look at <code>git diff --stat</code> afterwards: an emptied file shows there.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each file was as after one run.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>16 of 24 rounds bad</span></td><td>Source files were empty afterwards in 16 of 24 rounds. Both ended with exit code 0, with nothing but a warning.</td></tr>
+<tr><th scope="row">Beside it: <code>isort --overwrite-in-place</code> for both</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>16 of 24 rounds bad</span></td><td>No file was empty, but in 16 of 24 rounds files had a few characters too many at their end.</td></tr>
+<tr><th scope="row">Beside it: <code>black .</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Every file was whole.</td></tr>
+</tbody></table></div>
+<h3>The message</h3>
+<pre class="says"><code>UserWarning: Unable to parse file shop/m30.py due to [Errno 2] No such file or directory: 'shop/m30.py.isorted' -&gt; 'shop/m30.py'</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the source files, and a temporary file <code>NAME.py.isorted</code> beside each of them.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>In its source: both runs use the same name for the temporary file, so one can empty it while the other one moves it into place.</li>
+</ul>
+<p><strong>About the measurement:</strong> 60 files with imports to sort. In a trial of its own, 15 rounds with files of about 200 lines, it happened in every round, about 4 empty files in each; with <code class="flag">--atomic</code> in 1 of 15.</p>
+<p><strong>Documentation and source:</strong> <a href="https://pycqa.github.io/isort/">pycqa.github.io/isort</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-checks-together.py">python-checks-together.py</a>.</p>
+</details>
+
+<h2 id="pylint">Pylint</h2>
+<p class="meta"><code>pylint</code>, version 4.2.1, Python 3.13</p>
+<p><strong>What to do.</strong> Nothing to do. Don’t read anything into <code>previous run</code> if you have more than one worktree.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both found the same as alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+<tr><th scope="row">Beside it: the line <code>previous run</code> in the score, two folders with the same module names</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>24 of 24 rounds bad</span></td><td>It is the score of the other folder. Exit code and messages are right. <code>PYLINTHOME</code> with a folder for each keeps them apart.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>~/.cache/pylint</code>.</p>
+<p><strong>Documentation and source:</strong> <a href="https://pylint.readthedocs.io/en/stable/">pylint.readthedocs.io/en/stable</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-checks-together.py">python-checks-together.py</a>.</p>
+</details>
+
+<h2 id="pyright">Pyright</h2>
+<p class="meta"><code>pyright</code>, version 1.1.414 (from PyPI), Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both found the same as alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: two first starts at once, which both download Pyright’s npm package. Memory was not measured, and Pyright can need much of it in a large project.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://microsoft.github.io/pyright/">microsoft.github.io/pyright</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/python-checks-together.py">python-checks-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/coverage-black-isort-pylint-pyright.json">coverage-black-isort-pylint-pyright.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>
