@@ -41,7 +41,7 @@ After [development setup](../CONTRIBUTING.md#development-setup), run these from 
 .venv\Scripts\python.exe tests/run_all.py
 ```
 
-The CLI tests need `sh.exe` and `echo.exe` on `PATH` (both are in Git for Windows' `usr\bin`).
+The CLI tests run `sh.exe` and `echo.exe`. If they aren't on `PATH`, the tests take those of Git for Windows (`usr\bin`).
 Many tests skip on Windows. `-rs` shows why, and `WINDOWS_SKIPS` in `tests/unit/conftest.py` lists the reasons.
 `tests/run_all.py` runs only `smoke` and prints `skip ... (POSIX only)` for the other suites.
 Run the Windows-only `tests/unit/test_windows.py` alone on an idle machine because it measures CPU shares.

@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BIN = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((x) => x && existsSync(x));
+const BIN = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((x) => x && existsSync(x));
 if (!BIN) { console.log('SKIPPED: no Chrome found (set CHROME to its path)'); process.exit(0); }
 const DIST = resolve(process.argv[2] || fileURLToPath(new URL('../../loadcap/dashboard', import.meta.url)));
 
