@@ -820,19 +820,20 @@ def test_a_real_sandbox_without_network_is_noticed():
     assert p.stdout.strip() == "True", p.stderr
 
 
-def without_network():
-    """How to start a program in a network, a user and process ids of its own, as `bwrap --unshare-net --unshare-pid` does."""
-    argv = ["unshare", "--user", "--map-current-user", "--net", "--pid", "--fork", "--mount-proc"]
+def without_network(proc):
+    """How to start a program in a network, a user and process ids of its own, as `bwrap --unshare-net --unshare-pid` does. proc: with
+    a /proc of its own."""
+    argv = ["unshare", "--user", "--map-current-user", "--net", "--pid", "--fork"] + (["--mount-proc"] if proc else [])
     if not sys.platform.startswith("linux") or subprocess.run(argv + ["true"], capture_output=True).returncode:
         pytest.skip("needs Linux that lets users make namespaces")
     return argv
 
 
-@pytest.mark.parametrize("config", [{}, {"sandbox_queue": False}])
-def test_a_sandbox_with_a_network_of_its_own_is_known_at_once(tmp_path, config):
+@pytest.mark.parametrize("config, proc", [({}, True), ({}, False), ({"sandbox_queue": False}, True)])
+def test_a_sandbox_with_a_network_of_its_own_is_known_at_once(tmp_path, config, proc):
     """Kilo and Gemini CLI on Linux say nothing in the environment. Each heavy command lost 10 s there, and then ran without the queue."""
     import json
-    argv = without_network()
+    argv = without_network(proc)
     (tmp_path / "config.json").write_text(json.dumps(config))
     with Instance(home=str(tmp_path)) as inst:
         code = "import time; from loadcap import service; t = time.time(); print(service.sandboxed(), service.start(quiet=True), time.time() - t < 5)"

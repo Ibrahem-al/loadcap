@@ -273,7 +273,8 @@ restart Gemini CLI. `loadcap agents install --gemini` adds only the rules: use o
   Raise `tools.shell.inactivityTimeout` in its settings if your queue is that long.
 - **`gemini -s` on macOS** skipped all extensions in our test (without a keychain). If you always use it, install the rules instead, and
   start loadcap before. In a container there is no queue.
-- **`security.toolSandboxing`** (off by default): commands run without the queue, and `loadcap run` says so.
+- **`security.toolSandboxing`** (off by default): on Linux commands queue in there, [as in Codex's sandbox](#codex-and-its-sandbox), if loadcap runs outside
+  already (tried with 0.74.1).
 - **Don't edit the installed copy:** Gemini CLI switches off an extension whose files have changed.
 
 Checked with Gemini CLI 0.74.1 on macOS, with canned answers instead of a model.

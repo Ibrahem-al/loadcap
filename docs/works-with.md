@@ -199,7 +199,7 @@ Or the same hook as a [plugin](../packaging/kilo-plugin/README.md) (use one of t
 [Rules](#add-the-rules): `~/.config/kilo/AGENTS.md`. Tried: the CLI 7.11.3, also its sandbox on macOS and Linux. The extension for VS Code starts the same program (read). Not for the preview of Kilo 2.
 
 - **Waiting:** it ends a command after 2 minutes (read): [set `LOADCAP_MAX_WAIT=90`](#time-limits).
-- **Its sandbox** (off by default) queues on macOS and Linux, if loadcap runs outside already.
+- **Its sandbox** (off by default) queues on macOS and Linux, [as Codex's does](agent-integration.md#codex-and-its-sandbox), if loadcap runs outside already.
 - **`tsc`** is queued only when your settings have a rule for `"*"`: Kilo allows it by name otherwise.
 
 ### opencode

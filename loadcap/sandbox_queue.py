@@ -85,6 +85,11 @@ def write_locked(fd):
 def identity(pid):
     """Which process it is, as it sees itself: {pid, birth, ns}. On Linux with its pid namespace, since processes in two
     sandboxes can have the same pid there."""
+    if pid == os.getpid() and sys.platform.startswith("linux"):
+        try:        # (some sandboxes with process ids of their own leave the /proc of outside in place, where it has another number)
+            pid = int(os.readlink("/proc/self"))
+        except (OSError, ValueError):
+            pass
     try:
         ns = os.stat("/proc/%d/ns/pid" % pid).st_ino if sys.platform.startswith("linux") else None
     except OSError:
