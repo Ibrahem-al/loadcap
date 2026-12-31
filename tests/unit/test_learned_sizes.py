@@ -799,6 +799,17 @@ def test_a_command_whose_last_runs_took_seconds_does_not_queue(core, loadcap_run
     assert loadcap_run("--", *tsc, "--pretty")[1]                   # it failed after a moment: that shows nothing
 
 
+def test_a_person_is_told_that_a_short_run_does_not_queue(core, loadcap_run, monkeypatch, tmp_path):
+    """Two quick tests at once with `loadcap limits --jobs 1`: they ran together, and nothing said why."""
+    from loadcap import init_asks
+    from loadcap.core import learned
+    tsc = stand_in(tmp_path / "tsc")
+    loadcap_run("--", *tsc)
+    monkeypatch.setattr(init_asks, "person_reads", lambda: True)
+    assert loadcap_run("--", *tsc)[2] == "loadcap run: not queued, its last runs took under %d s\n" % learned.SHORT_RUN_S
+    assert loadcap_run("-q", "--", *tsc)[2] == ""
+
+
 def in_a_terminal(monkeypatch, folder, yes=True):
     for name in ("CI", *MARKERS):
         monkeypatch.delenv(name, raising=False)

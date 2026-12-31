@@ -85,6 +85,7 @@ loadcap run -- npm run build
 
 It says how much room it takes, such as `4 cores and 4 GB (usual for npm run build)`. Builds that fit run side by side, so on a big
 computer none may have to wait. To see your own take turns: `loadcap limits --jobs 1` first, and `loadcap limits --jobs off` afterwards.
+Take a build of more than 10 seconds: [quick tests don't wait](docs/agent-integration.md#what-counts-as-heavy).
 One that waits says for what. You get its output and [exit code](docs/run.md#how-a-run-can-end).
 `loadcap status` shows what runs and waits. `loadcap shutdown` ends the trial.
 [If it does not start](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable)

@@ -87,7 +87,7 @@ All programs and their rules are in [`heavy_programs.py`](../loadcap/agents/hook
 - **A script called `build` or `test` is queued by its name** when it starts something that isn't in the list, such as `node scripts/build.js` or `mocha`.
   With words behind it, as in `npm test -- test/a.js`, it isn't.
 - **Quick tests don't wait.** When the last successful runs (up to three) of a test command, type check, linter or such a script took under 10 seconds each, the
-  next one starts at once. That is also so when you type `loadcap run -- pytest`, but not with `--cpu`, `--ram` or `--gpu`.
+  next one starts at once. That is also so when you type `loadcap run -- pytest`, which then says so, but not with `--cpu`, `--ram` or `--gpu`.
 - **It looks through** `npx`, `uv run`, `python -m`, `poetry run`, `bash -c "..."` and the like, and into `package.json` (also behind `run-p`, `run-s` and
   `npm-run-all`), `deno.json` and `composer.json`.
 - **It reads `Makefile` and `justfile`** in the same way, with the targets that a target depends on and simple variables such as `GO ?= go`. It runs and includes nothing.
