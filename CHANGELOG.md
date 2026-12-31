@@ -7,6 +7,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: a command that got the process id of one that had just ended could, very rarely, not be paused or stopped. loadcap said "another program has taken the name".
+
 ## [0.7.0] - 2026-12-31
 
 loadcap is easier to install and to understand on the first day, and three faults that stopped people completely are repaired: on Windows the coordinator could stop answering, on a server with
