@@ -1,0 +1,225 @@
+{
+ "name": "Sphinx, MkDocs, Docusaurus, VitePress",
+ "title": "Two Sphinx, MkDocs, Docusaurus or VitePress builds at once",
+ "heading": "Can two documentation builds run at once?",
+ "description": "In two folders, yes. In one folder two Sphinx builds can both report success and leave a search that misses pages. MkDocs was fine. Measured, with the way out.",
+ "answer": [
+  "In two folders, yes, all four. In one folder it depends on the tool: MkDocs was fine, and with Docusaurus and VitePress one build can stop with an error.",
+  "Sphinx can go wrong without a word: both builds report success, and the search no longer knows some of the pages. The next build doesn't repair it, `-E` does. An output folder for each build prevents it."
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "Sphinx",
+   "version": "9.2.0, Python 3.13",
+   "command": "make html",
+   "do": "Give each build an output folder of its own (`make html BUILDDIR=_build/2`). After two builds in one folder, build once with `-E`.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "wrong-result",
+    "says": "Mostly one stops with an error at the end. In other rounds both report success, and the search index lacks some of the pages.",
+    "rounds": 54,
+    "bad": 30
+   },
+   "beside": [
+    {
+     "with": "the same with a closer look at the search: how often both report success and pages are missing in it",
+     "verdict": "wrong-result",
+     "says": "In one round the search knew only 2 of 61 pages. The next build said nothing and left it so, 10 of 10 times.",
+     "rounds": 52,
+     "bad": 10
+    },
+    {
+     "with": "the same in a folder that was built before, after two pages changed",
+     "verdict": "breaks",
+     "says": "In 11 of 24 rounds one stopped with the same error. Both changes were on their pages after one more build.",
+     "rounds": 24,
+     "bad": 11
+    },
+    {
+     "with": "`make doctest` in the same folder",
+     "verdict": "safe",
+     "says": "The pages were complete, and all 60 doctests ran.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "FileNotFoundError: [Errno 2] No such file or directory: '_build/html/searchindex.js.tmp' -> '_build/html/searchindex.js'"
+   ],
+   "silent": "the search page finds nothing on some pages, and every later build succeeds",
+   "tried": "A build folder for each: 0 of 24 rounds bad. A build with `-E` (read all files again) repaired the search 10 of 10 times.",
+   "shares": [
+    "`_build/doctrees`",
+    "`_build/html/searchindex.js`"
+   ],
+   "notes": [
+    "60 small pages; `sphinx-build -M html`, which is what `make html` calls. The rounds that count here started within 0.8 s of each other."
+   ],
+   "docs": [
+    "https://www.sphinx-doc.org/en/master/man/sphinx-build.html"
+   ],
+   "scripts": [
+    "scripts/docs-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "MkDocs",
+   "version": "1.6.1 (Material 9.8.3), Python 3.13",
+   "command": "mkdocs build",
+   "do": "Nothing to do for builds. Give each `mkdocs serve` an address of its own (`-a 127.0.0.1:8001`).",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both sites were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`mkdocs build` with its own `--site-dir`",
+     "verdict": "safe",
+     "says": "Both sites were complete.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`mkdocs serve` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`mkdocs serve` in two folders with the same port",
+     "verdict": "breaks",
+     "says": "The second one ends with an error.",
+     "rounds": 24,
+     "bad": 24
+    }
+   ],
+   "messages": [
+    "OSError: [Errno 48] Address already in use"
+   ],
+   "shares": [
+    "`site`",
+    "port 8000"
+   ],
+   "notes": [
+    "60 small pages, about 0.4 s for a build. The servers used port 8841 instead of 8000."
+   ],
+   "docs": [
+    "https://www.mkdocs.org/user-guide/cli/"
+   ],
+   "scripts": [
+    "scripts/docs-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Docusaurus",
+   "version": "3.10.2 (React 19.3.1), Node 24.22.2",
+   "command": "npx docusaurus build",
+   "do": "One folder for each build, or an `--out-dir` for each.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "In 5 of 24 rounds one of them stopped with an error.",
+    "rounds": 24,
+    "bad": 5
+   },
+   "messages": [
+    "[ERROR] Error: Unable to build website for locale en.",
+    "ENOENT: no such file or directory, open 'build/__server/server.bundle.js'"
+   ],
+   "tried": "`--out-dir` with another folder for each: 0 of 24 rounds bad. They still share `.docusaurus`, so two folders are the safer way.",
+   "shares": [
+    "`.docusaurus`",
+    "`build`",
+    "`node_modules/.cache/webpack`"
+   ],
+   "read": [
+    "Not tried: `docusaurus start`."
+   ],
+   "docs": [
+    "https://docusaurus.io/docs/cli"
+   ],
+   "scripts": [
+    "scripts/docs-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "VitePress",
+   "version": "1.6.4, Node 24.22.2",
+   "command": "npx vitepress build docs",
+   "do": "One folder (git worktree) for each build.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both outputs were the same as after a build alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "In 7 of 24 rounds something went wrong, mostly an error in one of the two.",
+    "rounds": 24,
+    "bad": 7
+   },
+   "beside": [
+    {
+     "with": "`vitepress build docs` with its own `--outDir`",
+     "verdict": "breaks",
+     "says": "It doesn't help: both still share `.vitepress/.temp`.",
+     "rounds": 24,
+     "bad": 15
+    },
+    {
+     "with": "`vitepress dev` in the same folder",
+     "verdict": "safe",
+     "says": "The build was complete, and the server went on.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`vitepress dev` in two folders with the same port",
+     "verdict": "safe",
+     "says": "The second one took the next port and said so, and each address showed its own folder.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'docs/.vitepress/.temp/page57.md.js'"
+   ],
+   "shares": [
+    "`.vitepress/.temp`",
+    "`.vitepress/dist`"
+   ],
+   "docs": [
+    "https://vitepress.dev/reference/cli"
+   ],
+   "scripts": [
+    "scripts/docs-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

@@ -1,0 +1,363 @@
+{
+ "name": "Drizzle Kit, Knex, goose, golang-migrate, dbmate",
+ "title": "Two database migrations at once: Drizzle, Knex, goose, dbmate",
+ "heading": "Can two migrations run on one database at once?",
+ "description": "golang-migrate waits. Drizzle Kit, goose and dbmate fail without a lock, and no migration ran twice. Two branches on one database is the case that loses changes.",
+ "answer": [
+  "With a database for each folder, yes. On one PostgreSQL database golang-migrate waits, dbmate does with `--migration-lock`, and with the others one of two commands mostly fails. No migration ran twice.",
+  "The quiet trouble comes from two branches on one database. `drizzle-kit migrate` can skip a migration and report success, and `drizzle-kit push --force` removes the other branch's column."
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "drizzle-kit migrate",
+   "version": "0.31.11 (drizzle-orm 0.45.4, pg 8.23.1), PostgreSQL 19",
+   "command": "npx drizzle-kit migrate",
+   "do": "Give each worktree a database of its own, and let one process migrate a shared one. After a merge of two branches look whether every migration really ran.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One database, the same new migration: one of the two mostly ends with exit code 1. It prints no reason. The other one's work was complete.",
+    "rounds": 48,
+    "bad": 43
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same with one database.",
+    "rounds": 24,
+    "bad": 22
+   },
+   "beside": [
+    {
+     "with": "`drizzle-kit migrate` in another folder with a database of its own",
+     "verdict": "safe",
+     "says": "Both databases were right.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`drizzle-kit migrate` from another branch with another new migration, the older migration first",
+     "verdict": "wrong-result",
+     "says": "Mostly both changes were in the database. In 2 of 24 rounds the newer one got there first, and the older one was skipped. Both reported success.",
+     "rounds": 24,
+     "bad": 2
+    },
+    {
+     "with": "the same, the newer migration first",
+     "verdict": "wrong-result",
+     "says": "Both report success. In 10 of 24 rounds the older migration was skipped, its change is missing, and no later run brings it back. One after the other it is always so.",
+     "rounds": 24,
+     "bad": 10
+    }
+   ],
+   "silent": "the failed command ends after `applying migrations...` without a word, and a skipped migration is reported as success",
+   "shares": [
+    "the database and its table `drizzle.__drizzle_migrations`"
+   ],
+   "read": [
+    "In drizzle-orm's source: a migration runs only if it is newer than the newest one in the database. An older one that comes later, from another branch, is passed over."
+   ],
+   "docs": [
+    "https://orm.drizzle.team/docs/drizzle-kit-migrate"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "drizzle-kit generate",
+   "version": "0.31.11",
+   "command": "npx drizzle-kit generate",
+   "do": "One at a time in a folder. After a merge of two branches, make the later migration again.",
+   "two_folders": {
+    "verdict": "wrong-result",
+    "says": "Two branches, each with a change: both new files get the same number. You see it at the merge. That is so one after the other, too.",
+    "rounds": 24,
+    "bad": 24
+   },
+   "same_folder": {
+    "verdict": "wrong-result",
+    "says": "Both report success. Two files make the same change, and `_journal.json` knows only one of them, or is no valid JSON any more.",
+    "rounds": 24,
+    "bad": 16
+   },
+   "silent": "both commands report success",
+   "shares": [
+    "`drizzle/meta/_journal.json`"
+   ],
+   "docs": [
+    "https://orm.drizzle.team/docs/drizzle-kit-generate"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "drizzle-kit push",
+   "version": "0.31.11 (pg 8.23.1), PostgreSQL 19",
+   "command": "npx drizzle-kit push",
+   "do": "Use it only with a database that belongs to one worktree.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One new database, the same schema: one of the two mostly prints an error and still ends with exit code 0. The table was there afterwards.",
+    "rounds": 24,
+    "bad": 15
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 16
+   },
+   "beside": [
+    {
+     "with": "`drizzle-kit push --force` from another branch with another new column",
+     "verdict": "wrong-result",
+     "says": "Each makes the database look like its own branch: in 9 of 24 rounds one branch's column was gone afterwards. One after the other it is always so.",
+     "rounds": 24,
+     "bad": 9
+    }
+   ],
+   "messages": [
+    "error: duplicate key value violates unique constraint \"pg_class_relname_nsp_index\""
+   ],
+   "shares": [
+    "the database"
+   ],
+   "read": [
+    "Without `--force` it asks before it removes a column that has data."
+   ],
+   "docs": [
+    "https://orm.drizzle.team/docs/drizzle-kit-push"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Knex",
+   "version": "3.3.0 (pg 8.23.1), PostgreSQL 19",
+   "command": "npx knex migrate:latest",
+   "do": "Migrate a new database once from one place. Later runs may meet. If it says that the table is locked and nothing is running, use `npx knex migrate:unlock`.",
+   "two_folders": {
+    "verdict": "waits",
+    "says": "One database that Knex has migrated before: the second one waits, then says `Already up to date`.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "One database where Knex has never run: both want to make the table `knex_migrations`, and one fails.",
+    "rounds": 24,
+    "bad": 16
+   },
+   "beside": [
+    {
+     "with": "the same with a database where Knex has never run",
+     "verdict": "breaks",
+     "says": "Both want to make the table `knex_migrations`, and one fails. The next run mostly works.",
+     "rounds": 24,
+     "bad": 15
+    },
+    {
+     "with": "a run after one that was killed in the middle",
+     "verdict": "safe",
+     "says": "The transaction was taken back, with the lock.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "the same, the migration has `transaction: false`",
+     "verdict": "breaks",
+     "says": "The lock stays, and every later run refuses until `migrate:unlock`.",
+     "rounds": 24,
+     "bad": 24
+    },
+    {
+     "with": "`knex migrate:make` twice in one folder",
+     "verdict": "safe",
+     "says": "Both files are there. Made within the same second, they have the same number.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`knex migrate:latest` in another folder with a database of its own",
+     "verdict": "safe",
+     "says": "Both databases were right.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Can't take lock to run migrations: Migration table is already locked",
+    "If you are sure migrations are not running you can release the lock manually by running 'knex migrate:unlock'",
+    "error: create table \"knex_migrations\" (\"id\" serial primary key, \"name\" varchar(255), \"batch\" integer, \"migration_time\" timestamptz) - relation \"knex_migrations\" already exists"
+   ],
+   "notes": [
+    "Twice in 288 rounds with a new database both failed, and so did the next run, with the message about the lock."
+   ],
+   "tried": "`npx knex migrate:unlock` after the killed run: the next run worked every time.",
+   "shares": [
+    "the database with its tables `knex_migrations` and `knex_migrations_lock`"
+   ],
+   "docs": [
+    "https://knexjs.org/guide/migrations.html"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "goose",
+   "version": "3.30.2, PostgreSQL 19",
+   "command": "goose postgres URL up",
+   "do": "Let one process migrate a shared database, or run it again after an error: the second run finds nothing left to do.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One database, the same new migration: one of the two mostly fails. The other one's work was complete, nothing ran twice, and the next run worked.",
+    "rounds": 48,
+    "bad": 44
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 21
+   },
+   "beside": [
+    {
+     "with": "`goose up` in another folder with a database of its own",
+     "verdict": "safe",
+     "says": "Both databases were right.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`goose create` twice in one folder",
+     "verdict": "safe",
+     "says": "Both files are there. Made within the same second, they have the same number.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "ERROR: relation \"goose_db_version\" does not exist (SQLSTATE 42P01); ERROR: duplicate key value violates unique constraint \"pg_class_relname_nsp_index\" (SQLSTATE 23505)"
+   ],
+   "shares": [
+    "the database and its table `goose_db_version`"
+   ],
+   "docs": [
+    "https://github.com/pressly/goose"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "golang-migrate",
+   "version": "4.20.1, PostgreSQL 19",
+   "command": "migrate -path migrations -database URL up",
+   "do": "Nothing to do on PostgreSQL. Don't let two agents call `migrate create` within the same second.",
+   "two_folders": {
+    "verdict": "waits",
+    "says": "One database, the same new migration: the second one waits, finds nothing left to do and ends well.",
+    "rounds": 48,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "waits",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "`migrate up` in another folder with a database of its own",
+     "verdict": "safe",
+     "says": "Both databases were right.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`migrate create` twice in one folder within the same second",
+     "verdict": "breaks",
+     "says": "The second one refuses, because its number is taken. Try it again a second later.",
+     "rounds": 24,
+     "bad": 21
+    }
+   ],
+   "messages": [
+    "error: duplicate migration version: 20261231140230"
+   ],
+   "shares": [
+    "the database and its table `schema_migrations`"
+   ],
+   "read": [
+    "In its source: on PostgreSQL it takes an advisory lock. Other databases have other locks, not tried."
+   ],
+   "docs": [
+    "https://github.com/golang-migrate/migrate"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "dbmate",
+   "version": "2.39.0, PostgreSQL 19",
+   "command": "dbmate up",
+   "do": "Use `dbmate --migration-lock up` on PostgreSQL. Without it, let one process migrate.",
+   "two_folders": {
+    "verdict": "breaks",
+    "says": "One database, the same new migration: one of the two mostly fails. The other one's work was complete, nothing ran twice, and the next run worked.",
+    "rounds": 48,
+    "bad": 43
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 21
+   },
+   "beside": [
+    {
+     "with": "`dbmate up` in another folder with a database of its own",
+     "verdict": "safe",
+     "says": "Both databases were right.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`dbmate new` twice in one folder",
+     "verdict": "safe",
+     "says": "Both files are there. Made within the same second, they have the same number.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "Error: pq: duplicate key value violates unique constraint \"pg_type_typname_nsp_index\" (23505)"
+   ],
+   "tried": "`--migration-lock` for both: 0 of 24 rounds bad.",
+   "shares": [
+    "the database and its table `schema_migrations`"
+   ],
+   "read": [
+    "Its README: the lock is for PostgreSQL only, and doesn't cover the creation of the database itself."
+   ],
+   "docs": [
+    "https://github.com/amacneil/dbmate"
+   ],
+   "scripts": [
+    "scripts/migrations-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

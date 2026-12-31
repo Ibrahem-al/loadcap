@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two lint-staged, oxlint or changeset runs at once, measured</title>
+<meta name="description" content="In two worktrees, yes. In one folder two commits with lint-staged fail or mix, and changeset version can write each change into the changelog twice. Measured.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/lint-staged-oxlint-stylelint-changesets/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/lint-staged-oxlint-stylelint-changesets/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two lint-staged, oxlint or changeset runs at once, measured">
+<meta property="og:description" content="In two worktrees, yes. In one folder two commits with lint-staged fail or mix, and changeset version can write each change into the changelog twice. Measured.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two lint-staged, oxlint, Stylelint, Knip or Changesets runs meet?",
+  "description": "In two worktrees, yes. In one folder two commits with lint-staged fail or mix, and changeset version can write each change into the changelog twice. Measured.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/lint-staged-oxlint-stylelint-changesets/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two lint-staged, oxlint, Stylelint, Knip or Changesets runs meet?</h1>
+<div class="answer">
+<p>In two worktrees, yes, all of them. The linters oxlint, Stylelint and Knip are fine in one folder, too.</p>
+<p>In one folder two commits with lint-staged fail or mix, because git has one staging area for each folder. And two <code>changeset version</code> can write every change into the changelog twice.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#lint-staged">lint-staged</a></li>
+<li><a href="#oxlint">oxlint</a></li>
+<li><a href="#stylelint">Stylelint</a></li>
+<li><a href="#knip">Knip</a></li>
+<li><a href="#changesets">Changesets</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="lint-staged">lint-staged</h2>
+<p class="meta"><code>npx lint-staged &amp;&amp; git commit</code>, version 17.7.1 (git 2.98.0), Node 24.22.2</p>
+<p><strong>What to do.</strong> One worktree for each agent that commits. In a shared folder let them take turns from <code>git add</code> to <code>git commit</code>.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Two worktrees of one repository, both also with changes that were not staged: each commit had its own formatted lines, and nothing was lost.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>20 of 24 rounds bad</span></td><td>Each agent stages its own file and commits. A command failed at git’s <code>index.lock</code>, or one agent’s file landed in the other one’s commit (21 of 24 rounds).</td></tr>
+<tr><th scope="row">Beside it: two worktrees, and the linter fails in both</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each got its own files back as they were.</td></tr>
+<tr><th scope="row">Beside it: somebody who saves other files in the folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 48 rounds bad</span></td><td>Nothing they saved was lost, also when the committed file was only partly staged.</td></tr>
+<tr><th scope="row">Beside it: somebody who saves the very file that is being formatted</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>24 of 24 rounds bad</span></td><td>The commit succeeds, and what they saved is gone. It is the formatter that writes over it: ours reads the file, takes 0.4 s and writes it back.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>fatal: Unable to create '.git/index.lock': File exists.</code></pre>
+<pre class="says"><code>Another git process seems to be running in this repository, or the lock file may be stale</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the staging area of the folder; <code>git stash</code>, for all worktrees.</p>
+<p><strong>About the measurement:</strong> In one of the rounds with a failing linter a backup stayed behind in <code>git stash list</code>. No work was missing.</p>
+<p><strong>Documentation and source:</strong> <a href="https://github.com/lint-staged/lint-staged">github.com/lint-staged/lint-staged</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/lint-staged-together.py">lint-staged-together.py</a>.</p>
+</details>
+
+<h2 id="oxlint">oxlint</h2>
+<p class="meta"><code>npx oxlint</code>, version 1.100.0</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both found every mistake.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+<tr><th scope="row">Beside it: two that repair (<code class="flag">--fix-suggestions</code>) in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Every file was whole, and everything was repaired.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the source files, if it repairs.</p>
+<p><strong>Documentation and source:</strong> <a href="https://oxc.rs/docs/guide/usage/linter.html">oxc.rs/docs/guide/usage/linter.html</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/lint-staged-together.py">lint-staged-together.py</a>.</p>
+</details>
+
+<h2 id="stylelint">Stylelint</h2>
+<p class="meta"><code>npx stylelint 'css/*.css' --cache</code>, version 18.3.0, Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both found the mistake, and so did the next run with the cache.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+<tr><th scope="row">Beside it: somebody who saves mistakes into 20 files meanwhile</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The next run with the cache found all 20.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.stylelintcache</code>.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code class="flag">--fix</code>.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://stylelint.io/user-guide/cli/">stylelint.io/user-guide/cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/lint-staged-together.py">lint-staged-together.py</a>.</p>
+</details>
+
+<h2 id="knip">Knip</h2>
+<p class="meta"><code>npx knip</code>, version 6.59.0, Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both found the unused file.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code class="flag">--cache</code> and <code class="flag">--fix</code>.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://knip.dev/reference/cli">knip.dev/reference/cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/lint-staged-together.py">lint-staged-together.py</a>.</p>
+</details>
+
+<h2 id="changesets">Changesets</h2>
+<p class="meta"><code>npx changeset version</code>, version 3.2.0 (@changesets/cli), Node 24.22.2</p>
+<p><strong>What to do.</strong> Let one place make the version. If two ran at once, read <code>CHANGELOG.md</code> before you publish.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both had the right version and every change once.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>11 of 24 rounds bad</span></td><td>In 10 of 24 rounds both report success, and every change is in <code>CHANGELOG.md</code> twice. In one more round a command stopped with an error.</td></tr>
+<tr><th scope="row">Beside it: <code>changeset add --empty</code> twice in one folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both files were there.</td></tr>
+</tbody></table></div>
+<p><strong>There is no message:</strong> both commands report success.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>CHANGELOG.md</code>, <code>package.json</code> and <code>.changeset</code>.</p>
+<p><strong>Documentation and source:</strong> <a href="https://github.com/changesets/changesets">github.com/changesets/changesets</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/lint-staged-together.py">lint-staged-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/lint-staged-oxlint-stylelint-changesets.json">lint-staged-oxlint-stylelint-changesets.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

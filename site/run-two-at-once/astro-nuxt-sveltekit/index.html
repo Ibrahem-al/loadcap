@@ -1,0 +1,229 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Astro, Nuxt or SvelteKit builds at once, measured</title>
+<meta name="description" content="In two folders the builds are fine. In one folder a second build stops with an error, and a second dev server often refuses. What each one says, measured.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/astro-nuxt-sveltekit/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/astro-nuxt-sveltekit/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two Astro, Nuxt or SvelteKit builds at once, measured">
+<meta property="og:description" content="In two folders the builds are fine. In one folder a second build stops with an error, and a second dev server often refuses. What each one says, measured.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two Astro, Nuxt or SvelteKit commands run at once?",
+  "description": "In two folders the builds are fine. In one folder a second build stops with an error, and a second dev server often refuses. What each one says, measured.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/astro-nuxt-sveltekit/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two Astro, Nuxt or SvelteKit commands run at once?</h1>
+<div class="answer">
+<p>In two folders or worktrees, yes. In one folder a second build is refused or stops with an error. We saw no wrong output without an error.</p>
+<p>A build beside a running dev server in the same folder was fine with all three. If a second dev server refuses, its message shows how to stop the first one. That one may belong to another agent: use its address instead.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#astro-build">astro build</a></li>
+<li><a href="#astro-dev">astro dev</a></li>
+<li><a href="#nuxt-build">nuxt build</a></li>
+<li><a href="#nuxt-dev">nuxt dev</a></li>
+<li><a href="#sveltekit-build">SvelteKit build</a></li>
+<li><a href="#sveltekit-dev-server">SvelteKit dev server</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="astro-build">astro build</h2>
+<p class="meta"><code>npx astro build</code>, version Astro 7.5.5, Node 24.22.2</p>
+<p><strong>What to do.</strong> One folder (git worktree) for each build. If one stopped in a shared folder, run it again alone.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both <code>dist</code> folders were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>10 of 24 rounds bad</span></td><td>Both write into <code>dist</code> and <code>node_modules/.astro</code>, and in 10 of 24 rounds one of them stopped with an error. The other one’s output was complete.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>ENOTEMPTY: directory not empty, rename 'node_modules/.astro/vite-sync/deps_temp_59ddc4fb' -&gt; 'node_modules/.astro/vite-sync/deps'</code></pre>
+<pre class="says"><code>[ERR_MODULE_NOT_FOUND]: Cannot find module 'dist/.prerender/chunks/index_Cil581wu.mjs' imported from dist/.prerender/prerender-entry.Cml-T3kM.mjs</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>dist</code>; <code>node_modules/.astro</code>.</p>
+<p><strong>About the measurement:</strong> A small site: 25 pages, about half a second for a build. A large site gives two builds more time to meet.</p>
+<p><strong>Documentation and source:</strong> <a href="https://docs.astro.build/en/reference/cli-reference/">docs.astro.build/en/reference/cli-reference</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/sites-together.py">sites-together.py</a>.</p>
+</details>
+
+<h2 id="astro-dev">astro dev</h2>
+<p class="meta"><code>npx astro dev</code>, version Astro 7.5.5, Node 24.22.2</p>
+<p><strong>What to do.</strong> Read the address that it prints. In one folder use the server that runs already.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same port: the second server took the next one and said so, and each address showed its own folder.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>8 of 24 rounds bad</span></td><td>If the first server is up, the second one refuses and names its address. If both started at nearly the same moment, both ran, each on its own port.</td></tr>
+<tr><th scope="row">Beside it: <code>astro build</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The build was complete, and the server went on and showed a later change.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Another astro dev server is already running.</code></pre>
+<pre class="says"><code>Run `astro dev stop` to stop it, or use `astro dev --force` to replace it.</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> port 4321 (the next free one is taken).</p>
+<p><strong>About the measurement:</strong> The trials used port 8861 instead of 4321, and gave each server in one folder a port of its own.</p>
+<p><strong>Documentation and source:</strong> <a href="https://docs.astro.build/en/reference/cli-reference/">docs.astro.build/en/reference/cli-reference</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/sites-together.py">sites-together.py</a>.</p>
+</details>
+
+<h2 id="nuxt-build">nuxt build</h2>
+<p class="meta"><code>npx nuxt build</code>, version Nuxt 4.7.1 (Nitro 2.14.0, Vite 8.4.6), Node 24.22.2</p>
+<p><strong>What to do.</strong> One folder for each build. If it says that another build is running, wait for that one. The <code>kill</code> line in the message would end somebody else’s work.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both <code>.output</code> folders were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The second one refuses, every time. The first one’s output was complete.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Another Nuxt build is already running:</code></pre>
+<pre class="says"><code>Another Nuxt build is already writing to .output:</code></pre>
+<pre class="says"><code>Set NUXT_IGNORE_LOCK=1 to bypass this check.</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.nuxt</code>; <code>.output</code>.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code>NUXT_IGNORE_LOCK=1</code>, and <code>nuxt generate</code>.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://nuxt.com/docs/4.x/api/commands/build">nuxt.com/docs/4.x/api/commands/build</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/sites-together.py">sites-together.py</a>.</p>
+</details>
+
+<h2 id="nuxt-dev">nuxt dev</h2>
+<p class="meta"><code>npx nuxt dev</code>, version Nuxt 4.7.1 (Nitro 2.14.0, Vite 8.4.6), Node 24.22.2</p>
+<p><strong>What to do.</strong> Give each folder a <code class="flag">--port</code>, and read the address that it prints. In one folder use the server that runs already.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>5 of 24 rounds bad</span></td><td>The same port: if the first server is up, the second one takes port 3000 and says so. If both started at nearly the same moment, the second one ended with an error, in 5 of 24 rounds.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The second one refuses, every time, also with another port.</td></tr>
+<tr><th scope="row">Beside it: <code>nuxt build</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The build was complete, and the server went on and showed a later change.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>[error] Port 8861 is already in use.</code></pre>
+<pre class="says"><code>Another Nuxt dev server is already running:</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the port; <code>.nuxt</code>.</p>
+<p><strong>About the measurement:</strong> The trials asked for port 8861.</p>
+<p><strong>Documentation and source:</strong> <a href="https://nuxt.com/docs/4.x/api/commands/dev">nuxt.com/docs/4.x/api/commands/dev</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/sites-together.py">sites-together.py</a>.</p>
+</details>
+
+<h2 id="sveltekit-build">SvelteKit build</h2>
+<p class="meta"><code>npx vite build</code>, version SvelteKit 3.7.1 (Svelte 5.64.0, Vite 8.4.6, adapter-static 4.0.3), Node 24.22.2</p>
+<p><strong>What to do.</strong> One folder (git worktree) for each build. If one stopped in a shared folder, build again alone before you use the output.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>13 of 24 rounds bad</span></td><td>In 13 of 24 rounds one of them stopped with an error: Vite noticed the other build, or both cleaned up the same folder. In one of those rounds files were missing in the output, too.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Error: Found another Vite build process for this project</code></pre>
+<pre class="says"><code>Error: ENOTEMPTY, Directory not empty: 'build'</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.svelte-kit</code>; the adapter’s output, here <code>build</code>.</p>
+<p><strong>Documentation and source:</strong> <a href="https://svelte.dev/docs/kit/building-your-app">svelte.dev/docs/kit/building-your-app</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/sites-together.py">sites-together.py</a>.</p>
+</details>
+
+<h2 id="sveltekit-dev-server">SvelteKit dev server</h2>
+<p class="meta"><code>npx vite dev</code>, version SvelteKit 3.7.1 (Svelte 5.64.0, Vite 8.4.6), Node 24.22.2</p>
+<p><strong>What to do.</strong> Read the address that it prints. In one folder use the server that runs already.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same port: the second server took the next one and said so, and each address showed its own folder.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>11 of 24 rounds bad</span></td><td>If the first server is up, Vite refuses to start a second one and names its address. If both started at nearly the same moment, both ran.</td></tr>
+<tr><th scope="row">Beside it: <code>vite build</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The build was complete, and the server went on and showed a later change.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Error: Found another Vite dev process for this project at http://127.0.0.1:5173/</code></pre>
+<pre class="says"><code>Pass --bypass-lock to bypass this check.</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> port 5173 (the next free one is taken); <code>.svelte-kit</code>.</p>
+<p><strong>About the measurement:</strong> The trials used port 8861 instead of 5173.</p>
+<p><strong>Documentation and source:</strong> <a href="https://vite.dev/config/server-options">vite.dev/config/server-options</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/sites-together.py">sites-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/astro-nuxt-sveltekit.json">astro-nuxt-sveltekit.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<p>More on this: <a href="/loadcap/address-already-in-use-parallel-tests/">Tests fail with “address already in use” when two runs overlap</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

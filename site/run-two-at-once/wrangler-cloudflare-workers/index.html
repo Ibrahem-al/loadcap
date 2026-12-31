@@ -1,0 +1,190 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two wrangler dev or d1 commands at once, measured</title>
+<meta name="description" content="In two folders wrangler dev can reach the other folder&#x27;s worker through a service binding, without a message. In one folder D1 and KV commands collide. Measured.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/wrangler-cloudflare-workers/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/wrangler-cloudflare-workers/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two wrangler dev or d1 commands at once, measured">
+<meta property="og:description" content="In two folders wrangler dev can reach the other folder&#x27;s worker through a service binding, without a message. In one folder D1 and KV commands collide. Measured.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two Wrangler commands run at once?",
+  "description": "In two folders wrangler dev can reach the other folder's worker through a service binding, without a message. In one folder D1 and KV commands collide. Measured.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/wrangler-cloudflare-workers/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two Wrangler commands run at once?</h1>
+<div class="answer">
+<p>In two folders, yes, with one trap: if both start a worker of the same name, a service binding can reach the other folder’s worker, and nothing says so.</p>
+<p>In one folder, <code>wrangler d1</code> and <code>wrangler kv</code> commands with <code class="flag">--local</code> use the same SQLite files, and two at once often fail with <code>database is locked</code>.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#wrangler-dev">wrangler dev</a></li>
+<li><a href="#wrangler-d1">wrangler d1</a></li>
+<li><a href="#wrangler-kv">wrangler kv</a></li>
+<li><a href="#wrangler-deploy-dry-run">wrangler deploy --dry-run</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="wrangler-dev">wrangler dev</h2>
+<p class="meta"><code>npx wrangler dev</code>, version 4.177.0, Node 24.22.2</p>
+<p><strong>What to do.</strong> Give each folder a <code class="flag">--port</code>. If workers call each other by service bindings, give each folder its own <code>WRANGLER_REGISTRY_PATH</code>.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>16 of 24 rounds bad</span></td><td>No port given: if the first server is up, the second one takes a free port and says so. If both started at nearly the same moment, one ended with an error.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>16 of 24 rounds bad</span></td><td>The same.</td></tr>
+<tr><th scope="row">Beside it: two folders, each with a worker <code>web</code> that calls a worker <code>api</code> by a service binding</th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>24 of 24 rounds bad</span></td><td>One folder’s <code>web</code> reached the other folder’s <code>api</code>. Wrangler says <code>[connected]</code> and nothing else.</td></tr>
+<tr><th scope="row">Beside it: <code>wrangler dev</code> in another folder, both with the same <code class="flag">--port</code></th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The second one ends with an error.</td></tr>
+<tr><th scope="row">Beside it: <code>wrangler d1 execute --local</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The row was written, and the server showed it.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>✘ [ERROR] Address already in use (127.0.0.1:8787). Please check that you are not already running a server on this address or specify a different port with --port.</code></pre>
+<pre class="says"><code>✘ [ERROR] Address already in use (socket "direct:1:default").</code></pre>
+<h3>What helped, tried by us</h3>
+<p>For the service bindings: <code>WRANGLER_REGISTRY_PATH</code> with a folder for each, 0 of 24 rounds bad; other worker names in each folder, 0 of 24 rounds bad.</p>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> port 8787; one list of running workers for the whole computer, by name.</p>
+<p><strong>About the measurement:</strong> Everything local, without an account. Four servers ran at once in the trial with service bindings.</p>
+<p><strong>Documentation and source:</strong> <a href="https://developers.cloudflare.com/workers/wrangler/commands/">developers.cloudflare.com/workers/wrangler/commands</a>, <a href="https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/">developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/wrangler-together.py">wrangler-together.py</a>.</p>
+</details>
+
+<h2 id="wrangler-d1">wrangler d1</h2>
+<p class="meta"><code>npx wrangler d1 migrations apply DB --local</code>, version 4.177.0, Node 24.22.2</p>
+<p><strong>What to do.</strong> One after the other in a folder. A worktree has its own local database, so two worktrees need nothing.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each folder had its own database, with every migration once.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>One of the two failed in nearly every round, sometimes both.</td></tr>
+<tr><th scope="row">Beside it: <code>wrangler d1 execute --local --file</code> twice in one folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>16 of 24 rounds bad</span></td><td>One failed, and none of its 200 rows was there.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>database is locked: SQLITE_BUSY</code></pre>
+<pre class="says"><code>✘ [ERROR] The Workers runtime failed to start. There was likely a problem with the workerd binary or your configuration.</code></pre>
+<pre class="says"><code>✘ [ERROR] table t0 already exists at offset 13: SQLITE_ERROR</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.wrangler/state</code> in the folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: anything with <code class="flag">--remote</code>.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://developers.cloudflare.com/d1/reference/migrations/">developers.cloudflare.com/d1/reference/migrations</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/wrangler-together.py">wrangler-together.py</a>.</p>
+</details>
+
+<h2 id="wrangler-kv">wrangler kv</h2>
+<p class="meta"><code>npx wrangler kv key put --local KEY VALUE</code>, version 4.177.0, Node 24.22.2</p>
+<p><strong>What to do.</strong> One after the other in a folder.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Each folder has its own local data, and both keys were there.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>9 of 24 rounds bad</span></td><td>Two different keys: in 9 of 24 rounds a command failed, and its key was missing.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>✘ [ERROR] KV PUT failed: 500 Internal Server Error</code></pre>
+<pre class="says"><code>attempt to write a readonly database: SQLITE_READONLY</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.wrangler/state</code> in the folder.</p>
+<p><strong>Documentation and source:</strong> <a href="https://developers.cloudflare.com/workers/wrangler/commands/">developers.cloudflare.com/workers/wrangler/commands</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/wrangler-together.py">wrangler-together.py</a>.</p>
+</details>
+
+<h2 id="wrangler-deploy-dry-run">wrangler deploy --dry-run</h2>
+<p class="meta"><code>npx wrangler deploy --dry-run --outdir dist</code>, version 4.177.0, Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do for the build. Two real deploys of one worker: the last one wins, so let one place deploy.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the output folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: a real deploy. That the last one wins is what we expect, not what we measured.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://developers.cloudflare.com/workers/wrangler/commands/">developers.cloudflare.com/workers/wrangler/commands</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/wrangler-together.py">wrangler-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/wrangler-cloudflare-workers.json">wrangler-cloudflare-workers.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<p>More on this: <a href="/loadcap/address-already-in-use-parallel-tests/">Tests fail with “address already in use” when two runs overlap</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

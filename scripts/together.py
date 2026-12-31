@@ -25,10 +25,12 @@ IMAGE = ROOT + PATH + "og.png"
 # these families have pages in the languages of bench/together/translations/; the table there names all families
 TRANSLATED = ["npm-pnpm-yarn-bun", "git-hooks-lfs", "docker-build-compose", "uv-pip-pytest-poetry"]
 # the order of the families in the table, and of what goes wrong
-FAMILIES = ["npm-pnpm-yarn-bun", "vite-next-webpack", "jest-vitest-mocha", "playwright-puppeteer-cypress", "tsc-eslint-turbo-nx",
-            "storybook-angular", "uv-pip-pytest-poetry", "docker-build-compose", "cargo-nextest-sccache", "go-golangci-lint", "gradle-maven-sbt",
-            "flutter-dart", "make-ninja-cmake-bazel", "swift-build-swiftlint", "dotnet-nuget", "rails-laravel", "bundler-composer-mix-deno-zig",
-            "postgres-sqlite-redis-django-prisma", "git-hooks-lfs", "terraform-helm-ansible"]
+FAMILIES = ["npm-pnpm-yarn-bun", "vite-next-webpack", "astro-nuxt-sveltekit", "esbuild-rollup-rspack-parcel-tailwind", "jest-vitest-mocha",
+            "playwright-puppeteer-cypress", "tsc-eslint-turbo-nx", "lint-staged-oxlint-stylelint-changesets", "storybook-angular",
+            "expo-react-native-metro", "wrangler-cloudflare-workers", "uv-pip-pytest-poetry", "coverage-black-isort-pylint-pyright",
+            "docker-build-compose", "cargo-nextest-sccache", "go-golangci-lint", "gradle-maven-sbt", "flutter-dart", "make-ninja-cmake-bazel",
+            "swift-build-swiftlint", "dotnet-nuget", "rails-laravel", "bundler-composer-mix-deno-zig", "postgres-sqlite-redis-django-prisma",
+            "drizzle-knex-goose-dbmate", "sphinx-mkdocs-docusaurus-vitepress", "git-hooks-lfs", "terraform-helm-ansible"]
 VERDICTS = {
     "safe": ("Works", "no failed command and no wrong result in our rounds"),
     "waits": ("Waits", "the second one waits for the first, then goes on"),

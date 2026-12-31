@@ -1,0 +1,232 @@
+{
+ "name": "coverage.py, Black, isort, Pylint, Pyright",
+ "title": "Two coverage, Black, isort, Pylint or Pyright runs at once",
+ "heading": "Can two coverage.py, Black, isort, Pylint or Pyright runs meet?",
+ "description": "In two folders, yes. In one folder two isort runs emptied source files and ended with exit code 0, and coverage --append lost a run. Measured, with the way out.",
+ "answer": [
+  "In two folders, yes. In one folder the checkers Pylint and Pyright are fine, too, and so is Black twice.",
+  "Two things need care in one folder. Two `isort` runs left source files empty, with a warning and exit code 0. And `coverage run --append` lost one of the two runs, mostly without a message."
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "coverage.py",
+   "version": "7.18.1, Python 3.13",
+   "command": "coverage run",
+   "do": "Use `coverage run --parallel-mode` and then `coverage combine`, or a `COVERAGE_FILE` for each run. Don't use `--append` for two at once.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Each folder had its own report.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "Both write `.coverage`. The report has only one of the two runs, as it would one after the other, and in 6 of 24 rounds a command failed.",
+    "rounds": 24,
+    "bad": 6
+   },
+   "beside": [
+    {
+     "with": "`coverage run --append` for both, in the same folder",
+     "verdict": "wrong-result",
+     "says": "One of the two runs is missing in the report, mostly without any message.",
+     "rounds": 24,
+     "bad": 18
+    },
+    {
+     "with": "`coverage run --parallel-mode` for both, then `coverage combine`",
+     "verdict": "safe",
+     "says": "Both runs were in the report.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "`coverage combine` while another `--parallel-mode` run is still at work",
+     "verdict": "safe",
+     "says": "Nothing was lost. The later run isn't in this report, its file waits for the next `coverage combine --append`.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "coverage.exceptions.DataError: Couldn't use data file '.coverage': no such table: coverage_schema: (SQLITE_ERROR)",
+    "sqlite3.OperationalError: table coverage_schema already exists"
+   ],
+   "shares": [
+    "`.coverage` in the folder"
+   ],
+   "read": [
+    "`pytest --cov` is on the page of uv, pip and pytest."
+   ],
+   "docs": [
+    "https://coverage.readthedocs.io/en/latest/cmd.html"
+   ],
+   "scripts": [
+    "scripts/python-checks-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Black",
+   "version": "26.12.0, Python 3.13",
+   "command": "black .",
+   "do": "Two runs need nothing. Don't format the whole folder while somebody else edits in it: name your own files.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Each file was as after one run.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "somebody who saves files in the folder meanwhile",
+     "verdict": "wrong-result",
+     "says": "Black reads a file, formats it and writes it back. What was saved in between was gone in 9 of 24 rounds, and Black reported success.",
+     "rounds": 24,
+     "bad": 9
+    }
+   ],
+   "silent": "with an edit in between, Black reports success and the saved text is gone",
+   "shares": [
+    "`~/.cache/black`",
+    "the source files"
+   ],
+   "notes": [
+    "60 files of 150 lines, one saved about every 0.012 s while Black ran. That is far more often than anybody saves; the point is that it can happen."
+   ],
+   "docs": [
+    "https://black.readthedocs.io/en/stable/usage_and_configuration/index.html"
+   ],
+   "scripts": [
+    "scripts/python-checks-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "isort",
+   "version": "9.0.2, Python 3.13",
+   "command": "isort .",
+   "do": "Never two at once in one folder. Commit before you run it, and look at `git diff --stat` afterwards: an emptied file shows there.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Each file was as after one run.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "wrong-result",
+    "says": "Source files were empty afterwards in 16 of 24 rounds. Both ended with exit code 0, with nothing but a warning.",
+    "rounds": 24,
+    "bad": 16
+   },
+   "beside": [
+    {
+     "with": "`isort --overwrite-in-place` for both",
+     "verdict": "wrong-result",
+     "says": "No file was empty, but in 16 of 24 rounds files had a few characters too many at their end.",
+     "rounds": 24,
+     "bad": 16
+    },
+    {
+     "with": "`black .` in the same folder",
+     "verdict": "safe",
+     "says": "Every file was whole.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "messages": [
+    "UserWarning: Unable to parse file shop/m30.py due to [Errno 2] No such file or directory: 'shop/m30.py.isorted' -> 'shop/m30.py'"
+   ],
+   "shares": [
+    "the source files, and a temporary file `NAME.py.isorted` beside each of them"
+   ],
+   "notes": [
+    "60 files with imports to sort. In a trial of its own, 15 rounds with files of about 200 lines, it happened in every round, about 4 empty files in each; with `--atomic` in 1 of 15."
+   ],
+   "read": [
+    "In its source: both runs use the same name for the temporary file, so one can empty it while the other one moves it into place."
+   ],
+   "docs": [
+    "https://pycqa.github.io/isort/"
+   ],
+   "scripts": [
+    "scripts/python-checks-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Pylint",
+   "version": "4.2.1, Python 3.13",
+   "command": "pylint",
+   "do": "Nothing to do. Don't read anything into `previous run` if you have more than one worktree.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both found the same as alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "the line `previous run` in the score, two folders with the same module names",
+     "verdict": "wrong-result",
+     "says": "It is the score of the other folder. Exit code and messages are right. `PYLINTHOME` with a folder for each keeps them apart.",
+     "rounds": 24,
+     "bad": 24
+    }
+   ],
+   "shares": [
+    "`~/.cache/pylint`"
+   ],
+   "docs": [
+    "https://pylint.readthedocs.io/en/stable/"
+   ],
+   "scripts": [
+    "scripts/python-checks-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Pyright",
+   "version": "1.1.414 (from PyPI), Node 24.22.2",
+   "command": "pyright",
+   "do": "Nothing to do.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both found the same as alone.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "read": [
+    "Not tried: two first starts at once, which both download Pyright's npm package. Memory was not measured, and Pyright can need much of it in a large project."
+   ],
+   "docs": [
+    "https://microsoft.github.io/pyright/"
+   ],
+   "scripts": [
+    "scripts/python-checks-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}

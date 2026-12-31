@@ -1,0 +1,250 @@
+<!doctype html>
+<!-- made by scripts/together.py from bench/together/: change it there -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two esbuild, Rollup, Rspack or Parcel builds at once, measured</title>
+<meta name="description" content="The same build twice was fine, in two folders and in one. Two different builds into one dist can lose a bundle, as with Rspack. Measured, with the messages.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/run-two-at-once/esbuild-rollup-rspack-parcel-tailwind/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/esbuild-rollup-rspack-parcel-tailwind/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="Two esbuild, Rollup, Rspack or Parcel builds at once, measured">
+<meta property="og:description" content="The same build twice was fine, in two folders and in one. Two different builds into one dist can lose a bundle, as with Rspack. Measured, with the messages.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Can I run two of these at the same time? Measured for npm, cargo, pytest, git and more: works, waits, fails or a wrong result.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Can two esbuild, Rollup, Rspack, Parcel or Tailwind builds run at once?",
+  "description": "The same build twice was fine, in two folders and in one. Two different builds into one dist can lose a bundle, as with Rspack. Measured, with the messages.",
+  "url": "https://ibrahem-al.github.io/loadcap/run-two-at-once/esbuild-rollup-rspack-parcel-tailwind/",
+  "image": "https://ibrahem-al.github.io/loadcap/run-two-at-once/og.png",
+  "datePublished": "2026-12-31",
+  "dateModified": "2026-12-31",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>Can two esbuild, Rollup, Rspack, Parcel or Tailwind builds run at once?</h1>
+<div class="answer">
+<p>The same build twice, yes: in two folders and in one folder every output was complete.</p>
+<p>Two different builds into one <code>dist</code> are another matter, if each of them empties it first. And a Parcel dev server on a taken port can print an address that shows the other folder’s page.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#esbuild">esbuild</a></li>
+<li><a href="#rollup">Rollup</a></li>
+<li><a href="#rspack">Rspack</a></li>
+<li><a href="#rspack-dev-server">Rspack dev server</a></li>
+<li><a href="#parcel">Parcel</a></li>
+<li><a href="#parcel-dev-server">Parcel dev server</a></li>
+<li><a href="#tailwind-css">Tailwind CSS</a></li>
+<li><a href="#how-to-read">How to read this</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="esbuild">esbuild</h2>
+<p class="meta"><code>npx esbuild src/index.js --bundle --outdir=dist</code>, version 0.28.2, Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do. If two builds write into one folder, give their entry points different names.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+<tr><th scope="row">Beside it: esbuild with another entry point into the same <code>dist</code></th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both bundles were there and whole.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the output folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code class="flag">--watch</code> and <code class="flag">--serve</code>.</li>
+</ul>
+<p><strong>About the measurement:</strong> Measured with a page with 400 small modules, splitting and source maps. A build took about 0.2 s.</p>
+<p><strong>Documentation and source:</strong> <a href="https://esbuild.github.io/api/">esbuild.github.io/api</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="rollup">Rollup</h2>
+<p class="meta"><code>npx rollup -i src/index.js -d dist</code>, version 5.2.1, Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do for the same build twice.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the output folder.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code class="flag">--watch</code>, and plugins that empty the output folder or keep a cache.</li>
+</ul>
+<p><strong>About the measurement:</strong> Measured with a page with 400 small modules, without plugins.</p>
+<p><strong>Documentation and source:</strong> <a href="https://rollupjs.org/command-line-interface/">rollupjs.org/command-line-interface</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="rspack">Rspack</h2>
+<p class="meta"><code>npx rspack build</code>, version 2.4.0 (@rspack/cli 2.4.0), Node 24.22.2</p>
+<p><strong>What to do.</strong> The same build twice needs nothing. Give two configurations an <code>output.path</code> each, or build them in one run.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were the same as after a build alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 48 rounds bad</span></td><td>The same, also with a persistent cache from before and a file that had changed since. Only one of the two can use the cache; the other one says so and builds without it.</td></tr>
+<tr><th scope="row">Beside it: <code>rspack build</code> with another configuration and <code>output.clean</code>, into the same <code>dist</code></th><td data-l="Verdict"><b class="v wrong-result">Wrong result</b> <span>24 of 24 rounds bad</span></td><td>One of the two bundles is missing afterwards, and mostly both report success. That is so one after the other, too: <code>clean</code> empties the folder.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Filesystem cache unavailable for this session: Cache database node_modules/.cache/rspack/production is already in use</code></pre>
+<pre class="says"><code>Rspack FS Error: IO error: Directory not empty (os error 66)</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the output folder; <code>node_modules/.cache/rspack</code>.</p>
+<p><strong>About the measurement:</strong> Measured with a page with 400 small modules.</p>
+<p><strong>Documentation and source:</strong> <a href="https://rspack.rs/config/cache">rspack.rs/config/cache</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="rspack-dev-server">Rspack dev server</h2>
+<p class="meta"><code>npx rspack dev --port 8080</code>, version @rspack/dev-server 2.2.5 (Rspack 2.4.0), Node 24.22.2</p>
+<p><strong>What to do.</strong> Give each folder a <code class="flag">--port</code> of its own.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The same port, given with <code class="flag">--port</code>: the second one ends with an error.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>With two ports both showed the page.</td></tr>
+</tbody></table></div>
+<h3>The message</h3>
+<pre class="says"><code>Error: listen EADDRINUSE: address already in use 127.0.0.1:8080</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the port.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: no <code class="flag">--port</code> at all.</li>
+</ul>
+<p><strong>About the measurement:</strong> The trials used port 8851.</p>
+<p><strong>Documentation and source:</strong> <a href="https://rspack.rs/config/dev-server">rspack.rs/config/dev-server</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="parcel">Parcel</h2>
+<p class="meta"><code>npx parcel build src/index.html</code>, version 2.16.4, Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do for the same build twice.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were complete.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 48 rounds bad</span></td><td>The same, also with a cache from before and a file that had changed since.</td></tr>
+<tr><th scope="row">Beside it: <code>parcel build</code> with its own <code class="flag">--cache-dir</code> and <code class="flag">--dist-dir</code></th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both outputs were complete.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> <code>.parcel-cache</code>; <code>dist</code>.</p>
+<p><strong>About the measurement:</strong> Measured with a page with 400 small modules. Installed new on 31 December, Parcel 2.16.4 didn’t build here at all, also alone: <code>Undefined dialect json specified</code>. With <code>"overrides": {"@lezer/lr": "1.4.2"}</code> in <code>package.json</code> it did, and so we measured it. Its file names differ from folder to folder, so we compared the number of files and their size, not each byte.</p>
+<p><strong>Documentation and source:</strong> <a href="https://parceljs.org/features/cli/">parceljs.org/features/cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="parcel-dev-server">Parcel dev server</h2>
+<p class="meta"><code>npx parcel serve src/index.html --port 1234</code>, version 2.16.4, Node 24.22.2</p>
+<p><strong>What to do.</strong> Give each folder a <code class="flag">--port</code> of its own, and look for an error after the address: Parcel can print both.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v breaks">Fails</b> <span>24 of 24 rounds bad</span></td><td>The same port, given with <code class="flag">--port</code>. If the first server is up, the second one refuses at once. If both started at nearly the same moment, the second one printed the address and <code>Built</code>, and only then an error. The address shows the other folder’s page.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>With two ports both showed the page.</td></tr>
+<tr><th scope="row">Beside it: <code>parcel build</code> in the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The build was complete, and the server went on.</td></tr>
+</tbody></table></div>
+<h3>The messages</h3>
+<pre class="says"><code>Error: Port "1234" could not be used</code></pre>
+<pre class="says"><code>@parcel/reporter-dev-server: There is already a process listening on port 1234.</code></pre>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the port; <code>.parcel-cache</code>.</p>
+<p><strong>About the measurement:</strong> The trials used port 8851.</p>
+<p><strong>Documentation and source:</strong> <a href="https://parceljs.org/features/cli/">parceljs.org/features/cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="tailwind-css">Tailwind CSS</h2>
+<p class="meta"><code>npx @tailwindcss/cli -i src/app.css -o dist/app.css</code>, version 4.3.5 (@tailwindcss/cli), Node 24.22.2</p>
+<p><strong>What to do.</strong> Nothing to do.</p>
+<div class="tablewrap"><table class="pairs">
+<thead><tr><th scope="col">Twice at once</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead>
+<tbody>
+<tr><th scope="row">In two folders</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>Both files were the same as after a run alone.</td></tr>
+<tr><th scope="row">In the same folder</th><td data-l="Verdict"><b class="v safe">Works</b> <span>none of 24 rounds bad</span></td><td>The same.</td></tr>
+</tbody></table></div>
+<details>
+<summary>Details, limits and sources</summary>
+<p><strong>What two runs share:</strong> the output file.</p>
+<p><strong>Only read, or not tried:</strong></p>
+<ul>
+<li>Not tried: <code class="flag">--watch</code>.</li>
+</ul>
+<p><strong>Documentation and source:</strong> <a href="https://tailwindcss.com/docs/installation/tailwind-cli">tailwindcss.com/docs/installation/tailwind-cli</a>.</p>
+<p>Measured on macOS 27.2.1, M5 Pro; the computer was busy with other work. Run it again: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/scripts/bundlers-together.py">bundlers-together.py</a>.</p>
+</details>
+
+<h2 id="how-to-read">How to read this</h2>
+<p>Each round started two commands at the same moment or shortly after each other, on one Mac that was busy with other work, with small projects. We compared exit codes and results with a run alone. “None of 10 rounds bad” means that we didn’t see it fail. It is no promise: a fault that shows in one of ten pairs stays hidden in 10 rounds one time in three. Nothing here was tried on Linux or Windows.</p>
+<p><a href="/loadcap/run-two-at-once/">All tools in one table</a>, with <a href="/loadcap/run-two-at-once/#how-we-measured">how we measured and what we didn’t</a>. The numbers of this page are in <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/esbuild-rollup-rspack-parcel-tailwind.json">esbuild-rollup-rspack-parcel-tailwind.json</a>. If one is wrong, or your version behaves differently, <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/together/README.md">change it there</a>.</p>
+
+<p>More on this: <a href="/loadcap/address-already-in-use-parallel-tests/">Tests fail with “address already in use” when two runs overlap</a>.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, <a href="/loadcap/run-two-at-once/#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold back a command that was started without it.</p>
+</section>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,216 @@
+{
+ "name": "lint-staged, oxlint, Stylelint, Knip, Changesets",
+ "title": "Two lint-staged, oxlint or changeset runs at once, measured",
+ "heading": "Can two lint-staged, oxlint, Stylelint, Knip or Changesets runs meet?",
+ "description": "In two worktrees, yes. In one folder two commits with lint-staged fail or mix, and changeset version can write each change into the changelog twice. Measured.",
+ "answer": [
+  "In two worktrees, yes, all of them. The linters oxlint, Stylelint and Knip are fine in one folder, too.",
+  "In one folder two commits with lint-staged fail or mix, because git has one staging area for each folder. And two `changeset version` can write every change into the changelog twice."
+ ],
+ "published": "2026-12-31",
+ "updated": "2026-12-31",
+ "tools": [
+  {
+   "tool": "lint-staged",
+   "version": "17.7.1 (git 2.98.0), Node 24.22.2",
+   "command": "npx lint-staged && git commit",
+   "do": "One worktree for each agent that commits. In a shared folder let them take turns from `git add` to `git commit`.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Two worktrees of one repository, both also with changes that were not staged: each commit had its own formatted lines, and nothing was lost.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "breaks",
+    "says": "Each agent stages its own file and commits. A command failed at git's `index.lock`, or one agent's file landed in the other one's commit (21 of 24 rounds).",
+    "rounds": 24,
+    "bad": 20
+   },
+   "beside": [
+    {
+     "with": "two worktrees, and the linter fails in both",
+     "verdict": "safe",
+     "says": "Each got its own files back as they were.",
+     "rounds": 24,
+     "bad": 0
+    },
+    {
+     "with": "somebody who saves other files in the folder",
+     "verdict": "safe",
+     "says": "Nothing they saved was lost, also when the committed file was only partly staged.",
+     "rounds": 48,
+     "bad": 0
+    },
+    {
+     "with": "somebody who saves the very file that is being formatted",
+     "verdict": "wrong-result",
+     "says": "The commit succeeds, and what they saved is gone. It is the formatter that writes over it: ours reads the file, takes 0.4 s and writes it back.",
+     "rounds": 24,
+     "bad": 24
+    }
+   ],
+   "messages": [
+    "fatal: Unable to create '.git/index.lock': File exists.",
+    "Another git process seems to be running in this repository, or the lock file may be stale"
+   ],
+   "shares": [
+    "the staging area of the folder",
+    "`git stash`, for all worktrees"
+   ],
+   "notes": [
+    "In one of the rounds with a failing linter a backup stayed behind in `git stash list`. No work was missing."
+   ],
+   "docs": [
+    "https://github.com/lint-staged/lint-staged"
+   ],
+   "scripts": [
+    "scripts/lint-staged-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "oxlint",
+   "version": "1.100.0",
+   "command": "npx oxlint",
+   "do": "Nothing to do.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both found every mistake.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "two that repair (`--fix-suggestions`) in the same folder",
+     "verdict": "safe",
+     "says": "Every file was whole, and everything was repaired.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "shares": [
+    "the source files, if it repairs"
+   ],
+   "docs": [
+    "https://oxc.rs/docs/guide/usage/linter.html"
+   ],
+   "scripts": [
+    "scripts/lint-staged-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Stylelint",
+   "version": "18.3.0, Node 24.22.2",
+   "command": "npx stylelint 'css/*.css' --cache",
+   "do": "Nothing to do.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both found the mistake, and so did the next run with the cache.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "beside": [
+    {
+     "with": "somebody who saves mistakes into 20 files meanwhile",
+     "verdict": "safe",
+     "says": "The next run with the cache found all 20.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "shares": [
+    "`.stylelintcache`"
+   ],
+   "read": [
+    "Not tried: `--fix`."
+   ],
+   "docs": [
+    "https://stylelint.io/user-guide/cli/"
+   ],
+   "scripts": [
+    "scripts/lint-staged-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Knip",
+   "version": "6.59.0, Node 24.22.2",
+   "command": "npx knip",
+   "do": "Nothing to do.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both found the unused file.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "safe",
+    "says": "The same.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "read": [
+    "Not tried: `--cache` and `--fix`."
+   ],
+   "docs": [
+    "https://knip.dev/reference/cli"
+   ],
+   "scripts": [
+    "scripts/lint-staged-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  },
+  {
+   "tool": "Changesets",
+   "version": "3.2.0 (@changesets/cli), Node 24.22.2",
+   "command": "npx changeset version",
+   "do": "Let one place make the version. If two ran at once, read `CHANGELOG.md` before you publish.",
+   "two_folders": {
+    "verdict": "safe",
+    "says": "Both had the right version and every change once.",
+    "rounds": 24,
+    "bad": 0
+   },
+   "same_folder": {
+    "verdict": "wrong-result",
+    "says": "In 10 of 24 rounds both report success, and every change is in `CHANGELOG.md` twice. In one more round a command stopped with an error.",
+    "rounds": 24,
+    "bad": 11
+   },
+   "beside": [
+    {
+     "with": "`changeset add --empty` twice in one folder",
+     "verdict": "safe",
+     "says": "Both files were there.",
+     "rounds": 24,
+     "bad": 0
+    }
+   ],
+   "silent": "both commands report success",
+   "shares": [
+    "`CHANGELOG.md`, `package.json` and `.changeset`"
+   ],
+   "docs": [
+    "https://github.com/changesets/changesets"
+   ],
+   "scripts": [
+    "scripts/lint-staged-together.py"
+   ],
+   "system": "macOS 27.2.1, M5 Pro; the computer was busy with other work"
+  }
+ ]
+}
