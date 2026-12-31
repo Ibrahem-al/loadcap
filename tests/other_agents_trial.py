@@ -59,6 +59,7 @@ def fetch(address):
 def download(agent, folder):
     """-> (the program, its version). Raises Gone, or something else when it can't be had at the moment."""
     os.makedirs(folder, exist_ok=True)
+    machine, darwin = "arm64" if os.uname().machine in ("arm64", "aarch64") else "x64", "darwin" if SYSTEM == "macOS" else "linux"
     if agent in NPM:
         package, program = NPM[agent]
         p = subprocess.run(["npm", "install", "--prefix", folder, "--no-audit", "--no-fund", package + "@latest"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
@@ -66,8 +67,13 @@ def download(agent, folder):
         if p.returncode:
             raise (Gone if "E404" in said else OSError)(said[-600:])
         with open(os.path.join(folder, "node_modules", package, "package.json"), encoding="utf-8") as f:
-            return os.path.join(folder, "node_modules", ".bin", program), json.load(f)["version"]
-    machine, darwin = "arm64" if os.uname().machine in ("arm64", "aarch64") else "x64", "darwin" if SYSTEM == "macOS" else "linux"
+            about = json.load(f)
+        # npm says nothing when it couldn't get the part with the real program, as that is an "optional" package
+        for part in about.get("optionalDependencies") or {}:
+            if part.endswith("%s-%s" % (darwin, machine)) and not any(
+                    os.path.exists(os.path.join(folder, "node_modules", inside, part)) for inside in ("", os.path.join(package, "node_modules"))):
+                raise OSError("npm left out %s" % part)
+        return os.path.join(folder, "node_modules", ".bin", program), about["version"]
     if agent == "antigravity":
         about = json.loads(fetch(AGY % (darwin, machine.replace("x64", "amd64"))))
         address, version, program = about["url"], about["version"], "antigravity"
@@ -198,7 +204,10 @@ def call(command, env, project, timeout=150):
         return p.returncode, out.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)
-        out, _ = p.communicate()
+        try:
+            out, _ = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired as e:              # (something that left the group still holds the pipe)
+            out = e.output or b""
         return "ended after %d s" % timeout, out.decode("utf-8", "replace")
 
 
@@ -254,7 +263,10 @@ def trial(agent, program, loadcap, top, url):
         holder = subprocess.Popen([loadcap, "run", "--cpu", "all", "--label", "holder", "--", "sh", "-c", 'while [ ! -e "$0" ]; do sleep 0.2; done', go],
                                   env=env, cwd=project, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
+            end = time.time() + 60
             while not any(j.get("label") == "holder" for j in jobs(inst)):
+                if time.time() > end:
+                    raise RuntimeError("the job that the build should wait for didn't start")
                 time.sleep(0.2)
             seen = ask("lightly")
             check("light", seen[1] == ["light-ran"] and not seen[2] and holder.poll() is None, *seen)
@@ -303,19 +315,21 @@ def trial(agent, program, loadcap, top, url):
 
 
 def result(agent, a, loadcap, url):
-    """One agent, a second time if something is wrong: only what is wrong twice counts."""
+    """One agent, up to three times if something is wrong: what is wrong twice counts, or that it was never right."""
     out = {"agent": agent, "version": None, "not_tried": None, "wrong": {}}
     try:
+        gone = None
         for i in range(3 if a.download else 0):
             try:
                 program, out["version"] = download(agent, os.path.join(os.path.abspath(a.download), "%s-%d" % (agent, i)))
                 break
-            except Gone:
-                raise
-            except Exception as e:
+            except Exception as e:                          # (also a 404: a version of a minute ago may not be everywhere yet)
+                gone = e if isinstance(e, Gone) else None
                 out["not_tried"] = "%s: %s" % (type(e).__name__, e)
                 time.sleep(20)
         else:
+            if gone:
+                raise gone
             if a.download:
                 print("-      %s: not tried, it couldn't be downloaded today: %s" % (agent, out["not_tried"]))
                 if os.environ.get("GITHUB_ACTIONS"):
@@ -324,7 +338,7 @@ def result(agent, a, loadcap, url):
             program, out["version"] = installed(agent)
         out["not_tried"] = None
     except Gone as e:
-        out["wrong"] = {"trial": "It can't be found any more: %s" % e}
+        out["not_tried"], out["wrong"] = None, {"trial": "It can't be found any more: %s" % e}
         print("WRONG  %s: %s" % (agent, out["wrong"]["trial"]))
         return out
     if not program:
@@ -334,7 +348,8 @@ def result(agent, a, loadcap, url):
             out["wrong"] = {"trial": "not in PATH"}
         return out
     print("\n%s %s" % (agent, out["version"]), flush=True)
-    for again in (False, True):
+    tries = []
+    for n in range(3):
         top = os.path.realpath(tempfile.mkdtemp(prefix="loadcap-agents-"))
         try:
             wrong = trial(agent, program, loadcap, top, url)
@@ -343,10 +358,11 @@ def result(agent, a, loadcap, url):
             print("WRONG  %s: %s" % (agent, wrong["trial"]))
         finally:
             shutil.rmtree(top, ignore_errors=True)
-        out["wrong"] = {p: seen for p, seen in wrong.items() if p in out["wrong"]} or wrong
-        if not out["wrong"]:
+        out["wrong"] = {p: seen for p, seen in wrong.items() if any(p in t for t in tries)} or (wrong if n == 2 else {})
+        tries.append(wrong)
+        if not wrong or out["wrong"]:
             break
-        print("       %s" % ("wrong both times" if again else "once more, from the beginning"), flush=True)
+        print("       once more, from the beginning", flush=True)
     return out
 
 
@@ -360,13 +376,14 @@ def main():
     loadcap = shutil.which("loadcap")
     if not loadcap or not shutil.which("node"):
         sys.exit("loadcap and node must be in PATH")
-    server = stand_in_model.start()
+    server, results = stand_in_model.start(), []
     try:
-        results = [result(agent, a, loadcap, "http://127.0.0.1:%d" % server.server_port) for agent in a.need or AGENTS]
+        for agent in a.need or AGENTS:
+            results.append(result(agent, a, loadcap, "http://127.0.0.1:%d" % server.server_port))
+            if a.json:                                      # (each time: when the time of the workflow is up, the others count)
+                put(os.path.abspath(a.json), {"system": SYSTEM, "agents": results})
     finally:
         server.shutdown()
-    if a.json:
-        put(os.path.abspath(a.json), {"system": SYSTEM, "agents": results})
     print()
     for r in results:
         print("%-12s %-22s %s" % (r["agent"], r["version"] or "", "FAILS: " + "; ".join(PROMISES[p] for p in r["wrong"]) if r["wrong"] else "not tried" if r["not_tried"] else "ok"))

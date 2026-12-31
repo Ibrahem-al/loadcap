@@ -23,7 +23,7 @@ concurrency:
   group: agents-${{ github.ref }}
 
 jobs:
-  # This one runs programs of others, in the version of today: it can read this public repository and nothing else.
+  # This one runs programs of others, in the version of today: its token can only read this public repository, and it gets no secret.
   trial:
     name: trial (${{ matrix.os }})
     strategy:
@@ -31,7 +31,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +43,7 @@ jobs:
         with:
           node-version: 24
       - name: Each agent, newest version
+        timeout-minutes: 100          # (less than the job has: then the results so far are still uploaded)
         env:
           AGENTS: ${{ inputs.agents }}
         run: python tests/other_agents_trial.py --download "$RUNNER_TEMP/agents" --json "results/$RUNNER_OS.json" --need $AGENTS

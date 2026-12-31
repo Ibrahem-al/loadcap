@@ -65,9 +65,9 @@ def table(found):
 
 def state(body):
     """What the open issue says already: {"agent system promise": [version, day]}"""
-    found = STATE.search(body or "")
+    found = STATE.findall(body or "")       # (the last one is ours: what an agent wrote stands above it)
     try:
-        old = json.loads(found.group(1)) if found else {}
+        old = json.loads(found[-1]) if found else {}
         return {k: v for k, v in old.items() if len(v) == 2 and k.split()[0] in AGENTS and k.split()[1] in SYSTEMS and k.split()[2] in PROMISES}
     except (ValueError, IndexError, AttributeError, TypeError):
         return {}
@@ -89,7 +89,7 @@ def names(keys):
 
 def body(now, found, run):
     lines = ["The weekly trial takes the newest version of each agent that loadcap has a hook for and looks whether what "
-             "[docs/works-with.md](https://github.com/Ibrahem-al/loadcap/blob/main/docs/works-with.md) promises still happens. This doesn't any more, in two tries:", "",
+             "[docs/works-with.md](https://github.com/Ibrahem-al/loadcap/blob/main/docs/works-with.md) promises still happens. This doesn't any more, in at least two tries:", "",
              "| Agent | Version | System | Should be so, but isn't | Since |", "|---|---|---|---|---|"]
     for key in sorted(now):
         agent, system, promise = key.split()
