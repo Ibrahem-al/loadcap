@@ -71,7 +71,7 @@ To pause, resume or stop the job yourself, use its routes too and not signals. O
 | `GET /state` | everything: [the fields](#state-shape). Of the finished jobs the newest 300 and the newest of each tab; `jobs_left_out` counts the others of the last 7 days. Of the sessions that ended in the last 24 hours the newest 300 and those of what is listed (`GET /sessions` has them all) |
 | `GET /stream` | the same as Server-Sent Events: `state` at once and after each change (at most every 250 ms), `sys` with `{mac, guard, heat, cpu_cap, limits, use, ts}` every 2 s, or every 1 s while something is slowed. `use` is `jobs[].use` by job id |
 | `GET /disk` | `{keep_disk_gb, days, folders: [{path, last_at, running}]}`: where jobs ran lately, for `loadcap disk` |
-| `GET /report?days=7` | `{at, days, learning, most, jobs, unread, sizes}`: the raw data of `loadcap report`, 1 to 60 days. `most`: what one job may ask for. `unread`: what was wrong with rows that can't be read. With `&short=true` only `{jobs, waited, wait_s, still}`. For finished numbers use `loadcap report --json` |
+| `GET /report?days=7` | `{at, days, learning, most, machine, others, jobs, unread, sizes}`: the raw data of `loadcap report`, 1 to 60 days. `most`: what one job may ask for. `machine`: all cores and GB of the computer. `others`: `[from, until]` of each lease that belongs to none of these jobs. `unread`: what was wrong with rows that can't be read. With `&short=true` only `{jobs, waited, wait_s, still}`. For finished numbers use `loadcap report --json` |
 | `GET /prometheus` | gauges for Prometheus |
 
 **Prometheus:** set the target to `127.0.0.1:7777`. Each gauge comes with a line that explains it. All begin with `loadcap_`: `cpu_percent`,

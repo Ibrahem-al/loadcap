@@ -3,7 +3,7 @@ for much more or much less than they used.
 
 It is made of what loadcap keeps anyway: the jobs of the history and the learned sizes (core/learned.py). Those are kept per
 command, not per job, under a hash of project and command, which is worked out here again from the job. What neither of
-them knows is left out. Nothing here says how much time the queue saved, because nobody measured that."""
+them knows is left out. Nothing here says how much time the queue saved, because nobody measured that (report_worth.py)."""
 import collections
 import json
 import math
@@ -11,7 +11,7 @@ import os
 import time
 import urllib.error
 
-from . import job_words, run_endings, run_max_wait, run_sizes, run_wait, run_workers, service, system
+from . import job_words, report_worth, run_endings, run_max_wait, run_sizes, run_wait, run_workers, service, system
 from .job_words import count
 from .top import folders, short
 
@@ -32,13 +32,13 @@ WORST = 10                  # jobs in the list of those that ended badly
 
 # ----------------------------------------------------------------------------------------------- coordinator
 FIELDS = ("id", "label", "state", "reason", "end_reason", "exited", "created_at", "ended_at", "wait_s", "run_s", "resources",
-          "resume_cmd", "cwd", "paused_at", "updated_at", "waited_for", "relaunches")
+          "resume_cmd", "cwd", "paused_at", "updated_at", "waited_for", "relaunches", "started_at", "running_since")
 
 
 # What build() reads of a job: for the counts of the short one, and what the other needs beside that
 COUNTS = ("id", "label", "resume_cmd", "state", "reason", "end_reason", "exited", "released", "relaunch_wait", "relaunches", "pid", "waiter_pid",
           "created_at", "updated_at", "started_at", "pid_started", "ended_at", "run_s")
-MORE = ("resources", "cwd", "paused_at", "waited_for", "unnamed", "max_ram", "resume_run")
+MORE = ("resources", "cwd", "paused_at", "running_since", "waited_for", "unnamed", "max_ram", "resume_run")
 
 
 def build(core, days, short=False):
@@ -65,12 +65,18 @@ def build(core, days, short=False):
             names[what] = command_of(j), label_of(j)
         return dict({k: j.get(k) for k in FIELDS}, command=names[what][0], label=names[what][1])
     jobs, more = each(look, [j for j in jobs if j])
-    st, mac = core.settings(), core.mac
+    st, mac, known = core.settings(), core.mac, {j["id"] for j in jobs}
+    # (what else had a lease here: a training client, a program that uses the API, a job from before these days)
+    with core.rdb.read_tx() as db:
+        others = [[l["granted_at"], l["released_at"]] for l in db.q(
+            "SELECT job_id, granted_at, released_at FROM leases WHERE backend='mac' AND granted_at IS NOT NULL AND "
+            "(released_at > ? OR status='granted')", (t - days * 86400.0,)) if l["job_id"] not in known]
     return {"at": t, "days": days, "learning": bool(st["learn_sizes"]),
             # (what one job may ask for: more is refused, scheduler._refusal)
             "most": {"cpu_cores": min(mac["cores"], st["max_cpu_cores"] or mac["cores"]),
                      "ram_gb": min(mac["ram_total_gb"] - st["ram_headroom_gb"], st["max_ram_gb"] or mac["ram_total_gb"])},
-            "jobs": jobs, "unread": unread + more,
+            "machine": {"cpu_cores": mac["cores"], "ram_gb": mac["ram_total_gb"]},
+            "others": others, "jobs": jobs, "unread": unread + more,
             "sizes": {s["key"]: s["data"] for s in sizes if isinstance(s["data"], dict)}}
 
 
@@ -163,7 +169,7 @@ def last_days(api, state):
         queued = {l.get("job_id") for l in state["leases"] if l.get("status") == "queued"}
         if any(j["state"] == "running" and j.get("id") and j["id"] not in queued and still_waits(j) for j in jobs):
             none = "%d yet to start" % still + (", none of the others waited %g s or more" % AT_ONCE_S if still < n["jobs"] else "")
-    return "Last %d days: %s, %s" % (STATUS_DAYS, count(n["jobs"], "job"), "%d waited, %s in all" % (
+    return "Last %d days: %s, %s" % (STATUS_DAYS, count(n["jobs"], "job"), "%d waited, %s in all (was that needed? `loadcap report`)" % (
         n["waited"], run_wait.ago(n["wait_s"])) if n["waited"] else none) if n["jobs"] else None
 
 
@@ -250,6 +256,7 @@ def summary(doc):
         if key:
             groups.setdefault(key, []).append(j)
     jobs, commands = [x[0] for x in seen], _commands(groups, sizes)
+    worth, _ = each(lambda x: (x[0], x[3], sizes.get(x[4]), run_sizes.by_daemon(x[0]["resume_cmd"] or "")), seen)
     ended = collections.Counter(how for _j, how, _why, _waited, _key in seen if how)
     return {"schema": 1, "days": doc["days"], "at": doc["at"], "learning": doc["learning"], "jobs": len(jobs),
             "in_several_folders": sorted(job for job, cwds in places.items() if len(cwds) > 1),
@@ -257,6 +264,7 @@ def summary(doc):
             "open": len(jobs) - sum(ended.values()), "ended": ended,
             # (first what loadcap ended or never started, then what failed by itself, which tests do all day)
             "ended_badly": sorted((x[2] for x in seen if x[2]), key=lambda b: (b["how"] == "failed", -b["ended_at"])),
+            "worth": report_worth.judge(worth, doc["at"], doc.get("machine"), doc.get("most"), AT_ONCE_S, doc.get("others") or ()),
             "waiting": _waiting(jobs, [(x[3], x[0]) for x in seen if x[3] is not None]),
             "not_measured": len(jobs) - sum(c["jobs"] for c in commands), "commands": commands,
             # (what matters most first: too little, and the furthest from what was used)
@@ -351,7 +359,11 @@ def lines(r):
     if not r["jobs"]:
         return out + ["", NO_JOB]
     name = lambda x: x["job"] + (" in " + x["folder"] if x["job"] in r["in_several_folders"] and x["folder"] else "")  # noqa: E731
-    w = r["waiting"]
+    w, worth = r["waiting"], report_worth.lines(r)
+    if worth:
+        out += ["", "Did the queue help?"] + worth
+        if not r["worth"]["waited"] and r["started"] > 1 and not w["still"]:
+            out.append("  To keep more of the computer for yourself: loadcap limits 50%")
     if w["longest"]:
         out += ["", "Longest waits:"]
         for x in w["longest"]:
@@ -369,15 +381,6 @@ def lines(r):
     if r["hints"]:
         out += ["", "Commands that used far more or less than they asked for:"] + ["- " + h["text"] for h in r["hints"]]
     out.append("")
-    if w["jobs"]:
-        out.append("Waiting:  %s altogether, %s on average%s" % (
-            short(w["total_s"]), short(w["average_s"]),
-            "; %d of the %d that started waited less than %g s" % (w["at_once"], r["started"], AT_ONCE_S) if r["started"] else ""))
-        # (what loadcap did, and no more than that: whether the waiting saved time, nobody measured)
-        if w["longest"]:
-            out.append("          Without loadcap, those that waited would have started at once, whatever else was running.")
-        elif r["started"] > 1 and not w["still"]:
-            out.append("          None had to wait for room. To keep more of the computer for yourself: loadcap limits 50%")
     for title, words in (("Ended:    ", ENDINGS), ("Badly:    ", BAD)):
         parts = ["%d %s" % (r["ended"][k], text) for k, text in words if r["ended"].get(k)]
         if parts:
@@ -406,6 +409,15 @@ def lines(r):
     return out
 
 
+def share_lines(r):
+    """The part to show to others: only counts and times, no names, commands, folders or dates."""
+    has = r["worth"]["machine"]
+    out = ["loadcap, a queue for builds and tests: the last %s%s, %s" % (
+        "day" if r["days"] == 1 else "%d days" % r["days"], " on a computer with %s and %g GB" % (
+            run_wait.cores(has["cpu_cores"]), has["ram_gb"]) if has else "", count(r["jobs"], "job"))] + report_worth.lines(r)
+    return out + ["  %d %s" % (r["ended"][k], text) for k, text in BAD if r["ended"].get(k)]
+
+
 def tell(jobs):
     """The last line for a person who has used loadcap for some days, or None. Only text, and only once: an empty file in the
     loadcap home remembers it. Where that can't be written, nothing is shown, or it would come back in every report."""
@@ -428,8 +440,8 @@ def main(args, api):
         raise RuntimeError("the coordinator is an older version that has no report: restart it (`loadcap shutdown`, then "
                            "`loadcap start`)")
     r = summary(doc)
-    print(json.dumps(r, indent=2) if args.json else "\n".join(lines(r)))
-    line = None if args.json else tell(doc["jobs"])
+    print(json.dumps(r, indent=2) if args.json else "\n".join((share_lines if args.share else lines)(r)))
+    line = None if args.json or args.share else tell(doc["jobs"])
     if line:
         print("\n" + line)
     return 0

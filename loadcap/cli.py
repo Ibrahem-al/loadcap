@@ -901,11 +901,13 @@ def build_parser():
     tp.add_argument("--once", action="store_true", help="print it once, without colours, for agents and scripts")
     tp.set_defaults(fn=cmd_top)
 
-    rp = sub.add_parser("report", help="the last days: long waits, bad ends, wrong sizes",
+    rp = sub.add_parser("report", help="the last days: did it help, long waits, bad ends",
                         description="Covers what was asked for through loadcap in the last 7 days (--days). What a command used comes from its "
                                     "remembered runs, which can be older.")
     rp.add_argument("--days", type=_report_days, default=7, metavar="N", help="how many days back, 1 to 60 (default 7)")
-    rp.add_argument("--json", action="store_true", help="print JSON, for scripts")
+    form = rp.add_mutually_exclusive_group()
+    form.add_argument("--json", action="store_true", help="print JSON, for scripts")
+    form.add_argument("--share", action="store_true", help="only a few sums to show to others, without names, commands, folders and dates")
     rp.set_defaults(fn=cmd_report)
 
     sz = sub.add_parser("sizes", help="sizes learned from earlier runs: show or forget them",
