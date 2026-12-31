@@ -16,6 +16,7 @@ import urllib.request
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, Response, StreamingResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.requests import ClientDisconnect
 
 from . import hwmon
 from . import own_command
@@ -162,6 +163,8 @@ async def local_only(request: Request, call_next):
             resp = jresp({"error": e.msg}, e.status)
         except BAD_INPUT as e:
             resp = bad_input(request, e)
+        except ClientDisconnect:        # (killed in the middle of its request: nothing was done, and nobody reads the answer)
+            resp = PlainTextResponse("", status_code=400)
         except Exception:
             LOG.exception("%s %s", request.method, request.url.path)
             resp = jresp({"error": "internal error (see logs/coordinator.log)"}, 500)
@@ -1091,7 +1094,7 @@ async def loop_fast():
             core.check_awake()
             sample = await asyncio.to_thread(sysmon.sample)
             core.guard_tick(sample)
-            core.memory_tick(try_disk=n % 30 == 0)
+            core.memory_tick(try_disk=n % 3 == 0)       # (often: on Windows `loadcap shutdown` gives no time to write anything)
             # the fan limit & CPU cap: refresh the peer throttler's list when active
             if peer_due(mono):
                 _peer["at"] = mono

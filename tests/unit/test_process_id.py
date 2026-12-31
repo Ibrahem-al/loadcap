@@ -106,3 +106,19 @@ def test_a_terminal_that_was_opened_since_is_one(monkeypatch):
         os.kill(pid, 9)
         os.waitpid(pid, 0)
         os.close(fd)
+
+
+def test_a_process_that_has_just_ended_here_is_no_stranger():
+    p = subprocess.Popen(["sleep", "60"])
+    who = process_id.myself(p.pid)
+    p.kill()
+    p.wait()
+    known = (p.pid, who["birth"])
+    assert process_id.known(who) == (None, None)
+    if process_id.where() is None:                      # (Windows)
+        assert process_id.elsewhere(who) == list(known)
+        return
+    assert process_id.seen_here(who) == known and process_id.elsewhere(who) is None
+    for other in ("another start, or a container", None):
+        there = dict(who, where=other)
+        assert process_id.seen_here(there) == (None, None) and process_id.elsewhere(there) == list(known)

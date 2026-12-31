@@ -105,9 +105,19 @@ def _status_json():
     return status_json.answer([
         (j["id"], run_wait.plain(j["label"], 200), state, position,
          reason or run_wait.plain(j.get("reason") or "", 200) or "; ".join(run_limits.not_held(j)) or None,
-         dict(_use_json(j), max_cpu=j.get("max_cpu"), max_ram=j.get("max_ram"), unwaited=j.get("unwaited"),
+         dict(_use_json(j), cwd=j.get("cwd"), max_cpu=j.get("max_cpu"), max_ram=j.get("max_ram"), unwaited=j.get("unwaited"),
               **({"paused": j["paused"]} if j.get("paused") else {})))
-        for j, state, position, reason in _active_jobs(st)])
+        for j, state, position, reason in _active_jobs(st)], ended=_ended_json(st["jobs"]))
+
+
+def _ended_json(jobs):
+    """The newest that ended, for a tool that started one: its exit code alone can't tell a build that failed from one that never started."""
+    ended = sorted((j for j in jobs if j["state"] == "finished"), key=lambda j: j.get("ended_at") or j.get("updated_at") or 0, reverse=True)
+    return [{"id": j["id"], "label": run_wait.plain(j["label"], 200), "cwd": j.get("cwd"), "result": j.get("end_reason"),
+             # (unknown: its `loadcap run` was killed before anybody heard of a start, which is no proof that there was none)
+             "started": None if j.get("waiter_pid") is None or j.get("end_reason") == "unknown" and job_words.never_started(j)
+             else not job_words.never_started(j),
+             "reason": run_wait.plain(j.get("reason") or "", 200) or None, "ended_at": status_json.utc(j.get("ended_at"))} for j in ended[:status_json.ENDED]]
 
 
 FANS = {"ok": "jobs aren't slowed for it", "over": "the fans are over it, so jobs are slowed and new ones wait",

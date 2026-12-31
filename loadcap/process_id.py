@@ -39,11 +39,23 @@ def is_gone(pid, born):
     return now_born is not None and abs(now_born - born) > 0.001
 
 
+def where():
+    """What only processes with the same numbering have in common: those of one start of one computer, outside of containers or in the
+    same one. None: it can't be told (Windows)."""
+    try:
+        if sys.platform.startswith("linux"):
+            with open("/proc/sys/kernel/random/boot_id") as f:
+                return "%s %s" % (f.read().strip(), os.readlink("/proc/self/ns/pid"))
+        return "launchd %.6f" % birth(1) if sys.platform == "darwin" else None
+    except (OSError, TypeError):
+        return None
+
+
 def myself(pid=None):
-    """{pid, birth} of this process, or of another one, for the coordinator. None: it can't be told."""
+    """{pid, birth, where} of this process, or of another one, for the coordinator. None: it can't be told."""
     pid = pid or os.getpid()
     born = birth(pid)
-    return None if born is None else {"pid": pid, "birth": born}
+    return None if born is None else {"pid": pid, "birth": born, "where": where()}
 
 
 def _said(who):
@@ -62,11 +74,22 @@ def known(who):
     return (pid, born) if here and pid > 1 else (None, None)
 
 
+def seen_here(who):
+    """The same, also for one that was a process here and has ended since: a coordinator that hangs for some seconds hears of a
+    `loadcap run` that was killed meanwhile."""
+    pid, born, _ = _said(who) or (None, None, False)
+    return (pid, born) if pid is not None and pid > 1 and math.isfinite(born) and _counts_here(who) else known(who)
+
+
+def _counts_here(who):
+    return who.get("where") is not None and who["where"] == where()
+
+
 def elsewhere(who):
     """[pid, birth] from another process's myself(), if that is no process here: it runs in a container that shares the host's
-    network, and its numbers are those in there. None: it is one here, or `who` doesn't say."""
+    network, and its numbers are those in there. None: it is or was one here, or `who` doesn't say."""
     pid, born, here = _said(who) or (None, None, True)
-    return None if here or not math.isfinite(born) else [pid, born]
+    return None if here or not math.isfinite(born) or _counts_here(who) else [pid, born]
 
 
 _terminals_at = [float("-inf")]

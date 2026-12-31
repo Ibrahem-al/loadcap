@@ -27,6 +27,7 @@ New here? [Install loadcap](../README.md#install), do the [quickstart](../README
 |---|---|
 | look up a setting, a variable or a file, lock your limits, or use another port | [Configuration](configuration.md) |
 | run several CI runners on one machine | [CI runners](ci-runners.md) |
+| offer loadcap in a tool of your own that starts agents or builds | [For tool makers](for-tool-makers.md) |
 | pause and continue a training run | [Training client](training-client.md) |
 | steer jobs on Colab or Kaggle, or show your dashboard to others | [Relay](relay.md) |
 

@@ -12,6 +12,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap limits --start-below 70`: new jobs wait [while other programs use more than 70% of the CPU](docs/run.md#while-other-programs-keep-the-computer-busy). If that lasts, one job starts every five minutes. Off unless you set it.
 - `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs is ended and its place is free again. Waiting doesn't count. Off unless you set it.
 - `loadcap report` answers "Did the queue help?": which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share` prints only those sums, without names, commands or folders.
+- [For makers of tools that start agents or builds](docs/for-tool-makers.md): how to offer loadcap, with code for shell, TypeScript, Go, Rust and Python. For it `loadcap status --json` has the folder of each job (`cwd`) and the 20 newest that ended (`ended`), with `started`: whether the command ran at all (`null`: not known).
 
 ### Fixed
 
@@ -19,6 +20,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - macOS: after an upgrade `loadcap doctor` no longer asks for `loadcap init` when the helpers are the same.
 - Windows: the instructions for an upgrade are right for uv and Scoop.
 - `loadcap hook cursor --write` says when Cursor's old line stays, because the file has other hooks too.
+- A job no longer stays open when its process number has gone to another program, and a `loadcap run` that is killed while the coordinator hangs no longer says "running" for 10 minutes.
+- A setting changed at the moment when the disk fills up is kept, and after a full disk the history is written back within about 6 seconds instead of a minute.
 
 ## [0.7.1] - 2026-12-31
 

@@ -159,8 +159,8 @@ class Trial(object):
         self.log("the settings could not be set")
 
     def in_memory(self):
-        """May it have changes that are not in the file yet? (It tries every minute whether there is room again.)"""
-        return self.full_until or time.time() < self.room_at + 70
+        """May it have changes that are not in the file yet? (It tries every 6 seconds whether there is room again, once it is no longer frozen.)"""
+        return self.full_until or time.time() < self.room_at + 40
 
     def end_it(self, sig, down):
         p = self.coordinator()

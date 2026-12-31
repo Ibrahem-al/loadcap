@@ -37,6 +37,13 @@ jobs:
           pip install -e '.[dev]'
           python -m pytest -q tests/unit/test_docs_links.py tests/unit/test_indexnow.py tests/unit/test_readme_demo.py tests/unit/test_calculator.py tests/unit/test_translated_guides.py \
             tests/unit/test_run_two_at_once.py
+      - uses: actions/setup-node@v4      # (one that runs TypeScript, for the next step)
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 24
+      - name: The code in docs/        # (only here: it needs a coordinator, and must not hold up the website)
+        if: github.event_name == 'pull_request'
+        run: python -m pytest -q -rs tests/unit/test_for_tool_makers.py tests/unit/test_docs_own_queue.py
       - name: Links to other sites
         if: github.event_name == 'pull_request'
         run: python scripts/check_site.py --external

@@ -358,7 +358,7 @@ def installed(w, relaunch):
              "RULE_PATIENCE_S": 60, "GUESS_PATIENCE_S": 180,        # (10 and 30 minutes: longer than anything lasts here)
              "somebody": lambda: w.sensors["active"], "battery": lambda: w.sensors["battery"], "the_job": lambda pid: FakeJob(w, pid),
              "job_cgroup": type("G", (), {"of": staticmethod(lambda pid: None)}),
-             "process_id": type("I", (), {"ancestors": staticmethod(lambda pid: []), "birth": staticmethod(lambda pid: None),
+             "process_id": type("I", (), {"ancestors": staticmethod(lambda pid: []), "birth": staticmethod(lambda pid: w.procs[pid].started if pid in w.procs else None),
                                           "terminal": staticmethod(lambda p: None),
                                           "is_gone": staticmethod(lambda pid, _born: pid not in w.wrappers)})}
     saved = [(m, k, vars(m)[k]) for m in core_mod._SUBMODULES + (core_mod.paused, core_mod) for k in fakes if k in vars(m)]
@@ -649,8 +649,8 @@ class Sim(object):
                 elif name == "user_bg" and not p.bg:
                     p.bg = p.bg_theirs = True
         elif name == "stranger":
-            # (it can get the number of a process that ended this moment, as on no real system. That nothing of it is ever signalled
-            # must hold all the same; a job that then stays because the number of its group is taken is no bug to look for)
+            # (it can get the number of a process that ended this moment, which takes a real system some 100,000 others. Nothing of it is
+            # ever signalled, and it keeps no job open)
             pid = w.spawn(None, reuse=True)
             self.say("stranger", pid)
         elif name in ("pause", "resume", "stop", "cancel", "after_save"):
@@ -980,7 +980,9 @@ class Sim(object):
                            not j["pid_self"] and not j["relaunches"], 30, "%s stays 'resuming'" % j["id"])
             self.bad_since(("cancel", j["id"]), j["cancel_requested"] and any(p.stopped == "us" for p in alive),
                            120, "%s is cancelled but stays frozen" % j["id"])
-            self.bad_since(("dead", j["id"]), bool(j["pid"]) and not alive and not j["exited"], 60,
+            # (for a minute after a Resume, and after each change of such a job, check_jobs waits for its process to report)
+            waits = j["state"] == "resuming" and w.t - (j["updated_at"] or 0) < 60
+            self.bad_since(("dead", j["id"]), bool(j["pid"]) and not alive and not j["exited"] and not waits, 60,
                            "%s has no process left and still counts as %s" % (j["id"], j["state"]))
         # a `loadcap run` that was killed before it started its command has no place any more
         for k in self.clients:

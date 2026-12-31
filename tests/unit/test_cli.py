@@ -700,7 +700,7 @@ def test_status_json_has_each_jobs_place_and_reason(monkeypatch, capsys):
             {"id": "j_second", "state": "starting", "pid": None, "label": "build 2"},
             {"id": "j_new", "state": "queued", "pid": None, "label": "build 3"},
             {"id": "j_paused", "state": "paused", "pid": 77, "label": "tests", "reason": "user"},
-            {"id": "j_done", "state": "finished", "pid": None, "label": "lint"},
+            {"id": "j_done", "state": "finished", "pid": 78, "label": "lint", "cwd": "/w", "end_reason": "failed", "reason": "exit code 1", "waiter_pid": 77},
         ],
         "leases": [{"job_id": "j_second", "status": "queued"}, {"job_id": "j_new", "status": "queued"}],
         "queue": [{"job_id": "j_second", "position": 1, "reason": "waiting for CPU cores\t(16 of 18 asked for)"},
@@ -711,7 +711,8 @@ def test_status_json_has_each_jobs_place_and_reason(monkeypatch, capsys):
     assert status_json(capsys) == (0, {
         "schema": 1, "snapshot_status": "fresh", "observed_at": "2026-12-28T14:05:00Z", "age_seconds": 0,
         "counts": {"running": 1, "queued": 2, "paused": 1},
-        "jobs": [dict(job, max_cpu=None, max_ram=None, unwaited=None) for job in [
+        "ended": [{"id": "j_done", "label": "lint", "cwd": "/w", "result": "failed", "started": True, "reason": "exit code 1", "ended_at": None}],
+        "jobs": [dict(job, cwd=None, max_cpu=None, max_ram=None, unwaited=None) for job in [
             {"id": "j_run", "label": "build 1", "state": "running", "position": None, "reason": None},
             {"id": "j_paused", "label": "tests", "state": "paused", "position": None, "reason": "user"},
             {"id": "j_second", "label": "build 2", "state": "queued", "position": 1,

@@ -543,8 +543,8 @@ Everything is in `~/.loadcap`, which only you can open, or in `LOADCAP_HOME`, wh
 **`state.db`** is SQLite in WAL mode (`db.py`): sessions, jobs, leases, events, metrics, settings, learned sizes. New versions only add tables and columns.
 
 - **Damaged:** it is renamed to `state.db.damaged-<date>`, and loadcap starts with an empty one.
-- **Disk full:** loadcap goes on in a copy in memory (up to 256 MB) and writes it back when there is room. If the coordinator ends before that, the changes
-  are lost.
+- **Disk full:** loadcap goes on in a copy in memory (up to 256 MB) and writes it back within about 6 seconds once there is room. If the coordinator ends
+  before that, the changes are lost.
 - **Deleted by itself:** released leases after 30 days, learned sizes after 60 days without a run, resolved flags after 90 days. Jobs, sessions, events and
   metrics stay.
 
