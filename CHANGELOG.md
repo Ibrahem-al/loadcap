@@ -17,6 +17,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Linux: agents in Docker, Podman or dev containers can wait in the computer's queue, through one read-only folder and without an open port. [How](docs/containers.md)
 - `loadcap status` says which value of a slot a job holds, such as `gpu=1`. Docs: training runs on one or two graphics cards, and when another queue fits better.
 - For people who work on loadcap: the steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
+- Website: eight more pages in ["Can I run two of these at the same time?"](https://ibrahem-al.github.io/loadcap/run-two-at-once/), for Astro, Nuxt, SvelteKit, esbuild, Rollup, Rspack, Parcel, Tailwind, Expo, Wrangler, lint-staged, oxlint, Stylelint, Knip, Changesets, Drizzle Kit, Knex, goose, golang-migrate, dbmate, Sphinx, MkDocs, Docusaurus, VitePress, coverage.py, Black, isort, Pylint and Pyright.
 
 ### Fixed
 
