@@ -249,6 +249,8 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 
 Have uv already? `uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz`, then `uv tool update-shell`.
 
+With [Scoop](https://scoop.sh): `scoop bucket add loadcap https://github.com/Ibrahem-al/scoop-bucket`, `scoop install loadcap/loadcap`, then `loadcap init`.
+
 Open a new terminal, so that it finds `loadcap`, and try it in the folder of a project, with your own build command in the last line:
 
 ```powershell

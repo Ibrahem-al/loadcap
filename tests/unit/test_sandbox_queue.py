@@ -860,11 +860,14 @@ def test_a_repeated_hello_does_not_take_a_client_over(world):
     from codex_sandbox import HARM
     h = world.popen([sys.executable, "-c", HARM, "hijack"])
     assert h.stdout.readline() == "ready\n"
-    for _ in range(3):
+    for n in range(30):         # (on a busy computer the other one can be too late, several times in a row)
         p = world.ended(world.run("--cpu", "1", "--ram", "0", "--", "sh", "-c", "exit 5"))
         err = p.communicate()[1]
         assert p.returncode == 5 and "refused" not in err and "directly" not in err, err
-    assert "hijacked" in [j["label"] for j in world.jobs()]        # (it did get through to the coordinator)
+        if n >= 2 and "hijacked" in [j["label"] for j in world.jobs()]:
+            break
+    else:
+        pytest.fail("the other one never got through to the coordinator: this has tested nothing")
 
 
 def test_an_answer_for_another_process_is_not_ours(world):

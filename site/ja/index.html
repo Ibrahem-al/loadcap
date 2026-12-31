@@ -39,7 +39,7 @@
   "url": "https://ibrahem-al.github.io/loadcap/ja/",
   "image": "https://ibrahem-al.github.io/loadcap/og.png",
   "datePublished": "2026-12-30",
-  "dateModified": "2026-12-30",
+  "dateModified": "2026-12-31",
   "inLanguage": "ja",
   "author": {
     "@type": "Person",
@@ -99,6 +99,11 @@
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
 <p>LinuxとWindows（pipxとPython 3.9以降が必要。Windows対応は実験的）</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
+<p>HomebrewもpipxもPythonもない場合は、macOSとLinuxなら次の1行で済みます。公式サイトから<a href="https://docs.astral.sh/uv/">uv</a>を入れ、uvでloadcapを（なければPythonも）インストールします。続く<code>loadcap init</code>がloadcapを起動し、ログイン時の自動起動も設定します。エージェントの設定は、確認してから行います。</p>
+<div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
+  ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
+  ~/.local/bin/loadcap init</code></pre></div>
+<p>終わったら、新しいターミナルを開いてください。</p>
 <p>root権限もアカウント登録も不要で、テレメトリの送信もありません。続けて、普段のターミナルで動作を確かめます。</p>
 <div class="code"><pre tabindex="0"><code>loadcap start
 loadcap doctor</code></pre></div>
