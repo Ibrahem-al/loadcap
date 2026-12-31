@@ -887,6 +887,20 @@ def test_a_typo_is_answered_with_the_command_it_meant(capsys, typed, meant):
         assert "did you mean" not in err, err
 
 
+@pytest.mark.parametrize("typed, answer", [
+    ("jobs", "did you mean `loadcap status`?"), ("logs", "did you mean `loadcap report`?"), ("restart", "`loadcap shutdown`, then `loadcap start`."),
+    ("update", "`uv tool upgrade loadcap`"), ("dashboard", "the dashboard is at http://127.0.0.1:"), ("version", "`loadcap --version`")])
+def test_a_name_from_other_tools_is_answered_with_ours(capsys, typed, answer):
+    code, err = run_cli(typed), capsys.readouterr().err
+    assert code == 2 and "%s is not one of its commands: " % typed in err and answer in err and "into the queue" not in err, err
+    run_cli(typed, "x")             # (`loadcap version x`: a program of that name, whose `run --` was forgotten)
+    assert "loadcap run -- %s x" % typed in capsys.readouterr().err
+
+
+def test_no_command_of_ours_is_taken_for_another_name():
+    assert not [c for c in cli.build_parser().commands if cli._other_name(c)]
+
+
 @pytest.mark.parametrize("text,minutes", [("90", 90), ("90m", 90), ("2h", 120), ("1.5h", 90)])
 def test_awake_minutes_or_hours(monkeypatch, text, minutes):
     # Exercise the duration even on Windows, where the real hold is unavailable.

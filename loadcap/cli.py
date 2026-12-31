@@ -1076,6 +1076,19 @@ def _near_command(typed, commands):
     return near[0] if len(near) == 1 else None
 
 
+def _other_name(word):
+    """What somebody wants who types this word alone, as other tools have it, or None. (No name of a program that could follow `run --`.)"""
+    for words, answer in (
+            ("list ls ps jobs queue", "did you mean `loadcap status`?"), ("log logs history", "did you mean `loadcap report`?"),
+            ("config settings", "did you mean `loadcap limits`?"), ("setup enable on", "did you mean `loadcap init`?"),
+            ("version", "did you mean `loadcap --version`?"), ("disable off quit exit", "did you mean `loadcap shutdown`?"),
+            ("restart", "`loadcap shutdown`, then `loadcap start`."),
+            ("update upgrade", "upgrade it the way you installed it: `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.")):
+        if word in words.split():
+            return answer
+    return "the dashboard is at %s while loadcap runs." % service.url() if word in ("dashboard", "ui", "web") else None
+
+
 def main(argv=None):
     system.prepare_output()
     parser = build_parser()
@@ -1091,6 +1104,10 @@ def main(argv=None):
             given[0], given[0], suffix), file=sys.stderr)
         sys.exit(2)
     if not given[0].startswith("-") and given[0] not in parser.commands:       # (`loadcap npm test`: `run` is easily forgotten)
+        other = _other_name(given[0]) if len(given) == 1 else None
+        if other:
+            print("loadcap: %s is not one of its commands: %s" % (given[0], other), file=sys.stderr)
+            sys.exit(2)
         near = _near_command(given[0], parser.commands)
         print("loadcap: %s is not one of its commands: %sloadcap --help lists them. To put a command into the queue: loadcap run -- %s" % (
             run_wait.plain(given[0], 100), "did you mean `loadcap %s`? " % near if near else "", run_wait.plain(system.command_line(given), 300)), file=sys.stderr)
