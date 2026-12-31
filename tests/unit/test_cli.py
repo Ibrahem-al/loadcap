@@ -897,6 +897,12 @@ def test_a_name_from_other_tools_is_answered_with_ours(capsys, typed, answer):
     assert "loadcap run -- %s x" % typed in capsys.readouterr().err
 
 
+def test_the_upgrade_on_windows_waits_for_the_jobs(monkeypatch):
+    monkeypatch.setattr(cli.system, "WINDOWS", True)
+    said = cli._other_name("upgrade")
+    assert said.index("shows no job") < said.index("`loadcap shutdown`") < said.index("`scoop update loadcap`") and "brew" not in said
+
+
 def test_no_command_of_ours_is_taken_for_another_name():
     assert not [c for c in cli.build_parser().commands if cli._other_name(c)]
 

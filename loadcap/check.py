@@ -451,7 +451,7 @@ def _hook(name, hook, config, has_rules, up, again):
     if trust != "trusted":
         return TODO, works + ", but Codex skips it until you trust it: %s, then run `loadcap doctor` again" % TRUST
     if not up:
-        return NOTE, "%s. It can only be tried while loadcap runs" % works
+        return NOTE, "%s. It can only be tried while this version of loadcap runs" % works
     # (an agent runs `loadcap doctor` in an app that doesn't say who answers there)
     if name == "claude" and os.environ.get("CLAUDECODE") and project_file.hook_part("pre_tool_use").nobody_to_ask(None) == "app":
         return TODO, works + ", but in this app it leaves commands alone when Claude Code asks for permission: set LOADCAP_HOOK=on in the " \

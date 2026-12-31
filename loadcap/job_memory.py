@@ -58,6 +58,11 @@ class Mac(object):
             return None
         return parent, group, session, sec * 1000000 + usec, (name.split(b"\0")[0] or comm.split(b"\0")[0]).decode("utf-8", "replace")
 
+    def stopped(self, pid):
+        """Does it stand still (SIGSTOP)?"""
+        buf = ctypes.create_string_buffer(136)
+        return self.lib.proc_pidinfo(pid, 3, ctypes.c_uint64(0), buf, 136) == 136 and self.INFO.unpack_from(buf)[1] == 4        # SSTOP
+
     def own(self, pid):
         return footprint(pid)
 
@@ -120,6 +125,14 @@ class Linux(object):
         if w[0] in (b"Z", b"X"):
             return None
         return int(w[1]), int(w[2]), int(w[3]), int(w[19]), head.split(b"(", 1)[1].decode("utf-8", "replace")
+
+    def stopped(self, pid):
+        """Does it stand still (SIGSTOP)?"""
+        try:
+            with open("/proc/%d/stat" % pid, "rb") as f:
+                return f.read().rsplit(b")", 1)[1].split()[0] == b"T"
+        except (OSError, IndexError):
+            return False
 
     def _sum(self, pid, name, *fields):
         """The sum of these "Field:  123 kB" lines in bytes, or None when the file or every field is missing."""

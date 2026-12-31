@@ -17,7 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import (__version__, job_words, limits_cmd, project_file, run_limits, run_max_wait, run_memory, run_nested, run_retry,
+from . import (__version__, job_words, limits_cmd, project_file, run_limits, run_max_time, run_max_wait, run_memory, run_nested, run_retry,
                run_sizes, run_wait, run_workers, sandbox_status, service, shims, slots_cmd, status_json, system)
 
 
@@ -313,7 +313,8 @@ def cmd_run(args):
         if most and size and size > most:
             raise UsageError("run: --%s %s asks for more than --max-%s %s lets the command use" % (what, words(size), what, words(most)))
     for locked in (run_memory.past_lock("--max-ram", args.max_ram, run_memory.KEY, "GB", args.ram),
-                   run_memory.past_lock("--max-cpu", args.max_cpu, run_memory.CPU_KEY, "cores", args.cpu)):
+                   run_memory.past_lock("--max-cpu", args.max_cpu, run_memory.CPU_KEY, "cores", args.cpu),
+                   run_max_time.past_lock(args.max_time)):
         if locked:
             raise UsageError("run: " + locked)
     from . import run_cmd
@@ -835,14 +836,14 @@ def build_parser():
 
     r = sub.add_parser("run", help="wait for CPU and RAM, then run a command",
                        usage="loadcap run [--cpu CORES] [--ram GB] [--max-cpu CORES] [--max-ram GB]\n"
-                             "                   [--slot NAME] [--max-wait TIME] [--priority 1|2|3]\n"
-                             "                   [--label TEXT] [...] -- <command>",
+                             "                   [--max-time TIME] [--slot NAME] [--max-wait TIME]\n"
+                             "                   [--priority 1|2|3] [--label TEXT] [...] -- <command>",
                        description="Queue a command using estimated CPU and RAM. The command can exceed these "
                                    "estimates (--max-cpu and --max-ram are limits). If the coordinator is unavailable, the "
                                    "command runs directly. It does not start at all with --strict, --slot or --disk, or with a "
                                    "--max-cpu that only the coordinator can hold.",
                        epilog="0 means none. --cpu 0 and --ram 0 ask for nothing: leave them out to let loadcap choose. --max-cpu 0, "
-                              "--max-ram 0 and --max-wait 0 set no limit. --disk 0 needs no free space. "
+                              "--max-ram 0, --max-time 0 and --max-wait 0 set no limit. --disk 0 needs no free space. "
                               "Example: loadcap run --cpu 2 --ram 4 -- npm run build")
     rare = r.add_argument_group("rarely needed")
     r.add_argument("--cpu", type=_cores, default=None, metavar="CORES",
@@ -865,6 +866,7 @@ def build_parser():
     rare.add_argument("--no-worker-limits", action="store_true",
                       help="don't tell cargo, go, cmake, pytest-xdist and others to start about --cpu workers "
                            "(always off: LOADCAP_WORKER_LIMITS=0)")
+    run_max_time.add_option(r)
     slots_cmd.add_option(r)
     run_max_wait.add_options(r, rare)
     rare.add_argument("--gpu", action="store_true", help="the command uses the GPU")
@@ -1086,7 +1088,9 @@ def _other_name(word):
             ("config settings", "did you mean `loadcap limits`?"), ("setup enable on", "did you mean `loadcap init`?"),
             ("version", "did you mean `loadcap --version`?"), ("disable off quit exit", "did you mean `loadcap shutdown`?"),
             ("restart", "`loadcap shutdown`, then `loadcap start`."),
-            ("update upgrade", "upgrade it the way you installed it: `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`.")):
+            ("update upgrade", "Windows replaces no program in use: wait until `loadcap status` shows no job, then `loadcap shutdown`. Upgrade it the way you installed "
+                               "it: `uv tool upgrade loadcap`, `pipx upgrade loadcap`, or `scoop update` and `scoop update loadcap`. Then `loadcap start`." if system.WINDOWS else
+             "upgrade it the way you installed it: `brew upgrade loadcap`, `pipx upgrade loadcap` or `uv tool upgrade loadcap`. Then `loadcap doctor`.")):
         if word in words.split():
             return answer
     return "the dashboard is at %s while loadcap runs." % service.url() if word in ("dashboard", "ui", "web") else None

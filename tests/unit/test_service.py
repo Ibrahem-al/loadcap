@@ -584,6 +584,8 @@ def test_an_unusable_data_folder_is_named_with_what_is_wrong_in_it(instance):
     assert "%s: %s. Fix" % (lc, denied) in service.home_unusable(PermissionError(13, denied, lc))
     log = os.path.join(lc, "logs", "coordinator.log")
     assert "%s: %s (%s). Fix" % (lc, denied, log) in service.home_unusable(PermissionError(13, denied, log))
+    said = service.home_unusable(OSError(errno.EROFS, "Read-only file system", lc))
+    assert "sandbox" in said and "LOADCAP_HOME" not in said      # (an agent that followed that would queue alone)
     os.symlink(os.path.join(os.path.dirname(lc), "gone"), lc)
     with pytest.raises(OSError) as e:
         service.make_home()
@@ -791,7 +793,7 @@ def test_on_windows_no_folder_is_closed_to_its_own_user(monkeypatch, tmp_path):
 
 # ------------------------------------------------------------------------- a sandbox that says nothing in the environment
 @pytest.mark.parametrize("mac, code, inside", [
-    (True, errno.EPERM, True), (True, errno.ECONNREFUSED, False), (True, None, False), (False, errno.EPERM, False)])
+    (True, errno.EPERM, True), (True, errno.ECONNREFUSED, False), (True, None, False), (False, errno.EPERM, True), (False, errno.ECONNREFUSED, False)])
 def test_a_refused_connection_shows_a_sandbox(monkeypatch, mac, code, inside):
     def connect(address, timeout):
         assert address == ("127.0.0.1", 7941)
@@ -802,6 +804,7 @@ def test_a_refused_connection_shows_a_sandbox(monkeypatch, mac, code, inside):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("LOADCAP_PORT", "7941")
     monkeypatch.setattr(service, "is_mac", lambda: mac)
+    monkeypatch.setattr(service.system, "WINDOWS", False)       # (there it never looks)
     monkeypatch.setattr(service.socket, "create_connection", connect)
     assert service.sandboxed() is inside
 
@@ -816,6 +819,59 @@ def test_a_real_sandbox_without_network_is_noticed():
     if "sandbox_apply" in p.stderr:
         pytest.skip("already inside a sandbox")
     assert p.stdout.strip() == "True", p.stderr
+
+
+def without_network(proc):
+    """How to start a program in a network, a user and process ids of its own, as `bwrap --unshare-net --unshare-pid` does. proc: with
+    a /proc of its own."""
+    argv = ["unshare", "--user", "--map-current-user", "--net", "--pid", "--fork"] + (["--mount-proc"] if proc else [])
+    if not sys.platform.startswith("linux") or subprocess.run(argv + ["true"], capture_output=True).returncode:
+        pytest.skip("needs Linux that lets users make namespaces")
+    return argv
+
+
+@pytest.mark.parametrize("config, proc", [({}, True), ({}, False), ({"sandbox_queue": False}, True)])
+def test_a_sandbox_with_a_network_of_its_own_is_known_at_once(tmp_path, config, proc):
+    """Kilo and Gemini CLI on Linux say nothing in the environment. Each heavy command lost 10 s there, and then ran without the queue."""
+    import json
+    argv = without_network(proc)
+    (tmp_path / "config.json").write_text(json.dumps(config))
+    with Instance(home=str(tmp_path)) as inst:
+        code = "import time; from loadcap import service; t = time.time(); print(service.sandboxed(), service.start(quiet=True), time.time() - t < 5)"
+
+        def said(prefix=()):
+            return subprocess.run(list(prefix) + [sys.executable, "-c", code], env=inst.env(), capture_output=True, text=True, timeout=60).stdout.split()
+        assert said() == ["False", "True", "True"]
+        assert said(argv) == ["True", "False", "True"]
+        t = time.time()
+        p = subprocess.run(argv + [sys.executable, "-m", "loadcap", "run", "--cpu", "1", "--ram", "0", "--label", "boxed", "--",
+                                   sys.executable, "-c", "print('it ran')"], env=inst.env(), capture_output=True, text=True, timeout=60)
+        assert p.stdout == "it ran\n" and time.time() - t < 8, p.stderr
+        assert ("running the command directly" in p.stderr) is bool(config)
+        with service.urlopen(inst.url + "/jobs", timeout=10) as r:
+            assert [j["label"] for j in json.loads(r.read().decode())] == ([] if config else ["boxed"])
+
+
+def test_a_coordinator_inside_a_sandbox_is_not_ours(tmp_path, monkeypatch):
+    """Seen from outside its network is another one too, but it sees nobody out here, and `loadcap start` is not to speak of a sandbox."""
+    fcntl = pytest.importorskip("fcntl")
+    from loadcap import sandbox_queue as sq
+    monkeypatch.setenv("LOADCAP_HOME", str(tmp_path))
+    monkeypatch.delenv("LOADCAP_DB", raising=False)
+    (tmp_path / "run").mkdir()
+    (tmp_path / "state.db.in-use").write_text("")
+    monkeypatch.setattr(sq, "network", lambda: 5)
+    sq.say_network()
+    monkeypatch.setattr(sq, "getlk", lambda *a: pytest.fail("the coordinator would lose its lock"))
+    assert not sq.other_network()
+    monkeypatch.setattr(sq, "network", lambda: 6)
+    for lock, inner, other in ((None, 0, False), ((0, 1, 0, fcntl.F_WRLCK), 0, True), ((0, 1, 40, fcntl.F_WRLCK), 40, True),
+                               ((0, 1, 40, fcntl.F_WRLCK), 3, False), ((0, 1, 40, fcntl.F_RDLCK), 40, False)):
+        monkeypatch.setattr(sq, "getlk", lambda *a: lock)
+        monkeypatch.setattr(sq, "inner_pid", lambda pid: inner)
+        assert sq.other_network() is other
+    (tmp_path / "run" / "network").write_text("?")
+    assert not sq.other_network()
 
 
 def test_one_data_folder_has_one_coordinator_whatever_its_port(tmp_path, monkeypatch, capsys):

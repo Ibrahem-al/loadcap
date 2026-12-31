@@ -10,6 +10,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - `loadcap limits --start-below 70`: new jobs wait [while other programs use more than 70% of the CPU](docs/run.md#while-other-programs-keep-the-computer-busy). If that lasts, one job starts every five minutes. Off unless you set it.
+- `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs is ended and its place is free again. Waiting doesn't count. Off unless you set it.
+
+### Fixed
+
+- Linux: in Kilo's sandbox and with Gemini CLI's `security.toolSandboxing` heavy commands wait in the queue. Before, each lost 10 seconds and then ran without it. Restart loadcap once after the upgrade.
+- macOS: after an upgrade `loadcap doctor` no longer asks for `loadcap init` when the helpers are the same.
+- Windows: the instructions for an upgrade are right for uv and Scoop.
+- `loadcap hook cursor --write` says when Cursor's old line stays, because the file has other hooks too.
 
 ## [0.7.1] - 2026-12-31
 

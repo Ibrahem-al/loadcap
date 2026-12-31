@@ -631,7 +631,13 @@ def test_the_file_that_cursor_cuts_is_renewed_and_removed_but_not_with_hooks_of_
     mixed = json.loads(cut_by_cursor())
     mixed["hooks"]["stop"] = [{"command": "say done"}]
     file.write_text(json.dumps(mixed, indent=2))
+    capsys.readouterr()
     assert other_agents.write("cursor") == 1 and other_agents.remove() == [] and json.loads(file.read_text()) == mixed
+    said = capsys.readouterr().err
+    assert "was not changed" in said and "Cursor refuses every command" in said and "`loadcap hook cursor --file`" in said
+    mixed["hooks"]["preToolUse"][0]["command"] = json.loads(other_agents.text("cursor"))["hooks"]["preToolUse"][0]["command"]
+    file.write_text(json.dumps(mixed, indent=2).replace("*", "\\u002a"))         # (now it is right)
+    assert other_agents.write("cursor") == 1 and "refuses" not in capsys.readouterr().err
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")

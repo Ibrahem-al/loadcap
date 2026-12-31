@@ -3,6 +3,7 @@
 Idempotent: running install again rewrites the same files and reloads the service. Nothing here needs
 root. uninstall leaves the data in the loadcap home unless --purge is given.
 """
+import hashlib
 import os
 import platform
 import shutil
@@ -38,6 +39,29 @@ def runnable(path):
     return os.path.isfile(path) and os.access(path, os.X_OK)
 
 
+def _source_sum(src):
+    with open(src, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def helper_current(src, dst):
+    """Was the helper dst built from this source? Every upgrade writes the source anew, also when it is the same, so its date
+    says little: beside a helper stands the checksum of its source. Up to 0.7.1 there was none; then the dates decide."""
+    try:
+        with open(dst + ".source") as f:
+            return f.read().strip() == _source_sum(src)
+    except OSError:
+        return os.path.getmtime(dst) >= os.path.getmtime(src)
+
+
+def _note_source(src, dst):
+    try:
+        with open(dst + ".source", "w") as f:
+            f.write(_source_sum(src) + "\n")
+    except OSError:
+        pass            # (then the dates decide)
+
+
 def compile_helpers(say=print):
     """Build the Swift helpers into $LOADCAP_HOME/bin with swiftc. Skipped (with a message) when swiftc is missing: the
     coordinator then runs without sleep/wake handling and fan readings. Elsewhere than on macOS there is nothing to build
@@ -53,7 +77,8 @@ def compile_helpers(say=print):
     procs = {}
     for h in HELPERS:
         src, dst = os.path.join(SRC, h + ".swift"), os.path.join(bin_dir(), h)
-        if runnable(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+        if runnable(dst) and helper_current(src, dst):
+            _note_source(src, dst)
             out[h] = "up to date"
             continue
         tmp = dst + ".tmp%d" % os.getpid()
@@ -63,6 +88,7 @@ def compile_helpers(say=print):
         log, _ = p.communicate(timeout=300)
         if p.returncode == 0 and os.path.exists(tmp):
             os.replace(tmp, dst)
+            _note_source(os.path.join(SRC, h + ".swift"), dst)
             out[h] = "built"
         else:
             try:
@@ -304,6 +330,6 @@ def uninstall(say=print, purge=False):
     say("If you set up agents, undo that before you remove the package: `loadcap agents uninstall --all` "
         "and, for each Cursor project, `loadcap agents uninstall --cursor DIR`. Then end the agents' open sessions: they still "
         "know the rules, and a `loadcap run` there would start loadcap again (if one did, repeat this command).\n"
-        "Then remove it the way you installed it: `brew uninstall loadcap`, `pipx uninstall loadcap`, "
-        "`uv tool uninstall loadcap` or `pip uninstall loadcap` (also from a clone).")
+        "Then remove it the way you installed it: `%s uninstall loadcap`, `pipx uninstall loadcap`, "
+        "`uv tool uninstall loadcap` or `pip uninstall loadcap` (also from a clone)." % ("scoop" if system.WINDOWS else "brew"))
     return ok

@@ -351,16 +351,21 @@ SANDBOX_DOC = "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integr
 def sandboxed():
     """Inside an agent's command sandbox, which normally blocks 127.0.0.1? Codex, Claude Code and Gemini CLI (`gemini -s`) say so
     in the environment. Others don't (Zed's agent, Antigravity, Copilot CLI): on macOS their sandboxes refuse the connection with
-    EPERM, whether or not something listens there."""
+    EPERM, whether or not something listens there. On Linux many have a network of their own instead (`bwrap --unshare-net`: Kilo,
+    Gemini CLI's security.toolSandboxing). Its 127.0.0.1 is another one, so the port only looks free: the coordinator says which
+    network it is in."""
     if (os.environ.get("CODEX_SANDBOX_NETWORK_DISABLED") == "1" or os.environ.get("SANDBOX_RUNTIME") == "1"
             or os.environ.get("SANDBOX") == "sandbox-exec"):
         return True
-    if not is_mac():
+    if system.WINDOWS:
         return False
     try:
         socket.create_connection(("127.0.0.1", port()), timeout=1).close()
     except OSError as e:
-        return e.errno == errno.EPERM
+        if is_mac() or e.errno == errno.EPERM:
+            return e.errno == errno.EPERM
+        from . import sandbox_queue         # (it imports this module)
+        return sandbox_queue.other_network()
     return False
 
 
@@ -396,6 +401,8 @@ def home_unusable(e):
         why = "it is a link to %s, which is not there" % os.readlink(home())
     elif at.startswith(home() + os.sep):        # (after a `sudo loadcap` often only one file in there is root's)
         why += " (%s)" % at
+    if e.errno == errno.EROFS:          # (Kilo's and Gemini CLI's on Linux. A folder of its own would only make a queue that nobody shares)
+        return "cannot write to loadcap's data folder %s: %s. In an agent's sandbox that is normal: start loadcap in a terminal outside" % (home(), why)
     return "cannot write to loadcap's data folder %s: %s. Fix that, or set LOADCAP_HOME to another folder" % (home(), why)
 
 
@@ -415,6 +422,10 @@ LOCK_S = 10.0           # longer than a coordinator that is told to stop goes on
 _lock = None
 
 
+def in_use_file():
+    return os.path.expanduser(os.environ.get("LOADCAP_DB") or os.path.join(home(), "state.db")) + ".in-use"
+
+
 def home_taken(keep=False):
     """Does a coordinator on another port use this data folder? Each one locks a file beside its database for as long as it runs, and
     one of our own port that is just ending gets LOCK_S for that. keep: the coordinator itself, which takes the lock.
@@ -423,7 +434,7 @@ def home_taken(keep=False):
     import sqlite3          # (not for every `loadcap run`)
     # (not state.db.lock: where a disk knows no locks, SQLite on macOS makes <file>.lock instead, so that one would lock the database.
     # Such a file outlives a crash: it says nothing about a coordinator that runs)
-    path = os.path.expanduser(os.environ.get("LOADCAP_DB") or os.path.join(home(), "state.db")) + ".in-use"
+    path = in_use_file()
     if os.path.exists(path + ".lock"):
         return None
     try:

@@ -93,6 +93,11 @@ No job runs or waits now; this counts for the next one.
 Undo: loadcap limits --keep-ram auto --cpu off
 ```
 
+## A command that hangs keeps its place
+
+`loadcap run --max-time 40m -- npm test` ends it 40 minutes [after its start](run.md#a-time-limit). For every run, also those of your agents:
+[`"job_max_minutes": 40`](configuration.md#a-time-limit-for-every-run-job_max_minutes) in `~/.loadcap/config.json`.
+
 ## One job eats all the memory
 
 Give it a hard limit. If the command and what it started use more than 8 GB together, they are [ended](run.md#a-hard-memory-limit):

@@ -108,6 +108,7 @@ It asks for more cores or memory than this computer or one of your limits allows
 ### My command ended with exit code 122, 75 or 69. Why?
 
 - **122:** it went over its memory limit (`--max-ram`).
+- **124:** it still ran at the end of its [time limit](run.md#a-time-limit) (`--max-time`). `timeout` returns the same number.
 - **75:** it gave up waiting (`--max-wait`) and never started.
 - **69:** it was not started, because the queue or a limit you asked for wasn't available.
 - **143, 137:** the memory guard or `loadcap stop` ended it. Without a message from loadcap it was something else, often the system, [because memory ran out](https://ibrahem-al.github.io/loadcap/exit-code-137-killed/).
@@ -276,7 +277,7 @@ computer, a computer that really runs short of memory or goes to sleep, and week
 | A program in the current folder | With its path, also in cmd: `loadcap run -- .\gradlew build` |
 | `.ps1` and `.sh` scripts | Need their shell in front: `loadcap run -- powershell -File .\build.ps1`. For `loadcap run -- bash ./build.sh` use Git Bash: elsewhere `bash` can be the one of WSL, whose programs loadcap can't limit. |
 | Options with a colon | PowerShell cuts `-tl:off` or `-m:2` in two behind a `--`, and the build fails. Put them in quotes, `loadcap run -- dotnet build '-tl:off'`, or leave out the `--`. |
-| Upgrades | Windows doesn't replace a program in use. Run `loadcap shutdown` first, and let every `loadcap run` end. If uv still says that `loadcap.exe` is in use, look at `loadcap --version`: it may be upgraded all the same. If loadcap doesn't start any more (`No module named 'loadcap'`), run `uv tool upgrade loadcap`. |
+| Upgrades | Windows doesn't replace a program in use. Wait until `loadcap status` shows no job, run `loadcap shutdown`, upgrade, and run `loadcap start`. Scoop finds a new version only after `scoop update`, and skips it while a `loadcap run` goes on. If uv says that `loadcap.exe` is in use, look at `loadcap --version`: it may be upgraded all the same. If loadcap doesn't start any more (`No module named 'loadcap'`), run `uv tool upgrade loadcap`. |
 
 **What works differently:**
 
