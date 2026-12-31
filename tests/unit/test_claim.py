@@ -391,3 +391,29 @@ def test_a_pause_that_took_it_for_gone_is_still_a_pause(core, started):
     assert a[0] in core._frozen and holds(core, a, b) == [True, False]
     core.request_resume(a[0])
     assert p.poll() is None
+
+
+@pytest.mark.parametrize("claimed", [True, False])
+def test_paused_right_after_its_loadcap_run_was_killed_it_is_over(core, waiters, claimed):
+    """(and its session had gone quiet) A Pause and a Resume left it as "needs relaunch" for good."""
+    jid, lid = ask(core, waiter=5)
+    if claimed:
+        core.claim(jid)
+    waiters.discard(5)
+    core.db.x("UPDATE sessions SET status='stale'")
+    core.request_pause(jid)
+    core.request_resume(jid)
+    for _ in range(2):
+        core.check_jobs()
+    assert core.job(jid)["state"] == "finished" and lease(core, lid)["status"] == "released"
+
+
+def test_paused_right_after_its_loadcap_run_was_killed_its_command_is_frozen(core, waiters, started, monkeypatch):
+    """...when it had started one, which nobody had heard of yet."""
+    jid = ask(core, waiter=5)[0]
+    core.claim(jid)
+    waiters.discard(5)
+    core.db.x("UPDATE sessions SET status='stale'")
+    monkeypatch.setattr(core, "_unheard", lambda j: started(core, j["id"]) is not None)
+    core.request_pause(jid)
+    assert jid in core._frozen and core.job(jid)["state"] == "paused"
