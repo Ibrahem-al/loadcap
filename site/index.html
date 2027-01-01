@@ -65,11 +65,11 @@
   <h1><span>Your agents all build at once.</span> <span>loadcap makes them take turns.</span></h1>
   <div class="pitch">
     <div>
-      <p class="lede">A free local queue for the builds and tests that Codex, Claude Code and other coding agents start. With <code>loadcap run --</code> in front, a command starts once it fits beside the others. Until then it waits and tells you why.</p>
-      <p>One agent is enough for <code>loadcap leftovers</code>: it lists the dev servers, test watchers and headless browsers that agents left running, on macOS and Linux. Most are marked “maybe”: you decide. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#when-they-stay">When that happens</a>.</p>
+      <p class="lede">When Codex, Claude Code and others build and test at the same time, your computer can slow to a crawl or run out of memory. With <code>loadcap run --</code> in front, a command starts once it fits beside the others. Until then it waits and tells you why.</p>
       <div class="get">
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-        <p>With Homebrew. Without it, or on Windows: <a href="#install">one line does it</a>. Not sure that you need it? <a href="#need">Look at your last week</a>.</p>
+        <p>With Homebrew, on macOS or Linux. Or <a href="#install">without Homebrew</a>, or <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows">on Windows</a> (experimental).</p>
+        <p>Free, no account, no telemetry, no root. Not sure that you need it? <a href="#need">Look before you install</a>.</p>
       </div>
       <div class="actions">
         <a class="btn primary" href="#install">Try it</a>
@@ -92,6 +92,19 @@
         <div><dt>Licence</dt><dd>Apache-2.0</dd></div>
         <div><dt>Also in</dt><dd><a href="/loadcap/zh/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><br><a href="/loadcap/ja/" lang="ja" hreflang="ja">日本語</a><br><a href="/loadcap/ko/" lang="ko" hreflang="ko">한국어</a><br><a href="/loadcap/es/" lang="es" hreflang="es">Español</a><br><a href="/loadcap/pt-br/" lang="pt-BR" hreflang="pt-BR">Português (Brasil)</a><br><a href="/loadcap/de/" lang="de" hreflang="de">Deutsch</a><br><a href="/loadcap/fr/" lang="fr" hreflang="fr">Français</a></dd></div>
   </dl>
+</div></section>
+
+<section class="sec" id="need" aria-labelledby="need-h"><div class="wrap split">
+    <div class="intro">
+      <h2 id="need-h">Do you need it?</h2>
+      <p>Claude Code and Codex keep logs of their sessions on your computer. <code>loadcap overlaps</code> reads those of the last week and says how often their builds and tests ran at the same time, and whether they had room. If they had, it says so: then loadcap would change little.</p>
+    </div>
+    <div>
+<div class="code"><pre tabindex="0"><code>uvx --from git+https://github.com/Ibrahem-al/loadcap \
+  loadcap overlaps</code></pre></div>
+      <p>On macOS or Linux, with <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. Your prompts are in those logs too: it takes only the commands, their folders and times, changes none of your files and sends nothing. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#before-you-use-it-loadcap-overlaps">What it reads, and what it can’t know</a>.</p>
+      <p><b>Only one agent?</b> With <code>leftovers</code> instead of <code>overlaps</code>, the same line lists the dev servers, test watchers and headless browsers that agents left running. It ends nothing. Most are marked “maybe”: you decide. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#when-they-stay">When that happens</a>.</p>
+    </div>
 </div></section>
 
 <section class="sec pale" aria-labelledby="rec-h"><div class="wrap split even">
@@ -131,18 +144,6 @@
       </table>
       <figcaption>loadcap 0.6.1, 31 December 2026. Times are medians of four runs. Kills are totals. In three of the eight runs with test jobs, all at once was done sooner. The size of each job was declared to loadcap, so the real builds ran one at a time. A plain loop should take about as long. These Linux runs did not measure responsiveness. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">Method and results</a> · <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md#on-a-mac">Separate Mac tests</a>.</figcaption>
     </figure>
-</div></section>
-
-<section class="sec" id="need" aria-labelledby="need-h"><div class="wrap split">
-    <div class="intro">
-      <h2 id="need-h">Do you need it?</h2>
-      <p>Claude Code and Codex keep logs of their sessions on your computer. <code>loadcap overlaps</code> reads those of the last week and says how often their builds and tests ran at the same time, and whether they had room. If they had, it says so: then loadcap would change little.</p>
-    </div>
-    <div>
-<div class="code"><pre tabindex="0"><code>uvx --from git+https://github.com/Ibrahem-al/loadcap \
-  loadcap overlaps</code></pre></div>
-      <p>On macOS or Linux, with <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. Your prompts are in those logs too: it takes only the commands, their folders and times, changes none of your files and sends nothing. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#before-you-use-it-loadcap-overlaps">What it reads, and what it can’t know</a>.</p>
-    </div>
 </div></section>
 
 <section class="sec" id="install" aria-labelledby="inst-h"><div class="wrap">

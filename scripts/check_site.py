@@ -19,6 +19,7 @@ import json
 import re
 import struct
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -152,6 +153,9 @@ def check():
         desc = page.meta.get("description", "")
         if not 10 <= len(page.title) <= 65:
             bad("title is %d characters (10-65)" % len(page.title))
+        wide = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in page.title)
+        if wide > 66:  # a Chinese or Japanese character is as wide as two letters, and search results cut by width
+            bad("title is as wide as %d letters (at most 66)" % wide)
         if not 30 <= len(desc) <= 165:
             bad("description is %d characters (30-165)" % len(desc))
         for text in (page.title, desc):

@@ -10,7 +10,8 @@
  "related": [
   "cargo-build-directory-lock",
   "codex-worktrees-cargo-target",
-  "rust-linker-out-of-memory"
+  "rust-linker-out-of-memory",
+  "text-file-busy-tests"
  ],
  "published": "2026-12-31",
  "updated": "2026-12-31",
