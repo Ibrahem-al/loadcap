@@ -191,7 +191,7 @@ def test_report_state_keeps_a_refused_end_reason(tmp_path):
 
 def test_cancel_is_a_command_and_job_actions_take_json():
     a = cli.build_parser().parse_args(["cancel", "j_1"])
-    assert a.job_id == "j_1" and a.json is False
+    assert a.job_id == ["j_1"] and a.json is False
     assert cli.build_parser().parse_args(["stop", "j_1", "--json"]).json is True
 
 
@@ -244,6 +244,25 @@ def test_a_hook_typed_in_a_terminal_says_how_to_set_it_up_instead_of_waiting(mon
     monkeypatch.setattr(signal, "alarm", lambda seconds: 0)
     assert run_cli("hook", "cursor") == 2
     assert "loadcap hook cursor --write" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("agent, command", [
+    ("claude", "loadcap agents install --claude --hooks"),
+    ("codex", "loadcap agents install --codex --hooks"),
+    ("gemini", "gemini extensions install https://github.com/Ibrahem-al/loadcap"),
+    (" Claude ", "loadcap agents install --claude --hooks"),
+])
+def test_a_hook_for_claude_codex_or_gemini_says_how_to_set_it_up(capsys, agent, command):
+    assert run_cli("hook", agent, "--write") == 2
+    assert command in capsys.readouterr().err
+
+
+def test_hook_keeps_its_choices_and_unknown_agent_error(capsys):
+    assert run_cli("hook", "vim", "--write") == 2
+    assert "invalid choice: 'vim'" in capsys.readouterr().err
+    assert run_cli("hook", "--help") == 0
+    out = capsys.readouterr().out
+    assert not any(name in out for name in ("claude", "codex", "gemini"))
 
 
 def test_what_zero_means_is_said_once(capsys):
@@ -564,7 +583,45 @@ def test_a_jobs_name_is_not_taken_for_its_id(monkeypatch, capsys, words):
     monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing to ask for"))
     assert run_cli(*words) == 2
     assert "expected the id of a job, as `loadcap status` shows it (got '%s')" % words[1] in capsys.readouterr().err
-    assert cli.build_parser().parse_args(["pause", " j_12ab "]).job_id == "j_12ab"
+    assert cli.build_parser().parse_args(["pause", " j_12ab "]).job_id == ["j_12ab"]
+
+
+def test_job_actions_accept_multiple_deduplicated_ids(monkeypatch, capsys):
+    import urllib.error
+    calls = []
+
+    def fake_act(api_fn, action, jid):
+        calls.append((action, jid))
+        if jid == "j_deadbeef":
+            raise urllib.error.HTTPError("http://x", 404, "not found", {}, io.BytesIO(b'{"error":"unknown job j_deadbeef"}'))
+        return "%s: %s ok" % (jid, action)
+
+    monkeypatch.setattr(cli.job_words, "full_job_id", lambda api_fn, jid: jid)
+    monkeypatch.setattr(cli.job_words, "act", fake_act)
+
+    assert run_cli("cancel", "j_1", "j_deadbeef", "j_1", "j_2") == 1
+    out = capsys.readouterr()
+    assert calls == [("cancel", "j_1"), ("cancel", "j_deadbeef"), ("cancel", "j_2")]
+    assert out.out.splitlines() == ["j_1: cancel ok", "j_2: cancel ok"]
+    assert out.err.startswith("loadcap: unknown job j_deadbeef")
+
+    # --json with multiple ids is a usage error (exit 2).
+    calls.clear()
+    assert run_cli("cancel", "j_1", "j_2", "--json") == 2
+    assert calls == []
+    assert "--json takes one job id" in capsys.readouterr().err
+
+    # Coordinator unreachable: stop after printing once.
+    def fake_down(api_fn, action, jid):
+        calls.append((action, jid))
+        raise urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(cli.job_words, "act", fake_down)
+    monkeypatch.setattr(cli.service, "port_busy", lambda: False)
+    assert run_cli("pause", "j_1", "j_2") == 1
+    err = capsys.readouterr().err
+    assert calls == [("pause", "j_1")]
+    assert err.count("cannot reach the coordinator") == 1
 
 
 def test_another_program_on_the_port_is_named(monkeypatch, capsys):

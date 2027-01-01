@@ -280,13 +280,25 @@ def cmd_fan(args):
     return 0
 
 
-def cmd_job_action(action, jid, as_json=False):
-    jid = job_words.full_job_id(api, jid)
-    if as_json:
-        print(json.dumps(api("POST", "/jobs/%s/%s" % (jid, action), {}), indent=2))
-    else:
-        print(job_words.act(api, action, jid))
-    return 0
+def cmd_job_action(action, jids, as_json=False):
+    ids = list(dict.fromkeys([jids] if isinstance(jids, str) else jids))
+    if as_json and len(ids) > 1:
+        raise UsageError("%s: --json takes one job id" % action)
+    code = 0
+    for jid in ids:
+        try:
+            full = job_words.full_job_id(api, jid)
+            if as_json:
+                print(json.dumps(api("POST", "/jobs/%s/%s" % (full, action), {}), indent=2))
+            else:
+                print(job_words.act(api, action, full))
+        except (urllib.error.HTTPError, ValueError) as e:       # (this job only: the others are done all the same)
+            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+            code = 1
+        except urllib.error.URLError as e:
+            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+            return 1
+    return code
 
 
 def cmd_priority(args):
@@ -861,6 +873,20 @@ def _job_id(text):
     return text.strip()
 
 
+HOOK_ELSEWHERE = {
+    "claude": "loadcap agents install --claude --hooks",
+    "codex": "loadcap agents install --codex --hooks",
+    "gemini": "gemini extensions install https://github.com/Ibrahem-al/loadcap",
+}
+
+
+def _hook_agent(text):
+    name = text.strip().lower()
+    if name in HOOK_ELSEWHERE:
+        raise argparse.ArgumentTypeError("%s is not set up with `loadcap hook`. To set it up: %s" % (name, HOOK_ELSEWHERE[name]))
+    return text
+
+
 # `loadcap --help`: (heading, its commands); the others stand under "More", between the second and the third
 GROUPS = [("Every day", ("run", "status", "top", "limits", "pause", "resume", "stop", "cancel", "doctor")),
           ("Set up", ("init", "agents", "hook", "shims", "start", "shutdown", "uninstall")),
@@ -1007,15 +1033,15 @@ def build_parser(only_run=False):
     f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM, or full for no limit; without it: what is set, and what it does now")
     f.set_defaults(fn=cmd_fan)
 
-    for act, helptext, more in (("pause", "pause a job", None), ("resume", "resume a job", None),
-                                ("stop", "end a job; a training can go on later from its last save",
-                                 "Ends a job and frees its memory. A training can go on later from its last save."),
-                                ("cancel", "end a job and drop it from the list",
-                                 "Drops a job from the list, and stops it first if it still runs."),
-                                ("stop-after-save", "stop a training right after its next checkpoint", None)):
+    for act, helptext, more in (("pause", "pause jobs", None), ("resume", "resume jobs", None),
+                                ("stop", "end jobs; a training can go on later from its last save",
+                                 "Ends one or more jobs and frees their memory. A training can go on later from its last save."),
+                                ("cancel", "end jobs and drop them from the list",
+                                 "Drops one or more jobs from the list, and stops each first if it still runs."),
+                                ("stop-after-save", "stop trainings right after their next checkpoint", None)):
         sp = sub.add_parser(act, help=helptext, description=more)
-        sp.add_argument("job_id", type=_job_id, help="as `loadcap status` shows it")
-        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer")
+        sp.add_argument("job_id", nargs="+", type=_job_id, help="as `loadcap status` shows it; several are possible")
+        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (one job)")
         sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
 
     py = sub.add_parser("priority", help="who is next in the queue: 1 (first), 2 or 3 (last)",
@@ -1087,7 +1113,8 @@ def build_parser(only_run=False):
 
     h = sub.add_parser("hook", help="the hook for other agents, such as Cline and opencode",
                        description="For other agents (Cline, opencode, ...): put heavy commands behind `loadcap run`. See docs/works-with.md")
-    h.add_argument("agent", choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
+    h.add_argument("agent", type=_hook_agent,
+                   choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
     what = h.add_mutually_exclusive_group()
     what.add_argument("--write", action="store_true", help="save the file that the agent needs in its place; never over another file")
     what.add_argument("--file", action="store_true", help="print that file; installs nothing")
