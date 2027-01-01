@@ -102,6 +102,8 @@ MARKS = {"mise": (("exec", "x"), ("--",)), "nix": (("develop",), ("-c", "--comma
 # `node node_modules/jest/bin/jest.js`, `php vendor/bin/phpstan`: the file is the program (as in agents/hooks/heavy_commands.py)
 FILES = {"node": re.compile(r"(?:.*/)?node_modules/(?:\.bin/|.+/)(?!(?:cli|index|main|server|bin|dev)\.)([\w-]+)(?:\.[cm]?js)?$"),
          "php": re.compile(r"(?:.*/)?(?:vendor/bin/([\w-]+)|(artisan))$")}
+NODE_PACKAGE_ENTRYPOINTS = {("vercel", "vc"): "vercel", ("netlify-cli", "run"): "netlify",
+                            ("@react-router/dev", "bin"): "react-router", ("@react-router/dev", "cli"): "react-router"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 # Test runners: everything but the number of workers is a filter, a report format or the like
 RUNNERS = {"pytest", "jest", "vitest", "mocha", "ava", "rspec", "phpunit", "ctest", "cypress", "tox", "nox", "unittest"}
@@ -132,6 +134,8 @@ def program(word):
     name = system.program_name(os.path.basename(word))
     if name == "Blender":           # (in Blender.app)
         return "blender"
+    if re.match(r"php[\d.]*$", name):
+        return "php"
     return "python" if re.match(r"python[\d.]*$", name) else "pytest" if name == "py.test" else name
 
 
@@ -197,6 +201,11 @@ def _inside(prog, argv, rest):
         return ["uv"] + rest[rest.index("run"):]
     if prog in FILES:
         script = next(iter(_plain(rest, ("-d", "--import", "--require", "--loader", "-r"))), "")
+        package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", script)
+        name = re.sub(r"\.[cm]?js$", "", os.path.basename(script))
+        command = NODE_PACKAGE_ENTRYPOINTS.get((package.group(1), name)) if package else None
+        if command:
+            return [command] + rest[rest.index(script) + 1:]
         m = FILES[prog].match(script)
         return [m.group(m.lastindex)] + rest[rest.index(script) + 1:] if m else None
     if prog == "python":

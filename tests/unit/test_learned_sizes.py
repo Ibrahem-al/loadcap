@@ -119,6 +119,7 @@ def test_what_counts_as_the_same_command():
     assert same("/opt/homebrew/bin/npm run build", "npm run build")
     assert same("npx -y next build", "next build") and same("NODE_ENV=production next build", "next build")
     assert same("python3.12 -m pytest -q", "pytest -q") and same("uv run --frozen pytest -q", "pytest -q")
+    assert same("php8.2 artisan serve", "php artisan serve")
     assert same("timeout -k 5 600 cargo build", "cargo build") and same("nice -n 10 make all", "make all")
     assert run_sizes.normalise(["bash", "-lc", "npm run build"]) == norm("npm run build")
     assert run_sizes.normalise(["sh", "-c", "a && b"])[0] == ["sh", "-c", "a && b"]

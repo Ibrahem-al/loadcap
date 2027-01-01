@@ -134,7 +134,7 @@ def script(argv):
             path, rest = rest[i], rest[i + 1:]
             name = re.sub(r"\.(?:[cm]?js|ts|py|rb|exe)$", "", os.path.basename(path)) if "manage.py" not in path else "manage.py"
             package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", path)
-            if package and name in ("cli", "index", "main", "server", "bin", "dev"):
+            if package and name in ("cli", "index", "main", "server", "bin", "dev", "run"):
                 name = package.group(1)
     return re.sub(r"(?<=.)@[\w.^~-]+$", "", name), rest       # (vite@latest)
 
