@@ -308,6 +308,11 @@ def is_cursor_app(argv, exe=""):
     return any(_file_name(p or "").lower() == "cursor" for p in (exe, (argv or [""])[0]))
 
 
+def is_python(argv):
+    argv = _read(argv)
+    return bool(argv) and program(argv[0]) == "python"
+
+
 def is_loadcap(argv):
     return script(_read(argv))[0].split(".")[0] == "loadcap" or any(a.endswith("/loadcap/__main__.py") for a in _read(argv)[:4])
 

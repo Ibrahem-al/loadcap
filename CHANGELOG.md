@@ -21,7 +21,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap disk` also finds the build folders of Elixir, OCaml, Dart, Angular and Haskell. Thanks to @JoelObinnaEze (#306).
 - `/loadcap-queue` in Claude Code 2.1.287 or newer: loadcap's plugin shows [beside the chat](docs/look.md#beside-the-chat-in-claude-code-loadcap-queue) what builds, what waits and why, and what agents left running (#292).
 - Windows: `loadcap awake` works, and a command of `loadcap run` keeps the computer from going to sleep by itself while it runs, as on macOS. A closed lid, and on battery many newer laptops, still sleep (#291).
-- Windows: `loadcap leftovers` works. It lists the dev servers, MCP servers, test runs and browsers that agents left running, and `--stop ID` ends one. Windows can't ask a program to end, so it [ends at once](docs/architecture.md#leftovers) (#291).
+- Windows: `loadcap leftovers` works. It lists the dev servers, MCP servers, test runs and browsers that agents left running, and `--stop ID` ends one. Windows can't ask a program to end, so it [ends at once](docs/architecture.md#leftovers) (#291). Thanks to @JoelObinnaEze for trying it in a virtual environment (#321).
+- `loadcap leftovers` also knows React Router, Vercel, Netlify, Trunk, Zola, Quarto and Laravel. Thanks to @JoelObinnaEze (#320).
 
 ### Fixed
 
