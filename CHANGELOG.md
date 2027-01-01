@@ -19,6 +19,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap kill ID`, `rm ID` and seven others name the command that loadcap has for it: `loadcap stop ID`. Thanks to @JoelObinnaEze (#299).
 - `loadcap doctor --json` prints the report for scripts. Thanks to @JoelObinnaEze (#301).
 - `loadcap disk` also finds the build folders of Elixir, OCaml, Dart, Angular and Haskell. Thanks to @JoelObinnaEze (#306).
+- `/loadcap-queue` in Claude Code 2.1.287 or newer: loadcap's plugin shows [beside the chat](docs/look.md#beside-the-chat-in-claude-code-loadcap-queue) what builds, what waits and why, and what agents left running (#292).
 
 ### Fixed
 
