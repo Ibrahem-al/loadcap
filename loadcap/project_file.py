@@ -157,6 +157,8 @@ USAGE = "loadcap project [check | init | trust | -- <command>]"
 def main(api, words):
     first, more = (words or ["check"])[0], words[1:]
     action = {"check": check, "init": init, "trust": trust}.get(first)
+    if action and more in (["--help"], ["-h"]):
+        return None
     if action and not more:
         return action(api, os.getcwd())
     if first == "--" and more:

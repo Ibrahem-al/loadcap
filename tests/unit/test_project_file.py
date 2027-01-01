@@ -627,3 +627,21 @@ def test_an_entry_without_sizes_leaves_the_usual_ones_as_they_are(repo, monkeypa
     assert [sizes(line) for line in lines] == before and all(project_file.heavy(line.split(), str(repo)) for line in lines)
     write(repo, {"pytest": {"ram": 3}, "./scripts/check.sh": {"cpu": 8}})
     assert sizes(lines[0]) == (4, 3) and sizes(lines[2]) == (8, 2)
+
+
+@pytest.mark.parametrize("action", ["check", "init", "trust"])
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_project_action_help_shows_project_help_without_writing(tmp_path, monkeypatch, capsys, action, flag):
+    from loadcap import cli
+
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as expected:
+        cli.main(["project", "--help"])
+    expected_help = capsys.readouterr().out
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["project", action, flag])
+    assert exc.value.code == 0
+    assert expected.value.code == 0
+    assert capsys.readouterr().out == expected_help
+    assert not (tmp_path / ".loadcap.json").exists()
