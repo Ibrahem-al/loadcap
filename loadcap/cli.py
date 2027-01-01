@@ -593,7 +593,8 @@ def cmd_awake(args):
             p.send_signal(signal.SIGINT)
             return system.exit_code(p.wait())
     if args.off:
-        if not _end_holder(_holder()):
+        holder = _holder()
+        if not _end_holder(holder):
             print("loadcap awake: the computer is still kept awake: that was started as administrator, and only an administrator can end it",
                   file=sys.stderr)
             return 1
@@ -601,7 +602,7 @@ def cmd_awake(args):
             os.remove(_awake_state())
         except OSError:
             pass
-        print("keep-awake released")
+        print("keep-awake released" if holder else "keep-awake was off already")
         return 0
     if args.status:
         left = max(0.0, float(_holder().get("until", 0)) - time.time())
