@@ -861,6 +861,20 @@ def _job_id(text):
     return text.strip()
 
 
+HOOK_ELSEWHERE = {
+    "claude": "loadcap agents install --claude --hooks",
+    "codex": "loadcap agents install --codex --hooks",
+    "gemini": "gemini extensions install https://github.com/Ibrahem-al/loadcap",
+}
+
+
+def _hook_agent(text):
+    name = text.strip().lower()
+    if name in HOOK_ELSEWHERE:
+        raise argparse.ArgumentTypeError("%s is not set up with `loadcap hook`. To set it up: %s" % (name, HOOK_ELSEWHERE[name]))
+    return text
+
+
 # `loadcap --help`: (heading, its commands); the others stand under "More", between the second and the third
 GROUPS = [("Every day", ("run", "status", "top", "limits", "pause", "resume", "stop", "cancel", "doctor")),
           ("Set up", ("init", "agents", "hook", "shims", "start", "shutdown", "uninstall")),
@@ -1087,7 +1101,8 @@ def build_parser(only_run=False):
 
     h = sub.add_parser("hook", help="the hook for other agents, such as Cline and opencode",
                        description="For other agents (Cline, opencode, ...): put heavy commands behind `loadcap run`. See docs/works-with.md")
-    h.add_argument("agent", choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
+    h.add_argument("agent", type=_hook_agent,
+                   choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
     what = h.add_mutually_exclusive_group()
     what.add_argument("--write", action="store_true", help="save the file that the agent needs in its place; never over another file")
     what.add_argument("--file", action="store_true", help="print that file; installs nothing")

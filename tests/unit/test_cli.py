@@ -246,6 +246,25 @@ def test_a_hook_typed_in_a_terminal_says_how_to_set_it_up_instead_of_waiting(mon
     assert "loadcap hook cursor --write" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("agent, command", [
+    ("claude", "loadcap agents install --claude --hooks"),
+    ("codex", "loadcap agents install --codex --hooks"),
+    ("gemini", "gemini extensions install https://github.com/Ibrahem-al/loadcap"),
+    (" Claude ", "loadcap agents install --claude --hooks"),
+])
+def test_a_hook_for_claude_codex_or_gemini_says_how_to_set_it_up(capsys, agent, command):
+    assert run_cli("hook", agent, "--write") == 2
+    assert command in capsys.readouterr().err
+
+
+def test_hook_keeps_its_choices_and_unknown_agent_error(capsys):
+    assert run_cli("hook", "vim", "--write") == 2
+    assert "invalid choice: 'vim'" in capsys.readouterr().err
+    assert run_cli("hook", "--help") == 0
+    out = capsys.readouterr().out
+    assert not any(name in out for name in ("claude", "codex", "gemini"))
+
+
 def test_what_zero_means_is_said_once(capsys):
     """And it is true: the parser takes it, and `Limit` and the others treat it as none (their own tests)."""
     args = cli.build_parser().parse_args(["run", "--cpu", "0", "--ram", "0", "--max-cpu", "0", "--max-ram", "0", "--max-wait", "0", "--disk", "0", "x"])
