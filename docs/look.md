@@ -228,6 +228,7 @@ scripts. [Change a limit](control.md)
 
 **It deletes nothing**, and shows how you can. It looks at projects where jobs ran in the last 30 days: all their Git worktrees, copies in temporary
 folders, and build folders. On a Mac also at Xcode's `DerivedData`, where Xcode puts what it builds for all your projects.
+`loadcap disk --json` prints the same findings as one JSON object (`schema`, `complete`, `folders` with exact byte counts, and `notes`) for scripts.
 
 ```console
 $ loadcap disk
