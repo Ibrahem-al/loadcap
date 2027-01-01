@@ -237,6 +237,13 @@ paused stay paused. A training gets about 20 seconds to save first. Linux allows
 `[Login]` in `/etc/systemd/logind.conf.d/loadcap.conf` and restart the computer.
 
 To keep the computer awake: `loadcap awake -- <command>` while a command runs, or `loadcap awake -m 90` for 90 minutes. You can also write `-m 90m` or `-m 1.5h`. `loadcap awake --off` ends it.
+On macOS and Windows a command of `loadcap run` does that by itself, from its start to its end (not one that runs without the coordinator).
+
+It only stops the sleep that comes when nobody uses the computer. The screen may still go dark. A closed lid, the power button, Sleep in the
+menu or an empty battery still send it to sleep. On Windows, many newer laptops (those with Modern Standby) also sleep on battery: [at the latest 5 minutes after the time in your
+power settings](https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-powersetrequest#remarks). Plug them in for a long build.
+In Windows, `powercfg /requests` in a terminal opened as administrator shows `loadcap run` or `loadcap awake` under SYSTEM while it holds.
+There, a `loadcap awake -m 90` that an agent, a CI job or a `loadcap run` starts may end together with it. It says so then.
 
 ### How do I stop loadcap from starting at login?
 
@@ -342,7 +349,7 @@ yet: a real model, a restart of the whole computer, a computer that really runs 
 | Options with a colon | PowerShell cuts `-tl:off` or `-m:2` in two behind a `--`, and the build fails. Put them in quotes, `loadcap run -- dotnet build '-tl:off'`, or leave out the `--`. |
 | `2>&1` in Windows PowerShell 5.1 | `loadcap run -q -- npm test 2>&1 \| Select-Object -Last 20`. Without `-q`, a script or agent can see exit code 1 after a good build, because loadcap wrote a line too. |
 | A folder with `&` in its name | npm can't build there, without loadcap either. Spaces, brackets and umlauts are fine. |
-| Upgrades | Windows doesn't replace a program in use. Wait until `loadcap status` shows no job, run `loadcap shutdown`, upgrade, and run `loadcap start`. Scoop finds a new version only after `scoop update`, and skips it while a `loadcap run` goes on. If uv says that `loadcap.exe` is in use, look at `loadcap --version`: it may be upgraded all the same. If loadcap doesn't start any more (`No module named 'loadcap'`), run `uv tool upgrade loadcap`. |
+| Upgrades | Windows doesn't replace a program in use. Wait until `loadcap status` shows no job, run `loadcap awake --off` if you used that, and `loadcap shutdown`, upgrade, and run `loadcap start`. Scoop finds a new version only after `scoop update`, and skips it while a `loadcap run` goes on. If uv says that `loadcap.exe` is in use, look at `loadcap --version`: it may be upgraded all the same. If loadcap doesn't start any more (`No module named 'loadcap'`), run `uv tool upgrade loadcap`. |
 
 **What works differently:**
 
@@ -360,7 +367,7 @@ yet: a real model, a restart of the whole computer, a computer that really runs 
 | If loadcap was started by an agent or CI runner | It may end with that program. Starting at login avoids this. After a crash the next `loadcap run` starts it. |
 | WSL | Is like a second computer: loadcap in Windows doesn't see what runs in there. If you install it in both, give the one in WSL [another port](configuration.md#another-port), since Windows programs can reach WSL's port 7777 too (not tried). |
 | `loadcap top` | Prints once, no live view. |
-| Not there yet | `loadcap leftovers`, `awake`, `fan`, `hook` and `shims`, the training client, starting an ended job again, pausing before sleep, and the GPU's load. |
+| Not there yet | `loadcap leftovers`, `fan`, `hook` and `shims`, the training client, starting an ended job again, pausing before sleep, and the GPU's load. |
 
 ### Can several CI runners on one machine share it?
 

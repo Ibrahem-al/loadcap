@@ -440,23 +440,39 @@ def _awake_state():
 def _holder():
     """What keep_awake wrote down, if that holder still runs, else {}."""
     try:
-        import psutil
         with open(_awake_state()) as f:
             st = json.load(f)
-        return st if st.get("cmd", "caffeinate") in " ".join(psutil.Process(int(st["pid"])).cmdline()) else {}
+        return st if _holds(st) else {}
     except Exception:
         return {}
 
 
-def _end_holder(st):
+def _holds(st):
+    """Is that process still the holder, and not another program that has got its number?"""
     try:
-        os.kill(int(st["pid"]), signal.SIGTERM)
-    except (KeyError, OSError):
-        pass
+        import psutil
+        return st.get("cmd", "caffeinate") in " ".join(psutil.Process(int(st["pid"])).cmdline())
+    except Exception:
+        return False
+
+
+def _end_holder(st):
+    """-> False: it still holds, and may not be ended from here"""
+    if _holds(st):
+        try:
+            os.kill(int(st["pid"]), signal.SIGTERM)
+        except PermissionError:
+            return not _holds(st)       # (Windows says this of one that has just ended, too)
+        except OSError:
+            pass
+    return True
 
 
 def _inhibitor(seconds=None, pid=None):
-    """The command that keeps the machine awake: caffeinate on macOS, systemd-inhibit on Linux."""
+    """The command that keeps the machine awake: caffeinate on macOS, systemd-inhibit on Linux, awake.py on Windows (only for a time)."""
+    if system.WINDOWS:
+        from . import awake
+        return [sys.executable, "-I", "-S", "-X", "utf8", awake.__file__, str(seconds)]
     if os.path.exists("/usr/bin/caffeinate"):
         return ["/usr/bin/caffeinate", "-i"] + (["-w", str(pid)] if pid else ["-t", str(int(seconds))])
     if shutil.which("systemd-inhibit"):
@@ -470,6 +486,8 @@ def _hold(argv, **kw):
     that stays keeps it after loadcap has ended, so a later message can't block it or end it with SIGPIPE."""
     err = tempfile.TemporaryFile()
     try:
+        if system.WINDOWS:
+            return system.spawn_detached(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err), err
         return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err, **kw), err
     except OSError as e:
         err.close()
@@ -481,6 +499,10 @@ def _awake_failed(holder, err):
     password by default. (An exit code of 0 is no error: a very short hold may simply be over already.)"""
     with err:
         try:
+            if system.WINDOWS:          # (awake.py says when it holds)
+                with holder.stdout as said:
+                    if said.readline():
+                        return None
             rc = holder.wait(timeout=0.5)
         except subprocess.TimeoutExpired:
             return None
@@ -509,10 +531,26 @@ def keep_awake(minutes):
     if why:
         raise RuntimeError("the machine is not kept awake: %s" % why)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w") as f:
-        json.dump({"pid": p.pid, "until": until, "since": time.time(), "cmd": os.path.basename(argv[0])}, f)
+    with open(path + ".tmp", "w") as f:         # (cmd: _holder() knows it by that. On Windows it is a Python, as many others are)
+        cmd = next((a for a in argv if os.path.basename(a) == "awake.py"), os.path.basename(argv[0]))
+        json.dump({"pid": p.pid, "until": until, "since": time.time(), "cmd": cmd}, f)
     os.replace(path + ".tmp", path)
     _end_holder(old)
+    if getattr(p, "tied", False):
+        print("loadcap awake: this may end earlier, together with the agent, CI job or `loadcap run` that it was started in", file=sys.stderr)
+
+
+def _awake_beside(p):
+    """Windows: this process itself keeps the machine awake until the command has ended. -> the exit code"""
+    from . import awake
+    try:
+        awake.hold("loadcap awake")
+    except OSError as e:
+        print("loadcap awake: the machine is not kept awake: %s" % e, file=sys.stderr, flush=True)
+    try:
+        return system.exit_code(p.wait())
+    except KeyboardInterrupt:           # (the command has got it too: whoever shares the console does)
+        return system.exit_code(p.wait())
 
 
 def cmd_awake(args):
@@ -532,11 +570,14 @@ def cmd_awake(args):
             raise UsageError("awake: to keep the machine awake for %s minutes: loadcap awake -m %s" % (cmd[0], cmd[0]))
     if cmd:
         try:
-            p = subprocess.Popen(cmd)
+            line, program = system.popen_args(cmd) if system.WINDOWS else (cmd, None)       # (npm is npm.cmd there)
+            p = subprocess.Popen(line, executable=program)
         except OSError as e:
             from .run_cmd import why_not_started
             print("loadcap awake: %s" % why_not_started(cmd, e), file=sys.stderr)
             return 127 if isinstance(e, FileNotFoundError) else 126
+        if system.WINDOWS:
+            return _awake_beside(p)
         argv = _inhibitor(pid=p.pid)
         held = _hold(argv) if argv else None
         try:
@@ -552,7 +593,10 @@ def cmd_awake(args):
             p.send_signal(signal.SIGINT)
             return system.exit_code(p.wait())
     if args.off:
-        _end_holder(_holder())
+        if not _end_holder(_holder()):
+            print("loadcap awake: the computer is still kept awake: that was started as administrator, and only an administrator can end it",
+                  file=sys.stderr)
+            return 1
         try:
             os.remove(_awake_state())
         except OSError:
@@ -570,7 +614,8 @@ def cmd_awake(args):
         if left > args.minutes * 60 + 5:
             print("already kept awake for longer: %.0f min left (loadcap awake --off ends that)" % (left / 60))
             return 0
-    print("kept awake for %g min (the display may still sleep; closing a laptop lid still sleeps it)" % args.minutes)
+    print("kept awake for %g min (the display may still sleep; closing a laptop lid still sleeps it%s)" % (
+        args.minutes, ", and on battery Windows may sleep all the same" if system.WINDOWS else ""))
     return 0
 
 
@@ -647,8 +692,7 @@ def cmd_install(args):
 def cmd_uninstall(args):
     from . import install
     holder = _holder()
-    if holder:
-        _end_holder(holder)
+    if holder and _end_holder(holder):
         print("keep-awake released")
     ok = install.uninstall(purge=args.purge)
     from . import init_asks, report

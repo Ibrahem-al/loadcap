@@ -54,7 +54,6 @@ def keep_accepting(loop):
 
 UNSUPPORTED = {
     "fan": "the fan limit needs fan readings, which loadcap does not have on Windows",
-    "awake": "`loadcap awake` is not supported on Windows yet",
     "relaunch": "loadcap cannot start a command again by itself on Windows yet: start it again yourself, or let its agent do it",
     "leftovers": "`loadcap leftovers` is not supported on Windows yet",
     "strict": "guard_mode strict does not work on Windows: its page file is always in use, so nothing would ever start",
@@ -881,12 +880,14 @@ def inherited():
 
 def spawn_detached(argv, **kw):
     """Without a window, and outside the job of whoever starts it, if that job allows it: agents and CI runners end
-    everything in theirs when a command is done."""
+    everything in theirs when a command is done. (its .tied: that job did not allow it.)"""
     flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     try:
         return subprocess.Popen(argv, creationflags=flags | _CREATE_BREAKAWAY, close_fds=True, **kw)
     except PermissionError:
-        return subprocess.Popen(argv, creationflags=flags, close_fds=True, **kw)
+        p = subprocess.Popen(argv, creationflags=flags, close_fds=True, **kw)
+        p.tied = True
+        return p
 
 
 LOGIN_KEY, LOGIN_NAME = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "loadcap"
