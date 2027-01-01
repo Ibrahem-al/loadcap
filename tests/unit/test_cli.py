@@ -723,6 +723,23 @@ def test_init_rejects_unknown_agents_before_installing(monkeypatch, capsys):
     assert err == "loadcap init: unknown agent(s): cladue (choose from codex, claude, gemini)\n"
 
 
+@pytest.mark.parametrize("refusal", [None, "Hooks are unavailable on Windows."])
+def test_init_suggests_hook_commands_before_installing(monkeypatch, capsys, refusal):
+    from loadcap import install
+    monkeypatch.setattr(install, "install", lambda **k: pytest.fail("must not install with an unknown agent"))
+    monkeypatch.setattr(cli.system, "refuse", lambda feature: refusal if feature == "hook_command" else None)
+    assert run_cli("init", "--agents", "cursor,cladue,cline") == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    expected = "loadcap init: unknown agent(s): cursor, cladue, cline (choose from codex, claude, gemini)\n"
+    if refusal:
+        expected += refusal + "\n"
+    else:
+        expected += "cursor has a command of its own: loadcap hook cursor --write\n"
+        expected += "cline has a command of its own: loadcap hook cline --write\n"
+    assert err == expected
+
+
 def test_init_does_not_offer_a_dashboard_that_is_not_there(home, monkeypatch, capsys):
     from loadcap import install
     monkeypatch.setattr(install, "install", lambda **k: False)
