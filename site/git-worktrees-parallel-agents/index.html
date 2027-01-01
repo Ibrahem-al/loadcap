@@ -157,6 +157,8 @@ lsof -a -d cwd -p 12345</code></pre></div>
 <p>Run <code>docker compose down</code> before you remove a worktree. Otherwise its network stays, and after about 30 of them Docker has <a href="/loadcap/docker-address-pools-fully-subnetted/">no address range left</a>.</p>
 <p>If the file is in a subfolder such as <code>docker/</code>, or sets a <code>name:</code> at the top, every worktree has the same project name, and they all act on the same containers. Set <code>COMPOSE_PROJECT_NAME</code> as well. And if tests write to a local database, give each worktree its own database name. More in <a href="/loadcap/address-already-in-use-parallel-tests/">“address already in use” in parallel test runs</a>.</p>
 
+<p>Agents that open a browser through Chrome DevTools MCP share one browser profile, even from different worktrees, and the second one is refused. Playwright MCP has a profile for each folder. <a href="/loadcap/browser-already-in-use-mcp/">How to run two browsers at once</a>.</p>
+
 <h2 id="builds">Do not build everything at once</h2>
 <p>When a project writes build output inside the checkout, each new worktree starts without it. Several agents can then rebuild the same dependencies at once.</p>
 <ul>

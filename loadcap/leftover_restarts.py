@@ -38,7 +38,7 @@ def find(table, items, jobs=(), own=()):
 
 def _above(p, table):
     out = []
-    while p.ppid in table and table[p.ppid] not in out:
+    while leftovers.parent(p, table) and table[p.ppid] not in out:
         p = table[p.ppid]
         out.append(p)
     return out

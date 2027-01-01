@@ -14,6 +14,8 @@ import urllib.error
 # (job_memory is for run_guard.py: all that a run needs is loaded before it waits, since an upgrade may replace the files meanwhile)
 from . import (job_memory, process_id, project_file, run_ci, run_endings, run_guard, run_limits, run_max_time, run_max_wait,  # noqa: F401
                run_memory, run_nested, run_retry, run_sizes, run_wait, run_workers, sandbox_queue, service, slots_cmd, system, usual_sizes)
+if system.WINDOWS:
+    from . import awake
 
 CANCELLED = "the job was cancelled or stopped before its command had started; the command was not run. " + run_endings.ASK_FIRST
 ENDED = "the job was ended while it waited; the command was not run. " + run_endings.ASK_FIRST
@@ -688,7 +690,12 @@ def _call(cmd, memory, started=None):
 
 
 def _keep_awake_while(pid):
-    """macOS: no idle sleep while pid runs (the display may still sleep; closing the lid still sleeps)."""
+    """macOS, and Windows for this process: no idle sleep while pid runs (the display may still sleep; closing the lid still sleeps)."""
+    if system.WINDOWS:
+        try:
+            awake.hold("loadcap run")
+        except OSError:
+            pass
     if os.path.exists("/usr/bin/caffeinate"):
         try:
             subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(pid)], stdin=subprocess.DEVNULL,

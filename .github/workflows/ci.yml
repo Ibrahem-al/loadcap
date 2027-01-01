@@ -19,10 +19,10 @@ on:
 permissions:
   contents: read
 
-# Only the newest commit of a pull request, of main or of a branch started by hand is tested to its end. On main that loses nothing
-# that a release needs: it is made from the newest commit, whose files are tested in full whatever happened to the commits before it.
+# Only the newest commit of a pull request or of a branch started by hand is tested to its end. On main each commit is: the badge in the
+# README calls a run that the next merge has cancelled "failing".
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 # A pull request runs the first half of the matrix, and main runs the other half after the merge (tests.yml):
@@ -33,9 +33,10 @@ concurrency:
 #   Windows    Python 3.13                   Python 3.9
 #   also       dashboard and wheel, compiles the Swift helpers
 #
-# From the push to the last green check it should take less than two minutes. So what takes long is divided among several computers, and only
-# main waits for a plan: any other start tests what it says here. GitHub gives this repository 20 computers at a time, 5 of them Macs:
-# both halves together take 18 computers plus lint and packaging (4 Macs in all), a pull request 11 (2 Macs).
+# From the push to the last green check it should take about two minutes, and never more than three. So what takes long is divided among several
+# computers, and only main waits for a plan: any other start tests what it says here. GitHub gives this repository 20 computers at a time, 5 of
+# them Macs. A pull request takes 13 (3 Macs), and both halves together 24 (6 Macs): the last ones then wait until the first ones are done, so
+# no job should take much longer than a minute and a half. Fewer, longer jobs would take longer in all.
 #
 # Each run says which files it tests: with an artifact named after them (their git tree). main looks for it:
 #   ci-all-<tree>     a run that has passed tested everything with exactly these files   -> nothing is tested again

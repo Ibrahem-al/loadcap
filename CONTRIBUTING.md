@@ -6,13 +6,15 @@ Bug reports, tests on other hardware, better documentation and small pull reques
 
 1. Pick an [open good first issue](https://github.com/Ibrahem-al/loadcap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
    Each names the place in the code, what should happen and how to check it. Some need a system or an editor rather than code.
-2. Comment that you are taking it, unless somebody else has written that. You don't have to wait for an answer. One task at a time,
-   please. If it doesn't work out, say so.
+2. Comment that you are taking it. You don't have to wait for an answer: the first comment has the task. If somebody has written before you
+   or a pull request is linked in the issue, take another one. Load the page again before you start: new tasks are often taken within minutes.
+   One task at a time, please. If it doesn't work out, say so.
 3. [Set up the project](#development-setup). Write the test first and see it fail, then make the change.
    To change only a text, use the pencil button of the file on GitHub: no setup, no test.
 4. Run the tests named in the issue and `.venv/bin/python -m ruff check .`. If it names no test file, look in `tests/unit/` for one about
    the same part, or add one. Other tests may expect what you have changed: `git grep -n "job_id" -- tests`, with your name in place of `job_id`,
    finds them. GitHub runs all the others on your pull request. The first time they wait until a maintainer has started them.
+   If a test fails that has nothing to do with your change, leave it as it is and name it in the pull request, with your system.
 5. If users will notice the change, add a line under `Unreleased` in `CHANGELOG.md` that ends with `Thanks to @your-username (#123).`,
    with the number of your pull request. Or leave it to us.
 6. [Commit, push and open the pull request](#commits-and-pull-requests).
@@ -27,9 +29,17 @@ Your change is in `main` at once and reaches users with the next release. Releas
 
 - **Another one?** Take the next open task. If you want something larger, say so in your pull request, with what you like to work on: we look for
   a part that fits and write down what we know about it. Tasks marked "help wanted" without "good first issue" are the larger ones.
-- **Do you run several agents, or builds in several terminals?** Then [try loadcap](README.md#quickstart) with your own project. What got in your way is
-  worth as much as code: tell us in the [discussion](https://github.com/Ibrahem-al/loadcap/discussions/103), one sentence is enough. If you want to
-  repair it yourself, that is your next task.
+- **Do you use Claude Code or Codex?** loadcap is in the folder that you have set up. This says whether your agents' builds and tests ran at the same
+  time in the last 7 days. It [reads their logs](docs/look.md#before-you-use-it-loadcap-overlaps) on your computer, writes nothing and sends nothing:
+
+  ```bash
+  .venv/bin/python -m loadcap overlaps
+  ```
+
+  It also says when you don't need loadcap.
+- **Do they get in each other's way, or do builds in several terminals?** Then [try loadcap](README.md#quickstart) with your own project.
+  What got in your way is worth as much as code: tell us in the [discussion](https://github.com/Ibrahem-al/loadcap/discussions/103),
+  one sentence is enough. If you want to repair it yourself, that is your next task.
 
 ## Development setup
 

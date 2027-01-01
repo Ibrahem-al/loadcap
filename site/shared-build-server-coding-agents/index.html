@@ -210,6 +210,7 @@ sudo systemctl restart munge slurmctld slurmd</code></pre></div>
 <tr><th scope="row">Several accounts, a queue every day, people who should not end each other’s jobs</th><td data-l="Take">Slurm</td></tr>
 <tr><th scope="row">Several servers</th><td data-l="Take">Slurm, or <a href="https://developer.hashicorp.com/nomad/docs/concepts/scheduling/schedulers">Nomad’s batch jobs</a> if you use Nomad already (not tried)</td></tr>
 <tr><th scope="row">Builds that start with a push</th><td data-l="Take">A CI service, also <a href="/loadcap/several-github-runners-one-machine/">with runners on your own server</a></td></tr>
+<tr><th scope="row">Training runs that share one or two GPUs</th><td data-l="Take"><a href="/loadcap/queue-training-runs-gpu/">A queue that hands out the cards</a></td></tr>
 <tr><th scope="row">Several agents, one account</th><td data-l="Take"><a href="#where-loadcap-fits">loadcap</a></td></tr>
 </tbody></table></div>
 

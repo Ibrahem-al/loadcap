@@ -2,8 +2,9 @@
 
 **Your coding agents all build at once. loadcap makes them take turns.**
 
-<sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)<br>
-The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap). A fork can be older.</sub>
+When Claude Code, Codex and others build and test at the same time, your Mac or Linux computer can slow to a crawl or run out of memory.
+
+<sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)</sub>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="site/assets/clip-dark.png">
@@ -14,27 +15,32 @@ The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap). A f
 
 Four agents type-check VS Code at once on Linux with 16 GB: two of the four checks were killed in each of nine rounds; with loadcap all finished. A script played the model. [What the film shows, and all rounds](docs/worktrees.md#the-short-film)
 
-Claude Code in one terminal, Codex in another, each in a Git worktree of its own: when they build and test at the same time,
-the computer can slow to a crawl or run out of memory. Put `loadcap run --` in front of each command: it starts when
-[its cores and memory](docs/run.md#sizes) fit, and waits otherwise. Agents can [do this by themselves](#how-agents-use-it).
+**Install it on macOS or Linux, with [Homebrew](https://brew.sh).** `loadcap init` asks before it sets up your agents:
+
+```bash
+brew install ibrahem-al/tap/loadcap &&
+  loadcap init
+```
+
+No account, no telemetry, no root. [Without Homebrew, also on a Linux server](#install) · [Windows (experimental)](docs/faq.md#does-it-run-on-windows) · [See a job wait first](#quickstart) · [Remove it](#uninstall)
+
+**How it works:** `loadcap run --` in front of a build or test starts it when [its cores and memory](docs/run.md#sizes) fit beside what
+already runs, and lets it wait otherwise, across terminals, agents and Git worktrees. Agents can [do this by themselves](#how-agents-use-it).
 With [`loadcap limits 50%`](docs/control.md), it shares out only half of your cores and memory.
 
-**One agent is enough for this:** loadcap also lists the dev servers, test watchers and headless browsers that agents left running, with their ports and
-memory ([when that happens](docs/look.md#when-they-stay)). `loadcap leftovers` only lists and needs no setup. Most entries say "maybe",
-because you may still want that server: look before you end one. If there is nothing, it says so.
-On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/), before you install anything: `uvx --from git+https://github.com/Ibrahem-al/loadcap loadcap leftovers`
-
-**Do you need it? Look at your last week.** This reads the logs that Claude Code and Codex keep on your computer and says
-[how often their builds and tests ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps). If you don't need loadcap, it says so, and also what it can't tell. Your prompts are
-in those logs too: it takes only the commands, their folders and times, changes none of your files and sends nothing. On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/):
+**Not sure that you need it?** Look before you install anything, on macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/). This says
+[how often your agents' builds and tests ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps) last week, and also if you don't need loadcap:
 
 ```bash
 uvx --from git+https://github.com/Ibrahem-al/loadcap \
   loadcap overlaps
 ```
 
-**Install it:** `brew install ibrahem-al/tap/loadcap`, then `loadcap init`, which asks before it sets up your agents.
-[Without Homebrew, Linux, Windows](#install) · [See a job wait first](#quickstart) · [A loop or a lock file instead?](#compared-with) · [Remove it](#uninstall)
+It reads the logs that Claude Code and Codex keep on your computer. Your prompts are in them too: it takes only the commands, their folders
+and times, changes none of your files and sends nothing. [What it can't tell](docs/look.md#before-you-use-it-loadcap-overlaps) · [A loop or a lock file instead?](#compared-with)
+
+**Only one agent?** With `leftovers` instead of `overlaps`, the same line lists the dev servers, test watchers and headless browsers that agents
+[left running](docs/look.md#when-they-stay), with their ports and memory. It ends nothing. Most entries say "maybe", because you may still want that server.
 
 **What you will notice:** builds that fit start at once, as before; one that doesn't waits and says for what. (Claude Code shows that only
 when the build has ended, [its status line](docs/look.md#claude-code) at once; `loadcap init` adds that line if you have none.) On a big computer that may never happen: `loadcap init` says
@@ -44,7 +50,8 @@ how many builds fit on yours. **No agents, but one build slows everything down?*
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 **Status:** young. First released in December 2026, one maintainer, [experimental on Windows](docs/faq.md#does-it-run-on-windows).
-[Who makes it, who uses it so far, and what AI wrote](docs/faq.md#who-makes-it-and-is-it-written-by-ai)
+[Who makes it, who uses it so far, and what AI wrote](docs/faq.md#who-makes-it-and-is-it-written-by-ai).
+The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap); a fork can be older.
 
 ## Install
 
@@ -170,13 +177,14 @@ from earlier runs if it can. Give `--ram` for anything big.
 | Command | What it does |
 |---|---|
 | `loadcap status`, `loadcap top` | shows the jobs, once or [live with keys](docs/look.md#watch-the-queue-loadcap-top) |
-| `loadcap pause ID`, `resume ID` | freezes a job, and lets it go on |
+| `loadcap pause ID`, `resume ID` | freezes a job, and lets it go on; `--all` [for every job](docs/control.md#a-paused-job-holds-up-the-others) |
 | `loadcap stop ID`, `cancel ID` | ends a job; `cancel` also takes it off the list |
 | `loadcap priority ID 1` | puts a waiting job in front (3 is last) |
 | `loadcap overlaps` | says from your agents' own logs [how often their builds ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps), also before you use loadcap |
 | `loadcap report` | [looks back](docs/look.md#look-back-loadcap-report): did the queue help, long waits, wrong sizes, bad ends |
 | `loadcap disk` | shows [what takes the space](docs/look.md#what-takes-the-space-loadcap-disk); deletes nothing |
-| <a id="what-agents-left-running"></a>`loadcap leftovers` | lists dev servers, browsers and tests that [agents left running](docs/look.md#what-agents-left-running-loadcap-leftovers); `--stop` ends those that certainly are, after a question (macOS and Linux) |
+| <a id="what-agents-left-running"></a>`loadcap leftovers` | lists dev servers, browsers and tests that [agents left running](docs/look.md#what-agents-left-running-loadcap-leftovers); `--stop` ends those that certainly are, after a question |
+| `/loadcap-queue` in Claude Code | shows the jobs and the leftovers [beside the chat](docs/look.md#beside-the-chat-in-claude-code-loadcap-queue). Needs loadcap's plugin |
 
 The dashboard can pause, stop and cancel jobs too, and set limits. `loadcap start` prints its address.
 

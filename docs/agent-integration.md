@@ -218,7 +218,8 @@ For a project of several people, three lines and a Makefile target may be enough
 
 ### As a plugin instead
 
-The plugin for Codex or Claude Code has the hook and a skill, and leaves your instruction files alone. loadcap itself must be installed too. **Use the plugin or
+The plugin for Codex or Claude Code has the hook and a skill, and leaves your instruction files alone. In Claude Code it also brings
+[`/loadcap-queue`](look.md#beside-the-chat-in-claude-code-loadcap-queue), the queue beside the chat. loadcap itself must be installed too. **Use the plugin or
 `--hooks`, not both.** Codex asks you to trust the plugin's hook again after each update.
 
 ```bash

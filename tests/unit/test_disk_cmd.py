@@ -97,11 +97,59 @@ def test_cmake_build_folders_with_any_name(tmp_path):
     }
 
 
+def test_a_folder_with_the_source_in_it_is_no_build_folder(tmp_path):
+    """`cmake ./src` writes its cache beside src: deleted by hand, the source would go too."""
+    fill(tmp_path / "native" / "src" / "CMakeLists.txt", 1)
+    fill(tmp_path / "out" / "x", 1)
+    for folder in ("native", "out"):
+        (tmp_path / folder / "CMakeCache.txt").write_text("# x\nCMAKE_HOME_DIRECTORY:INTERNAL=%s\n" % (tmp_path / "native" / "src").as_posix(),
+                                                          encoding="utf-8")
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / "out"), "cmake --build out --target clean")]
+
+
 def test_the_cache_of_zig(tmp_path):
     """It only grows."""
     fill(tmp_path / "build.zig", 1)
     fill(tmp_path / ".zig-cache" / "o" / "x", 1)
     assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / ".zig-cache"), "delete it; `zig build` makes it again")]
+
+
+@pytest.mark.parametrize("folder, marker, how", [
+    ("_build", "mix.exs", "delete it; `mix compile` makes it again"),
+    ("_build", "dune-project", "dune clean"),
+    (".dart_tool", "pubspec.yaml", "delete it; `dart pub get` or `flutter pub get` makes it again"),
+    (".angular", "angular.json", "ng cache clean"),
+    (".stack-work", "stack.yaml", "stack purge"),
+    ("dist-newstyle", "cabal.project", "cabal clean"),
+])
+def test_build_folders_of_elixir_ocaml_dart_angular_and_haskell(tmp_path, folder, marker, how):
+    fill(tmp_path / marker, 1)
+    fill(tmp_path / folder / "x", 1)
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / folder), how)]
+
+
+@pytest.mark.parametrize("folder, marker", [
+    ("_build", "conf.py"),
+    ("_build", None),
+    (".dart_tool", None),
+    (".angular", None),
+    (".stack-work", None),
+    ("dist-newstyle", None),
+])
+def test_those_build_folders_without_their_marker_are_not_found(tmp_path, folder, marker):
+    if marker:
+        fill(tmp_path / marker, 1)
+    fill(tmp_path / folder / "x", 1)
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == []
+
+
+def test_build_folder_with_both_mix_and_dune_uses_first_match(tmp_path):
+    fill(tmp_path / "mix.exs", 1)
+    fill(tmp_path / "dune-project", 1)
+    fill(tmp_path / "_build" / "x", 1)
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [
+        (str(tmp_path / "_build"), "delete it; `mix compile` makes it again")
+    ]
 
 
 @pytest.mark.parametrize("lock, how", [("pnpm-lock.yaml", "pnpm install"), ("yarn.lock", "yarn install"), ("bun.lock", "bun install"),

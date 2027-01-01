@@ -9,7 +9,8 @@
  ],
  "related": [
   "playwright-workers-flaky-timeouts",
-  "address-already-in-use-parallel-tests"
+  "address-already-in-use-parallel-tests",
+  "browser-already-in-use-mcp"
  ],
  "published": "2026-12-31",
  "updated": "2026-12-31",

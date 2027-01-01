@@ -126,7 +126,8 @@ def _undo(name, old):
     if not old:
         return system.command_line(["loadcap", "slots", "remove", name])
     if old.get("values"):
-        return system.command_line(["loadcap", "slots", "set", name, "--values", ",".join(old["values"])])
+        values = ",".join(old["values"])        # (one that begins with - would be taken for an option)
+        return system.command_line(["loadcap", "slots", "set", name] + (["--values=" + values] if values.startswith("-") else ["--values", values]))
     return system.command_line(["loadcap", "slots", "set", name, str(places(old))])
 
 

@@ -465,6 +465,11 @@ def test_set_and_remove_undo(coordinator, monkeypatch, capsys):
         coordinator.api("/settings", "PUT", {"slots": {"simulator": None}})
 
 
+def test_undo_with_a_value_that_looks_like_an_option():
+    words = system.split_line(slots_cmd._undo("x", {"values": ["-a", "b"]}))
+    assert cli.build_parser().parse_args(words[1:]).values == "-a,b"
+
+
 # --------------------------------------------------------------------------------------------- Codex's sandbox
 def test_in_a_sandbox(boxes):
     boxes.core.update_settings({"slots": {"x": {"values": ["A"]}}})

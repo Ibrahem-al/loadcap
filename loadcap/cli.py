@@ -93,6 +93,17 @@ def _use_json(j):
     return {which: {k: use.get("%s_%s" % (which, k)) for k in ("cpu_cores", "ram_gb")} for which in ("asked", "used")} if use else {}
 
 
+def _since(j, state, lease):
+    """When a running or queued job entered that state, as in `loadcap top`, or None."""
+    if state == "running":
+        at = max(j["started_at"], j.get("running_since") or 0) if j.get("started_at") else None
+    elif state == "queued":
+        at = lease.get("waiting_since") or lease.get("created_at") or j.get("created_at")
+    else:
+        at = None
+    return status_json.utc(at)
+
+
 def _status_json():
     try:
         st = api("GET", "/state")
@@ -102,10 +113,12 @@ def _status_json():
         if isinstance(e, OSError) and sandbox_status.applies(e):
             return sandbox_status.show(as_json=True)
         return status_json.no_answer(connection_error_text(e))
+    waiting = {l["job_id"]: l for l in st.get("leases") or [] if l.get("status") == "queued" and l.get("job_id")}
     return status_json.answer([
         (j["id"], run_wait.plain(j["label"], 200), state, position,
          reason or run_wait.plain(j.get("reason") or "", 200) or "; ".join(run_limits.not_held(j)) or None,
          dict(_use_json(j), cwd=j.get("cwd"), max_cpu=j.get("max_cpu"), max_ram=j.get("max_ram"), unwaited=j.get("unwaited"),
+              since=_since(j, state, waiting.get(j["id"]) or {}),
               **({"paused": j["paused"]} if j.get("paused") else {})))
         for j, state, position, reason in _active_jobs(st)], ended=_ended_json(st["jobs"]))
 
@@ -284,21 +297,27 @@ def cmd_job_action(action, jids, as_json=False):
     ids = list(dict.fromkeys([jids] if isinstance(jids, str) else jids))
     if as_json and len(ids) > 1:
         raise UsageError("%s: --json takes one job id" % action)
-    code = 0
-    for jid in ids:
-        try:
-            full = job_words.full_job_id(api, jid)
-            if as_json:
-                print(json.dumps(api("POST", "/jobs/%s/%s" % (full, action), {}), indent=2))
-            else:
-                print(job_words.act(api, action, full))
-        except (urllib.error.HTTPError, ValueError) as e:       # (this job only: the others are done all the same)
-            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
-            code = 1
-        except urllib.error.URLError as e:
-            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
-            return 1
-    return code
+    failed = []
+
+    def each(do, jobs):
+        done = []
+        for jid in jobs:
+            try:
+                done.append(do(jid))
+            except (urllib.error.HTTPError, ValueError) as e:       # (this job only: the others are done all the same)
+                print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+                failed.append(jid)
+        return done
+
+    def act(jid):
+        print(json.dumps(api("POST", "/jobs/%s/%s" % (jid, action), {}), indent=2) if as_json else job_words.act(api, action, jid))
+    try:
+        # (all ids first: once one job has ended, a beginning that fitted two of them would mean the other)
+        each(act, dict.fromkeys(each(lambda jid: job_words.full_job_id(api, jid), ids)))
+    except urllib.error.URLError as e:
+        print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+        return 1
+    return 1 if failed else 0
 
 
 def cmd_job_all(action, as_json=False):
@@ -421,23 +440,39 @@ def _awake_state():
 def _holder():
     """What keep_awake wrote down, if that holder still runs, else {}."""
     try:
-        import psutil
         with open(_awake_state()) as f:
             st = json.load(f)
-        return st if st.get("cmd", "caffeinate") in " ".join(psutil.Process(int(st["pid"])).cmdline()) else {}
+        return st if _holds(st) else {}
     except Exception:
         return {}
 
 
-def _end_holder(st):
+def _holds(st):
+    """Is that process still the holder, and not another program that has got its number?"""
     try:
-        os.kill(int(st["pid"]), signal.SIGTERM)
-    except (KeyError, OSError):
-        pass
+        import psutil
+        return st.get("cmd", "caffeinate") in " ".join(psutil.Process(int(st["pid"])).cmdline())
+    except Exception:
+        return False
+
+
+def _end_holder(st):
+    """-> False: it still holds, and may not be ended from here"""
+    if _holds(st):
+        try:
+            os.kill(int(st["pid"]), signal.SIGTERM)
+        except PermissionError:
+            return not _holds(st)       # (Windows says this of one that has just ended, too)
+        except OSError:
+            pass
+    return True
 
 
 def _inhibitor(seconds=None, pid=None):
-    """The command that keeps the machine awake: caffeinate on macOS, systemd-inhibit on Linux."""
+    """The command that keeps the machine awake: caffeinate on macOS, systemd-inhibit on Linux, awake.py on Windows (only for a time)."""
+    if system.WINDOWS:
+        from . import awake
+        return [sys.executable, "-I", "-S", "-X", "utf8", awake.__file__, str(seconds)]
     if os.path.exists("/usr/bin/caffeinate"):
         return ["/usr/bin/caffeinate", "-i"] + (["-w", str(pid)] if pid else ["-t", str(int(seconds))])
     if shutil.which("systemd-inhibit"):
@@ -451,6 +486,8 @@ def _hold(argv, **kw):
     that stays keeps it after loadcap has ended, so a later message can't block it or end it with SIGPIPE."""
     err = tempfile.TemporaryFile()
     try:
+        if system.WINDOWS:
+            return system.spawn_detached(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err), err
         return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err, **kw), err
     except OSError as e:
         err.close()
@@ -462,6 +499,10 @@ def _awake_failed(holder, err):
     password by default. (An exit code of 0 is no error: a very short hold may simply be over already.)"""
     with err:
         try:
+            if system.WINDOWS:          # (awake.py says when it holds)
+                with holder.stdout as said:
+                    if said.readline():
+                        return None
             rc = holder.wait(timeout=0.5)
         except subprocess.TimeoutExpired:
             return None
@@ -490,10 +531,26 @@ def keep_awake(minutes):
     if why:
         raise RuntimeError("the machine is not kept awake: %s" % why)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w") as f:
-        json.dump({"pid": p.pid, "until": until, "since": time.time(), "cmd": os.path.basename(argv[0])}, f)
+    with open(path + ".tmp", "w") as f:         # (cmd: _holder() knows it by that. On Windows it is a Python, as many others are)
+        cmd = next((a for a in argv if os.path.basename(a) == "awake.py"), os.path.basename(argv[0]))
+        json.dump({"pid": p.pid, "until": until, "since": time.time(), "cmd": cmd}, f)
     os.replace(path + ".tmp", path)
     _end_holder(old)
+    if getattr(p, "tied", False):
+        print("loadcap awake: this may end earlier, together with the agent, CI job or `loadcap run` that it was started in", file=sys.stderr)
+
+
+def _awake_beside(p):
+    """Windows: this process itself keeps the machine awake until the command has ended. -> the exit code"""
+    from . import awake
+    try:
+        awake.hold("loadcap awake")
+    except OSError as e:
+        print("loadcap awake: the machine is not kept awake: %s" % e, file=sys.stderr, flush=True)
+    try:
+        return system.exit_code(p.wait())
+    except KeyboardInterrupt:           # (the command has got it too: whoever shares the console does)
+        return system.exit_code(p.wait())
 
 
 def cmd_awake(args):
@@ -513,11 +570,14 @@ def cmd_awake(args):
             raise UsageError("awake: to keep the machine awake for %s minutes: loadcap awake -m %s" % (cmd[0], cmd[0]))
     if cmd:
         try:
-            p = subprocess.Popen(cmd)
+            line, program = system.popen_args(cmd) if system.WINDOWS else (cmd, None)       # (npm is npm.cmd there)
+            p = subprocess.Popen(line, executable=program)
         except OSError as e:
             from .run_cmd import why_not_started
             print("loadcap awake: %s" % why_not_started(cmd, e), file=sys.stderr)
             return 127 if isinstance(e, FileNotFoundError) else 126
+        if system.WINDOWS:
+            return _awake_beside(p)
         argv = _inhibitor(pid=p.pid)
         held = _hold(argv) if argv else None
         try:
@@ -533,7 +593,10 @@ def cmd_awake(args):
             p.send_signal(signal.SIGINT)
             return system.exit_code(p.wait())
     if args.off:
-        _end_holder(_holder())
+        if not _end_holder(_holder()):
+            print("loadcap awake: the computer is still kept awake: that was started as administrator, and only an administrator can end it",
+                  file=sys.stderr)
+            return 1
         try:
             os.remove(_awake_state())
         except OSError:
@@ -551,7 +614,8 @@ def cmd_awake(args):
         if left > args.minutes * 60 + 5:
             print("already kept awake for longer: %.0f min left (loadcap awake --off ends that)" % (left / 60))
             return 0
-    print("kept awake for %g min (the display may still sleep; closing a laptop lid still sleeps it)" % args.minutes)
+    print("kept awake for %g min (the display may still sleep; closing a laptop lid still sleeps it%s)" % (
+        args.minutes, ", and on battery Windows may sleep all the same" if system.WINDOWS else ""))
     return 0
 
 
@@ -568,7 +632,8 @@ def _open_jobs():
 
 def _job_pids():
     """The processes of loadcap's running jobs."""
-    return {j[k] for j in _open_jobs() for k in ("pid", "launch_pgid") if j.get(k)}
+    pids = {j[k] for j in _open_jobs() for k in ("pid", "launch_pgid") if j.get(k)}
+    return pids | {m for p in pids for m in system.group_members(p) or ()} if system.WINDOWS else pids      # (all of a job, also those whose parent can't be told)
 
 
 def cmd_disk(args):
@@ -628,8 +693,7 @@ def cmd_install(args):
 def cmd_uninstall(args):
     from . import install
     holder = _holder()
-    if holder:
-        _end_holder(holder)
+    if holder and _end_holder(holder):
         print("keep-awake released")
     ok = install.uninstall(purge=args.purge)
     from . import init_asks, report
@@ -640,7 +704,7 @@ def cmd_uninstall(args):
 
 def cmd_doctor(args):
     from . import doctor
-    return doctor.run(quick=args.quick)
+    return doctor.run(quick=args.quick, as_json=args.json)
 
 
 def _status_line(backup):
@@ -767,7 +831,7 @@ def cmd_init(args):
         bad = [n for n in names if n not in agents.TARGETS]
         if bad:
             message = "init: unknown agent(s): %s (choose from %s)" % (", ".join(bad), ", ".join(agents.TARGETS))
-            hook_agents = [name for name in bad if name in HOOK_AGENTS]
+            hook_agents = [name for name in dict.fromkeys(bad) if name in HOOK_AGENTS]
             if hook_agents:
                 refusal = system.refuse("hook_command")
                 if refusal:
@@ -864,7 +928,7 @@ def _amount(option):
     return _number("expected a number of cores for %s, for example 4" % option)
 
 
-# --est reads a time the way --max-time and awake do, in minutes: 90, 90m and 1.5h are 90.
+# A plain number is minutes, as for awake. (For --max-time and --max-wait it is seconds.)
 _minutes = _number("expected a time for --est, for example 90, 90m or 1.5h", _parse_minutes)
 
 
@@ -1073,7 +1137,9 @@ def build_parser(only_run=False):
     f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM, or full for no limit; without it: what is set, and what it does now")
     f.set_defaults(fn=cmd_fan)
 
-    for act, helptext, more in (("pause", "pause jobs", None), ("resume", "resume jobs", None),
+    for act, helptext, more in (("pause", "pause jobs", "Pauses one or more jobs. --all takes every job that runs or waits now, whoever started it; "
+                                                          "one that is started later isn't paused."),
+                                ("resume", "resume jobs", "Lets one or more jobs go on. --all takes every paused job, whoever paused it."),
                                 ("stop", "end jobs; a training can go on later from its last save",
                                  "Ends one or more jobs and frees their memory. A training can go on later from its last save."),
                                 ("cancel", "end jobs and drop them from the list",
@@ -1143,6 +1209,7 @@ def build_parser(only_run=False):
                        description="Looks at the installation, tries each agent's hook, and shows with two tiny jobs that the queue "
                                    "works. Changes no settings. Exit code 1: something is left to do.")
     d.add_argument("--quick", action="store_true", help="without the two test jobs (for scripts and bug reports)")
+    d.add_argument("--json", action="store_true", help="print JSON, for scripts")
     d.set_defaults(fn=cmd_doctor)
 
     ag = sub.add_parser("agents", help="rules and hooks for Codex, Claude Code, Gemini, Cursor")
@@ -1242,6 +1309,14 @@ def _other_name(word):
     return "the dashboard is at %s while loadcap runs." % service.url() if word in ("dashboard", "ui", "web") else None
 
 
+_OTHER_JOB_NAMES = {
+    "kill": "stop", "end": "stop", "terminate": "stop",
+    "rm": "cancel", "remove": "cancel", "delete": "cancel",
+    "unpause": "resume", "continue": "resume",
+    "suspend": "pause",
+}
+
+
 def main(argv=None):
     try:
         _main(argv)
@@ -1261,12 +1336,16 @@ def _main(argv):
     if given[0] == "help":          # (`loadcap help run`, as with git and brew)
         argv = given = [c for c in given[1:2] if c in parser.commands] + ["--help"]
     if len(given) == 1 and given[0] in NEED_A_JOB:
-        suffix = {"stop": ". To stop loadcap itself: loadcap shutdown", "priority": " 1 (first), 2 or 3 (last)"}.get(given[0], "")
+        suffix = {"stop": ". To stop loadcap itself: loadcap shutdown", "priority": " 1 (first), 2 or 3 (last)",
+                  "pause": ", or all of them: loadcap pause --all", "resume": ", or all of them: loadcap resume --all"}.get(given[0], "")
         print("loadcap %s: which job? `loadcap status` shows them with their ids, then: loadcap %s ID%s" % (
             given[0], given[0], suffix), file=sys.stderr)
         sys.exit(2)
     if not given[0].startswith("-") and given[0] not in parser.commands:       # (`loadcap npm test`: `run` is easily forgotten)
-        other = _other_name(given[0]) if len(given) == 1 else None
+        other = (_other_name(given[0]) if len(given) == 1
+                 else "did you mean `loadcap %s %s`?" % (_OTHER_JOB_NAMES[given[0]], " ".join(given[1:]))
+                 if given[0] in _OTHER_JOB_NAMES and all(run_limits.JOB.fullmatch(a) for a in given[1:])
+                 else None)
         if other:
             print("loadcap: %s is not one of its commands: %s" % (given[0], other), file=sys.stderr)
             sys.exit(2)
