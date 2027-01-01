@@ -211,7 +211,8 @@ def tool(name):
 
 
 def built(folder, *command):
-    p = subprocess.run(command, cwd=str(folder), env=dict(os.environ, HOME=HOME), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    p = subprocess.run(command, cwd=str(folder), env=dict(os.environ, HOME=HOME, CARGO_PROFILE_DEV_DEBUG="0"),          # (nobody debugs it here)
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     assert p.returncode == 0, p.stdout
 
 

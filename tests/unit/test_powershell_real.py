@@ -25,6 +25,8 @@ from windows_tree import run as run_tree  # noqa: E402
 LOADCAP = hook._which("loadcap.exe", [os.path.dirname(sys.executable), os.path.join(os.path.dirname(sys.executable), "Scripts")])
 SHELLS = [s for s in ("powershell", "pwsh") if shutil.which(s)]
 pytestmark = pytest.mark.skipif(not LOADCAP, reason="loadcap is not installed here as a command")
+# Each tries every second line, so that two computers can share the longest tests (parts.py)
+HALVES = pytest.mark.parametrize("shell, half", [(s, half) for s in SHELLS for half in (0, 1)])
 # Says what it was given: its arguments, what came in, a line on stderr; its exit code is N of an argument exitN.
 # (Not with Console.In: the .NET Framework waits for the handle to be ready before it reads. Codex, and so these tests, give a
 # command NUL as its input, and behind Git Bash that handle never becomes ready, with loadcap or without.)
@@ -133,8 +135,8 @@ def changed(line, folder, seven):
         ps.is_seven = old
 
 
-@pytest.mark.parametrize("shell", SHELLS)
-def test_a_changed_line_does_the_same(shell, env, tools, tmp_path):
+@HALVES
+def test_a_changed_line_does_the_same(shell, half, env, tools, tmp_path):
     want, rnd = int(os.environ.get("LOADCAP_PS_LINES") or 60), random.Random(int(os.environ.get("LOADCAP_PS_SEED") or 1))
     known = tmp_path / "known" / "sub"
     for d in (known, known.parent, known / ".x", known.parent / ".x"):
@@ -156,14 +158,14 @@ def test_a_changed_line_does_the_same(shell, env, tools, tmp_path):
         a, b = (does(shell, x, env, tmp_path / str(n), tools) for x in (line, new))
         return None if a == b else "%r\n  -> %r\n  plain   %r\n  loadcap %r" % (line, new, a, b)
     with ThreadPoolExecutor(4) as pool:
-        bad = [x for x in pool.map(both, enumerate(lines.items())) if x]
-    print("%s: %d lines compared, of %d made" % (shell, len(lines), made))
-    assert not bad, "%d of %d differ:\n%s" % (len(bad), want, "\n".join(bad[:60]))
+        bad = [x for x in pool.map(both, list(enumerate(lines.items()))[half::2]) if x]
+    print("%s: %d lines compared, of %d made" % (shell, len(range(half, want, 2)), made))
+    assert not bad, "%d of %d differ:\n%s" % (len(bad), len(range(half, want, 2)), "\n".join(bad[:60]))
 
 
-@pytest.mark.parametrize("shell", SHELLS)
+@HALVES
 @pytest.mark.skipif(not shutil.which("npm"), reason="npm is not installed")
-def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
+def test_real_npm_does_the_same(shell, half, env, tools, tmp_path, monkeypatch):
     monkeypatch.setattr(sys.modules["heavy_commands"], "_package_script", lambda *a: ("npm", 1, 1))
     lines = ["npm run build", "npm run fails", "npm run build | Select-Object -Last 1", "npm run fails; echo after", "npm run build > out.txt", "npm run build > $null", "npm run build 2>&1 | Out-String",
              "npm run build:x", "npm.cmd run build", "npm run -s build x y-z ./q", "npm run build -- --mode x", "npm run fails -- --a=b c/d; if (-not $?) { echo no }", "npm run fails 2>&1 | Out-String",
@@ -188,7 +190,7 @@ def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
         a, b = run(str(n), line), run(str(n), new)
         return None if a == b else (line, a, b)
     with ThreadPoolExecutor(4) as pool:
-        bad = [x for x in pool.map(both, [item for item in made if item[2]]) if x]
+        bad = [x for x in pool.map(both, [item for item in made if item[2]][half::2]) if x]
     assert not bad
 
 

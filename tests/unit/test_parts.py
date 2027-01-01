@@ -31,7 +31,7 @@ def test_the_parts_together_are_the_whole():
 
 def test_each_file_is_in_one_part_or_divided_by_test():
     here = {f for f in os.listdir(HERE) if f.startswith("test_") and f.endswith(".py")}
-    for of in (1, 2, 3):
+    for of in (1, 2, 3, 4):
         whole = parts.files(of)
         assert set(whole) == here - parts.BY_TEST and set(whole.values()) == set(range(1, of + 1))
         listed = [subprocess.run([sys.executable, "parts.py", "%d/%d" % (k, of)], cwd=HERE, stdout=subprocess.PIPE, text=True, check=True).stdout.split()
@@ -93,5 +93,5 @@ def test_the_long_tests_have_not_been_renamed():
         with open(os.path.join(HERE, file), encoding="utf-8") as f:
             return set(re.findall(r"^def (test_\w+)", f.read(), re.M))
     assert set(parts.SECONDS) <= there("test_windows.py")
-    assert set(parts.LONG) <= set().union(*(there(f) for f in os.listdir(HERE) if f.startswith("test_") and f != "test_windows.py"))
+    assert {name.split("[")[0] for name in parts.LONG} <= set().union(*(there(f) for f in os.listdir(HERE) if f.startswith("test_") and f != "test_windows.py"))
     assert all(there(file) for file in {key.split("[")[0] for key in parts.TOGETHER} | set(parts.FILES) | parts.BY_TEST | parts.NO_PART)

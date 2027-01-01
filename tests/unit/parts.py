@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # How much work a file is on GitHub's computers, compared with the others (on Windows in seconds, elsewhere in seconds of the processor, which has
 # no time to spare there). It only makes the parts equally long: a file that isn't here counts as OTHER_FILES, and runs all the same.
 FILES = {
-    "test_windows_codex.py": 181, "test_service.py": 44, "test_hook_commands.py": 39, "test_powershell_line.py": 38, "test_learned_sizes.py": 34,
+    "test_service.py": 44, "test_hook_commands.py": 39, "test_powershell_line.py": 38, "test_learned_sizes.py": 34,
     "test_dashboard_limits.py": 31, "test_limits.py": 31, "test_check.py": 26, "test_limits_lock.py": 21, "test_max_time.py": 18, "test_windows_hook.py": 16,
     "test_calculator.py": 14, "test_mcp.py": 14, "test_disk.py": 13, "test_instance.py": 13, "test_paused_in_queue.py": 13, "test_project_file.py": 13,
     "test_run_retry.py": 13, "test_cli.py": 12, "test_agent_hook.py": 11, "test_run_nested.py": 11, "test_run_ci.py": 10,
@@ -22,36 +22,50 @@ FILES = {
 }
 OTHER_FILES = 2 if os.name == "nt" else 1
 NO_PART = {"test_liveness.py", "test_max_ram.py"}         # (tests.yml runs these two elsewhere)
-BY_TEST = {"test_windows.py", "test_powershell_real.py", "test_git_bash_real.py"}         # (a few long tests, on Windows only)
+BY_TEST = {"test_windows.py", "test_powershell_real.py", "test_git_bash_real.py", "test_windows_codex.py"}         # (long tests, on Windows only)
 
 # How long the longest tests take on GitHub's computers, in seconds. It only makes the parts equally long, and says what starts first:
 # a test that isn't here, or takes longer than it says here, runs all the same.
 SECONDS = {
-    "test_a_paused_command_runs_on_when_the_coordinator_goes_and_is_held_again_when_it_is_back": 12,
     "test_the_cpu_cap_holds_the_jobs_back_shares_it_out_and_lets_them_go": 14,
-    "test_after_shutdown_the_port_is_free_also_in_a_virtual_environment": 13,
-    "test_a_second_command_waits_for_the_cores_of_the_first": 8,
-    "test_the_cpu_cap_is_lifted_when_the_coordinator_is_killed": 8,
+    "test_a_paused_command_runs_on_when_the_coordinator_goes_and_is_held_again_when_it_is_back": 10,
     "test_what_starts_processes_all_the_time_is_held_completely": 8,
     "test_a_timeout_in_these_tests_ends_what_holds_the_pipes": 8,
-    "test_run_starts_the_coordinator_and_shutdown_stops_it": 7,
-    "test_a_job_is_followed_after_the_coordinator_was_restarted": 4,
-    "test_pause_holds_the_whole_tree_and_resume_continues_it": 5,
-    "test_install_starts_the_coordinator_at_login_and_uninstall_undoes_it": 5,
-    "test_a_killed_loadcap_run_takes_its_command_with_it": 3,
+    "test_awake_ends_by_itself_and_when_its_process_is_killed": 6.5,
+    "test_the_cpu_cap_is_lifted_when_the_coordinator_is_killed": 6.5,
+    "test_after_shutdown_the_port_is_free_also_in_a_virtual_environment": 5.5,
+    "test_work_in_the_thread_pool_of_windows_stands_still_too": 4.5,
+    "test_pause_holds_the_whole_tree_and_resume_continues_it": 4,
+    "test_npm_works": 4,
     "test_cpu_time_and_memory_of_a_whole_tree_are_read": 4,
-    "test_a_startup_entry_of_that_name_that_is_not_ours_is_left_alone": 4,
-    "test_npm_works": 5,
-    "test_awake_ends_by_itself_and_when_its_process_is_killed": 7,
-    "test_a_pause_that_did_not_work_is_not_called_one": 2,
-    "test_the_exit_code_is_kept": 2,
+    "test_run_starts_the_coordinator_and_shutdown_stops_it": 4,
+    "test_awake_inside_a_job_says_that_it_may_end_with_it": 4,
+    "test_a_job_is_followed_after_the_coordinator_was_restarted": 2.5,
+    "test_after_ctrl_c_what_the_command_has_started_can_clean_up": 2,
     "test_ctrl_c_and_ctrl_break_reach_the_command_once_and_its_exit_code_is_kept": 2,
+    "test_a_pause_that_did_not_work_is_not_called_one": 2,
+    "test_install_starts_the_coordinator_at_login_and_uninstall_undoes_it": 2,
+    "test_shutdown_says_that_running_jobs_lose_their_cpu_limit": 1.5,
+    "test_a_job_keeps_it_awake_without_the_coordinator_too": 1.5,
+    "test_ctrl_c_while_waiting_gives_up_the_place_in_the_queue": 1.5,
+    "test_a_thread_with_one_suspension_too_many_is_kept_for_the_next_try": 1.5,
+    "test_the_limit_the_cpu_cap_and_a_pause_go_together": 1.5,
+    "test_a_second_command_waits_for_the_cores_of_the_first": 1.5,
 }
-OTHERS = 0.5
-# The same for the other files, where a test takes a fifth of a second on average. (The names are in more than one of them.)
+OTHERS = 0.4
+# The same for the other files, where a test takes a fifth of a second on average. (The names are in more than one of them. One with its parameters counts before one without.)
 LONG = {
-    "test_a_changed_line_does_the_same": 60,            # test_powershell_real.py, test_git_bash_real.py
-    "test_real_npm_does_the_same": 25,
+    "test_a_changed_line_does_the_same[pwsh-0]": 45,            # test_powershell_real.py
+    "test_a_changed_line_does_the_same[pwsh-1]": 45,
+    "test_a_changed_line_does_the_same[powershell-0]": 35,
+    "test_a_changed_line_does_the_same[powershell-1]": 35,
+    "test_a_changed_line_does_the_same": 23,            # test_git_bash_real.py
+    "test_real_npm_does_the_same[pwsh-0]": 32,
+    "test_real_npm_does_the_same[pwsh-1]": 32,
+    "test_real_npm_does_the_same[powershell-0]": 24,
+    "test_real_npm_does_the_same[powershell-1]": 24,
+    "test_real_npm_does_the_same": 20,
+    "test_codex_a_changed_line_does_the_same_in_every_shell": 2,
     "test_a_build_is_compared_with_what_builds_alone_have_in_common": 15,
     "test_github_a_build_that_ignores_every_request_is_left_to_the_guard": 10,
     "test_a_paused_job_has_time_left_when_it_goes_on": 10,
@@ -78,12 +92,12 @@ def _pieces(tests):
     """tests: (file, name) of each -> (seconds, the numbers of its tests) of each piece that stays in one place, the longest first"""
     pieces, together = [], {}
     for i, (file, name) in enumerate(tests):
-        name, bracket, parameter = name.partition("[")
+        whole, (name, bracket, parameter) = name, name.partition("[")
         key = file if file in TOGETHER else file + bracket + parameter
         if key in TOGETHER:
             together.setdefault(key, []).append(i)
         else:
-            pieces.append((SECONDS.get(name, OTHERS) if file == "test_windows.py" else LONG.get(name, SHORT), [i]))
+            pieces.append((SECONDS.get(name, OTHERS) if file == "test_windows.py" else LONG.get(whole, LONG.get(name, SHORT)), [i]))
     pieces += [(TOGETHER[key], numbers) for key, numbers in together.items()]
     return sorted(pieces, key=lambda piece: (-piece[0], piece[1]))
 

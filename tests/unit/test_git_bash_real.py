@@ -82,7 +82,8 @@ def lines(rnd):
             yield rnd.choice(BEFORE) + " ".join([heavy] + words) + after
 
 
-def test_a_changed_line_does_the_same(env, tools, tmp_path):                        # noqa: F811
+@pytest.mark.parametrize("half", [0, 1])          # (every second line, as in test_powershell_real.py)
+def test_a_changed_line_does_the_same(half, env, tools, tmp_path):                        # noqa: F811
     want, made, found = int(os.environ.get("LOADCAP_BASH_LINES") or 60), 0, {}
     known = fresh(tmp_path / "known", tools)
     for line in lines(random.Random(int(os.environ.get("LOADCAP_BASH_SEED") or 1))):
@@ -99,9 +100,9 @@ def test_a_changed_line_does_the_same(env, tools, tmp_path):                    
         a, b = (does(x, env, tmp_path / str(n), tools) for x in (line, new))
         return None if a == b else "%r\n  -> %r\n  plain   %r\n  loadcap %r" % (line, new, a, b)
     with ThreadPoolExecutor(4) as pool:
-        bad = [x for x in pool.map(both, enumerate(found.items())) if x]
-    print("%d lines compared, of %d made" % (len(found), made))
-    assert not bad, "%d of %d differ:\n%s" % (len(bad), want, "\n".join(bad[:60]))
+        bad = [x for x in pool.map(both, list(enumerate(found.items()))[half::2]) if x]
+    print("%d lines compared, of %d made" % (len(range(half, want, 2)), made))
+    assert not bad, "%d of %d differ:\n%s" % (len(bad), len(range(half, want, 2)), "\n".join(bad[:60]))
 
 
 @pytest.mark.skipif(not shutil.which("npm"), reason="npm is not installed")

@@ -33,10 +33,10 @@ concurrency:
 #   Windows    Python 3.13                   Python 3.9
 #   also       dashboard and wheel, compiles the Swift helpers
 #
-# From the push to the last green check it should take about two minutes, and never more than three. So what takes long is divided among several
-# computers, and only main waits for a plan: any other start tests what it says here. GitHub gives this repository 20 computers at a time, 5 of
-# them Macs. A pull request takes 13 (3 Macs), and both halves together 24 (6 Macs): the last ones then wait until the first ones are done, so
-# no job should take much longer than a minute and a half. Fewer, longer jobs would take longer in all.
+# From the push to the last green check it should take about a minute and a half, and never more than three. So what takes long is divided among
+# several computers, and only main waits for a plan: any other start tests what it says here. GitHub gives this repository only 5 Macs at a time,
+# and enough of the others (32 computers worked at once on 1 January 2027). A pull request takes 15 (3 Macs), and both halves together 28
+# (6 Macs): the last Macs then wait until the first ones are done, so no job on a Mac should take much longer than a minute and a half.
 #
 # Each run says which files it tests: with an artifact named after them (their git tree). main looks for it:
 #   ci-all-<tree>     a run that has passed tested everything with exactly these files   -> nothing is tested again
