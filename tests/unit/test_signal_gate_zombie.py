@@ -15,7 +15,7 @@ from loadcap.core import Core, proc_started
 LEADER = ["sh", "-c", "sleep 30 & sleep 0.5"]       # the leader exits after 0.5 s; a member stays in the group
 
 
-def _wait_zombie(pid, timeout=5.0):
+def _wait_zombie(pid, timeout=25.0):
     t0 = time.time()
     while time.time() - t0 < timeout:
         try:

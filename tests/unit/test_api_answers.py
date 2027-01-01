@@ -3,6 +3,7 @@ import asyncio
 import json
 import math
 import os
+import socket
 import sys
 import urllib.request
 
@@ -32,6 +33,7 @@ def api():
                                          headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=15) as r:
                 return json.loads(r.read().decode())
+        f.port = inst.port
         yield f
 
 
@@ -40,6 +42,20 @@ def refused(status, f, *args):
         f(*args)
     assert e.value.status == status
     return e.value.msg
+
+
+@pytest.mark.parametrize("path, status", [("/jobs/j_none/claim", 404), ("/jobs/j_none/resume", 404), ("/jobs/j_none/state", 404),
+                                          ("/pause-all", 200), ("/no/such/path", 405)])
+def test_the_answer_waits_for_the_whole_request(api, path, status):
+    """One that came before the body was lost on Windows, as the connection was closed with the body still on its way."""
+    with socket.create_connection(("127.0.0.1", api.port), timeout=0.5) as s:
+        s.sendall(("POST %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nContent-Length: 2\r\nConnection: close\r\n\r\n" % (path, api.port)).encode())
+        with pytest.raises(socket.timeout):
+            s.recv(1)
+        s.settimeout(30)
+        s.sendall(b"{}")
+        with s.makefile("rb") as f:
+            assert f.readline().split()[1] == b"%d" % status and f.read().partition(b"\r\n\r\n")[2]
 
 
 @pytest.mark.parametrize("field, other, one", [("plan", "steps", {"step": "evaluate"}), ("health", "rows", {"metric": "loss"}),

@@ -284,9 +284,9 @@ def test_a_coordinator_in_a_container_that_does_not_see_the_other_one(world, mon
         return lock and lock[:2] + (0,) + lock[3:]
     monkeypatch.setattr(sq, "getlk", blind)
     t = time.monotonic()
-    p = world.ended(world.run("--", sys.executable, "-c", "print('it ran')"))
+    p = world.ended(world.run("--", sys.executable, "-c", "print('it ran')", setup="sq.HELLO_WAIT_S = 50\n"))
     out, err = p.communicate()
-    assert out == "it ran\n" and sq.CANNOT_SEE in err and time.monotonic() - t < 8
+    assert out == "it ran\n" and sq.CANNOT_SEE in err and time.monotonic() - t < 40
     assert world.jobs() == []
 
 
@@ -303,9 +303,9 @@ def test_a_container_with_another_group_is_told_so(world, monkeypatch):
     monkeypatch.setattr(os, "scandir", refused)
     monkeypatch.setattr(os, "getegid", lambda: group + 1)
     t = time.monotonic()
-    p = world.ended(world.run("--", sys.executable, "-c", "print('it ran')"))
+    p = world.ended(world.run("--", sys.executable, "-c", "print('it ran')", setup="sq.HELLO_WAIT_S = 50\n"))
     out, err = p.communicate()
-    assert out == "it ran\n" and sq.OTHER_GROUP in err and time.monotonic() - t < 8
+    assert out == "it ran\n" and sq.OTHER_GROUP in err and time.monotonic() - t < 40
     assert world.jobs() == []
 
 
@@ -1485,9 +1485,8 @@ def test_a_command_that_the_memory_guard_ended_says_so(world):
 @pytest.mark.parametrize("ended", [True, False])
 def test_a_command_that_returned_0_after_the_guard_is_done_only_if_it_was_not_ended(world, ended):
     """(turbo returns 0 when it is stopped.) Ended: it had the signal. Else it was only asked to stop, and was done before."""
-    p = world.run("-q", "--cpu", "1", "--ram", "0", "--label", "guarded", "--", "sh", "-c", "trap 'exit 0' TERM; while :; do sleep 0.1; done")
-    world.until(lambda: world.jobs() and world.jobs()[0]["pid"], "it runs")
-    time.sleep(0.5)
+    p = world.run("-q", "--cpu", "1", "--ram", "0", "--label", "guarded", "--", "sh", "-c", "trap 'exit 0' TERM; touch ready; while :; do sleep 0.1; done")
+    world.until(lambda: world.jobs() and world.jobs()[0]["pid"] and os.path.exists(os.path.join(world.home, "ready")), "it runs")
     j, = world.jobs()
     world.core.db.update("jobs", "id", j["id"], {"state": "pausing", "desired": "paused", "reason": "guard", "exit_after_save": 1})
     if ended:

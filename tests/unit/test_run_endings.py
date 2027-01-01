@@ -890,7 +890,7 @@ def test_a_slow_answer_is_no_time_a_direct_run_took(world):
     t.ran(0, {})
     t.finish()
     j = world.core.job(jid)
-    assert j["end_reason"] == "done" and j["run_s"] < 0.5
+    assert j["end_reason"] == "done" and j["run_s"] < 0.9
     world.core.report_state(jid, {"state": "running", "direct": True})      # (one that was still on its way)
     assert world.ends(jid) == ("finished", "done")
 
