@@ -132,6 +132,7 @@ verify cleanup, tell me what to check.</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap leftovers
 loadcap leftovers --stop</code></pre></div>
 <p>The first command only lists known programs whose parent exited, with the evidence. The second asks, then ends those that are certainly left over. A “maybe” stays unless you add its ID. In our test, stand-ins for Vite, a Vitest watcher and an MCP server were listed as “maybe”. The reasons are printed too, such as an age below 10 minutes or an agent still open in the same folder. A server whose agent still runs is not listed either, so check the port separately.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on 28 and 29 December 2026 on macOS 27.2.1 with Node 24.22.2, Vite 6.4 and 8.4, Vitest 5.1.2 and headless Chromium. Linux commands were not run. Agent commands are from the linked documentation. No model session was started. <code>loadcap leftovers</code> was run again with version 0.5.0 on 29 December, and shortly before the release of 0.6.0.</p>
 </div>

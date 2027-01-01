@@ -353,7 +353,7 @@ def related(slug, tr):
 def family_page(family, tr=ENGLISH, versions=()):
     slug, fits = family["slug"], tr("Where loadcap fits")
     entries = [(anchor(t["tool"]), tr(t["tool"], False)) for t in family["tools"]] + [("how-to-read", tr("How to read this")), ("where-loadcap-fits", fits)]
-    values = {"path": tr.path, "source": SOURCE, "slug": slug, "machine": html.escape(tr(family.get("machine", "one Mac that was busy with other work"))),
+    values = {"path": tr.path, "home": tr.home, "source": SOURCE, "slug": slug, "machine": html.escape(tr(family.get("machine", "one Mac that was busy with other work"))),
               "elsewhere": html.escape(tr(family.get("elsewhere", "Linux or Windows")))}
     text_ = [section(t, tr) for t in family["tools"]]
     text_.append('<h2 id="how-to-read">%s</h2>\n<p>%s</p>\n<p>%s</p>' % (
@@ -369,7 +369,7 @@ def family_page(family, tr=ENGLISH, versions=()):
     text_.append('<section class="with">\n<h2 id="where-loadcap-fits">%s</h2>\n<p>%s</p>\n</section>%s' % (
         fits, tr('Mostly you don’t need it here: a folder, a port or an output of its own solves the problem. If two commands must share a folder, '
                  '<a href="%(path)s#loadcap">loadcap can make them take turns</a>, and so can a lock file. It doesn’t know what a tool shares, and it can’t hold '
-                 'back a command that was started without it.') % values, also(tr, PATH + slug + "/", versions)))
+                 'back a command that was started without it.') % values + tr(' <a href="%(home)s#install">How to install it</a> on macOS or Linux.') % values, also(tr, PATH + slug + "/", versions)))
     body = "%s\n<div class=\"wrap cols\">\n%s\n<div class=\"text\">\n%s\n</div>\n</div>" % (
         head(tr(family["heading"]), [tr(a) for a in family["answer"]]), toc(entries, tr), "\n\n".join(text_))
     return shell(PATH + slug + "/", family["title"], family["heading"], family["description"], family["published"], family["updated"], body, "", tr, versions)
@@ -421,7 +421,7 @@ def translated(body, tr):
         return 'href="%s%s"%s' % (tr.family(slug), m.group(2), tr.abroad(tr.here(slug)))
     body = re.sub(r"<(%s)\b([^>]*)>((?:(?!<(?:%s)\b).)+?)</\1>" % (BLOCK, BLOCK), one, body)
     body = re.sub(r'(data-text=")(.*?)(")', lambda m: m.group(1) + html.escape(tr(html.unescape(m.group(2)))) + m.group(3), body)
-    return re.sub(r'href="%s([\w-]+)/(.*?)"' % PATH, address, body).replace('href="/loadcap/"', 'href="%s"' % tr.home)
+    return re.sub(r'href="%s([\w-]+)/(.*?)"' % PATH, address, body).replace('href="/loadcap/"', 'href="%s"' % tr.home).replace('href="/loadcap/#install"', 'href="%s#install"' % tr.home)
 
 
 def template(name):

@@ -138,6 +138,7 @@ Caused by: Error: [vitest-pool-runner]: Timeout waiting
 <p>When several heavy things run at once. <a href="/loadcap/">loadcap</a>, our open-source tool, lets a test run wait until cores and memory are free, also behind the builds of other agents:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 4 -- npx vitest run</code></pre></div>
 <p>It doesn’t make small suites faster: 16 runs of ours took 40 seconds all at once and 42 one after the other. And it can’t help if the start itself is slow.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 31 December 2026 on GitHub’s Ubuntu 24.04 (4 cores, 16 GB) with Vitest 5.1.2, Node 22.23 and jsdom, and the stopped worker also on macOS 26.7.3 with Node 24.24. The busy processes were empty loops. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/vitest-start.py">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/vitest-start.txt">its output</a>. Each load was tried once or twice. That the environment counts and setup files don’t is from Vitest’s source. Not tried: Windows, Vitest 4, large projects. AI helped research and write this guide.</p>
 </div>

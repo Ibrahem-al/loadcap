@@ -106,7 +106,7 @@
 
 test:
 	$(QUEUE) npm test</code></pre></div>
-<p>Where loadcap is installed, <code>make test</code> waits for its turn. Everywhere else, also on CI, the line is empty and the tests start at once. The indented line must begin with a tab. In a shell script, a justfile or a Taskfile, on macOS and Linux, this does the same:</p>
+<p>Where loadcap is <a href="/loadcap/#install">installed</a>, <code>make test</code> waits for its turn. Everywhere else, also on CI, the line is empty and the tests start at once. The indented line must begin with a tab. In a shell script, a justfile or a Taskfile, on macOS and Linux, this does the same:</p>
 <div class="code"><pre tabindex="0"><code>$(command -v loadcap &gt;/dev/null &amp;&amp; echo loadcap run --) npm test</code></pre></div>
 <p>Add this to <code>AGENTS.md</code>, so that an agent isn’t surprised by the waiting:</p>
 <div class="code"><pre tabindex="0"><code>- Run the tests with `make test`. If loadcap is installed, they may wait until other builds on this computer are done.

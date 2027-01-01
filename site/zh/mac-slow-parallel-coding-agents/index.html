@@ -128,6 +128,7 @@ exec lockf -k "/tmp/heavy-$(id -u).lock" "$@"</code></pre></div>
 <p>也可以规定：你在用这台 Mac 的时候，Agent 通过 loadcap 启动的所有任务，合计最多只能申请一半资源（用 <code>loadcap limits when active off</code> 取消）：</p>
 <div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
 <p><code>loadcap agents install --codex --claude --hooks</code> 会把规则告诉 Agent，它们忘记时，还会自动在耗资源的命令前加上 <code>loadcap run</code>。如果内存还是不够，loadcap 会停掉它自己的一个任务。Agent 本身的进程变得太大时，它帮不上忙。</p>
+<p>安装（macOS 或 Linux）：先运行 <code>brew install ibrahem-al/tap/loadcap</code>，再运行 <code>loadcap init</code>。<a href="/loadcap/zh/#install">不用 Homebrew 的装法</a>。</p>
 </section>
 <p class="meta">命令于 2026 年 12 月 25 日和 29 日在搭载 Apple 芯片的 Mac 上检查过，系统是 macOS 27.2.1；锁脚本于 12 月 28 日在 Codex 的沙盒里检查过。Agent 自己的命令来自上面链接的文档。写给 Agent 的中文规则没有实际试过。本页由 AI 根据<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
 </div>

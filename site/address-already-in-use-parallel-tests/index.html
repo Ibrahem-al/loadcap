@@ -155,6 +155,7 @@ lockf -k "$lock" npm test</code></pre></div>
 loadcap run --slot port -- \
   sh -c 'PORT=$LOADCAP_SLOT_PORT npm test'</code></pre></div>
 <p>The name is only an agreement: a run started without the slot can still get in the way.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 28 December 2026 with macOS 27.2.1, Node 24.22, Python 3.9 and Playwright 1.66. The PostgreSQL commands ran on the same Mac with version 19 on 29 December, and we read the worker variables there in Jest 30 and Vitest 3, 4 and 5. The Linux commands and the variable of pytest-xdist come from the documentation; we did not run them.</p>
 </div>

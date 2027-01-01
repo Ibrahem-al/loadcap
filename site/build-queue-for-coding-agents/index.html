@@ -134,6 +134,7 @@ pueue status</code></pre></div>
 <h3>Reserve cores and memory with loadcap</h3>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 1 --ram 0.1 -- ./job a</code></pre></div>
 <p>We started <a href="/loadcap/">loadcap</a> outside Codex and allowed all jobs two cores with <code>loadcap limits --cpu 2</code> (<code>--cpu off</code> undoes it). The third command waited for a core despite plenty of free memory. <code class="flag">--cpu</code> also sets the number of workers for <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/run.md#workers-inside-a-command">Cargo, Go and some others</a>. For the rest, <a href="/loadcap/limit-test-and-build-workers/">set it in the build tool</a>. For identical jobs, <code>sem</code> saves you running a coordinator. We tested 0.6.0, shortly before its release.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 
 <h2 id="sandbox">What changes inside Codex?</h2>

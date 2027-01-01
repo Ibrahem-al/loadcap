@@ -886,6 +886,7 @@ def cmd_init(args):
     print("\nDoes it work? (`loadcap doctor` shows this again, and more)")
     check.show()
     print("\nDashboard: %s   (jobs are listed there, and in `loadcap status`)" % service.url())
+    print("Try it with a build or test of your own: loadcap run -- npm run build")
     print("Done in %.1f s." % (time.time() - t0))
     if install.new_terminal():
         print(install.new_terminal())

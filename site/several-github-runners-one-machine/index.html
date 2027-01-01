@@ -165,6 +165,7 @@ MemorySwapMax=0</code></pre></div>
     make -j6
     make test</code></pre></div>
 <p>In the same trial the second build waited 29 seconds, the log said for what, and both ended well. A build that is cut off is ended, also when it ignores the signal. The limits: every heavy step needs the <code>shell:</code> line, all runners should run as one user, and jobs in containers don’t reach it. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ci-runners.md">Set-up on macOS and Linux</a>, or <a href="https://github.com/Ibrahem-al/loadcap-action">an action that does it</a>.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Tried on 31 December 2026 on Ubuntu 22.04.5 (systemd 249) and 24.04.5 (systemd 255); <code>flock</code>, loadcap and <code>timeout-minutes</code> on 24.04 only. Documentation read on the same day.</p>
 </div>

@@ -149,6 +149,7 @@ PYTEST_XDIST_AUTO_NUM_WORKERS = "2"</code></pre></div>
 <p>The lock runs one command at a time, even if three would fit. <a href="/loadcap/">loadcap</a>, our open-source tool, is a queue that knows sizes. Each command says what it needs and starts when that much is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- cargo test -j 4</code></pre></div>
 <p>It works across sessions, and in Codex’s default sandbox while loadcap runs outside. <code>loadcap init</code> starts it at every login. It does nothing about MCP servers or a Codex process that has grown too large.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on 28 and 29 December 2026 with Codex CLI 0.180.0 on macOS 27.2, without starting a model session. How subagents and MCP servers behave is from OpenAI’s documentation, the Codex source and the linked reports.</p>
 </div>

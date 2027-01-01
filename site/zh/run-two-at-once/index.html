@@ -383,6 +383,7 @@
 <div class="code"><pre tabindex="0"><code>loadcap run --slot install -- npm install zod</code></pre></div>
 <p>我们在同一个目录里同时运行两个 <code>npm install</code>，各装一个不同的包。不用 loadcap 时，10 轮中有 10 轮少了一个包；用了以后，10 轮中有 10 轮两个包都在。它还会等到内存和核心够用才开始。</p>
 <p>没有通过它启动的命令，它拦不住，例如编辑器自己运行的命令。它也不知道哪些工具会共用东西，这正是上面那张表的用处。</p>
+<p>安装（macOS 或 Linux）：先运行 <code>brew install ibrahem-al/tap/loadcap</code>，再运行 <code>loadcap init</code>。<a href="/loadcap/zh/#install">不用 Homebrew 的装法</a>。</p>
 </section>
 <p class="meta">本页由 Claude Code 根据<a href="/loadcap/run-two-at-once/">英文原文</a>翻译，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。文中的链接大多指向英文页面。</p>
 </div>

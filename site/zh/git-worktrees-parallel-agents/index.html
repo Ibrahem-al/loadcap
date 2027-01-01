@@ -183,6 +183,7 @@ git worktree prune</code></pre></div>
 <p>使用 <a href="/loadcap/zh/">loadcap</a>（我们的开源工具）时，任何 worktree 里的构建都会等到它申请的核心和内存空出来才开始，小任务仍然可以同时运行：</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "login" -- npm run build</code></pre></div>
 <p>如果几个 worktree 必须共用一个端口、模拟器或数据库，<code>loadcap run --slot test-db -- npm test</code> 保证同一时间只有一个命令在用它。它不会创建 worktree，也不会安装依赖。如果只有两个 Agent，构建也不重，减少 worker 数量就够了。</p>
+<p>安装（macOS 或 Linux）：先运行 <code>brew install ibrahem-al/tap/loadcap</code>，再运行 <code>loadcap init</code>。<a href="/loadcap/zh/#install">不用 Homebrew 的装法</a>。</p>
 </section>
 <p class="meta">2026 年 12 月 25 日在 Ubuntu 上检查过命令，版本为 Git 2.56、Next.js 16.5、Vite 8.4、pnpm 12.30 和 Docker 29.4。12 月 30 日又在 macOS 27.2 上检查了 Git、npm、Next.js 和 Vite。关于 Claude Code、Codex 和 Compose 项目名的说明来自它们的文档。本页由 AI 根据<a href="/loadcap/git-worktrees-parallel-agents/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
 </div>

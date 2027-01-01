@@ -133,6 +133,7 @@ const pool = new Pool({ max })</code></pre></div>
 <p>Only if the runs can’t be made smaller. With <a href="/loadcap/">loadcap</a>, our open-source tool, test runs that name the same thing take turns, also from different worktrees:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --slot test-db -- npm test</code></pre></div>
 <p>It doesn’t look at the database. A server that somebody forgot keeps its connections all the same.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run three times on 31 December 2026 on GitHub’s Ubuntu 24.04 with PostgreSQL 18.7 in Docker, Node 22.23 and pg 8.23.1; the tables show the second run. In the others, 87 and 93 queries failed where the table says 72, and 251 and 443 where it says 449. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/pg-clients.mjs">The program</a> and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/pg-clients.txt">its output</a>. Not tried: PgBouncer, SQLAlchemy, macOS. Also reported in December: <a href="https://github.com/HeliosSoftware/hfs/issues/4234">one test in 12 runs</a>, <a href="https://github.com/Hady-Ahmed/tackui/issues/427">13 errors in CI, green on the next try</a>. AI helped research and write this guide.</p>
 </div>

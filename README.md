@@ -61,6 +61,9 @@ The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap); a f
 brew install ibrahem-al/tap/loadcap
 ```
 
+Then type `loadcap init`. It starts loadcap, now and at every login, shows you one job waiting for another, and asks before it sets up your agents.
+To look at it first without all that: [Quickstart](#quickstart).
+
 **With nothing but `curl`, on macOS or Linux.** This one line gets [uv](https://docs.astral.sh/uv/) from its makers, loadcap with uv, and Python if there is none.
 Then `loadcap init` starts loadcap, now and at every login, and asks before it sets up your agents. No root; the commands go into `~/.local/bin`. (NixOS: [with Nix](docs/faq.md#nixos-and-nix).)
 
@@ -70,7 +73,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv tool install 
 
 Open a new terminal afterwards: the old one doesn't find `loadcap` yet.
 
-**With [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html), Git and Python 3.9 or newer:** `pipx install git+https://github.com/Ibrahem-al/loadcap`
+**With [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html), Git and Python 3.9 or newer:** `pipx install git+https://github.com/Ibrahem-al/loadcap`, then `loadcap init`
 
 This page describes 0.8.0 (`loadcap --version` shows yours).
 [Windows, also in one line (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, WSL](docs/faq.md#does-it-run-on-linux) · [containers](docs/containers.md) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
@@ -99,9 +102,6 @@ uvx --from git+https://github.com/Ibrahem-al/loadcap \
   sh -c 'loadcap start && loadcap doctor; loadcap shutdown'
 ```
 
-Tried it? [One sentence](https://github.com/Ibrahem-al/loadcap/discussions/103) about your computer and your agents helps us,
-also when loadcap didn't help you.
-
 <a id="watch-a-build-wait-for-just-enough-room"></a>Now a command of your own, in several projects or Git worktrees at once:
 
 ```bash
@@ -110,7 +110,7 @@ loadcap run -- npm run build
 
 It says how much room it wants: `asks the queue for 4 cores and 4 GB (usual for npm run build)`. Builds that fit run side by side, so on a
 big computer none may have to wait. To see your own take turns: `loadcap limits --jobs 1` first, and `loadcap limits --jobs off` afterwards.
-Take a build of more than 10 seconds: [quick tests don't wait](docs/agent-integration.md#what-counts-as-heavy).
+Take a build of more than 10 seconds: a command that took less the last time starts at once, and loadcap says nothing about it.
 One that waits [says for what](docs/worktrees.md#the-build-in-the-demo). You get its output and [exit code](docs/run.md#how-a-run-can-end).
 `loadcap status` shows what runs and waits. `loadcap shutdown` ends the trial.
 [If it does not start](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable)

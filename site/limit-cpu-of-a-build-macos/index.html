@@ -156,6 +156,7 @@ xcodebuild -scheme App -jobs 4 build</code></pre></div>
 <p>It also makes several builds wait for each other, for example those of coding agents. This lets all of them together ask for half of the Mac’s cores and memory, but only while you use the keyboard or mouse, and for five minutes after:</p>
 <div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
 <p>More jobs then wait, and running ones are slowed above half of the CPU. <code>loadcap limits when active off</code> undoes it. loadcap cannot limit an app or a process that you started without it. For a single process, the commands above are enough.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on macOS 27.2 on an M5 Pro, 25, 28 and 29 December 2026. We do not have an Intel Mac. Percentages are CPU time over five to eight seconds. Other programs were using the Mac.</p>
 </div>

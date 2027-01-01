@@ -383,6 +383,7 @@
 <div class="code"><pre tabindex="0"><code>loadcap run --slot install -- npm install zod</code></pre></div>
 <p>同じフォルダーで、別々のパッケージを入れる<code>npm install</code>を2つ同時に試しました。loadcapなしでは、10回中10回でパッケージが1つ消えました。loadcapを使うと、10回中10回とも両方が残りました。メモリとコアが十分に空くまで待つ働きもあります。</p>
 <p>loadcapを通さずに始まったコマンドは、待たせられません。エディターが実行するコマンドなどがそうです。どのツールが何を共有しているかも、loadcapには分かりません。そのために上の表があります。</p>
+<p>インストール（macOS、Linux）：<code>brew install ibrahem-al/tap/loadcap</code>、続けて<code>loadcap init</code>。<a href="/loadcap/ja/#install">Homebrewを使わない方法</a>もあります。</p>
 </section>
 <p class="meta">この日本語版は、<a href="/loadcap/run-two-at-once/">英語の原文</a>をもとにClaude Codeが翻訳したもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues">Issue</a>で教えてください。リンク先のほとんどは英語のページです。</p>
 </div>

@@ -166,6 +166,7 @@ systemctl --user daemon-reexec</code></pre></div>
 <p>For one command, use <code>systemd-run</code>. The limits above do not know about each other, though: three builds with 4 GB each still need 12 GB. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#why-not-make--j4-nice-systemd-run-gnu-parallel-or-a-semaphore">A systemd slice</a> can hold them all under one limit, but then none waits: over it, the kernel kills. <a href="/loadcap/">loadcap</a> lets a build start only when its memory is free, and on Linux uses the same systemd limit for <code class="flag">--max-ram</code>. In <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/run.md#a-hard-memory-limit">our tests on GitHub’s Ubuntu machines</a> no job got past it:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --ram 3 --max-ram 4 -- npm run build</code></pre></div>
 <p>Where systemd cannot hold the limit, loadcap measures the job many times a second and ends it instead, so a fast one can get past the limit for a moment. It only knows about commands started through it.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands run on 28 December 2026, documentation read on 28 and 30 December.</p>
 </div>

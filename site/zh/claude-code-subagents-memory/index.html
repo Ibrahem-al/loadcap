@@ -203,6 +203,7 @@ claude</code></pre></div>
 <p>锁一次只运行一个命令，哪怕三个同时运行也放得下。<a href="/loadcap/zh/">loadcap</a>（我们的开源工具）是一个会看资源大小的队列。它对所有会话都有效，它的 hook 也会让子代理的构建和测试去排队。装好 loadcap 之后运行：</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
 <p>它不限制启动多少个子代理，也管不了 MCP 服务器，或变得太大的 <code>claude</code> 进程。在 Windows 上，这个 hook 还是实验性的，只会改写 PowerShell 工具里的简单命令。在 <code>claude -p</code> 里，它只在 <code>bypassPermissions</code> 模式下起作用。</p>
+<p>安装（macOS 或 Linux）：先运行 <code>brew install ibrahem-al/tap/loadcap</code>，再运行 <code>loadcap init</code>。<a href="/loadcap/zh/#install">不用 Homebrew 的装法</a>。</p>
 </section>
 <p class="meta">2026 年 12 月 29 日和 30 日，在 macOS 27.2 上用 Claude Code 2.1.358 测量，使用 <code>claude -p</code>，模型由脚本代替，所以没有运行真实的任务。内存是 <code>ps</code> 显示的常驻内存大小。以下内容来自 Anthropic 的文档：工作流的上限、运行中的会话采用新设置、Linux 的设置、后台命令的三分钟和十分钟，以及键盘快捷键。heavy-only 这个 hook，是用 Anthropic 文档里的输入格式和十五条命令测试的，没有在真实会话里运行过。我们没有在 Linux 上运行任何东西。测试和英文原文都有 AI 协助。本页由 AI 根据<a href="/loadcap/claude-code-subagents-memory/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
 </div>

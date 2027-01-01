@@ -143,6 +143,7 @@ cargo test</code></pre></div>
 <p>If each build fits alone but not together, <a href="/loadcap/">loadcap</a>, our open-source tool, lets one wait until the cores and memory it asks for are free. Replace 4 GB with what your build needs:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- cargo test -j 2</code></pre></div>
 <p>It does not make a link smaller and does not limit the linkers inside one build. If a single build is killed, use the settings above.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Measured on 29 December 2026 with Rust 1.101.0, GNU ld 2.46.1, LLD 23.1.8 and mold 3.1.0. The Linux programs were linked on a Mac with a cross compiler, one run for each figure, so expect somewhat different numbers on Linux. How doc tests are compiled is from the linked pages.</p>
 </div>

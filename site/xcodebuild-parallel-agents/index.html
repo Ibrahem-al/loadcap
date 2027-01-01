@@ -150,6 +150,7 @@ Request approval for each command.</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap slots set simulator --values UDID1,UDID2
 loadcap run --slot simulator -- sh -c 'xcodebuild test \
   -destination "id=$LOADCAP_SLOT_SIMULATOR"'</code></pre></div>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked from 28 to 30 December 2026 with macOS 27.2.1, Xcode 27.3, Apple Swift 6.4.4 and Codex CLI 0.180.0. We used a small macOS package, with 250 generated files added for the lock. We did not run Simulator or test an iOS app. The line that hands out a simulator was tried with a stand-in for <code>xcodebuild</code>.</p>
 </div>

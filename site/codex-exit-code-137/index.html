@@ -156,6 +156,7 @@ or test into another command.</code></pre></div>
 <p>If commands die only when several run at once, <a href="/loadcap/">loadcap</a>, our open-source tool, can queue them across sessions. Each starts when the memory it asks for is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- cargo build -j 2</code></pre></div>
 <p>It works in Codex’s default sandbox while loadcap runs outside. <code>loadcap init</code> starts it at every login. It cannot save a single command that is too big for the machine, and from outside a container it does not see the container’s limit.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Checked on 28 December 2026 with Codex CLI 0.180.0 on macOS 27.2: every command except <code>dmesg</code>, which we checked on Ubuntu 26.04 for the general guide, and <code>journalctl</code>, which follows systemd’s documentation. The commands that need no Codex were checked again on 30 December with macOS 27.2.1. Codex’s own limits are from its source code for that version.</p>
 </div>

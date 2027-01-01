@@ -156,6 +156,7 @@ done</code></pre></div>
 <p><a href="/loadcap/">loadcap</a>, our open-source tool, deletes nothing either, but <code>loadcap disk</code> lists the worktrees and build folders of projects where its jobs ran, with their size and how to clean them. It also helps with what comes after: every cleaned worktree has to build from nothing, and several full builds at once can fill the memory. With loadcap, each waits until the cores and memory it asks for are free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- npm run build</code></pre></div>
 <p>If you rebuild one worktree at a time, you do not need it.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on 29 and 30 December 2026 with Git 2.54, npm and Xcode 27.3 on macOS 27.2, in small test projects. What pnpm, Time Machine, Claude Code and Codex do is from their documentation.</p>
 </div>

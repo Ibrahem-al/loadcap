@@ -147,6 +147,7 @@
 <p>If each check is as small as it gets and four of them still do not fit, let them take turns. <a href="/loadcap/">loadcap</a>, our open-source tool, is a queue for that, across all worktrees and terminals:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --ram 2 -- npx eslint .</code></pre></div>
 <p>It does not make a check smaller, and it only helps for commands that are started through it. If your checks fit side by side, you do not need it.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Measured on 30 December 2026 on an Apple M5 Pro with 64 GB, macOS 27.2 and Node.js 24.22.2: TypeORM at commit 79e1605 with TypeScript 6.0.3 and 7.1.2, ESLint 10.15.0 and typescript-eslint 8.73.0; Excalidraw at 65d0ecd with TypeScript 5.9.3 and typed rules that the project itself does not use. The computer was busy with other work, so trust the memory more than the seconds. TypeScript 7 was held to two cores. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/typescript-memory-20261230.txt">Every run</a>. Nothing was run on Linux. AI helped run the tests and write this page.</p>
 </div>

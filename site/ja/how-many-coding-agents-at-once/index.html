@@ -180,6 +180,7 @@
 <p id="need">入力した数値では、2ビルドずつ順番に実行する必要があります。<a href="/loadcap/ja/">loadcap</a>は、ビルドのたびに、その時点の空きメモリでこの計算をやり直します。収まらないビルドは、収まるまで待たせます。</p>
 <div class="code"><pre tabindex="0"><code id="cmd">loadcap run --cpu 3 --ram 2.5 -- yarn build</code></pre></div>
 <p>MacとLinuxで使える、無料のオープンソースソフトウェアです。ただし、インストールするものが1つ増え、小さなプロセスが動き続けます。すべてのビルドが収まるなら必要ありません。1つしか収まらないなら、2行のスクリプトで同じことができます。</p>
+<p>インストール（macOS、Linux）：<code>brew install ibrahem-al/tap/loadcap</code>、続けて<code>loadcap init</code>。<a href="/loadcap/ja/#install">Homebrewを使わない方法</a>もあります。</p>
 </section>
 
 <p class="meta">ビルドはGitHubのマシンで測定しました。<code>ubuntu-26.04</code>は2026年12月31日、<code>macos-26</code>は12月26日です。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">測定方法、限界、すべての実行結果（英語）</a>を公開しています。測定の実行とページの執筆にはAIを使いました。</p>
