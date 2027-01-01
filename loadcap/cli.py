@@ -659,7 +659,7 @@ def cmd_uninstall(args):
 
 def cmd_doctor(args):
     from . import doctor
-    return doctor.run(quick=args.quick)
+    return doctor.run(quick=args.quick, as_json=args.json)
 
 
 def _status_line(backup):
@@ -1164,6 +1164,7 @@ def build_parser(only_run=False):
                        description="Looks at the installation, tries each agent's hook, and shows with two tiny jobs that the queue "
                                    "works. Changes no settings. Exit code 1: something is left to do.")
     d.add_argument("--quick", action="store_true", help="without the two test jobs (for scripts and bug reports)")
+    d.add_argument("--json", action="store_true", help="print JSON, for scripts")
     d.set_defaults(fn=cmd_doctor)
 
     ag = sub.add_parser("agents", help="rules and hooks for Codex, Claude Code, Gemini, Cursor")
