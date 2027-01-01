@@ -63,6 +63,7 @@ loadcap limits when active off
 ```
 
 On the command line you can omit `:00` at either end. For example, `9-18` means `09:00-18:00` and `9:30-18` means `09:30-18:00`.
+Hours can also use `am`/`pm`: `9am-5pm` and `"9 am-5 pm"` mean `09:00-17:00` (`12am` is midnight and `12pm` is noon), and the other end may be an unambiguous 24-hour time such as `17:30`, while a bare hour from `1` to `12` without `am`/`pm` (as in `5-9pm` or `9am-5`) is refused rather than guessed.
 Use `loadcap limits when 9-18 off` to remove the same rule.
 
 | Situation | In force while | Where loadcap can't tell |
