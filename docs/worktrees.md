@@ -136,6 +136,47 @@ title  One Two
 `Active jobs: none` and `stopped loadcap` finish the run. The temporary limit goes away with the queue. Skip the printed `Undo` command.
 If the port is busy, change `LOADCAP_PORT` in the block to a free port and try again. If the jobs wait for memory, try again when more is free.
 
+## The short film
+
+[MP4, light](../site/assets/clip-light.mp4) · [MP4, dark](../site/assets/clip-dark.mp4)
+
+**What it shows, in words.** Two Codex and two Claude Code run on one Linux computer with 16 GB, each in its own checkout of VS Code. All four are asked
+to check the types. *Without loadcap* all four checks run at once and the memory is full after about half a minute. The kernel kills one check after 57 s and
+another after 137 s; the other two are done after 198 s. *With loadcap* they run one after another, never more than 8.9 GB are in use, and all four are done after 124 s.
+The last picture has the numbers of all rounds.
+
+**All rounds,** on GitHub's computers, 31 December 2026, loadcap 0.7.1 with its default settings. Four agents each time; a round is over when the last command that wasn't killed is done:
+
+| | Rounds | Finished | The round took, median (fastest to slowest) |
+|---|---|---|---|
+| **Type-check of VS Code 1.151.1**, Linux, 4 cores, 16 GB, 3 GB of swap | | | |
+| without loadcap | 9 | 18 of 36, the others were killed | 192 s (151 to 271) |
+| with loadcap, first round | 9 | 36 of 36 | 158 s (111 to 185) |
+| with loadcap, second round | 5 | 20 of 20 | 124 s (102 to 180) |
+| **Production build of Excalidraw 0.18.1**, macOS, 3 cores, 7 GB | | | |
+| without loadcap | 5 | 8 of 20, the others still ran after 10 minutes | 452 and 555 s in two rounds, over 600 s in three |
+| with loadcap, first round | 5 | 20 of 20 | 178 s (153 to 276) |
+| with loadcap, second round | 4 | 16 of 16 | 169 s (159 to 249) |
+| **Production build of Grafana 13.4.1**, the same Linux | | | |
+| without loadcap | 1 | 4 of 4 | 109 s |
+| with loadcap, which [left this build alone](agent-integration.md#what-it-leaves-alone) | 1 | 4 of 4 | 103 s |
+| with loadcap and a size in `.loadcap.json` | 1 | 4 of 4 | 103 s, the first after 27 s |
+
+- **The film shows a second round.** In the first one loadcap doesn't know yet what a type-check of VS Code uses. It guesses 3 GB, and two run at once:
+  all finished, but up to 15.4 GB were in use, and loadcap asked a job to pause each time. A longer job could have been stopped.
+- **In one round** the two checks that survived without loadcap were done sooner (162 s) than all four with it (182 s, and 173 s in the second round).
+- **Four builds of Grafana fitted,** so there was nothing to win.
+
+**What is real.** The agents (Codex 0.180.0, Claude Code 2.1.358), the commands, loadcap and its decisions, every time and number. It runs 25 times as fast as it was.
+
+**What is not.** A script takes the model's place, whatever name the agents show. It asks for `pnpm run typecheck-client` in both halves, and loadcap's
+[hook](agent-integration.md#what-the-hook-does) puts `loadcap run` in front. It starts nothing again that was killed, as a real model might. Only a part of each
+terminal is seen, faint text is drawn stronger, and in the light version Codex's grey bar is lighter.
+
+To make it again: [clip.yml](../.github/workflows/clip.yml) records on GitHub, then `scripts/clip.py film` and `scripts/clip.mjs`. The recording shown is
+[clip.json](assets/clip.json), the [numbers of every round](../bench/results/agents-at-once-20261231.json) come from three runs
+([1](https://github.com/Ibrahem-al/loadcap/actions/runs/53042871415), [2](https://github.com/Ibrahem-al/loadcap/actions/runs/53044973366), [3](https://github.com/Ibrahem-al/loadcap/actions/runs/53049270633)).
+
 ## The build in the demo
 
 The recording uses three worktrees of loadcap itself and a [temporary queue](../CONTRIBUTING.md#try-the-cli-by-hand-optional).

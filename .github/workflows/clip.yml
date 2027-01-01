@@ -1,0 +1,74 @@
+# Four real coding agents (Codex, Claude Code) start the same heavy command at once on a small computer, without and with the newest released loadcap:
+# docs/worktrees.md#the-short-film. It fills its own runner's memory on purpose. Start it by hand from the Actions tab (about 80 minutes).
+name: Agents at once (film)
+on:
+  workflow_dispatch:
+    inputs:
+      loadcap:
+        description: Which loadcap (a tag of this repository)
+        default: v0.7.1
+permissions:
+  contents: read
+jobs:
+  record:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {os: ubuntu-26.04, project: vscode, agents: 4, order: "without,with,again,sized", n: 1}
+          - {os: macos-26, project: excalidraw, agents: 4, order: "with,again,without", n: 2}
+          - {os: ubuntu-26.04, project: vscode, agents: 4, order: "with,again,sized,without", n: 2}
+          - {os: macos-26, project: excalidraw, agents: 4, order: "without,with,again", n: 3}
+          - {os: ubuntu-26.04, project: vscode, agents: 4, order: "sized,without,with,again", n: 3}
+          - {os: macos-26, project: excalidraw, agents: 4, order: "with,again,without", n: 4}
+          - {os: ubuntu-26.04, project: vscode, agents: 4, order: "without,sized,with,again", n: 4}
+          - {os: macos-26, project: excalidraw, agents: 4, order: "without,with,again", n: 5}
+          - {os: ubuntu-26.04, project: vscode, agents: 4, order: "with,again,without,sized", n: 5}
+    name: ${{ matrix.project }}, ${{ matrix.agents }} agents (${{ matrix.n }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.project == 'excalidraw' && '22.22.0' || '24' }}
+      - name: The published loadcap, and the agents
+        env:
+          LOADCAP: ${{ inputs.loadcap }}
+        run: |
+          pip install -q psutil
+          pipx install "https://github.com/Ibrahem-al/loadcap/archive/refs/tags/$LOADCAP.tar.gz"
+          npm install -g --no-audit --no-fund @openai/codex@latest @anthropic-ai/claude-code@latest pnpm@12.26.0 yarn@1.22.22 --force
+          loadcap --version; codex --version; claude --version
+      - name: One checkout per agent
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+          CYPRESS_INSTALL_BINARY: "0"
+        run: |
+          mkdir -p "$RUNNER_TEMP/work" && cd "$RUNNER_TEMP/work"
+          case ${{ matrix.project }} in
+            excalidraw) git clone -q --depth 1 -b v0.18.1 https://github.com/excalidraw/excalidraw job0
+              (cd job0 && yarn install --frozen-lockfile > ../install.log 2>&1) || { tail -30 install.log; exit 1; }
+              for i in 1 2 3; do cp -cR job0 job$i; done ;;
+            vscode) git clone -q --depth 1 -b 1.151.1 https://github.com/microsoft/vscode job0 ;;
+            grafana) git clone -q --depth 1 -b v13.4.1 https://github.com/grafana/grafana job0 ;;
+          esac
+          [ -e job1 ] || for i in 0 1 2 3; do
+            [ $i = 0 ] || git -C job0 worktree add -q --detach ../job$i
+            (cd job$i && pnpm install --frozen-lockfile ${{ matrix.project != 'grafana' && '--ignore-scripts' || '' }} > ../install.log 2>&1) || { tail -30 install.log; exit 1; }
+          done
+          df -h / | tail -1
+      - name: Record
+        run: python scripts/clip.py record --project ${{ matrix.project }} --work "$RUNNER_TEMP/work" --agents ${{ matrix.agents }} --order ${{ matrix.order }} --out "out/${{ matrix.project }}-${{ matrix.agents }}-${{ matrix.n }}.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film-${{ matrix.project }}-${{ matrix.agents }}-${{ matrix.n }}
+          path: out
