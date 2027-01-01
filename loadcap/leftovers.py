@@ -720,6 +720,9 @@ class WindowsStopping(Stopping):
         while new:
             for pid in new:
                 win.end(self.held[pid])
+            end = time.monotonic() + KILL_WAIT_S        # (it ends a moment later, and may still start one until then)
+            while not all(win.has_ended(self.held[pid]) for pid in new) and time.monotonic() < end:
+                time.sleep(0.01)
             new = self._started_since()
 
     def _started_since(self):

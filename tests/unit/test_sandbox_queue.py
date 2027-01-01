@@ -57,7 +57,7 @@ sys.stdin.read()
 # test_with_a_running_coordinator.)
 QUICK = """
 from loadcap import run_limits, run_wait, sandbox_queue as sq
-sq.LOOK_S, run_limits.LOOK_S, run_wait.CHANGE_S = 0.01, 0.1, 0
+sq.LOOK_S, sq.END_WAIT_S, run_limits.LOOK_S, run_wait.CHANGE_S = 0.01, 20, 0.1, 0
 """
 
 
