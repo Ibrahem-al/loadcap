@@ -1019,7 +1019,15 @@ def build_parser(only_run=False):
                                     "write a first one from what was measured. trust: agree to its limits and \"never\". "
                                     "-- <command>: which sizes this command would get and where they are from; it is not run.")
     pr.add_argument("words", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
-    pr.set_defaults(fn=lambda a: project_file.main(api, a.words))
+
+    def cmd_project(a):
+        code = project_file.main(api, a.words)
+        if code is None:
+            pr.print_help()
+            raise SystemExit(0)
+        return code
+
+    pr.set_defaults(fn=cmd_project)
 
     c = sub.add_parser("cap", help="live CPU target: slow the jobs that run (10-95, or off)")
     c.add_argument("value", nargs="?", help="percent of the whole computer from 10 to 95, or off; without it: what is set, and what it does now")
