@@ -812,7 +812,7 @@ def _parse_memory_gb(text):
 
 
 def _parse_minutes(text):
-    """For awake, a plain number is minutes, just as with an explicit m."""
+    """For awake and --est, a plain number is minutes, just as with an explicit m."""
     if text.endswith("h"):
         return float(text[:-1]) * 60
     return float(text.removesuffix("m"))
@@ -835,7 +835,11 @@ _seconds = _number("expected a number of seconds above 0", zero=False)
 
 
 def _amount(option):
-    return _number("expected a number of %s for %s, for example 4" % ("minutes" if option == "--est" else "cores", option))
+    return _number("expected a number of cores for %s, for example 4" % option)
+
+
+# --est reads a time the way --max-time and awake do, in minutes: 90, 90m and 1.5h are 90.
+_minutes = _number("expected a time for --est, for example 90, 90m or 1.5h", _parse_minutes)
 
 
 def _cores(text):
@@ -960,7 +964,8 @@ def build_parser(only_run=False):
                       help="wait until this much disk space is free on the volume of this folder, next to what running jobs asked "
                            "for. A check before the command starts, not a limit on what it writes. Can't be checked: exit code %d"
                            % run_max_wait.EX_NO_QUEUE)
-    rare.add_argument("--est", type=_amount("--est"), metavar="MINUTES", help="how long it will take, for whoever looks at the queue")
+    rare.add_argument("--est", type=_minutes, metavar="TIME",
+                      help="how long it will take, for whoever looks at the queue (90 or 90m, 1.5h)")
 
     r.add_argument("--priority", type=int, default=2, choices=(1, 2, 3),
                    help="1 = someone is waiting, 2 = normal, 3 = background")
