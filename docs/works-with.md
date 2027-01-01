@@ -380,7 +380,7 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 
 | App | `LOADCAP_HOOK=on` goes into | Checked |
 |---|---|---|
-| <a id="agent-of-empires"></a>Agent of Empires ✓ | for its structured view: `environment = ["LOADCAP_HOOK=on"]` at the top of its `config.toml` | 1.31.0 read |
+| <a id="agent-of-empires"></a>Agent of Empires ✓ | for its structured view: `environment = ["LOADCAP_HOOK=on"]` at the top of its `config.toml`. [A plugin with the queue](https://github.com/Ibrahem-al/aoe-plugin-loadcap) | 1.31.0 read |
 | <a id="claude-squad"></a>Claude Squad | not needed | version of November 2026 tried |
 | <a id="cli-agent-orchestrator"></a>CLI Agent Orchestrator (`cao`) | not needed. Its `handoff` ends after 10 minutes unless the agent asks for more | 2.8.0 read |
 | <a id="cmux"></a>cmux | not needed; its agent chat panes that ask aren't queued (read) | 0.65.2.2 tried |
@@ -388,6 +388,7 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 | <a id="emdash"></a>Emdash ✓ | Environment variables | 1.2.30 tried |
 | [Happy, HAPI, Omnara](#happy-hapi-and-omnara) | HAPI: `LOADCAP_HOOK=on hapi runner start` | Happy 1.2.10, HAPI 0.37.5 tried; Omnara read |
 | <a id="herdr"></a>herdr | not needed. [A popup with the queue](look.md#one-line-for-a-status-bar-or-prompt-loadcap-status---line) | 0.9.5: its server and a pane tried, no agent |
+| <a id="kandev"></a>Kandev | not needed in its "bypass" mode, others not tried. [A plugin with the queue](https://github.com/Ibrahem-al/kandev-plugin-loadcap) | 0.112.0 tried with Claude Code |
 | [Orca](#orca) ✓ | Settings → Agents | version of 28 December 2026 tried |
 | [Paradev (Superset)](#paradev) ✓ | in front of the command: Settings → Terminal → Agent settings → Claude | 2.2.0 tried |
 | [paseo](#paseo) ✓ | `~/.paseo/config.json`, see below | 0.23.0 tried |
