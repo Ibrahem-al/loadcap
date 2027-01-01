@@ -280,13 +280,28 @@ def cmd_fan(args):
     return 0
 
 
-def cmd_job_action(action, jid, as_json=False):
-    jid = job_words.full_job_id(api, jid)
-    if as_json:
-        print(json.dumps(api("POST", "/jobs/%s/%s" % (jid, action), {}), indent=2))
-    else:
-        print(job_words.act(api, action, jid))
-    return 0
+def cmd_job_action(action, jids, as_json=False):
+    ids = list(dict.fromkeys([jids] if isinstance(jids, str) else jids))
+    if as_json and len(ids) > 1:
+        raise UsageError("%s: --json takes one job id" % action)
+    code = 0
+    for jid in ids:
+        try:
+            full = job_words.full_job_id(api, jid)
+            if as_json:
+                print(json.dumps(api("POST", "/jobs/%s/%s" % (full, action), {}), indent=2))
+            else:
+                print(job_words.act(api, action, full))
+        except urllib.error.HTTPError as e:
+            print("%s: %s" % (jid, connection_error_text(e)), file=sys.stderr)
+            code = 1
+        except ValueError as e:
+            print("%s: %s" % (jid, connection_error_text(e)), file=sys.stderr)
+            code = 1
+        except urllib.error.URLError as e:
+            print(connection_error_text(e), file=sys.stderr)
+            return 1
+    return code
 
 
 def cmd_priority(args):
@@ -1007,15 +1022,15 @@ def build_parser(only_run=False):
     f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM, or full for no limit; without it: what is set, and what it does now")
     f.set_defaults(fn=cmd_fan)
 
-    for act, helptext, more in (("pause", "pause a job", None), ("resume", "resume a job", None),
-                                ("stop", "end a job; a training can go on later from its last save",
-                                 "Ends a job and frees its memory. A training can go on later from its last save."),
-                                ("cancel", "end a job and drop it from the list",
-                                 "Drops a job from the list, and stops it first if it still runs."),
-                                ("stop-after-save", "stop a training right after its next checkpoint", None)):
+    for act, helptext, more in (("pause", "pause one or more jobs", None), ("resume", "resume one or more jobs", None),
+                                ("stop", "end one or more jobs; a training can go on later from its last save",
+                                 "Ends one or more jobs and frees their memory. A training can go on later from its last save."),
+                                ("cancel", "end one or more jobs and drop them from the list",
+                                 "Drops one or more jobs from the list, and stops each first if it still runs."),
+                                ("stop-after-save", "stop one or more trainings right after their next checkpoint", None)):
         sp = sub.add_parser(act, help=helptext, description=more)
-        sp.add_argument("job_id", type=_job_id, help="as `loadcap status` shows it")
-        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer")
+        sp.add_argument("job_id", nargs="+", type=_job_id, help="one or more job ids, as `loadcap status` shows them")
+        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (single job id only)")
         sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
 
     py = sub.add_parser("priority", help="who is next in the queue: 1 (first), 2 or 3 (last)",
