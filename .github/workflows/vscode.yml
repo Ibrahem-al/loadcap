@@ -54,7 +54,7 @@ jobs:
     # From the installation of the extension to the first job that waits, with the loadcap of this checkout. Outside pull requests also
     # with the line that the extension types: it installs loadcap as a user gets it, from main or from the Homebrew tap.
     name: try (${{ matrix.os }}, VS Code ${{ matrix.vscode }}, loadcap ${{ matrix.loadcap }})
-    needs: package
+    # It starts beside `package`: until that is done, it has enough to fetch.
     strategy:
       fail-fast: false
       matrix:
@@ -78,14 +78,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - uses: actions/download-artifact@v4
-        with:
-          name: vsix
-          path: packaging/integrations/vscode
       - run: npm install --no-save --ignore-scripts --no-package-lock @vscode/test-electron@4.0.0
-      - name: A screen for Linux
+      - name: Download VS Code
+        env:
+          VSCODE: ${{ matrix.vscode }}
+        run: node -e 'require("@vscode/test-electron").downloadAndUnzipVSCode(process.env.VSCODE)'
+      - name: Pictures on Linux (the image has a screen, xvfb, but nothing that takes a picture of it)
         if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -qy xvfb imagemagick
+        run: timeout 60 sudo sh -c 'apt-get update -q && apt-get install -qy --no-install-recommends imagemagick' || echo "::notice::no pictures in this run"      # (once this took five minutes; no check needs them)
+      - name: Where Homebrew keeps what pip has built
+        if: runner.os == 'macOS' && matrix.loadcap == 'as typed'
+        run: echo "PIP_WHEELS=$(brew --cache)/pip_cache" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4      # only what builds the packages, never loadcap or a package of its own: see homebrew.yml, which has the same cache
+        if: runner.os == 'macOS' && matrix.loadcap == 'as typed'
+        with:
+          path: ${{ env.PIP_WHEELS }}
+          key: homebrew-pip-${{ matrix.os }}-${{ github.run_id }}
+          restore-keys: homebrew-pip-${{ matrix.os }}-
+      - name: The packed extension, as soon as the job `package` has it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          for _ in $(seq 60); do
+            if [ -n "$(gh api "$run/artifacts?name=vsix" --jq '.artifacts[].id')" ]; then gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n vsix && exit; fi
+            case "$(gh api "$run/jobs" --jq '.jobs[] | select(.name == "package") | .conclusion')" in failure|cancelled|timed_out) break ;; esac
+            sleep 3
+          done
+          echo "::error::the job \`package\` has packed nothing"; exit 1
       - name: From the installation to the first job that waits
         env:
           VSCODE: ${{ matrix.vscode }}
@@ -101,7 +121,7 @@ jobs:
           if-no-files-found: ignore
 
   marketplace:
-    needs: try
+    needs: [package, try]
     if: inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -125,7 +145,7 @@ jobs:
           "$RUNNER_TEMP/npm/node_modules/.bin/vsce" publish --oidc --skip-duplicate --packagePath loadcap-*.vsix
 
   open-vsx:
-    needs: try
+    needs: [package, try]
     if: inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

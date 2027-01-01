@@ -58,7 +58,19 @@ jobs:
       - if: matrix.what == 'style'
         run: brew style local/test
       - if: matrix.what == 'install'
-        run: cp formula/local.rb "$(brew --repository local/test)/Formula/loadcap.rb"
+        run: |
+          cp formula/local.rb "$(brew --repository local/test)/Formula/loadcap.rb"
+          echo "PIP_WHEELS=$(brew --cache)/pip_cache" >> "$GITHUB_ENV"
+      # Homebrew builds each Python package from source, and for each of them pip first builds what builds it (setuptools, hatchling, flit ...) from
+      # source too: more than half of the time. pip keeps those, here from run to run, as on the computer of a user who installs a second time.
+      # loadcap and the packages in the formula are never among them: pip takes them from a folder, and builds them anew each time. The tap's own
+      # test, which each release has to pass before the tap gets it, starts with nothing.
+      - if: matrix.what == 'install'
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.PIP_WHEELS }}
+          key: homebrew-pip-${{ matrix.os }}-${{ github.run_id }}
+          restore-keys: homebrew-pip-${{ matrix.os }}-
       - if: matrix.what == 'install'
         run: brew install --build-from-source --verbose local/test/loadcap
       - if: matrix.what == 'install'

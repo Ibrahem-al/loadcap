@@ -10,7 +10,11 @@ const [vsix, program] = process.argv.slice(2).map((p) => path.resolve(p))
 const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'lc-')))      // short: a socket's path may have about 100 characters
 const project = path.join(top, 'shop')
 fs.mkdirSync(project)
-fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ scripts: { build: 'node -e "setTimeout(() => {}, 45000)"' } }))
+fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({ scripts: { build: 'node build.js' } }))
+// A build that runs until inside.js has seen enough of it
+fs.writeFileSync(path.join(project, 'build.js'), `const end = Date.now() + 120000
+setInterval(() => { if (require('fs').existsSync('enough') || Date.now() > end) process.exit() }, 200)
+`)
 
 const env = { ...process.env, LOADCAP_PORT: '8700', LOADCAP_HOME: path.join(top, 'home'), VSIX: vsix, PROGRAM: program || '',
   SHOTS: path.resolve('shots') }

@@ -397,9 +397,14 @@ def test_one_that_keeps_starting_others_leaves_none_behind(start):
     i = listed(a.server, lambda i: len(i.tree) > 3)
     assert leftovers.stop([i])[0]["result"] == "ended"
     time.sleep(1)
-    left = [p for p in psutil.process_iter() if leftovers._try(p.ppid) == a.server]
-    for p in left:
-        p.kill()
+    left = []
+    for p in psutil.process_iter():
+        if leftovers._try(p.ppid) == a.server:
+            try:
+                p.kill()
+                left.append(p)
+            except psutil.NoSuchProcess:
+                pass            # it has ended: Windows lists it as long as some program holds it open
     assert not left
 
 

@@ -18,7 +18,7 @@ const vscode = {
     executeCommand: async () => {} },
   workspace: { workspaceFolders: undefined, getConfiguration: () => ({ get: () => seen.port }), onDidChangeConfiguration: () => nothing },
   window: {
-    state: { focused: true }, onDidChangeWindowState: () => nothing, createStatusBarItem: () => item,
+    state: { focused: true }, onDidChangeWindowState: (does) => { seen.turned = does; return nothing }, createStatusBarItem: () => item,
     showInformationMessage: async (m) => { seen.said.push(m); return seen.answer }, showWarningMessage: (m) => { seen.said.push(m) },
     createTerminal: ({ cwd }) => ({ shellIntegration: {}, show() {}, sendText: (line, enter) => { seen.typed.push({ line, enter, cwd }) } }),
     createQuickPick() {
@@ -192,6 +192,21 @@ test('a lock file left in the home folder says nothing about a project below it'
   assert.equal(build(app), 'npm run build')
   fs.writeFileSync(path.join(top, 'code', 'pnpm-lock.yaml'), '')
   assert.equal(build(app), 'pnpm run build')
+})
+
+test('it looks every 5 s, in a window behind others every 30 s, and at once when that comes to the front', async (t) => {
+  const waits = [], { state } = vscode.window
+  t.after(() => { state.focused = true })
+  t.mock.method(globalThis, 'setTimeout', (does, ms) => { waits.push(ms) })
+  seen.port = 1
+  state.focused = false
+  const context = { subscriptions: [], extension: { id: 'ibrahem-al.loadcap' } }
+  await activate(context)
+  state.focused = true
+  seen.turned({ focused: true })
+  for (const end = Date.now() + 3000; waits.length < 2 && Date.now() < end;) await new Promise(setImmediate)
+  for (const s of context.subscriptions) s.dispose && s.dispose()
+  assert.deepEqual(waits, [30000, 5000])
 })
 
 test('from a click to loadcap and back', async (t) => {
