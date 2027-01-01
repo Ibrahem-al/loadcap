@@ -243,10 +243,20 @@ def processes():
     return table
 
 
+def _every_windows():
+    """All processes. psutil.process_iter() remembers the name and the parent of those it has seen, and since version 6 it doesn't notice
+    when Windows gives the number of one that has ended to another: a server that got the number of a conhost.exe stayed hidden."""
+    for p in psutil.process_iter():
+        if not p.is_running():          # (another has its number by now, or none)
+            p = _try(lambda p=p: psutil.Process(p.pid))
+        if p:
+            yield p
+
+
 def _processes_windows():
     """The same. What was started as administrator can't be read from an ordinary terminal, so it is left out there."""
     table = {}
-    for p in psutil.process_iter():
+    for p in _every_windows():
         try:
             if p.pid > 4 and win.is_mine(p.pid) and p.name().lower() not in win.CONSOLE_HOSTS:
                 q = Proc(p)
@@ -259,7 +269,8 @@ def _processes_windows():
 
 def _hidden_agents():
     """Windows: the agents that run but can't be read: started as administrator, or by somebody else. Only their name can be seen."""
-    return [p.pid for p in psutil.process_iter() if kinds.agent([_try(p.name, "")]) and win.is_mine(p.pid) is None] if WINDOWS else []
+    # (each is asked anew: of one that can't be read, psutil can't tell whether it is still the same)
+    return [pid for pid in psutil.pids() if kinds.agent([_try(lambda: psutil.Process(pid).name(), "")]) and win.is_mine(pid) is None] if WINDOWS else []
 
 
 def _with_window():
@@ -728,7 +739,7 @@ class WindowsStopping(Stopping):
     def _started_since(self):
         """What the held ones have started after they were listed is theirs too. -> the pids that are held now"""
         before = set(self.births)
-        for p in psutil.process_iter():
+        for p in _every_windows():
             born = process_id.birth(p.pid) if p.pid not in before and _try(p.ppid) in self.held else None
             if born is not None and born >= self.births[p.ppid()] and _try(p.name, "").lower() not in win.CONSOLE_HOSTS:
                 self._hold(p.pid, born)
