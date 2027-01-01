@@ -1562,8 +1562,9 @@ def _crash(p):
 
 STUBBORN = ("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('ready', flush=True); "
             "time.sleep(300)")
-FAMILY = ("import subprocess, sys, time; k = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(300)']); "
-          "print('ready %d' % k.pid, flush=True); time.sleep(300)")
+# (ready once the child is: the Python of python.org starts itself again with exec, and macOS lets a process that is stopped just then go on)
+FAMILY = ("import subprocess, sys, time; k = subprocess.Popen([sys.executable, '-c', 'import time; print(1, flush=True); time.sleep(300)'], "
+          "stdout=subprocess.PIPE); k.stdout.readline(); print('ready %d' % k.pid, flush=True); time.sleep(300)")
 _kids = []
 
 
