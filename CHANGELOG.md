@@ -12,6 +12,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap pause`, `resume`, `stop`, `cancel` and `stop-after-save` take several jobs: `loadcap cancel ID ID`. Thanks to @alessiocapelli9-max (#267).
 - VS Code extension: a project with Maven's wrapper is built with `./mvnw` instead of `mvn`, which may not be installed. Thanks to @liu-yanhwr (#269).
 - `loadcap run --est` reads `90m` and `1.5h` too, as `--max-time` does. Thanks to @h55n (#273).
+- `loadcap pause --all` and `loadcap resume --all`, as the dashboard's buttons do. Thanks to @alessiocapelli9-max (#284).
+- `loadcap top`: Home or `g` chooses the first job, End or `G` the last one, and Page Up and Page Down move by ten. Thanks to @4onv (#282).
 
 ### Fixed
 
