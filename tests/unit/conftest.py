@@ -183,12 +183,26 @@ def _no_ps():
     return False
 
 
+def pytest_ignore_collect(collection_path, config):
+    """The files of the other parts aren't read at all. (One that is named on the command line is, and its tests are then left out below.)"""
+    if config.getoption("--part") and collection_path.suffix == ".py" and str(collection_path.parent) == parts.HERE:
+        k, n = parts.which(config.getoption("--part"))
+        if parts.files(n).get(collection_path.name, k) != k:
+            return True
+
+
+def _names(items):
+    return [(os.path.basename(str(item.fspath)), item.name) for item in items]
+
+
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--part"):
         k, n = parts.which(config.getoption("--part"))
-        mine = [part == k for part in parts.divide([item.name for item in items], n)]
+        mine = [part == k for part in parts.divide(_names(items), n)]
         config.hook.pytest_deselected(items=[item for item, yes in zip(items, mine) if not yes])
         items[:] = [item for item, yes in zip(items, mine) if yes]
+    if os.environ.get("PYTEST_XDIST_WORKER_COUNT"):         # (each worker puts them in the same order: pytest-xdist wants that)
+        items[:] = [items[i] for i in parts.longest_first(_names(items), int(os.environ["PYTEST_XDIST_WORKER_COUNT"]))]
     for item in items if os.name == "nt" else ():
         file = os.path.basename(str(item.fspath))
         why = WINDOWS_SKIPS.get(file) or WINDOWS_SKIPS.get("%s::%s" % (file, getattr(item, "originalname", None) or item.name))
@@ -198,6 +212,12 @@ def pytest_collection_modifyitems(config, items):
         for item in items:
             if "%s::%s" % (os.path.basename(str(item.fspath)), item.name) in NEEDS_PS:
                 item.add_marker(pytest.mark.skip(reason="this sandbox does not start /bin/ps, which the watchdog needs"))
+
+
+def pytest_collection_finish():
+    """Python looks through all objects again and again for what can go, and most of them are the tests themselves and the modules, which stay."""
+    gc.collect()
+    gc.freeze()
 
 
 _ended = [0]
@@ -256,6 +276,24 @@ def no_job_left_open(monkeypatch):
     for p in still:
         windows.ended(p)            # (so that only this test fails, and none after it)
     assert not [p.args for p in still], "still open: call system.ended(p) when the command is over"
+
+
+@pytest.fixture(autouse=True, scope="session")
+def new_databases_are_copies(tmp_path_factory):
+    """Making a new database takes 70 steps, and these tests open over 3000. So here only the first one is made, and every other new one begins
+    as a copy of its file, which is the same; then DB() goes on as usual. (Each coordinator that a test starts still makes its own.)"""
+    from loadcap import db
+    new, steps, opened = str(tmp_path_factory.mktemp("database") / "new.db"), (db.SCHEMA, db.MIGRATIONS), db.DB.__init__
+    db.DB(new).conn.close()
+
+    def init(self, path, _reader=False):
+        if not _reader and db.SCHEMA is steps[0] and db.MIGRATIONS is steps[1] and os.path.isdir(os.path.dirname(path)) \
+                and not any(os.path.lexists(path + end) for end in ("", "-wal", "-shm", "-journal")):
+            shutil.copyfile(new, path)
+        opened(self, path, _reader)
+    db.DB.__init__ = init
+    yield
+    db.DB.__init__ = opened
 
 
 @pytest.fixture(autouse=True)

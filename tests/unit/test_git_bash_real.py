@@ -5,6 +5,7 @@ import os
 import random
 import shutil
 import subprocess
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -106,21 +107,26 @@ def test_a_changed_line_does_the_same(env, tools, tmp_path):                    
 @pytest.mark.skipif(not shutil.which("npm"), reason="npm is not installed")
 def test_real_npm_does_the_same(env, tools, tmp_path, monkeypatch):                 # noqa: F811
     monkeypatch.setattr(__import__("sys").modules["heavy_commands"], "_package_script", lambda *_a: ("npm", 1, 1))
-    bad = []
-    for n, line in enumerate(("npm run build", "npm run fails; echo $?", "npm run build 2>&1 | tail -1", "npm run -s build -- --base=/app/ 'a b' x=y", "CI=1 npm run build > out.txt")):
+    lines = ("npm run build", "npm run fails; echo $?", "npm run build 2>&1 | tail -1", "npm run -s build -- --base=/app/ 'a b' x=y", "CI=1 npm run build > out.txt")
+    one = threading.Lock()          # (the hook itself has one line at a time)
+
+    def both(item):
+        n, line = item
         folder = tmp_path / str(n)
         results = []
         for new in (False, True):
             folder.mkdir()
             (folder / "package.json").write_text(json.dumps({"name": "x", "version": "1.0.0", "scripts": {"build": "args.exe built", "fails": "args.exe exit3"}}))
-            text = changed(line, folder) if new else line
+            with one:
+                text = changed(line, folder) if new else line
             assert text and (LOADCAP[:-4].replace("\\", "/") in text) is new, text
             p = run_tree([GIT_BASH, "-c", text], cwd=str(folder), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
             out = folder / "out.txt"
             results.append((p.returncode, p.stdout, out.read_bytes() if out.exists() else None))
             shutil.rmtree(str(folder))
-        if results[0] != results[1]:
-            bad.append((line, results))
+        return None if results[0] == results[1] else (line, results)
+    with ThreadPoolExecutor(4) as pool:
+        bad = [x for x in pool.map(both, enumerate(lines)) if x]
     assert not bad
 
 
