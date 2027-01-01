@@ -823,6 +823,18 @@ def test_non_memory_flags_still_reject_units(flag):
     assert run_cli("run", flag, "4GB", "--", "x") == 2
 
 
+@pytest.mark.parametrize("given, minutes", [("90", 90.0), ("90m", 90.0), ("1.5h", 90.0), ("0", 0.0)])
+def test_est_reads_minutes_with_a_unit(given, minutes):
+    assert cli.build_parser().parse_args(["run", "--est", given, "--", "true"]).est == minutes
+
+
+@pytest.mark.parametrize("given", ["h", "2d", "-1h", "infh"])
+def test_est_refuses_a_time_it_cannot_read(given, capsys):
+    assert run_cli("run", "--est=" + given, "--", "true") == 2
+    err = capsys.readouterr().err
+    assert "--est" in err and "1.5h" in err
+
+
 def test_status_shows_a_cap_only_when_one_is_set(monkeypatch, capsys):
     off, no_fan = {"limit_pct": 0, "active": False, "duty": 1.0, "action": ""}, {"limit_rpm": None, "status": "ok", "level": 0}
     for cap, heat, shown in (
