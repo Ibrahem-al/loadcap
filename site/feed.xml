@@ -5,8 +5,16 @@
 <id>https://ibrahem-al.github.io/loadcap/</id>
 <link href="https://ibrahem-al.github.io/loadcap/"/>
 <link rel="self" type="application/atom+xml" href="https://ibrahem-al.github.io/loadcap/feed.xml"/>
-<updated>2026-12-31T00:00:00Z</updated>
+<updated>2027-01-01T00:00:00Z</updated>
 <author><name>Ibrahem-al</name><uri>https://github.com/Ibrahem-al</uri></author>
+<entry>
+<title>How much memory does a coding agent take?</title>
+<id>https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/</id>
+<link href="https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/"/>
+<published>2027-01-01T00:00:00Z</published>
+<updated>2027-01-01T00:00:00Z</updated>
+<summary>Claude Code, Codex, Gemini CLI, OpenCode and four others, 300 commands each: 180 to 730 MB at the end, one with a peak of 2.8 GB. With script and raw data.</summary>
+</entry>
 <entry>
 <title>We ran 657 pairs of dev commands at once: 112 gave wrong results</title>
 <id>https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/</id>

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How much memory does a coding agent take? Eight of them, measured</title>
+<meta name="description" content="Claude Code, Codex, Gemini CLI, OpenCode and four others, 300 commands each: 180 to 730 MB at the end, one with a peak of 2.8 GB. With script and raw data.">
+<link rel="canonical" href="https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/">
+<meta property="og:url" content="https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="loadcap">
+<meta property="og:title" content="How much memory does a coding agent take? Eight of them, measured">
+<meta property="og:description" content="Claude Code, Codex, Gemini CLI, OpenCode and four others, 300 commands each: 180 to 730 MB at the end, one with a peak of 2.8 GB. With script and raw data.">
+<meta property="og:image" content="https://ibrahem-al.github.io/loadcap/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#00463c">
+<link rel="icon" href="/loadcap/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/loadcap/assets/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/loadcap/assets/site.css">
+<script src="/loadcap/assets/site.js" defer></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How much memory does a coding agent take?",
+  "description": "Claude Code, Codex, Gemini CLI, OpenCode and four others, 300 commands each: 180 to 730 MB at the end, one with a peak of 2.8 GB. With script and raw data.",
+  "url": "https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/",
+  "image": "https://ibrahem-al.github.io/loadcap/og.png",
+  "datePublished": "2027-01-01",
+  "dateModified": "2027-01-01",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "Ibrahem-al",
+    "url": "https://github.com/Ibrahem-al"
+  }
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/loadcap/"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path fill="var(--lease)" d="M2 13h9v9H2zM13 16h9v6h-9z"/><path fill="currentColor" d="M0 8h24v2.5H0z"/></svg>loadcap</a>
+  <nav aria-label="Main">
+    <a href="/loadcap/#install">Install</a>
+    <a href="/loadcap/#how">How it works</a>
+    <a href="/loadcap/#guides">Guides</a>
+    <a href="https://github.com/Ibrahem-al/loadcap">GitHub</a>
+  </nav>
+</div></header>
+<main id="main" class="page"><article>
+<div class="head"><div class="wrap">
+<h1>How much memory does a coding agent take?</h1>
+<div class="answer">
+<p><strong>After 300 commands, between 180 and 730 MB, depending on the program.</strong> We let eight terminal agents run the same 300 commands on a Linux machine, with a script in place of the model. Claude Code ended at 180 MB, Codex at 325, Gemini CLI at 551, OpenCode at 730.</p>
+<p>The end is not the whole story. Qwen Code ended at 469 MB, but for under a second it took 2.8 GB, in every run. That comes from Node 24 and goes away with Node 26. And closing Codex leaves about 150 MB running.</p>
+</div>
+</div></div>
+<div class="wrap cols">
+<nav class="toc" aria-labelledby="toc-h">
+<h2 id="toc-h">On this page</h2>
+<ul>
+<li><a href="#eight-agents">Eight agents, 300 commands</a></li>
+<li><a href="#longer">Does it grow with the session?</a></li>
+<li><a href="#peaks">The short peaks</a></li>
+<li><a href="#nine-months">Nine months ago and now</a></li>
+<li><a href="#codex-stays">What stays when you close Codex</a></li>
+<li><a href="#yours">Measure your own</a></li>
+<li><a href="#method">How it was measured, and what is missing</a></li>
+<li><a href="#where-loadcap-fits">Where loadcap fits</a></li>
+</ul>
+</nav>
+<div class="text">
+<h2 id="eight-agents">Eight agents, 300 commands</h2>
+<figure class="chart">
+<svg viewBox="0 0 640 470" role="img" aria-labelledby="c1"><path class="grid" d="M46 8 V440"/><text class="mid" x="46" y="462">0</text><path class="grid" d="M236 8 V440"/><text class="mid" x="236" y="462">1</text><path class="grid" d="M426 8 V440"/><text class="mid" x="426" y="462">2</text><path class="grid" d="M616 8 V440"/><text class="mid" x="616" y="462">3</text><text class="end" x="606" y="462">GB</text><text x="52" y="28">Claude Code: 180 MB, peak 203</text><rect class="wait" x="46" y="36" width="39" height="20" rx="2"/><rect class="run" x="46" y="36" width="34" height="20" rx="2"/><text x="52" y="81">Crush: 188 MB, peak 266</text><rect class="wait" x="46" y="89" width="50" height="20" rx="2"/><rect class="run" x="46" y="89" width="36" height="20" rx="2"/><text x="52" y="134">pi: 228 MB, peak 233</text><rect class="wait" x="46" y="142" width="44" height="20" rx="2"/><rect class="run" x="46" y="142" width="43" height="20" rx="2"/><text x="52" y="187">Codex: 325 MB, peak 331</text><rect class="wait" x="46" y="195" width="63" height="20" rx="2"/><rect class="run" x="46" y="195" width="62" height="20" rx="2"/><text x="52" y="240">Copilot CLI: 385 MB, peak 439</text><rect class="wait" x="46" y="248" width="83" height="20" rx="2"/><rect class="run" x="46" y="248" width="73" height="20" rx="2"/><text x="52" y="293">Qwen Code: 469 MB, peak 2,770</text><rect class="wait" x="46" y="301" width="526" height="20" rx="2"/><rect class="run" x="46" y="301" width="89" height="20" rx="2"/><text x="52" y="346">Gemini CLI: 551 MB, peak 793</text><rect class="wait" x="46" y="354" width="151" height="20" rx="2"/><rect class="run" x="46" y="354" width="105" height="20" rx="2"/><text x="52" y="399">OpenCode: 730 MB, peak 1,451</text><rect class="wait" x="46" y="407" width="276" height="20" rx="2"/><rect class="run" x="46" y="407" width="139" height="20" rx="2"/></svg>
+<figcaption id="c1">Memory in gigabytes. The full bar is the agent at rest after 300 commands, the dashed one its highest moment on the way. Medians of three runs.</figcaption>
+</figure>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Agent</th><th scope="col">New session</th><th scope="col">After 300 commands</th><th scope="col">Highest moment</th><th scope="col">One more new session</th></tr></thead>
+<tbody>
+<tr><th scope="row">Claude Code 2.1.358</th><td data-l="New session">134 MB</td><td data-l="After 300 commands">180 MB</td><td data-l="Highest moment">203 MB</td><td data-l="One more new session">31 MB</td></tr>
+<tr><th scope="row">Crush 1.2.1</th><td data-l="New session">158 MB</td><td data-l="After 300 commands">188 MB</td><td data-l="Highest moment">266 MB</td><td data-l="One more new session">53 MB</td></tr>
+<tr><th scope="row">pi 1.12.0</th><td data-l="New session">124 MB</td><td data-l="After 300 commands">228 MB</td><td data-l="Highest moment">233 MB</td><td data-l="One more new session">75 MB</td></tr>
+<tr><th scope="row">Codex 0.180.0</th><td data-l="New session">257 MB</td><td data-l="After 300 commands">325 MB</td><td data-l="Highest moment">331 MB</td><td data-l="One more new session">15 MB</td></tr>
+<tr><th scope="row">Copilot CLI 1.0.129</th><td data-l="New session">310 MB</td><td data-l="After 300 commands">385 MB</td><td data-l="Highest moment">439 MB</td><td data-l="One more new session">110 MB</td></tr>
+<tr><th scope="row">Qwen Code 0.35.1</th><td data-l="New session">188 MB</td><td data-l="After 300 commands">469 MB</td><td data-l="Highest moment">2,770 MB</td><td data-l="One more new session">135 MB</td></tr>
+<tr><th scope="row">Gemini CLI 0.74.1</th><td data-l="New session">324 MB</td><td data-l="After 300 commands">551 MB</td><td data-l="Highest moment">793 MB</td><td data-l="One more new session">269 MB</td></tr>
+<tr><th scope="row">OpenCode 1.19.6</th><td data-l="New session">539 MB</td><td data-l="After 300 commands">730 MB</td><td data-l="Highest moment">1,451 MB</td><td data-l="One more new session">417 MB</td></tr>
+</tbody></table></div>
+<p>The last column is what a second session added while the first was open, both still unused. It is often less than the first one, because two copies of a program share part of their memory. Codex adds least: its sessions use one common background process.</p>
+<p>All of this is the agent alone. The commands printed some text and ended. A real build is another size: <a href="/loadcap/how-many-coding-agents-at-once/#sources">one production build of a Vite app took 2.5 GB</a> in an earlier test of ours.</p>
+
+<h2 id="longer">Does it grow with the session?</h2>
+<p>Yes, but for most of them not much after the start. The first 100 commands did most of it. From command 100 to 300, Claude Code added 11 MB, Codex 11, pi 38 and Gemini CLI 47.</p>
+<p>One likely reason is that agents shorten their own history. We gave each about 2.4 MB of output to read, roughly 600,000 tokens, and nearly all of them worked with a window of 200,000. Claude Code summarized its conversation four times on the way, Codex and OpenCode three times.</p>
+<p>This does not mean that nobody has a problem. People have reported far more, for example <a href="https://github.com/anthropics/claude-code/issues/57987">over 10 GB in Claude Code 2.1.118</a> after one to two hours with a window of a million tokens. Our sessions took three to four minutes, so a leak that needs hours would not show.</p>
+
+<h2 id="peaks">The short peaks</h2>
+<p>A monitor that looks every few seconds misses them, but the kernel does not. If memory is short at that moment, <a href="/loadcap/exit-code-137-killed/">something is killed</a>.</p>
+<ul>
+<li><strong>Qwen Code 0.35.1</strong> jumped from about 0.5 to 2.8 GB during its first commands and was back below 0.5 GB in under a second, in all three runs. The cause is known: to judge whether a command is safe, Qwen Code reads it with a parser made of WebAssembly, and the compiler inside Node 24 and 25 takes that much to make the parser faster. <a href="https://github.com/QwenLM/qwen-code/issues/15165">Their issue</a> has the details, and a case where Linux killed it at a limit of 1 GB. A smaller JavaScript heap does not help, a newer Node does: we ran it three more times on each of two other versions, for 30 to 50 commands, and the highest moment was 428 to 486 MB on Node 26 and 456 to 524 on Node 22 (<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/qwen-node-20270101.json">data</a>). Qwen Code warns at the start, but only for Node 24 up to 24.22.1 and Node 25. Node 24.24.0, which we used, is newer and has the same peak.</li>
+<li><strong>OpenCode 1.19.6</strong> peaked at 1.6 to 3.8 GB when it was started for the very first time in an empty home folder, and 25 seconds later it still held 1.3 to 3.2 GB. Later starts stayed below 1.2 GB. The table counts from the second start. In the earlier trials, one of five sessions also jumped to 2.7 GB during its first 50 commands and stayed there to the end. In the three runs of the table that did not happen. We don’t know the cause of either.</li>
+</ul>
+<h2 id="nine-months">Nine months ago and now</h2>
+<p>The newest versions at the end of March 2026 against those of 1 January 2027, same commands, same machine. The old ones ran twice. pi’s package did not exist yet under its present name, Crush we did not try, and the old Qwen Code was killed in our trial, so it has no number.</p>
+<div class="tablewrap"><table>
+<thead><tr><th scope="col">Agent</th><th scope="col">Versions</th><th scope="col">After 300 commands</th><th scope="col">Highest moment</th></tr></thead>
+<tbody>
+<tr><th scope="row">Claude Code</th><td data-l="Versions">2.1.89, 2.1.358</td><td data-l="After 300 commands">421 MB, now 180 MB</td><td data-l="Highest moment">707 MB, now 203 MB</td></tr>
+<tr><th scope="row">Copilot CLI</th><td data-l="Versions">1.0.14, 1.0.129</td><td data-l="After 300 commands">807 MB, now 385 MB</td><td data-l="Highest moment">875 MB, now 439 MB</td></tr>
+<tr><th scope="row">Gemini CLI</th><td data-l="Versions">0.35.3, 0.74.1</td><td data-l="After 300 commands">910 MB, now 551 MB</td><td data-l="Highest moment">1,624 MB, now 793 MB</td></tr>
+<tr><th scope="row">OpenCode</th><td data-l="Versions">1.3.12, 1.19.6</td><td data-l="After 300 commands">734 MB, now 730 MB</td><td data-l="Highest moment">887 MB, now 1,451 MB</td></tr>
+<tr><th scope="row">Codex</th><td data-l="Versions">0.118.0, 0.180.0</td><td data-l="After 300 commands">127 MB, now 325 MB</td><td data-l="Highest moment">130 MB, now 331 MB</td></tr>
+</tbody></table></div>
+<p>At rest, Claude Code and Copilot CLI need less than half of what they did. If you remember one of them as heavy, update first and look again. Codex went the other way, and the next section shows part of the reason.</p>
+
+<h2 id="codex-stays">What stays when you close Codex</h2>
+<p>Codex 0.180.0 starts a background server with its first session. After <code>/quit</code> we waited a minute, and two processes were still there: the server with 129 MB and its updater with 22. After 300 commands it was 200 MB together. The next session uses them again, so this is by design and not a leak. Whether it should be the default is <a href="https://github.com/openai/codex/issues/48195">being discussed</a>. To do without, put this into <code>~/.codex/config.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code>[features]
+daemon_auto_start = false</code></pre></div>
+<p>With it, an open session took 174 MB in place of 264, and nothing was left after <code>/quit</code>. A server that is running already ends with <code>codex app-server daemon stop</code>. In our trial that left the updater running.</p>
+<p>The other seven left no process behind when their terminal was closed. Only in one of our earlier trials, an OpenCode process was still there three seconds later.</p>
+
+<h2 id="yours">Measure your own</h2>
+<p>A short script in <a href="/loadcap/claude-code-subagents-memory/#see-what-yours-are-running">our guide on subagents</a> adds up the processes below each <code>claude</code>, on Linux and macOS. For another agent, put its name in place of <code>claude</code>. Programs made with Node can also appear as <code>node</code>. On a Mac, Activity Monitor does it too: <a href="/loadcap/see-what-is-using-memory-mac/">see what is using memory</a>.</p>
+
+<h2 id="method">How it was measured, and what is missing</h2>
+<ul>
+<li><strong>Machine.</strong> Ubuntu 24.04 on ARM, a virtual machine with 2 cores, 5 GB and no swap, on 1 January 2027. Up to three agents ran beside each other, each with its own user and its own copy of Node: Claude Code or Codex, next to Copilot CLI, pi or Crush, next to Qwen Code, OpenCode or Gemini CLI. Those made with Node ran on Node 24.24.0. JavaScript programs adapt to the memory they find, so on a larger computer they may take more.</li>
+<li><strong>Agents.</strong> Installed with npm, in their normal full-screen interface, in a repository with one file. No extensions, no MCP servers. Installed this way, Copilot CLI and Crush keep a Node process in front of the real program. It is counted: 46 of Copilot CLI’s 385 MB and 64 of Crush’s 188.</li>
+<li><strong>Work.</strong> A script answered in place of the model, after 0.2 seconds, and asked for one shell command after another. Each printed 100 lines of random letters, 8 KB. Every agent got the same ones.</li>
+<li><strong>Number.</strong> PSS with swap of all processes of that user, which divides shared memory among those who share it. Parts of the program’s own file that are in memory count too, and Linux can drop those when memory is short. They are 126 of Claude Code’s 180 MB, but only 100 of OpenCode’s 730. At rest: the middle of three looks, five seconds after the last answer. Highest moment: about ten looks a second, so a shorter peak can be missed.</li>
+<li><strong>Settings that we changed.</strong> A window of 200,000 tokens, which is also what Qwen Code assumes by itself. Gemini CLI was told to shorten its history at about 180,000 and not to look for loops, because our commands look like one. No questions before a command, no automatic updates, and Claude Code and Copilot CLI were told to leave out network traffic that isn’t needed.</li>
+<li><strong>How steady.</strong> At rest after 300 commands, the three runs of an agent lay within 15 % of each other. Peaks differ more: OpenCode’s were 874, 1,451 and 1,508 MB. In one run each of Claude Code and Copilot CLI, memory was short while the second session opened, so that number is useless there. The other two runs of each agree with the median.</li>
+</ul>
+<p><strong>Not measured:</strong> a real model with long answers and thinking, edits of files, large repositories, images, subagents, MCP servers, language servers, sessions of many hours, macOS and Windows. We know of no reason why the order should be the same there. Cursor’s command-line agent and Google’s Antigravity are missing too. And memory says nothing about how good an agent is.</p>
+<p><a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/agent-memory-20270101.json">The raw data</a> has every run with each process, and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/agent-memory-20270101-trials.json">the earlier trials</a> are there too. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/agent_memory.py">The script</a> needs no account, and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/codex_daemon.sh">a second one</a> shows what Codex leaves (<a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/codex-daemon-20270101.txt">output</a>). If your agent is measured unfairly, <a href="https://github.com/Ibrahem-al/loadcap/issues">tell us</a> how to do it better.</p>
+
+<section class="with">
+<h2 id="where-loadcap-fits">Where loadcap fits</h2>
+<p>It does not make an agent smaller. <a href="/loadcap/">loadcap</a>, our open-source tool, lets the builds and tests that agents start take turns. One such build can need more memory than several of these agents together. If your agents only read and edit, you don’t need it. How many fit: <a href="/loadcap/how-many-coding-agents-at-once/">a calculator</a>. For Claude Code’s subagents: <a href="/loadcap/claude-code-subagents-memory/">what one more costs</a>.</p>
+</section>
+<p class="meta">Measured on 1 January 2027; these programs change every week. We are not connected with any of their makers. AI helped to write the script, run it and write this page.</p>
+</div>
+</div>
+</article></main>
+<footer class="foot"><div class="wrap">
+  <p>loadcap is open source under Apache-2.0. This site has no trackers.</p>
+  <ul>
+    <li><a href="https://github.com/Ibrahem-al/loadcap">Source</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md">FAQ</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/ROADMAP.md">Roadmap</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/issues">Report a problem</a></li>
+    <li><a href="https://github.com/Ibrahem-al/loadcap/discussions/103">Tell us how you use it</a></li>
+  </ul>
+</div></footer>
+</body>
+</html>

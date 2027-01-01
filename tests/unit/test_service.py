@@ -225,7 +225,7 @@ def test_start_shows_the_reason_when_the_coordinator_exits(instance, tmp_path, m
 
 def test_a_port_without_its_own_data_folder_says_to_set_both(instance, home, monkeypatch, capsys):
     monkeypatch.delenv("LOADCAP_HOME")
-    err = failed_start(capsys, at_most=5)
+    err = failed_start(capsys)
     if os.name == "nt":
         # (lines that both cmd and PowerShell take)
         lines = [x.strip() for x in err.splitlines()]
@@ -500,7 +500,7 @@ def test_a_port_where_too_many_wait_is_taken(instance, monkeypatch, error):
 def test_an_unusable_data_folder_is_named(instance, tmp_path, monkeypatch, capsys):
     (tmp_path / "file").write_text("")
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path / "file" / "lc"))
-    err = failed_start(capsys, at_most=5)
+    err = failed_start(capsys)
     assert str(tmp_path / "file" / "lc") in err and "LOADCAP_HOME" in err
 
 
@@ -564,7 +564,7 @@ def systemd(instance, tmp_path, monkeypatch):
 
 
 def test_a_crashed_unit_is_restarted_and_its_reason_shown_at_once(systemd, capsys):
-    err = failed_start(capsys, at_most=5)
+    err = failed_start(capsys)
     assert "restart" in systemd         # `systemctl start` would do nothing until RestartSec is over
     assert "stopped right after starting: sqlite3.OperationalError: disk I/O error" in err
 
@@ -572,13 +572,13 @@ def test_a_crashed_unit_is_restarted_and_its_reason_shown_at_once(systemd, capsy
 def test_a_unit_gets_its_deleted_folder_back(systemd, capsys):
     """Somebody has removed ~/.loadcap to begin anew. systemd starts nothing without the folder and the log in it."""
     shutil.rmtree(service.home())
-    assert "disk I/O error" in failed_start(capsys, at_most=5) and "restart" in systemd     # (it could be tried)
+    assert "disk I/O error" in failed_start(capsys) and "restart" in systemd     # (it could be tried)
 
 
 def test_a_unit_that_cannot_write_its_log_is_not_tried(systemd, capsys):
     """~/.loadcap belongs to root after a `sudo loadcap`: systemd only says that the unit has failed."""
     os.mkdir(service.log_path())        # (as good as one of root's, and also when root runs the tests)
-    assert "cannot write to loadcap's data folder" in failed_start(capsys, at_most=5) and "restart" not in systemd
+    assert "cannot write to loadcap's data folder" in failed_start(capsys) and "restart" not in systemd
 
 
 def test_an_unusable_data_folder_is_named_with_what_is_wrong_in_it(instance):

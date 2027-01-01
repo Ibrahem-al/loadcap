@@ -51,6 +51,16 @@ commands. It is kept in the file; without it the median for the test is 13.4 s i
 or `CLAUDE.md`: [What 150 projects tell coding agents about tests](https://ibrahem-al.github.io/loadcap/what-150-projects-tell-coding-agents/). `--check` fetches the files again and compares every quote.
 The sorting was done by one reader, an AI model; method and gaps are on the page and in [the data](results/agent-files-20261230.json).
 
+## How much memory a coding agent takes
+
+`agent_memory.py` gives eight coding agents the same 300 commands, with a script in place of the model, and notes their memory on the way:
+[How much memory does a coding agent take?](https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/). [Results](results/agent-memory-20270101.json).
+The [earlier trials](results/agent-memory-20270101-trials.json) ran on 4 GB, with a model that answered at once, without the highest moments, and now and then the machine ran out of memory.
+In the results, a peak can appear a second time in the step after it; the script no longer does that. [Qwen Code with other versions of Node](results/qwen-node-20270101.json) is the same
+script with another `node` in `/opt/agents/qwen/bin`; `parser_alone` is the peak of a process that only lets Qwen Code's shell parser read `ls -la /tmp` 100 times.
+`codex_daemon.sh` shows what Codex leaves in memory when it is closed ([output](results/codex-daemon-20270101.txt)). Both make and delete users, so they belong on a
+throwaway Linux machine.
+
 ## Ten wrong results to try yourself
 
 `silent_ten.py` runs the ten examples of [We ran 657 pairs of dev commands at once](https://ibrahem-al.github.io/loadcap/657-pairs-of-commands-at-once/)

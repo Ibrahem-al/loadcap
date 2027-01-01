@@ -1,0 +1,15 @@
+codex codex-cli 0.180.0
+== as-it-comes: open
+118 MB  /opt/agents/codex/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex 
+124 MB  /home/u-codexd/.codex/packages/app-server-daemon/releases/0.180.0-aarch64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-d
+22 MB  /home/u-codexd/.codex/packages/app-server-daemon/releases/0.180.0-aarch64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop 
+== as-it-comes: a minute after /quit
+129 MB  /home/u-codexd/.codex/packages/app-server-daemon/releases/0.180.0-aarch64-unknown-linux-musl/bin/codex app-server --listen unix:// --analytics-default-enabled --managed-d
+22 MB  /home/u-codexd/.codex/packages/app-server-daemon/releases/0.180.0-aarch64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop 
+{"timestampMs":1798791989262,"processPid":101693,"event":"shutdown_requested","details":{"pid":99149}}
+{"status":"stopped","backend":"pid","managedCodexPath":"/home/u-codexd/.codex/packages/app-server-daemon/current/bin/codex","managedCodexVersion":"0.180.0","socketPath":"/home/u-codexd/.codex/app-server-control/app-server-control.sock","cliVersion":"0.180.0"}
+== as-it-comes: after 'codex app-server daemon stop'
+42 MB  /home/u-codexd/.codex/packages/app-server-daemon/releases/0.180.0-aarch64-unknown-linux-musl/bin/codex app-server daemon pid-update-loop 
+== daemon_auto_start=false: open
+174 MB  /opt/agents/codex/node_modules/@openai/codex-linux-arm64/vendor/aarch64-unknown-linux-musl/bin/codex 
+== daemon_auto_start=false: a minute after /quit
