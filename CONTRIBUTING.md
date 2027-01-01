@@ -27,9 +27,17 @@ Your change is in `main` at once and reaches users with the next release. Releas
 
 - **Another one?** Take the next open task. If you want something larger, say so in your pull request, with what you like to work on: we look for
   a part that fits and write down what we know about it. Tasks marked "help wanted" without "good first issue" are the larger ones.
-- **Do you run several agents, or builds in several terminals?** Then [try loadcap](README.md#quickstart) with your own project. What got in your way is
-  worth as much as code: tell us in the [discussion](https://github.com/Ibrahem-al/loadcap/discussions/103), one sentence is enough. If you want to
-  repair it yourself, that is your next task.
+- **Do you use Claude Code or Codex?** loadcap is in the folder that you have set up. This says whether your agents' builds and tests ran at the same
+  time in the last 7 days. It [reads their logs](docs/look.md#before-you-use-it-loadcap-overlaps) on your computer, writes nothing and sends nothing:
+
+  ```bash
+  .venv/bin/python -m loadcap overlaps
+  ```
+
+  It also says when you don't need loadcap.
+- **Do they get in each other's way, or do builds in several terminals?** Then [try loadcap](README.md#quickstart) with your own project.
+  What got in your way is worth as much as code: tell us in the [discussion](https://github.com/Ibrahem-al/loadcap/discussions/103),
+  one sentence is enough. If you want to repair it yourself, that is your next task.
 
 ## Development setup
 
