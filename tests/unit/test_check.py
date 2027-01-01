@@ -478,7 +478,8 @@ def test_two_jobs_take_turns_and_real_jobs_come_first(inst, monkeypatch, first_j
         if "queued" in words:
             first_job_ends()
     assert check.queue(say)[0] == check.OK
-    assert any("queued, number 1 in the queue" in x and "held by 'test job 1'" in x for x in said)
+    # (queued "for 2 s" already, when another test of this file has run it just before: it takes its place back)
+    assert any("queued" in x and ", number 1 in the queue" in x and "held by 'test job 1'" in x for x in said)
     assert said[-1].strip() == "the second job runs"
     assert sorted((j["label"], j["end_reason"]) for j in jobs(inst)) == [("test job 1", "done"), ("test job 2", "done")]
 

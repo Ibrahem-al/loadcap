@@ -129,14 +129,14 @@ function text(file) {
   return fs.readFileSync(file, 'utf8')
 }
 
-/** The nearest lock file wins, including one at the root of a Git worktree. */
+/** The nearest lock file wins, up to the root of the Git repository or worktree. One that lies in the home folder is for no project in it. */
 function packageManager(folder) {
   const locks = { 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun', 'package-lock.json': 'npm' }
   for (;;) {
     const lock = Object.keys(locks).find((file) => fs.existsSync(path.join(folder, file)))
     if (lock) return locks[lock]
     const parent = path.dirname(folder)
-    if (parent === folder || fs.existsSync(path.join(folder, '.git'))) return 'npm'
+    if (parent === folder || parent === os.homedir() || fs.existsSync(path.join(folder, '.git'))) return 'npm'
     folder = parent
   }
 }

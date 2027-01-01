@@ -45,6 +45,7 @@ _SH = "its commands are written for sh"
 _SERVICE = "launchd and systemd"
 _RELAUNCH = "starting a job again from the coordinator is refused on Windows"
 _REFUSED = "refused on Windows: test_unsupported.py"
+_AWAKE = "no caffeinate or systemd-inhibit there; test_windows.py has the Windows one"
 _BOXES = "the sandbox queue is made of POSIX read locks"
 _TRAINING = "the training client is not there yet on Windows"
 WINDOWS_SKIPS = {
@@ -56,15 +57,9 @@ WINDOWS_SKIPS = {
     "test_liveness.py": "a simulation of process groups, signals and macOS priorities",
     "test_cli.py::test_a_command_killed_by_a_signal_exits_128_plus_the_signal": _SIGNALS,
     "test_cli.py::test_a_signal_that_arrives_while_the_command_is_started_ends_the_command": _SIGNALS,
-    "test_cli.py::test_awake_asked_wrongly_starts_nothing": _REFUSED,
-    "test_cli.py::test_awake_without_a_command_keeps_the_requested_hold": _REFUSED,
-    "test_cli.py::test_awake_holds_for_at_least_one_second": _REFUSED,
-    "test_cli.py::test_awake_separator_still_runs_numeric_command": _REFUSED,
-    "test_cli.py::test_awake_says_so_when_the_inhibitor_refuses": _REFUSED,
-    "test_cli.py::test_awake_says_why_a_command_did_not_start": _REFUSED,
-    "test_cli.py::test_awake_reports_an_existing_longer_hold": _REFUSED,
-    "test_cli.py::test_a_refused_awake_leaves_an_older_hold_alone": _REFUSED,
-    "test_cli.py::test_awake_hold_goes_on_after_loadcap_ends": _REFUSED,
+    "test_cli.py::test_awake_separator_still_runs_numeric_command": _AWAKE,
+    "test_cli.py::test_awake_says_so_when_the_inhibitor_refuses": _AWAKE,
+    "test_cli.py::test_awake_hold_goes_on_after_loadcap_ends": _AWAKE,
     "test_install.py::test_service_file_survives_a_homebrew_upgrade": _SERVICE,
     "test_install.py::test_install_without_loading_writes_the_service_file": _SERVICE,
     "test_install.py::test_init_after_an_upgrade_restarts_the_running_agent": _SERVICE,

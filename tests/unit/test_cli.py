@@ -475,6 +475,40 @@ def test_a_refused_awake_leaves_an_older_hold_alone(held_by, capsys):
         old.wait()
 
 
+def test_awake_ends_no_program_that_has_got_the_number_of_an_older_hold():
+    """A longer hold ends the older one only after it has started. That one may have run out meanwhile, and its number be another program's."""
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        cli._end_holder({"pid": other.pid, "cmd": "caffeinate"})
+        with pytest.raises(subprocess.TimeoutExpired):
+            other.wait(1)
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_awake_off_does_not_say_released_when_it_may_not_end_the_hold(tmp_path, monkeypatch, capsys):
+    """One that was started as administrator, and --off in an ordinary terminal."""
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "the hold"])
+    file = tmp_path / "awake.json"
+    file.write_text(json.dumps({"pid": other.pid, "until": time.time() + 60, "cmd": "the hold"}))
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(file))
+
+    def refused(_pid, _signal):
+        raise PermissionError(13, "Access is denied")
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(cli.os, "kill", refused)
+            assert run_cli("awake", "--off") == 1
+        out, err = capsys.readouterr()
+        assert out == "" and "still kept awake" in err and file.exists()
+        assert run_cli("awake", "--off") == 0 and other.wait(10) is not None
+        assert "released" in capsys.readouterr().out and not file.exists()
+    finally:
+        other.kill()
+        other.wait()
+
+
 def test_awake_hold_goes_on_after_loadcap_ends(held_by, capsys):
     file, _ = held_by("sleep", "30")
     assert run_cli("awake", "-m", "30") == 0
@@ -624,6 +658,37 @@ def test_job_actions_accept_multiple_deduplicated_ids(monkeypatch, capsys):
     assert err.count("cannot reach the coordinator") == 1
 
 
+def test_several_job_ids_mean_what_they_meant_at_the_start(monkeypatch, capsys):
+    """A beginning that fits two jobs ends neither, although only one is left after the id before it."""
+    import urllib.error
+    jobs, asked = {}, []
+
+    def api(method, path, body=None, timeout=10):
+        if path == "/state":
+            return {"jobs": [{"id": jid, "state": state} for jid, state in jobs.items()]}
+        if method == "GET":
+            raise urllib.error.URLError("only words the answer")
+        jid, action = path.split("/")[2:]
+        asked.append((action, jid))
+        jobs[jid] = "finished"
+        return {"job_id": jid, "state": "finished"}
+    monkeypatch.setattr(cli, "api", api)
+    monkeypatch.setattr(cli.service, "port_busy", lambda: False)
+    first, other = "j_ab1111111111", "j_ac2222222222"
+    for words, code, err in ((("j_ab", "j_a"), 1, "loadcap: j_a matches several jobs: %s, %s\n" % (first, other)),
+                             (("j_ab", "j_ab1", first), 0, "")):        # (one job, written in three ways)
+        jobs.update({first: "running", other: "running"})
+        del asked[:]
+        assert run_cli("cancel", *words) == code
+        assert asked == [("cancel", first)] and capsys.readouterr().err == err
+
+
+@pytest.mark.parametrize("action", ["pause", "resume"])
+def test_pause_without_a_job_names_all(action, capsys):
+    assert run_cli(action) == 2
+    assert "loadcap %s ID, or all of them: loadcap %s --all" % (action, action) in capsys.readouterr().err
+
+
 def test_pause_and_resume_all(monkeypatch, capsys):
     calls = []
     answers = {}
@@ -728,10 +793,10 @@ def test_init_suggests_hook_commands_before_installing(monkeypatch, capsys, refu
     from loadcap import install
     monkeypatch.setattr(install, "install", lambda **k: pytest.fail("must not install with an unknown agent"))
     monkeypatch.setattr(cli.system, "refuse", lambda feature: refusal if feature == "hook_command" else None)
-    assert run_cli("init", "--agents", "cursor,cladue,cline") == 2
+    assert run_cli("init", "--agents", "cursor,cladue,cline,cursor") == 2
     out, err = capsys.readouterr()
     assert out == ""
-    expected = "loadcap init: unknown agent(s): cursor, cladue, cline (choose from codex, claude, gemini)\n"
+    expected = "loadcap init: unknown agent(s): cursor, cladue, cline, cursor (choose from codex, claude, gemini)\n"
     if refusal:
         expected += refusal + "\n"
     else:
@@ -842,13 +907,56 @@ def test_status_json_has_each_jobs_place_and_reason(monkeypatch, capsys):
         "schema": 1, "snapshot_status": "fresh", "observed_at": "2026-12-28T14:05:00Z", "age_seconds": 0,
         "counts": {"running": 1, "queued": 2, "paused": 1},
         "ended": [{"id": "j_done", "label": "lint", "cwd": "/w", "result": "failed", "started": True, "reason": "exit code 1", "ended_at": None}],
-        "jobs": [dict(job, cwd=None, max_cpu=None, max_ram=None, unwaited=None) for job in [
+        "jobs": [dict(job, cwd=None, max_cpu=None, max_ram=None, unwaited=None, since=None) for job in [
             {"id": "j_run", "label": "build 1", "state": "running", "position": None, "reason": None},
             {"id": "j_paused", "label": "tests", "state": "paused", "position": None, "reason": "user"},
             {"id": "j_second", "label": "build 2", "state": "queued", "position": 1,
              "reason": "waiting for CPU cores (16 of 18 asked for)"},
             {"id": "j_new", "label": "build 3", "state": "queued", "position": 2, "reason": None},
         ]]})
+
+
+@pytest.mark.parametrize("job, leases, expected_state, expected_since", [
+    # running: started_at only
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": 60}, [], "running", "1970-01-01T00:01:00Z"),
+    # running: running_since later than started_at (resumed after pause)
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": 60, "running_since": 120}, [],
+     "running", "1970-01-01T00:02:00Z"),
+    # running: running_since earlier than started_at
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": 120, "running_since": 60}, [],
+     "running", "1970-01-01T00:02:00Z"),
+    # running: started_at missing or None (running_since alone is set at job creation, not start)
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "running_since": 120}, [], "running", None),
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": None, "running_since": None}, [], "running", None),
+    # queued: lease waiting_since wins over lease created_at and job created_at
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": 180, "created_at": 90}], "queued", "1970-01-01T00:03:00Z"),
+    # queued: falls back to lease created_at when waiting_since is missing/None
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": None, "created_at": 90}], "queued", "1970-01-01T00:01:30Z"),
+    # queued: falls back to job created_at when lease has neither waiting_since nor created_at
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 30},
+     [{"job_id": "j_1", "status": "queued"}], "queued", "1970-01-01T00:00:30Z"),
+    # queued: falls back to job created_at when no queued lease is present
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 45},
+     [{"job_id": "j_1", "status": "granted", "waiting_since": 999, "created_at": 888}], "queued", "1970-01-01T00:00:45Z"),
+    # queued via _active_jobs even though job's raw state is "running"
+    ({"id": "j_1", "state": "running", "pid": None, "label": "a", "started_at": 500, "running_since": 600, "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": 240, "created_at": 90}], "queued", "1970-01-01T00:04:00Z"),
+    # queued: all timestamps missing/None
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": None},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": None, "created_at": None}], "queued", None),
+    # paused and other states: always None
+    ({"id": "j_1", "state": "paused", "pid": 10, "label": "a", "started_at": 60, "running_since": 120, "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": 180, "created_at": 90}], "paused", None),
+    ({"id": "j_1", "state": "starting", "pid": None, "label": "a", "started_at": 60, "created_at": 30}, [], "starting", None),
+])
+def test_status_json_since(monkeypatch, capsys, job, leases, expected_state, expected_since):
+    monkeypatch.setattr(cli, "api", lambda method, path: {"jobs": [job], "leases": leases, "queue": []})
+    code, out = status_json(capsys)
+    assert code == 0 and len(out["jobs"]) == 1
+    assert out["jobs"][0]["state"] == expected_state
+    assert out["jobs"][0]["since"] == expected_since
 
 
 def test_status_json_of_an_empty_queue(monkeypatch, capsys):
@@ -1040,6 +1148,35 @@ def test_a_name_from_other_tools_is_answered_with_ours(capsys, typed, answer):
     assert "loadcap run -- %s x" % typed in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("typed, ours", [
+    ("kill", "stop"), ("end", "stop"), ("terminate", "stop"),
+    ("rm", "cancel"), ("remove", "cancel"), ("delete", "cancel"),
+    ("unpause", "resume"), ("continue", "resume"),
+    ("suspend", "pause"),
+])
+@pytest.mark.parametrize("ids", [("j_4aadd5ee960d",), ("j_1a2b", "j_3c4d")])
+def test_a_job_command_from_other_tools_names_ours(monkeypatch, capsys, typed, ours, ids):
+    monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing is asked of the coordinator"))
+    code, err = run_cli(typed, *ids), capsys.readouterr().err
+    expected = "loadcap: %s is not one of its commands: did you mean `loadcap %s %s`?\n" % (typed, ours, " ".join(ids))
+    assert (code, err) == (2, expected)
+
+
+@pytest.mark.parametrize("argv", [
+    ("kill",),
+    ("kill", "4711"),
+    ("kill", "-9", "j_1a2b"),
+    ("rm", "-rf", "build"),
+    ("rm", "j_1a2b", "dist"),
+    ("kill", "j_1a2b\n"),
+])
+def test_a_job_command_alias_without_only_job_ids_keeps_the_usual_answer(monkeypatch, capsys, argv):
+    monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing is asked of the coordinator"))
+    code, err = run_cli(*argv), capsys.readouterr().err
+    assert code == 2
+    assert "did you mean" not in err and "loadcap --help lists them. To put a command into the queue: loadcap run -- " in err, err
+
+
 def test_the_upgrade_on_windows_waits_for_the_jobs(monkeypatch):
     monkeypatch.setattr(cli.system, "WINDOWS", True)
     said = cli._other_name("upgrade")
@@ -1052,8 +1189,6 @@ def test_no_command_of_ours_is_taken_for_another_name():
 
 @pytest.mark.parametrize("text,minutes", [("90", 90), ("90m", 90), ("2h", 120), ("1.5h", 90)])
 def test_awake_minutes_or_hours(monkeypatch, text, minutes):
-    # Exercise the duration even on Windows, where the real hold is unavailable.
-    monkeypatch.setattr(cli.system, "refuse", lambda command: None)
     calls = []
     monkeypatch.setattr(cli, "keep_awake", calls.append)
     assert run_cli("awake", "-m", text) == 0

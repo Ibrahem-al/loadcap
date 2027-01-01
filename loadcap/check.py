@@ -40,12 +40,16 @@ SAMPLE = "HandBrakeCLI -i in.mkv -o out.mp4"
 NOT_OURS = ("LOADCAP_JOB_ID", "LOADCAP_RUN", "LOADCAP_SESSION_ID", "LOADCAP_MAX_WAIT")
 
 
-def line(state, name, words):
-    """One line of the report. The home folder is written as ~: people paste these lines into bug reports. (Not in a rule
-    to copy: there it has to be the path.)"""
+def short_home(words):
+    """Write the home folder as ~: people paste these lines into bug reports. (Not in a rule to copy: there it has to be
+    the path.)"""
     home = os.path.expanduser("~")
-    words = re.sub(r"(?<!Bash\()(?<!with \[\")(?<!such as \[\")" + re.escape(home + os.sep), lambda m: "~" + os.sep, words) if len(home) > 1 else words
-    return "%-6s %-12s %s" % (state, name, words)
+    return re.sub(r"(?<!Bash\()(?<!with \[\")(?<!such as \[\")" + re.escape(home + os.sep), lambda m: "~" + os.sep, words) if len(home) > 1 else words
+
+
+def line(state, name, words):
+    """One line of the report."""
+    return "%-6s %-12s %s" % (state, name, short_home(words))
 
 
 def guarded(name, what, failed=NOTE):

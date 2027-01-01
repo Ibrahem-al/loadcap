@@ -241,24 +241,36 @@ def installed():
         yield from check.guarded(name, look, TODO if name == "coordinator" else NOTE)
 
 
-def run(say=print, quick=False):
+def run(say=print, quick=False, as_json=False):
     """-> exit code: 1 when something is left to do."""
     lines = []
+    out = (lambda *_: None) if as_json else say
 
     def told(found):
         for ln in found:
             lines.append(ln)
-            say(check.line(*ln))
+            out(check.line(*ln))
     told(installed())
     up = any(ln[:2] == (OK, "coordinator") for ln in lines)
     found = check.agent_lines(up)
     told(found)
-    tried = check.guarded("queue", lambda: check.queue_line(say)) if up and not quick else []
+    tried = check.guarded("queue", lambda: check.queue_line(out)) if up and not quick else []
     told(tried)
+    n = sum(ln[0] == TODO for ln in lines)
+    if as_json:
+        say(json.dumps({
+            "schema": 1,
+            "version": __version__,
+            "todo": n,
+            "checks": [
+                {"name": name, "state": "todo" if state == TODO else state, "words": check.short_home(words)}
+                for state, name, words in lines
+            ],
+        }, indent=2))
+        return 1 if n else 0
     if check.new_sessions(found):
         say(check.new_sessions(found))
     check.first_day(say, tried)
-    n = sum(ln[0] == TODO for ln in lines)
     if n:
         say("%d thing%s left to do: see TO DO above." % (n, "" if n == 1 else "s"))
     else:

@@ -54,6 +54,7 @@ def rules(monkeypatch):
     monkeypatch.setattr(ntpath, "expanduser", lambda p: "C:\\Users\\me")
     monkeypatch.setattr(leftovers.os, "sep", "\\")
     monkeypatch.setattr(process_id, "birth", lambda pid: None)
+    monkeypatch.setattr(leftovers, "_hidden_agents", lambda: [])
     monkeypatch.setattr(psutil, "pid_exists", lambda pid: pid == 4)
 
 
@@ -136,6 +137,15 @@ def test_what_prints_to_a_console_where_somebody_works_is_not_listed(rules):
     agent = Fake(44, ["codex.exe"], ppid=4, env={}, age=60, cwd="D:\\")
     assert find(agent, Fake(48, ["bash.exe"], ppid=44, age=50, env={}, console=104), Fake(8, VITE, console=104))
     assert len(find(Fake(8, VITE, console=104), Fake(12, VITE, console=104))) == 2
+
+
+def test_an_agent_that_was_started_as_administrator_is_a_sign(rules, monkeypatch):
+    """Nothing but its name can be read: not whose it is, not its folder."""
+    server = dict(env={"CODEX_THREAD_ID": "t"})
+    assert only(Fake(8, VITE, **server)).certain
+    monkeypatch.setattr(leftovers, "_hidden_agents", lambda: [77])
+    assert only(Fake(8, VITE, **server)).doubts == ["an agent is open that can't be read (process 77), maybe started as administrator"]
+    assert only(Fake(8, MCP, streams={0: "closed pipe", 1: "pipe"})).certain
 
 
 def test_an_mcp_server_is_certain_only_with_a_closed_pipe(rules):

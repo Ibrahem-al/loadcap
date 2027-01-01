@@ -257,6 +257,11 @@ def _processes_windows():
     return table
 
 
+def _hidden_agents():
+    """Windows: the agents that run but can't be read: started as administrator, or by somebody else. Only their name can be seen."""
+    return [p.pid for p in psutil.process_iter() if kinds.agent([_try(p.name, "")]) and win.is_mine(p.pid) is None] if WINDOWS else []
+
+
 def parent(p, table):
     """The process that started it, if that is in the table. Windows keeps its number when it has ended, and may give that to another
     program: one that is younger than its "child"."""
@@ -404,6 +409,7 @@ class Agents(object):
         self.sessions = " ".join(w for _, p in self.live for w in p.argv)       # (claude --resume <session>)
         self.sessions += " ".join(q.read_env().get("CLAUDE_CODE_SESSION_ID", "") for q in below)
         self.folders = {_real(p.cwd()) for _, p in self.live}
+        self.hidden = _hidden_agents()
 
     def in_same_folder(self, folder):
         """Does an agent work in this folder, above or below it? (It may have taken over from the one that ended.)"""
@@ -482,6 +488,8 @@ def _weigh(item, agents, kids, now, min_age):
         doubts.append("this would be ended too: " + ", ".join(others[:3]) + (" and %d more" % (len(others) - 3) if others[3:] else ""))
     if streams.get(0) != "closed pipe" and agents.in_same_folder(main.cwd()):
         doubts.append("an agent is open in the same folder")
+    if streams.get(0) != "closed pipe" and agents.hidden:
+        doubts.append("an agent is open that can't be read (process %d), maybe started as administrator" % agents.hidden[0])
     if item.root.started is None or now - item.root.started < min_age:
         doubts.append("it started less than %d minutes ago" % round(min_age / 60))
     if not WINDOWS and _init_name() not in INITS:

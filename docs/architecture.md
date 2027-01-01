@@ -114,7 +114,7 @@ it](SECURITY_REVIEW.md#the-sandbox-queue).
    guess. The lease is granted, queued or refused.
 3. While it is queued, `loadcap run` asks again and again, and prints the reason.
 4. Granted: it claims the job and starts the command as the leader of its own process group. On macOS `caffeinate` keeps the computer from going to sleep by
-   itself meanwhile.
+   itself meanwhile, on Windows a power request of `loadcap run` (`awake.py`).
 5. It tells the coordinator the process, and sends a heartbeat every 20 seconds. SIGTERM, SIGINT, SIGQUIT, SIGHUP and the size of the terminal go on to the
    command.
 6. The command ends. `loadcap run` reports that, gives the lease back and returns the command's exit code, or 122 if it ended the command [for its
@@ -531,7 +531,7 @@ keeps for closed conversations, and what a loadcap job left behind.
 - **Certain** are the end of Claude Code (`CLAUDE_PID`) and a closed pipe. Where a program's output goes is read from its own open files; for a 32-bit program that
   can't be read, so it stays a "maybe".
 - **One doubt more:** it prints to a console of its own, as after `Start-Process`, which may be an open window. Windows has nothing like `nohup` that one could see afterward.
-- **Not listed:** what prints to a console in which a shell still waits for you, and what runs as another user or was started as administrator, unless your terminal was too.
+- **Not listed:** what prints to a console in which a shell still waits for you, and what runs as another user or was started as administrator, unless your terminal was too. An agent that runs in this way is a doubt for all the others.
 - **`--stop` ends at once.** A program can't be asked first there. loadcap holds each process while it compares its start time, so that its number can't
   go to another program before it is ended. What the program has started in the meantime ends too.
 
@@ -544,7 +544,9 @@ speaks of groups and signals there too.
 - **Stop ends the job at once.** There is no SIGTERM, so nothing is cleaned up.
 - **Pause** suspends each process of the job. While it is paused, a thread of the coordinator keeps looking (`_keep_paused`): Windows adds threads to a
   suspended program when work waits in its thread pool, and they would do it.
-- What is missing is in `windows.UNSUPPORTED`: the fan limit, `loadcap awake`, relaunch, shims and more. Each says so when you use it.
+- **Keeping awake** (`awake.py`) is a power request of the process that needs it: of `loadcap run`, of `loadcap awake -- command`, or of a small Python process
+  for `loadcap awake -m`. Windows takes it back when that process ends, however it ends. The coordinator has no part in it.
+- What is missing is in `windows.UNSUPPORTED`: the fan limit, relaunch, shims and more. Each says so when you use it.
 
 ## Data storage
 

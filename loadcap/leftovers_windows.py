@@ -73,11 +73,12 @@ _me = []
 
 
 def is_mine(pid):
-    """Does it run as this user? False also when that can't be read: as with a program that was started as administrator."""
+    """Does it run as this user? None: that can't be read, as with a program that was started as administrator."""
     if not _me:
         _me.append(_user(_CurrentProcess()))
     with _Open(pid, _QUERY_LIMITED) as h:
-        return bool(h and _me[0]) and _user(h) == _me[0]
+        user = _user(h) if h else None
+    return user == _me[0] if user and _me[0] else None
 
 
 # ------------------------------------------------------------------------------------------- ------- consoles

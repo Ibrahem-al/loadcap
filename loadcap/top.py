@@ -365,8 +365,8 @@ def window(rows, height, chosen):
 # ------------------------------------------------------------------------------------------------ the terminal
 STYLE = {"alert": "\x1b[1;7m", "title": "\x1b[1m", "columns": "\x1b[2m", "note": "\x1b[2m"}
 KEYS = {"\x1b[A": "up", "\x1bOA": "up", "k": "up", "\x1b[B": "down", "\x1bOB": "down", "j": "down",
-        "\x1b[H": "home", "\x1bOH": "home", "\x1b[1~": "home", "g": "home",
-        "\x1b[F": "end", "\x1bOF": "end", "\x1b[4~": "end", "G": "end",
+        "\x1b[H": "home", "\x1bOH": "home", "\x1b[1~": "home", "\x1b[7~": "home", "g": "home",
+        "\x1b[F": "end", "\x1bOF": "end", "\x1b[4~": "end", "\x1b[8~": "end", "G": "end",
         "\x1b[5~": "page_up", "\x1b[6~": "page_down", "=": "+", "_": "-", "\x03": "q", "Q": "q"}
 STEPS = {"up": -1, "down": 1, "page_up": -10, "page_down": 10}
 

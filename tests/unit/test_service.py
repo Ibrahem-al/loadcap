@@ -490,10 +490,11 @@ def test_one_that_is_still_starting_is_waited_for(instance, monkeypatch):
 def test_a_port_where_too_many_wait_is_taken(instance, monkeypatch, error):
     def full(*a, **k):
         raise error()
-    monkeypatch.setattr(service, "connect", full)
-    assert service.port_busy() is True
-    monkeypatch.setenv("LOADCAP_URL", "http://192.0.2.1:7777")
-    assert service.port_busy() is False
+    with monkeypatch.context() as m:        # (`instance` waits for a free port at the end)
+        m.setattr(service, "connect", full)
+        assert service.port_busy() is True
+        m.setenv("LOADCAP_URL", "http://192.0.2.1:7777")
+        assert service.port_busy() is False
 
 
 def test_an_unusable_data_folder_is_named(instance, tmp_path, monkeypatch, capsys):
