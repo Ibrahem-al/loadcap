@@ -56,7 +56,6 @@ UNSUPPORTED = {
     "fan": "the fan limit needs fan readings, which loadcap does not have on Windows",
     "awake": "`loadcap awake` is not supported on Windows yet",
     "relaunch": "loadcap cannot start a command again by itself on Windows yet: start it again yourself, or let its agent do it",
-    "leftovers": "`loadcap leftovers` is not supported on Windows yet",
     "strict": "guard_mode strict does not work on Windows: its page file is always in use, so nothing would ever start",
     "save": "Windows has no signal that asks a program to save and stop",
     "hook_command": "`loadcap hook` is not supported on Windows yet. For Cursor there are rules, in each project: loadcap agents install --cursor . "

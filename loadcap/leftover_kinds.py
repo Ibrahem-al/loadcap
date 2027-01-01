@@ -4,6 +4,7 @@ import os
 import re
 
 from .run_sizes import SHELLS, program, unwrap
+from .system import WINDOWS
 
 DEV, WATCH, BROWSER, TEST, TEST_WATCH, TYPES, MCP, HELPER, LANGUAGE = (
     "dev server", "build watcher", "headless browser", "test run", "test watcher", "type checker", "MCP server", "build helper",
@@ -44,6 +45,10 @@ LOOP = re.compile(r"""(?:^|[\s;&|({'"])(?:while|until)\s.*?[\s;]do\s(.*?)[\s;]do
 # ...and what a loop that only waits for something has between `do` and `done`
 WAITING = {"", "sleep", "echo", "printf", "true", ":", "date", "break", "exit", "if", "[", "[[", "then", "fi", "curl", "grep", "tail", "kill"}
 
+EXTENSION = re.compile(r"\.(?:exe|com|bat|cmd)$", re.I)          # of a program on Windows
+# A batch file that only starts a program of its own name: npm.cmd, node_modules\.bin\vite.cmd, and those of `npm install --global`
+SHIM = re.compile(r"(?:/\.bin|/npm)/[^/]+$")
+
 AGENTS = {"claude": "claude", "claude-code": "claude", "claude-agent-sdk": "claude", "codex": "codex", "codex-acp": "codex",
           "gemini": "gemini", "gemini-cli": "gemini",
           "opencode": "opencode", "cursor-agent": "cursor", "agy": "antigravity", "antigravity": "antigravity",
@@ -65,9 +70,27 @@ MULTIPLEXERS = {"tmux", "screen", "zellij", "dtach", "abduco", "tmate", "byobu"}
 def words(argv):
     """argv as a list of words. A program that renames itself (`npm run dev`, `next-server (v16)`) has them all in one."""
     argv = [a for a in argv or [] if a]
-    if len(argv) == 1 and " " in argv[0] and not argv[0].startswith("/"):
+    if len(argv) == 1 and " " in argv[0] and not argv[0].startswith("/") and not WINDOWS:
         argv = argv[0].split()
     return argv
+
+
+def _slashes(argv):
+    """Windows: the same words with / in their paths, and the program's name as elsewhere: `C:\\x\\Node.EXE` is C:/x/node. And the file that
+    npm's node_modules\\.bin\\vite.cmd starts is called node_modules\\.bin\\..\\vite\\bin\\vite.js."""
+    if not (WINDOWS and argv):
+        return argv
+    argv = [re.sub(r"/\.bin/+\.\./", "/", a.replace("\\", "/")) for a in argv]
+    folder, slash, name = argv[0].rpartition("/")
+    return [folder + slash + EXTENSION.sub("", name).lower()] + argv[1:]
+
+
+def _read(argv):
+    return _slashes(words(argv))
+
+
+def _file_name(path):
+    return EXTENSION.sub("", re.split(r"[\\/]", path)[-1]) if WINDOWS else os.path.basename(path)
 
 
 def has_option(argv, *starts):
@@ -78,7 +101,7 @@ def has_option(argv, *starts):
 def script(argv):
     """(the name of the program that really runs, the words after it): `node …/node_modules/.bin/vite --port 3000` is
     vite, `python -m http.server` is http.server. A package's own file (vite/bin/vite.js) is known by its file name."""
-    argv = unwrap(list(argv))
+    argv = unwrap(_slashes(list(argv)))
     if not argv:
         return "", []
     name, rest = argv[0] if argv[0].startswith("@") else program(argv[0]), argv[1:]
@@ -92,7 +115,7 @@ def script(argv):
             i += 2 if rest[i] in ("-r", "--require", "--import", "--loader", "-X", "-W") else 1
         if i < len(rest) and rest[i] != "run":
             path, rest = rest[i], rest[i + 1:]
-            name = re.sub(r"\.(?:[cm]?js|ts|py|rb)$", "", os.path.basename(path)) if "manage.py" not in path else "manage.py"
+            name = re.sub(r"\.(?:[cm]?js|ts|py|rb|exe)$", "", os.path.basename(path)) if "manage.py" not in path else "manage.py"
             package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", path)
             if package and name in ("cli", "index", "main", "server", "bin", "dev"):
                 name = package.group(1)
@@ -101,13 +124,13 @@ def script(argv):
 
 def kind(argv, exe=""):
     """Which kind of program that agents leave behind this is, or None."""
-    argv = words(argv)
+    argv = _read(argv)
     if not argv:
         return None
     # (a browser's name can hold a space, so its path is one word only when argv is whole)
-    if any(BROWSERS.match(n) and not MCP_WORD.match(n) for n in (os.path.basename(exe or argv[0]), os.path.basename(argv[0]))):
+    if any(BROWSERS.match(n) and not MCP_WORD.match(n) for n in (_file_name(exe or argv[0]), _file_name(argv[0]))):
         automated = has_option(argv, "--headless", "-headless", "--remote-debugging-p", "--enable-automation")
-        return BROWSER if automated or "headless" in os.path.basename(exe or argv[0]).lower() else None
+        return BROWSER if automated or "headless" in _file_name(exe or argv[0]).lower() else None
     if "(vitest" in argv[1:2] or any("/jest-worker/" in a for a in argv[1:2]):        # what a test runner's workers call themselves
         return TEST
     if runs_dev_script(argv):
@@ -138,7 +161,10 @@ def kind(argv, exe=""):
 
 def runs_dev_script(argv):
     """`npm run dev`, `yarn start`: only the script's name says what it is, and it can be anything."""
-    argv = words(argv)
+    argv = _read(argv)
+    if WINDOWS and argv and program(argv[0]) == "node":         # (npm calls itself `npm run dev` elsewhere, not there)
+        name, rest = script(argv)
+        argv = [re.sub("-cli$", "", name)] + rest
     if len(argv) < 2 or program(argv[0]) not in RUNNERS:
         return False
     rest = argv[2:] if argv[1] in ("run", "run-script") else argv[1:]
@@ -157,14 +183,43 @@ def _is_shell(argv):
     return program(argv[0]).lstrip("-") in SHELLS           # (a login shell is `-zsh`)
 
 
+def _told(argv):
+    """What cmd or PowerShell was told to run: ("line", "") or ("file", its path). None: it is another program, or waits for input."""
+    name, rest = program(argv[0]).lower() if WINDOWS and argv else "", argv[1:]
+    if name == "cmd":
+        at = next((i for i, a in enumerate(rest) if a[:2].lower() == "/c"), None)
+        if at is None:
+            return None
+        batch = re.match(r"""["\s]*([^"&|<>]*?)\.(?:bat|cmd)\b""", " ".join([rest[at][2:]] + rest[at + 1:]), re.I)
+        if batch and batch.group(1).rsplit("/", 1)[-1].lower() not in STARTERS and not SHIM.search(batch.group(1)):
+            return "file", batch.group(1).strip() + batch.group(0)[batch.end(1) - batch.start():]
+        return "line", ""
+    if name not in ("powershell", "pwsh"):
+        return None
+    while rest:
+        option = rest[0].lstrip("-/").lower()
+        if rest[0][:1] not in "-/":
+            return ("file", rest[0]) if rest[0].lower().endswith(".ps1") else ("line", "")
+        if option and ("command".startswith(option) or "encodedcommand".startswith(option) or option == "ec"):
+            return "line", ""
+        if option and "file".startswith(option):
+            return ("file", rest[1]) if rest[1:] else None
+        rest = rest[1 if option.startswith(("no", "sta", "mta", "login", "interactive")) else 2:]
+    return None
+
+
 def is_wrapper(argv):
     """A program that is there only to run another one: a shell with -c, `npm run`, `npx`, `timeout`, ..."""
-    argv = words(argv)
+    argv = _read(argv)
     if not argv:
         return False
-    name = program(argv[0])
+    name, told = program(argv[0]), _told(argv)
+    if told:
+        return told[0] == "line"
     if _is_shell(argv):
         return len(argv) > 1 and bool(re.match(r"-[a-z]*c$", argv[1]))
+    if WINDOWS and name == "py":
+        return True
     return name in STARTERS or script(argv)[0] in STARTERS or (name not in INTERPRETERS and unwrap(list(argv)) != argv)
 
 
@@ -172,7 +227,7 @@ def restarts(argv, run=None):
     """Does this program start its command again and again: nodemon, pm2, or a shell with a `while` loop?
     run: the argvs of a run and of what is between it and this program. Then only a loop that starts one of them counts: an
     agent's shell line often has a test run and, elsewhere in it, a loop that waits for something."""
-    argv = words(argv)
+    argv = _read(argv)
     if not argv:
         return False
     if _is_shell(argv):
@@ -185,13 +240,16 @@ def restarts(argv, run=None):
 def _starts(body, run):
     if run is None or "$" in body:          # (`$CMD`: it can't be told, so it may)
         return True
-    names = {n for argv in run for a in [words(argv)] if a for n in (program(a[0]), script(a)[0], os.path.basename(shell_script(a) or ""))}
+    names = {n for argv in run for a in [_read(argv)] if a for n in (program(a[0]), script(a)[0], os.path.basename(shell_script(a) or ""))}
     return any(re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(n), body) for n in names if n)
 
 
 def shell_script(argv):
     """The file a shell runs (`bash scripts/dev.sh`), or None."""
-    argv = words(argv)
+    argv = _read(argv)
+    told = _told(argv)
+    if told:
+        return told[1] if told[0] == "file" else None
     if len(argv) > 1 and _is_shell(argv) and not is_wrapper(argv):
         return next((a for a in argv[1:] if not a.startswith("-")), None)
     return None
@@ -199,12 +257,12 @@ def shell_script(argv):
 
 def agent(argv, exe=""):
     """Which agent this process is ("claude", "codex", ...), or None."""
-    argv = words(argv)
+    argv = _read(argv)
     if any(CURSOR_CLI.search(a) for a in argv[1:6]):
         return "cursor"
     name, _ = script(argv)
     package = name.rsplit("/", 1)[-1]
-    for n in (package, program(argv[0]) if argv else "", os.path.basename(exe or "")):
+    for n in (package, program(argv[0]) if argv else "", _file_name(exe or "")):
         if n.lower() in AGENTS and not any(os.path.basename(a) == n + ".py" for a in argv[1:]):      # (`python pi.py` is no agent)
             return AGENTS[n.lower()]
     return None
@@ -212,14 +270,14 @@ def agent(argv, exe=""):
 
 def is_cursor_app(argv, exe=""):
     """The editor, which has an agent in it. Not in agent(): what runs in its terminals can also be the user's own."""
-    return any(os.path.basename(p or "").lower() == "cursor" for p in (exe, (argv or [""])[0]))
+    return any(_file_name(p or "").lower() == "cursor" for p in (exe, (argv or [""])[0]))
 
 
 def is_loadcap(argv):
-    return script(words(argv))[0].split(".")[0] == "loadcap" or any(a.endswith("/loadcap/__main__.py") for a in (argv or [])[:4])
+    return script(_read(argv))[0].split(".")[0] == "loadcap" or any(a.endswith("/loadcap/__main__.py") for a in _read(argv)[:4])
 
 
 def is_multiplexer(argv, exe=""):
-    argv = words(argv)
+    argv = _read(argv)
     names = [program(argv[0]).lstrip("-").rstrip(":").lower()] if argv else []
-    return any(n in MULTIPLEXERS for n in names + [os.path.basename(exe or "").lower()])
+    return any(n in MULTIPLEXERS for n in names + [_file_name(exe or "").lower()])
