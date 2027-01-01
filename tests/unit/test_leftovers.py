@@ -338,6 +338,13 @@ def test_the_hook_knows_the_same_servers():
 
 @pytest.mark.parametrize("line, kind", [
     ("npm run dev", "dev server"), ("pnpm dev:web", "dev server"), ("npm run build", None), ("npm test", None),
+    ("react-router dev", "dev server"), ("react-router build", None),
+    ("vercel dev", "dev server"), ("vercel deploy", None),
+    ("netlify dev", "dev server"), ("netlify build", None),
+    ("trunk serve", "dev server"), ("trunk build", None),
+    ("zola serve", "dev server"), ("zola build", None),
+    ("quarto preview", "dev server"), ("quarto render", None),
+    ("php artisan serve", "dev server"), ("php artisan test", None),
     ("rspack dev", "dev server"), ("rspack serve", "dev server"), ("rspack build", None),
     ("rsbuild dev", "dev server"), ("rsbuild preview", "dev server"), ("rsbuild build", None),
     ("docusaurus start", "dev server"), ("docusaurus serve", "dev server"), ("docusaurus build", None),

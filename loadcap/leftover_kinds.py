@@ -17,7 +17,9 @@ SERVERS = {"vite", "next-server", "webpack-dev-server", "live-server", "http-ser
            "react-scripts", "start-storybook", "metro", "http.server", "puma", "rackup", "parcel", "gunicorn", "sphinx-autobuild"}
 # program -> the words of which one must follow
 SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",), "astro": ("dev", "preview"), "ng": ("serve",),
-                   "remix": ("dev",), "gatsby": ("develop",), "vue-cli-service": ("serve",), "webpack": ("serve", "server", "s"),
+                   "remix": ("dev",), "react-router": ("dev",), "vercel": ("dev",), "netlify": ("dev",),
+                   "trunk": ("serve",), "zola": ("serve",), "quarto": ("preview",), "artisan": ("serve",),
+                   "gatsby": ("develop",), "vue-cli-service": ("serve",), "webpack": ("serve", "server", "s"),
                    "rspack": ("serve", "server", "s", "dev"), "rsbuild": ("dev", "preview"), "vp": ("dev", "preview"),
                    "storybook": ("dev",), "expo": ("start",), "react-native": ("start",), "wrangler": ("dev",),
                    "hugo": ("server", "serve"), "jekyll": ("serve", "server", "s"), "mkdocs": ("serve",), "flask": ("run",),
