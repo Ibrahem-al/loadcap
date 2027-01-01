@@ -751,6 +751,38 @@ def _asked_for(args, part=None):
     return patch
 
 
+_AMPM_END = re.compile(r"^\s*(\d{1,2})(?::(\d{2}))?\s*([ap]m)?\s*$", re.IGNORECASE)
+
+
+def _ampm_hours(name):
+    """The command line may write hours as 9am-5pm (also 9AM-5PM or "9 am-5 pm"): turn them into 09:00-17:00. An end
+    without am/pm is a 24-hour time only when its hour is 0 or past 12, so 9am-17:30 is clear while 5-9pm and 9am-5 could
+    be morning or evening and are left unchanged for when.situation to refuse. Anything that is not one am/pm range comes
+    back as it was; when.situation makes the final check (equal ends, hours past 23)."""
+    ends = name.split("-")
+    if len(ends) != 2:
+        return name
+    matched = [_AMPM_END.match(end) for end in ends]
+    if any(m is None for m in matched) or not any(m.group(3) for m in matched):
+        return name
+    hours = []
+    for m in matched:
+        hour, minute, mark = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower()
+        if minute > 59:
+            return name
+        if mark:
+            if not 1 <= hour <= 12:
+                return name
+            if mark == "am" and hour == 12:
+                hour = 0
+            elif mark == "pm" and hour != 12:
+                hour += 12
+        elif 1 <= hour <= 12:
+            return name
+        hours.append("%02d:%02d" % (hour, minute))
+    return "-".join(hours)
+
+
 def main(args, api):
     if args.job is not None:
         return _one_job(args, api)
@@ -784,6 +816,7 @@ def main(args, api):
         given = name
         if "-" in name:
             name = "-".join(part + ":00" if part.isdigit() else part for part in name.split("-"))
+        name = _ampm_hours(name)
         name = when.situation(name)
         if not name:
             wrong("when %s: expected active, battery, or hours such as 22:00-07:00" % given)

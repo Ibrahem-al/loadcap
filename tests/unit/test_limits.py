@@ -651,7 +651,20 @@ def test_limits_accepts_whole_hours_only_on_the_command_line(core, limits, short
     assert core.settings()["limit_rules"] == {}
 
 
-@pytest.mark.parametrize("bad", ["9", "9-9", "9-18h", "25-7", "nine", "24-7", "9-9:00", "9-18:6"])
+@pytest.mark.parametrize("typed, full", [
+    ("9am-5pm", "09:00-17:00"), ("9AM-5PM", "09:00-17:00"), ("9 am-5 pm", "09:00-17:00"),
+    ("9am-5:30pm", "09:00-17:30"), ("10pm-7am", "22:00-07:00"), ("12am-6am", "00:00-06:00"),
+    ("12pm-1pm", "12:00-13:00"), ("9am-17:30", "09:00-17:30")])
+def test_limits_accepts_ampm_hours_on_the_command_line(core, limits, typed, full):
+    assert when.situation(typed) is None
+    assert "when %s: 4 CPU cores" % full in limits("when", typed, "--cpu", "4")
+    assert core.settings()["limit_rules"] == {full: {"max_cpu_cores": 4}}
+    assert full in limits("when", typed, "off")
+    assert core.settings()["limit_rules"] == {}
+
+
+@pytest.mark.parametrize("bad", ["9", "9-9", "9-18h", "25-7", "nine", "24-7", "9-9:00", "9-18:6",
+                                 "5-9pm", "9am-5", "13pm-2pm", "0am-5am", "9am-9am", "9am-5:30", "9:60am-5pm"])
 def test_limits_refuses_invalid_hours(limits, capsys, bad):
     with pytest.raises(SystemExit) as exc:
         limits("when", bad, "--cpu", "4")
