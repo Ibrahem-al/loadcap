@@ -766,7 +766,16 @@ def cmd_init(args):
             names = list(agents.TARGETS)
         bad = [n for n in names if n not in agents.TARGETS]
         if bad:
-            raise UsageError("init: unknown agent(s): %s (choose from %s)" % (", ".join(bad), ", ".join(agents.TARGETS)))
+            message = "init: unknown agent(s): %s (choose from %s)" % (", ".join(bad), ", ".join(agents.TARGETS))
+            hook_agents = [name for name in bad if name in HOOK_AGENTS]
+            if hook_agents:
+                refusal = system.refuse("hook_command")
+                if refusal:
+                    message += "\n" + refusal
+                else:
+                    for name in hook_agents:
+                        message += f"\n{name} has a command of its own: loadcap hook {name} --write"
+            raise UsageError(message)
     t0 = time.time()
     print("loadcap %s: setting up (no root needed)\n" % __version__)
     ok = install.install(load=not args.no_load, helpers=not args.no_helpers)
@@ -894,6 +903,7 @@ def _job_id(text):
     return text.strip()
 
 
+HOOK_AGENTS = ("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen")
 HOOK_ELSEWHERE = {
     "claude": "loadcap agents install --claude --hooks",
     "codex": "loadcap agents install --codex --hooks",
@@ -1151,8 +1161,7 @@ def build_parser(only_run=False):
 
     h = sub.add_parser("hook", help="the hook for other agents, such as Cline and opencode",
                        description="For other agents (Cline, opencode, ...): put heavy commands behind `loadcap run`. See docs/works-with.md")
-    h.add_argument("agent", type=_hook_agent,
-                   choices=("antigravity", "cline", "copilot", "crush", "cursor", "kilo", "opencode", "pi", "qwen"))
+    h.add_argument("agent", type=_hook_agent, choices=HOOK_AGENTS)
     what = h.add_mutually_exclusive_group()
     what.add_argument("--write", action="store_true", help="save the file that the agent needs in its place; never over another file")
     what.add_argument("--file", action="store_true", help="print that file; installs nothing")
