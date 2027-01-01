@@ -24,6 +24,10 @@ def norm(line):
 def same(a, b, which=0):
     return norm(a)[which] is not None and norm(a)[which] == norm(b)[which]
 
+def test_npm_cli_entrypoint_uses_npm_size_family():
+    assert norm("npm-cli run test") == norm("npm run test")
+    assert norm("node /a/node_modules/npm/bin/npm-cli.js run test") == norm("npm run test")
+
 
 @pytest.fixture
 def clock(monkeypatch):

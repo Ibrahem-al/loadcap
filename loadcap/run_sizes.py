@@ -89,15 +89,14 @@ WRAPPERS = {"env": (("-u", "-C", "-S"), 0), "nice": (("-n",), 0), "nohup": ((), 
             "dotenv": (("-e", "-v", "-p"), 0), "xcrun": (("--sdk", "--toolchain", "-sdk", "-toolchain"), 0), "arch": ((), 0),
             "time": (("-o", "-f"), 0), "uvx": (UV, 0)}
 RUNS = {"uv": ("run",), "poetry": ("run",), "pdm": ("run",), "pipenv": ("run",), "bundle": ("exec",), "rbenv": ("exec",), "direnv": ("exec",),
-        "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"), "npm-cli": ("exec", "x"),
+        "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"),
         "bun": ("x",)}
 RUN_OPTIONS = {"npm": ("--prefix", "--workspace", "--package", "-w", "-p", "--loglevel"),
-               "npm-cli": ("--prefix", "--workspace", "--package", "-w", "-p", "--loglevel"),
                "pnpm": ("--filter", "--package", "-F", "-p", "-C", "--reporter"),
                "yarn": ("--cwd",),
                "bun": ("--filter", "-F", "--cwd")}
-RUN_FLAGS = {"npm": ("--yes", "-y", "--silent"), "npm-cli": ("--yes", "-y", "--silent"),
-             "pnpm": ("--silent",), "yarn": ("--silent",), "bun": ("--silent",)}
+RUN_FLAGS = {"npm": ("--yes", "-y", "--silent", "--no-fund"),
+             "pnpm": ("--silent",), "yarn": ("--silent",), "bun": ("--silent", "--bun")}
 # ...or, with one of these first words, the command behind one of these marks: `mise x -- npm test`, `nix develop -c make`
 MARKS = {"mise": (("exec", "x"), ("--",)), "nix": (("develop",), ("-c", "--command")), "coverage": (("run",), ("-m",))}
 # `node node_modules/jest/bin/jest.js`, `php vendor/bin/phpstan`: the file is the program (as in agents/hooks/heavy_commands.py)
@@ -133,6 +132,8 @@ def _temp(m):
 def program(word):
     """`/opt/homebrew/bin/python3.12` -> `python`: the short name, also what the table shows."""
     name = system.program_name(os.path.basename(word))
+    if name == "npm-cli":
+        return "npm"
     if name == "Blender":           # (in Blender.app)
         return "blender"
     if re.match(r"php[\d.]*$", name):
@@ -184,6 +185,8 @@ def _inside(prog, argv, rest):
                 if "=" in word:
                     index += 1
                     continue
+            if index and prog in ("pnpm", "yarn", "bun"):
+                return [prog, *rest[index:]]
             break
         return None
     if prog in WRAPPERS or rest and rest[0] in RUNS.get(prog, ()):
