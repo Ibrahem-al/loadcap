@@ -1,4 +1,4 @@
-import io
+﻿import io
 import json
 import os
 import signal
@@ -622,6 +622,60 @@ def test_job_actions_accept_multiple_deduplicated_ids(monkeypatch, capsys):
     err = capsys.readouterr().err
     assert calls == [("pause", "j_1")]
     assert err.count("cannot reach the coordinator") == 1
+
+
+def test_pause_and_resume_all(monkeypatch, capsys):
+    calls = []
+    answers = {}
+
+    def fake_api(method, path, body=None):
+        calls.append((method, path))
+        return answers[path]
+
+    monkeypatch.setattr(cli, "api", fake_api)
+
+    answers["/pause-all"] = {"ok": True, "jobs": 6, "direct": 0}
+    assert run_cli("pause", "--all") == 0
+    assert capsys.readouterr().out.splitlines() == ["pause requested for 6 jobs"]
+
+    answers["/pause-all"] = {"ok": True, "jobs": 2, "direct": 1}
+    assert run_cli("pause", "--all") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "pause requested for 2 jobs",
+        "1 job running without the queue: not paused",
+    ]
+
+    answers["/pause-all"] = {"ok": True, "jobs": 0, "direct": 0}
+    assert run_cli("pause", "--all") == 0
+    assert capsys.readouterr().out.splitlines() == ["no job to pause"]
+
+    answers["/resume-all"] = {"ok": True, "jobs": 6}
+    assert run_cli("resume", "--all") == 0
+    assert capsys.readouterr().out.splitlines() == ["resume requested for 6 jobs"]
+
+    answers["/resume-all"] = {"ok": True, "jobs": 0}
+    assert run_cli("resume", "--all") == 0
+    assert capsys.readouterr().out.splitlines() == ["no job to resume"]
+
+    answers["/pause-all"] = {"ok": True, "jobs": 3, "direct": 1}
+    assert run_cli("pause", "--all", "--json") == 0
+    assert json.loads(capsys.readouterr().out) == {"ok": True, "jobs": 3, "direct": 1}
+
+    assert calls == [
+        ("POST", "/pause-all"),
+        ("POST", "/pause-all"),
+        ("POST", "/pause-all"),
+        ("POST", "/resume-all"),
+        ("POST", "/resume-all"),
+        ("POST", "/pause-all"),
+    ]
+
+    # Usage errors: --all with an id, --json with neither, and --all on destructive actions.
+    calls.clear()
+    for bad in (["pause", "--all", "j_1"], ["resume", "--all", "j_1"], ["pause", "--json"], ["stop", "--all"]):
+        assert run_cli(*bad) == 2
+        capsys.readouterr()
+    assert calls == []
 
 
 def test_another_program_on_the_port_is_named(monkeypatch, capsys):

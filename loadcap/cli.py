@@ -301,6 +301,23 @@ def cmd_job_action(action, jids, as_json=False):
     return code
 
 
+def cmd_job_all(action, as_json=False):
+    try:
+        ans = api("POST", "/%s-all" % action, {})
+    except (urllib.error.HTTPError, urllib.error.URLError, ValueError) as e:
+        print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+        return 1
+    if as_json:
+        print(json.dumps(ans, indent=2))
+        return 0
+    jobs = ans.get("jobs", 0)
+    print("%s requested for %s" % (action, job_words.count(jobs, "job")) if jobs else "no job to %s" % action)
+    direct = ans.get("direct", 0)
+    if direct:
+        print("%s running without the queue: not %sd" % (job_words.count(direct, "job"), action))
+    return 0
+
+
 def cmd_priority(args):
     text, code = job_words.priority(api, job_words.full_job_id(api, args.job_id), args.priority)
     print(text, file=sys.stderr if code else sys.stdout)
@@ -1053,9 +1070,17 @@ def build_parser(only_run=False):
                                  "Drops one or more jobs from the list, and stops each first if it still runs."),
                                 ("stop-after-save", "stop trainings right after their next checkpoint", None)):
         sp = sub.add_parser(act, help=helptext, description=more)
-        sp.add_argument("job_id", nargs="+", type=_job_id, help="as `loadcap status` shows it; several are possible")
-        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (one job)")
-        sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
+        if act in ("pause", "resume"):
+            target = sp.add_mutually_exclusive_group(required=True)
+            target.add_argument("job_id", nargs="*", default=[], type=_job_id,
+                                help="as `loadcap status` shows it; several are possible")
+            target.add_argument("--all", action="store_true", help="every job in the queue")
+            sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (one job, or --all)")
+            sp.set_defaults(fn=lambda a, _act=act: cmd_job_all(_act, a.json) if a.all else cmd_job_action(_act, a.job_id, a.json))
+        else:
+            sp.add_argument("job_id", nargs="+", type=_job_id, help="as `loadcap status` shows it; several are possible")
+            sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (one job)")
+            sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
 
     py = sub.add_parser("priority", help="who is next in the queue: 1 (first), 2 or 3 (last)",
                         description="Changes the priority of a job, and of the jobs started with the same --session. A running job keeps running.")
