@@ -368,6 +368,7 @@ def rules_in_force(core, monkeypatch):
     """Three rules, one of each kind."""
     from loadcap.core import when
     monkeypatch.setattr(when, "READ", {"active": lambda: True, "battery": lambda: True})
+    monkeypatch.setattr(when.time, "strftime", lambda fmt: "12:00")      # (the third one ends at 23:59)
     core.update_settings({"ram_headroom_gb": 4, "max_cpu_cores": 7, "max_mac_jobs": 5, "limit_rules": {
         "active": {"max_cpu_cores": 6}, "battery": {"max_ram_gb": 20}, "00:00-23:59": {"max_mac_jobs": 3}}})
 

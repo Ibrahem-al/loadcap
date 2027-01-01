@@ -1,4 +1,5 @@
 """`loadcap top`: from GET /state to lines, what a key does, and that the terminal is left as it was."""
+import copy
 import json
 import os
 import re
@@ -190,7 +191,7 @@ def test_keys():
 
 class Coordinator(object):
     def __init__(self, st):
-        self.st, self.calls = st, []
+        self.st, self.calls = copy.deepcopy(st), []         # (a test may change it, and TWO is for all of them)
 
     def __call__(self, method, path, body=None, timeout=10):
         if method == "GET":
