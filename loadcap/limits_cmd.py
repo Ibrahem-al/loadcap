@@ -886,7 +886,7 @@ def _in_numbers(args, patch, st):
     return "\n".join(lines)
 
 
-def _value(read, whole=False, zero=False, off="off", least=0, share=False):
+def _value(read, whole=False, zero=False, off="off", least=0, share=False, amount="an amount in GB or MB, for example 8, 8GB or 512MB"):
     def parse(text):
         if text.strip().lower() == off:
             return off
@@ -904,12 +904,12 @@ def _value(read, whole=False, zero=False, off="off", least=0, share=False):
                 raise ValueError(text)
         except ValueError:
             raise argparse.ArgumentTypeError("expected %s, or %s (got %s)" % (
-                "at least %g cores" % least if least else "a whole number above 0" if whole else "an amount in GB or MB, for example 8, 8GB or 512MB", off, text))
+                "at least %g cores" % least if least else "a whole number above 0" if whole else amount, off, text))
         return int(v) if whole else v
     return parse
 
 
-def add_parser(sub, memory_gb, api):
+def add_parser(sub, memory_gb, disk_gb, api):
     """memory_gb: reads "4", "4GB" or "512MB" like --ram of `loadcap run`."""
     p = sub.add_parser("limits", help="everything that limits jobs now, and how to change it", epilog=EPILOG,
                        usage="loadcap limits [50%%] [--cpu N] [--ram GB] [--jobs N]\n"
@@ -936,7 +936,7 @@ def add_parser(sub, memory_gb, api):
                    help="CPU cores to leave for you: sets --cpu to all the others; or off")
     p.add_argument("--keep-ram", type=_value(memory_gb, zero=True, off="auto"), metavar="GB",
                    help="memory that stays free for everything else (auto: the default for this machine)")
-    p.add_argument("--keep-disk", type=_value(memory_gb), metavar="GB",
+    p.add_argument("--keep-disk", type=_value(disk_gb, amount="disk space, for example 8GB, 512MB or 1TB"), metavar="GB",
                    help="new jobs wait while less disk space than this is free, or off (the default)")
     p.add_argument("--start-below", type=percent, metavar="PERCENT",
                    help="new jobs wait while other programs use more than this much of the CPU (10 to 95), or off (the default)")

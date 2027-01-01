@@ -1007,6 +1007,23 @@ def test_memory_flags_accept_gb_and_mb_units(text, expected):
     assert args.ram == expected and args.vram == expected and args.max_ram == expected
 
 
+@pytest.mark.parametrize(("text", "expected"), [
+    ("1TB", 1024), ("1T", 1024), ("1tb", 1024), ("0.5 TB", 512), ("10GB", 10), ("512MB", 0.5),
+])
+def test_disk_flags_accept_space_units(text, expected):
+    parser = cli.build_parser()
+    assert parser.parse_args(["run", "--disk", text, "--", "x"]).disk == expected
+    assert parser.parse_args(["limits", "--keep-disk", text]).keep_disk == expected
+
+
+@pytest.mark.parametrize("bad", ["TB", "1PB", "-1TB"])
+def test_disk_flags_show_tb_example_on_error(bad, capsys):
+    assert run_cli("run", "--disk=" + bad, "--", "x") == 2
+    assert "1TB" in capsys.readouterr().err.partition("(got")[0]
+    assert run_cli("limits", "--keep-disk=" + bad) == 2
+    assert "1TB" in capsys.readouterr().err.partition("(got")[0]
+
+
 @pytest.mark.parametrize("flag", ["--ram", "--vram", "--max-ram"])
 @pytest.mark.parametrize("bad", ["4TB", "lots", "-1", "-1GB", "nan", "inf"])
 def test_memory_flags_reject_invalid_values(flag, bad, capsys):
