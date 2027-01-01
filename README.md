@@ -177,7 +177,7 @@ from earlier runs if it can. Give `--ram` for anything big.
 | Command | What it does |
 |---|---|
 | `loadcap status`, `loadcap top` | shows the jobs, once or [live with keys](docs/look.md#watch-the-queue-loadcap-top) |
-| `loadcap pause ID`, `resume ID` | freezes a job, and lets it go on |
+| `loadcap pause ID`, `resume ID` | freezes a job, and lets it go on; `--all` [for every job](docs/control.md#a-paused-job-holds-up-the-others) |
 | `loadcap stop ID`, `cancel ID` | ends a job; `cancel` also takes it off the list |
 | `loadcap priority ID 1` | puts a waiting job in front (3 is last) |
 | `loadcap overlaps` | says from your agents' own logs [how often their builds ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps), also before you use loadcap |

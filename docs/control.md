@@ -175,7 +175,10 @@ $ loadcap status
   j_c8fd7d217e10  paused          pid=61320   next build [paused by hand 1 s ago, keeps 8 cores and 12 GB; 1 job waits for it: `loadcap resume j_c8fd7d217e10` or `loadcap stop j_c8fd7d217e10`]
 ```
 
-`resume` lets it go on where it was. `stop` ends it and frees what it kept.
+`resume` lets it go on where it was. `stop` ends it and frees what it kept. Each takes several ids.
+
+`loadcap pause --all` pauses every job that runs or waits now, those of other agents and terminals too. **A job that is started later isn't
+paused:** it runs if there is room. `loadcap resume --all` lets every paused job go on, also one that was paused on its own before.
 
 ## The disk fills up
 
