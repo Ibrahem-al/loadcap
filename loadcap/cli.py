@@ -1019,15 +1019,15 @@ def build_parser(only_run=False):
     f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM, or full for no limit; without it: what is set, and what it does now")
     f.set_defaults(fn=cmd_fan)
 
-    for act, helptext, more in (("pause", "pause one or more jobs", None), ("resume", "resume one or more jobs", None),
-                                ("stop", "end one or more jobs; a training can go on later from its last save",
+    for act, helptext, more in (("pause", "pause jobs", None), ("resume", "resume jobs", None),
+                                ("stop", "end jobs; a training can go on later from its last save",
                                  "Ends one or more jobs and frees their memory. A training can go on later from its last save."),
-                                ("cancel", "end one or more jobs and drop them from the list",
+                                ("cancel", "end jobs and drop them from the list",
                                  "Drops one or more jobs from the list, and stops each first if it still runs."),
-                                ("stop-after-save", "stop one or more trainings right after their next checkpoint", None)):
+                                ("stop-after-save", "stop trainings right after their next checkpoint", None)):
         sp = sub.add_parser(act, help=helptext, description=more)
-        sp.add_argument("job_id", nargs="+", type=_job_id, help="one or more job ids, as `loadcap status` shows them")
-        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (single job id only)")
+        sp.add_argument("job_id", nargs="+", type=_job_id, help="as `loadcap status` shows it; several are possible")
+        sp.add_argument("--json", action="store_true", help="print the coordinator's raw answer (one job)")
         sp.set_defaults(fn=lambda a, _act=act: cmd_job_action(_act, a.job_id, a.json))
 
     py = sub.add_parser("priority", help="who is next in the queue: 1 (first), 2 or 3 (last)",
