@@ -442,7 +442,7 @@ class Agents(object):
             if item.kind != kinds.MCP:          # (only agents have MCP servers)
                 item.doubts.append("nothing says that an agent started it")
         elif pids and names == {"claude"}:
-            item.evidence.append("started by %s (process %s), which has ended" % (who, ", ".join(str(p) for p, _ in sorted(pids))))
+            item.evidence.append("started by %s (process %s), which has ended" % (who, ", ".join(str(p) for p in sorted({p for p, _ in pids}))))
         elif item.kind in kinds.PIPED:      # (its own client is gone, whatever else runs: see _weigh)
             item.evidence.append("started by %s" % who)
         elif not any(a in names and p.birth <= item.root.birth for a, p in self.live):

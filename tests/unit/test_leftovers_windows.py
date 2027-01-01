@@ -183,6 +183,7 @@ def test_npm_in_git_bash_is_found_below_its_script(rules):
     procs = [Fake(8, line, env={}), Fake(12, line, ppid=8, age=7190, env={}), Fake(16, NPM, ppid=12, age=7180), Fake(20, [CMD, "/d", "/s", "/c", "vite"], ppid=16, age=7170),
              Fake(24, VITE, ppid=20, age=7160)]
     i = only(*procs)
+    assert "(process 900001)" in i.evidence[1]
     assert i.certain and i.agent == "claude" and len(i.tree) == 5 and leftovers._line(i.main.argv, W) == "npm run dev", i.doubts
     # somebody's own, in an open window of Git Bash: nothing there has a parent that still runs
     for p in procs:
