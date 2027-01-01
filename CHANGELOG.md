@@ -17,6 +17,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap slots set` and `loadcap slots remove` name the command that brings back what was set before. Thanks to @JoelObinnaEze (#287).
 - `loadcap status --json` says since when each job runs or waits, in `since`. Thanks to @JoelObinnaEze (#297).
 - `loadcap kill ID`, `rm ID` and seven others name the command that loadcap has for it: `loadcap stop ID`. Thanks to @JoelObinnaEze (#299).
+- `loadcap doctor --json` prints the report for scripts. Thanks to @JoelObinnaEze (#301).
+- `loadcap disk` also finds the build folders of Elixir, OCaml, Dart, Angular and Haskell. Thanks to @JoelObinnaEze (#306).
 
 ### Fixed
 
