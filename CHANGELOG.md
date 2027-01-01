@@ -11,10 +11,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `loadcap pause`, `resume`, `stop`, `cancel` and `stop-after-save` take several jobs: `loadcap cancel ID ID`. Thanks to @alessiocapelli9-max (#267).
 - VS Code extension: a project with Maven's wrapper is built with `./mvnw` instead of `mvn`, which may not be installed. Thanks to @liu-yanhwr (#269).
+- `loadcap run --est` reads `90m` and `1.5h` too, as `--max-time` does. Thanks to @h55n (#273).
 
 ### Fixed
 
 - `loadcap hook claude`, `codex` and `gemini` name the command that sets those up, instead of only refusing. Thanks to @JoelObinnaEze (#266).
+- `loadcap project init --help` shows the help instead of an error, also with `check` and `trust`. Thanks to @Sinchu-xD (#277).
+- `loadcap disk` finds CMake's build folders whatever their name is, such as CLion's `cmake-build-debug`. Thanks to @Sinchu-xD (#278).
+- VS Code extension: in a package of a monorepo, the build line names the package manager whose lock file is nearest, not always npm. Thanks to @4onv (#279).
 - `loadcap shims` on Windows names a command that works.
 - The pages say how to get a release with mise on its first day, and how to run the shared queue for containers with Podman.
 
