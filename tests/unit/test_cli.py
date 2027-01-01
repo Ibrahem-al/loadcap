@@ -842,13 +842,56 @@ def test_status_json_has_each_jobs_place_and_reason(monkeypatch, capsys):
         "schema": 1, "snapshot_status": "fresh", "observed_at": "2026-12-28T14:05:00Z", "age_seconds": 0,
         "counts": {"running": 1, "queued": 2, "paused": 1},
         "ended": [{"id": "j_done", "label": "lint", "cwd": "/w", "result": "failed", "started": True, "reason": "exit code 1", "ended_at": None}],
-        "jobs": [dict(job, cwd=None, max_cpu=None, max_ram=None, unwaited=None) for job in [
+        "jobs": [dict(job, cwd=None, max_cpu=None, max_ram=None, unwaited=None, since=None) for job in [
             {"id": "j_run", "label": "build 1", "state": "running", "position": None, "reason": None},
             {"id": "j_paused", "label": "tests", "state": "paused", "position": None, "reason": "user"},
             {"id": "j_second", "label": "build 2", "state": "queued", "position": 1,
              "reason": "waiting for CPU cores (16 of 18 asked for)"},
             {"id": "j_new", "label": "build 3", "state": "queued", "position": 2, "reason": None},
         ]]})
+
+
+@pytest.mark.parametrize("job, leases, expected_state, expected_since", [
+    # running: started_at only
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": 60}, [], "running", "1970-01-01T00:01:00Z"),
+    # running: running_since later than started_at (resumed after pause)
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": 60, "running_since": 120}, [],
+     "running", "1970-01-01T00:02:00Z"),
+    # running: running_since earlier than started_at
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": 120, "running_since": 60}, [],
+     "running", "1970-01-01T00:02:00Z"),
+    # running: started_at missing or None (running_since alone is set at job creation, not start)
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "running_since": 120}, [], "running", None),
+    ({"id": "j_1", "state": "running", "pid": 10, "label": "a", "started_at": None, "running_since": None}, [], "running", None),
+    # queued: lease waiting_since wins over lease created_at and job created_at
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": 180, "created_at": 90}], "queued", "1970-01-01T00:03:00Z"),
+    # queued: falls back to lease created_at when waiting_since is missing/None
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": None, "created_at": 90}], "queued", "1970-01-01T00:01:30Z"),
+    # queued: falls back to job created_at when lease has neither waiting_since nor created_at
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 30},
+     [{"job_id": "j_1", "status": "queued"}], "queued", "1970-01-01T00:00:30Z"),
+    # queued: falls back to job created_at when no queued lease is present
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": 45},
+     [{"job_id": "j_1", "status": "granted", "waiting_since": 999, "created_at": 888}], "queued", "1970-01-01T00:00:45Z"),
+    # queued via _active_jobs even though job's raw state is "running"
+    ({"id": "j_1", "state": "running", "pid": None, "label": "a", "started_at": 500, "running_since": 600, "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": 240, "created_at": 90}], "queued", "1970-01-01T00:04:00Z"),
+    # queued: all timestamps missing/None
+    ({"id": "j_1", "state": "queued", "pid": None, "label": "a", "created_at": None},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": None, "created_at": None}], "queued", None),
+    # paused and other states: always None
+    ({"id": "j_1", "state": "paused", "pid": 10, "label": "a", "started_at": 60, "running_since": 120, "created_at": 30},
+     [{"job_id": "j_1", "status": "queued", "waiting_since": 180, "created_at": 90}], "paused", None),
+    ({"id": "j_1", "state": "starting", "pid": None, "label": "a", "started_at": 60, "created_at": 30}, [], "starting", None),
+])
+def test_status_json_since(monkeypatch, capsys, job, leases, expected_state, expected_since):
+    monkeypatch.setattr(cli, "api", lambda method, path: {"jobs": [job], "leases": leases, "queue": []})
+    code, out = status_json(capsys)
+    assert code == 0 and len(out["jobs"]) == 1
+    assert out["jobs"][0]["state"] == expected_state
+    assert out["jobs"][0]["since"] == expected_since
 
 
 def test_status_json_of_an_empty_queue(monkeypatch, capsys):
