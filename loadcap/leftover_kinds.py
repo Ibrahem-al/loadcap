@@ -206,6 +206,12 @@ def runs_dev_script(argv):
     if WINDOWS and argv and program(argv[0]) == "node":         # (npm calls itself `npm run dev` elsewhere, not there)
         name, rest = script(argv)
         argv = [re.sub("-cli$", "", name)] + rest
+    if program(argv[0]) == "yarn":
+        top_level = next((i for i, word in enumerate(argv[:-1])
+                          if word == "run" and argv[i + 1] in ("-T", "-B", "--top-level")), None)
+        if top_level is not None:
+            script_words = argv[top_level + 2:]
+            return bool(script_words and SCRIPT_NAMES.match(script_words[0]))
     argv = unwrap(argv)
     if len(argv) < 2 or program(argv[0]) not in RUNNERS:
         return False
