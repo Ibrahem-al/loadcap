@@ -31,7 +31,7 @@ def test_the_options_and_the_exit_codes():
     assert (a.slot, a.priority, a.strict, a.quiet, a.cmd) == (["db"], 1, True, True, ["--", "npm", "test", "-q"])
     assert (run_max_wait.EX_NO_QUEUE, run_max_wait.EX_GAVE_UP, run_memory.EXIT, run_max_time.EXIT) == (69, 75, 122, 124)
     for action in ("pause", "resume", "stop", "cancel"):
-        assert cli.build_parser().parse_args([action, "j_27bff4edf59e"]).job_id == "j_27bff4edf59e"
+        assert cli.build_parser().parse_args([action, "j_27bff4edf59e"]).job_id == ["j_27bff4edf59e"]
 
 
 def test_the_version():
