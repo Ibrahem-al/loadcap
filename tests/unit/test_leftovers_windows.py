@@ -390,8 +390,8 @@ def test_a_python_in_a_virtual_environment_is_judged_like_any_other(start, tmp_p
     a = start("pipe", str(tmp_path / "v" / "Scripts" / "python.exe"), "node_modules/.bin/playwright-mcp", "--read")
     until(lambda: any("python" in p.name().lower() for p in psutil.Process(a.server).children()), "the real Python")        # (a conhost.exe comes first)
     a.end()
-    i = listed(a.server, lambda i: i.certain)
-    assert i.main.pid != i.root.pid and i.main in i.tree
+    i = listed(a.server, lambda i: i.certain and i.main.pid != i.root.pid)      # (just started, it may not be known by its command line yet)
+    assert i.main in i.tree
     assert leftovers.stop([i])[0]["result"] == "ended"
     assert all(process_id.is_gone(p.pid, p.birth) for p in i.tree)
 
