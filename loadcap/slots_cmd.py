@@ -9,7 +9,7 @@ import sys
 import time
 import urllib.error
 
-from . import run_wait
+from . import run_wait, system
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}\Z")
 MOST = 4                # slots of one job
@@ -121,6 +121,15 @@ def _show(s, now):
     return out
 
 
+def _undo(name, old):
+    """The command that puts slot `name` back to its previous setting."""
+    if not old:
+        return system.command_line(["loadcap", "slots", "remove", name])
+    if old.get("values"):
+        return system.command_line(["loadcap", "slots", "set", name, "--values", ",".join(old["values"])])
+    return system.command_line(["loadcap", "slots", "set", name, str(places(old))])
+
+
 def main(args, api):
     if args.action:
         conf = None
@@ -138,6 +147,8 @@ def main(args, api):
         c = now_.get(args.name) or {}
         print("%s has %s%s" % (args.name, places_word(places(c)),
                                ": " + ", ".join(c["values"]) if c.get("values") else "" if c else " again"))
+        if was is not None and was.get(args.name) != now_.get(args.name):
+            print("Undo: " + _undo(args.name, was.get(args.name)))
         return 0
     try:
         rows = api("GET", "/slots")["slots"]
