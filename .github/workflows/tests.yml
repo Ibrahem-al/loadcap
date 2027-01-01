@@ -18,7 +18,7 @@ jobs:
   test:
     name: test (${{ matrix.computer.os }}, py${{ matrix.computer.python }}, ${{ matrix.part }})
     runs-on: ${{ matrix.computer.os }}
-    timeout-minutes: 10
+    timeout-minutes: 5      # (usually it takes a minute and a half. A computer of GitHub's that hangs is given back)
     strategy:
       fail-fast: false
       matrix:
@@ -38,9 +38,9 @@ jobs:
       - run: node --version      # the image's own; without one, run_all.py would leave relay-compat out
       - name: Unit tests or regression suites (isolated instances, never port 7777)
         # Both mostly wait, so more run at once than there are cores. "unit tests" are all of them but two files, divided by parts.py; "the rest" are
-        # the suites and those two: test_liveness.py needs no real time, only a processor, so it takes what the suites leave of it; test_max_ram.py counts the memory
-        # of many processes, so it comes after them. A unit test that hangs is ended after two minutes, and the log says where it was.
-        # pytest translates each test file when it is read for the first time, which takes several seconds: once for all workers, not in each.
+        # the suites and those two: test_liveness.py needs no real time, only a processor, so it takes what the suites leave of it; test_max_ram.py
+        # counts the memory of many processes, so it comes after them. A unit test that hangs is ended after two minutes, and the log says where it was.
+        # pytest translates each test file when it is read for the first time, which takes several seconds in all: once for all workers, not in each.
         env:
           PART: ${{ matrix.part }}
           SWIFT: ${{ inputs.half == 'first' && matrix.computer.os == 'macos-latest' && matrix.part == 'the rest' }}
@@ -98,7 +98,7 @@ jobs:
     # Those keep all cores of a computer busy for four minutes, so there are three for them.
     name: windows (experimental, py${{ inputs.half == 'first' && '3.13' || '3.9' }}, ${{ matrix.part }})
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 7      # (a test that hangs is ended after four minutes, see below)
     strategy:
       fail-fast: false
       matrix:
