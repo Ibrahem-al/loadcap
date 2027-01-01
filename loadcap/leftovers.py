@@ -356,8 +356,19 @@ def _recognise(root, kids):
     for p in reached:
         k = kinds.kind(p.argv, p.exe)
         if k:
-            return p, k
+            return _behind_starter(p, k, kids), k
     return None
+
+
+def _behind_starter(p, kind, kids):
+    """Windows: the python.exe of a virtual environment, and a command that pip or uv installs there (uvicorn.exe), only start the real
+    Python with the same words and wait for it. That one is the server; uv's starters have even let go of their input and output."""
+    for _ in range(3 if WINDOWS else 0):
+        same = [c for c in kids.get(p.pid, []) if kinds.is_python(c.argv) and c.argv[len(c.argv) - len(p.argv) + 1:] == p.argv[1:] and kinds.kind(c.argv, c.exe) == kind]
+        if len(same) != 1:
+            break
+        p = same[0]
+    return p
 
 
 def _unknown(root, main, kids, ports):

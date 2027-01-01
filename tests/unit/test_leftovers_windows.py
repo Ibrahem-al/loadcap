@@ -21,6 +21,7 @@ NPM = [NODE, "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js", "r
 MCP = [NODE, W + "\\node_modules\\.bin\\\\..\\@playwright\\mcp\\cli.js"]
 GONE = {"CLAUDECODE": "1", "CLAUDE_PID": "900001", "CLAUDE_CODE_SESSION_ID": "s-gone"}
 NOBODY = 900002             # a number that no process has
+PYTHON = getattr(sys, "_base_executable", sys.executable)         # (in a virtual environment sys.executable only starts it)
 real = pytest.mark.skipif(not system.WINDOWS, reason="real processes of Windows")
 
 
@@ -171,6 +172,23 @@ def test_an_mcp_server_is_certain_only_with_a_closed_pipe(rules):
     assert not only(Fake(8, MCP, streams={})).certain
 
 
+PY, VENV = "C:\\Python313\\python.exe", "C:\\w\\app\\.venv\\Scripts\\"
+
+
+@pytest.mark.parametrize("words", [[[VENV + "python.exe", "-m", "http.server"], [PY, "-m", "http.server"]],
+                                   [[VENV + "uvicorn.exe", "a:b"], [VENV + "python.exe", VENV + "uvicorn.exe", "a:b"], [PY, VENV + "uvicorn.exe", "a:b"]]])
+def test_what_only_starts_python_is_not_taken_for_the_server(rules, words):
+    """uv's starters have no input and output any more, so they couldn't be told."""
+    procs = [Fake(8 + 4 * n, argv, ppid=8 + 4 * (n - 1) if n else NOBODY, streams={} if argv is not words[-1] else {0: "null", 1: "pipe"}) for n, argv in enumerate(words)]
+    i = only(*procs)
+    assert i.certain and i.root.pid == 8 and i.main is procs[-1] and len(i.tree) == len(words), i.doubts
+
+
+def test_a_server_that_python_starts_with_other_words_stays_the_one(rules):
+    i = only(Fake(8, [PY, "manage.py", "runserver"]), Fake(12, [PY, "-c", "from multiprocessing.spawn import spawn_main"], ppid=8, streams={}))
+    assert i.main.pid == 8
+
+
 # -------------------------------------------------------------------------------------------------- command lines
 @pytest.mark.parametrize("argv, kind", [
     (VITE, kinds.DEV), (NPM, kinds.DEV), (MCP, kinds.MCP), ([NODE, "C:\\x\\pnpm\\bin\\pnpm.cjs", "dev"], kinds.DEV),
@@ -280,7 +298,7 @@ def start(tmp_path):
     agents, trees = [], {}
 
     def start(how, *words):
-        p = subprocess.Popen([sys.executable, "-c", AGENT, how] + list(words), stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=str(tmp_path / "app"))
+        p = subprocess.Popen([PYTHON, "-c", AGENT, how] + list(words), stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=str(tmp_path / "app"))
         agents.append(p)
         p.server = int(p.stdout.readline())
         trees[p.server] = process_id.birth(p.server)
@@ -297,7 +315,7 @@ def start(tmp_path):
 
 
 def vite(*options):
-    return (sys.executable, "node_modules/.bin/vite") + options
+    return (PYTHON, "node_modules/.bin/vite") + options
 
 
 def item(server):
@@ -346,7 +364,7 @@ def test_a_real_one_in_the_console_of_somebody_else_is_not_listed(start):
 @real
 @pytest.mark.parametrize("read", [(), ("--read",)])
 def test_a_real_mcp_server_before_and_after_its_client_has_ended(start, read):
-    a = start("pipe", sys.executable, "node_modules/.bin/playwright-mcp", *read)
+    a = start("pipe", PYTHON, "node_modules/.bin/playwright-mcp", *read)
     time.sleep(1)
     t0 = time.monotonic()
     assert leftovers.win.streams(a.server).get(0) == "pipe"             # (also while it waits in a read)
@@ -358,11 +376,24 @@ def test_a_real_mcp_server_before_and_after_its_client_has_ended(start, read):
 
 @real
 def test_a_command_that_has_looked_at_a_waiting_program_ends_at_once(start):
-    a = start("pipe", sys.executable, "node_modules/.bin/playwright-mcp", "--read")
+    a = start("pipe", PYTHON, "node_modules/.bin/playwright-mcp", "--read")
     code = "import sys; from loadcap import leftovers_windows as win; print(win.streams(int(sys.argv[1])))"
     out = subprocess.run([sys.executable, "-c", code, str(a.server)], stdout=subprocess.PIPE, timeout=20, cwd=os.path.dirname(os.path.dirname(leftovers.__file__)))
     assert out.returncode == 0 and b"pipe" in out.stdout
     assert psutil.Process(a.server).is_running()
+
+
+@real
+def test_a_python_in_a_virtual_environment_is_judged_like_any_other(start, tmp_path):
+    """Its python.exe starts the real one, which has the pipe; most Python servers of an agent run like this."""
+    subprocess.run([PYTHON, "-m", "venv", "--without-pip", str(tmp_path / "v")], check=True, timeout=60)
+    a = start("pipe", str(tmp_path / "v" / "Scripts" / "python.exe"), "node_modules/.bin/playwright-mcp", "--read")
+    until(lambda: any("python" in p.name().lower() for p in psutil.Process(a.server).children()), "the real Python")        # (a conhost.exe comes first)
+    a.end()
+    i = listed(a.server, lambda i: i.certain)
+    assert i.main.pid != i.root.pid and i.main in i.tree
+    assert leftovers.stop([i])[0]["result"] == "ended"
+    assert all(process_id.is_gone(p.pid, p.birth) for p in i.tree)
 
 
 @real
