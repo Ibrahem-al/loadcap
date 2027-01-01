@@ -182,8 +182,8 @@ def test_the_chosen_job_stays_in_sight():
 
 def test_keys():
     assert top.keys_in("\x1b[A\x1bOBkjp+=-\x1b[3~q\x03") == ["up", "down", "up", "down", "p", "+", "+", "-", "q", "q"]
-    assert top.keys_in("\x1b[H\x1bOH\x1b[1~g") == ["home"] * 4
-    assert top.keys_in("\x1b[F\x1bOF\x1b[4~G") == ["end"] * 4
+    assert top.keys_in("\x1b[H\x1bOH\x1b[1~\x1b[7~g") == ["home"] * 5
+    assert top.keys_in("\x1b[F\x1bOF\x1b[4~\x1b[8~G") == ["end"] * 5
     assert top.keys_in("\x1b[5~\x1b[6~") == ["page_up", "page_down"]
     assert top.keys_in("\x1b") == []
 

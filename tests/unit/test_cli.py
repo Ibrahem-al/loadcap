@@ -624,6 +624,37 @@ def test_job_actions_accept_multiple_deduplicated_ids(monkeypatch, capsys):
     assert err.count("cannot reach the coordinator") == 1
 
 
+def test_several_job_ids_mean_what_they_meant_at_the_start(monkeypatch, capsys):
+    """A beginning that fits two jobs ends neither, although only one is left after the id before it."""
+    import urllib.error
+    jobs, asked = {}, []
+
+    def api(method, path, body=None, timeout=10):
+        if path == "/state":
+            return {"jobs": [{"id": jid, "state": state} for jid, state in jobs.items()]}
+        if method == "GET":
+            raise urllib.error.URLError("only words the answer")
+        jid, action = path.split("/")[2:]
+        asked.append((action, jid))
+        jobs[jid] = "finished"
+        return {"job_id": jid, "state": "finished"}
+    monkeypatch.setattr(cli, "api", api)
+    monkeypatch.setattr(cli.service, "port_busy", lambda: False)
+    first, other = "j_ab1111111111", "j_ac2222222222"
+    for words, code, err in ((("j_ab", "j_a"), 1, "loadcap: j_a matches several jobs: %s, %s\n" % (first, other)),
+                             (("j_ab", "j_ab1", first), 0, "")):        # (one job, written in three ways)
+        jobs.update({first: "running", other: "running"})
+        del asked[:]
+        assert run_cli("cancel", *words) == code
+        assert asked == [("cancel", first)] and capsys.readouterr().err == err
+
+
+@pytest.mark.parametrize("action", ["pause", "resume"])
+def test_pause_without_a_job_names_all(action, capsys):
+    assert run_cli(action) == 2
+    assert "loadcap %s ID, or all of them: loadcap %s --all" % (action, action) in capsys.readouterr().err
+
+
 def test_pause_and_resume_all(monkeypatch, capsys):
     calls = []
     answers = {}
@@ -728,10 +759,10 @@ def test_init_suggests_hook_commands_before_installing(monkeypatch, capsys, refu
     from loadcap import install
     monkeypatch.setattr(install, "install", lambda **k: pytest.fail("must not install with an unknown agent"))
     monkeypatch.setattr(cli.system, "refuse", lambda feature: refusal if feature == "hook_command" else None)
-    assert run_cli("init", "--agents", "cursor,cladue,cline") == 2
+    assert run_cli("init", "--agents", "cursor,cladue,cline,cursor") == 2
     out, err = capsys.readouterr()
     assert out == ""
-    expected = "loadcap init: unknown agent(s): cursor, cladue, cline (choose from codex, claude, gemini)\n"
+    expected = "loadcap init: unknown agent(s): cursor, cladue, cline, cursor (choose from codex, claude, gemini)\n"
     if refusal:
         expected += refusal + "\n"
     else:

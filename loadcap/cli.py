@@ -297,21 +297,27 @@ def cmd_job_action(action, jids, as_json=False):
     ids = list(dict.fromkeys([jids] if isinstance(jids, str) else jids))
     if as_json and len(ids) > 1:
         raise UsageError("%s: --json takes one job id" % action)
-    code = 0
-    for jid in ids:
-        try:
-            full = job_words.full_job_id(api, jid)
-            if as_json:
-                print(json.dumps(api("POST", "/jobs/%s/%s" % (full, action), {}), indent=2))
-            else:
-                print(job_words.act(api, action, full))
-        except (urllib.error.HTTPError, ValueError) as e:       # (this job only: the others are done all the same)
-            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
-            code = 1
-        except urllib.error.URLError as e:
-            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
-            return 1
-    return code
+    failed = []
+
+    def each(do, jobs):
+        done = []
+        for jid in jobs:
+            try:
+                done.append(do(jid))
+            except (urllib.error.HTTPError, ValueError) as e:       # (this job only: the others are done all the same)
+                print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+                failed.append(jid)
+        return done
+
+    def act(jid):
+        print(json.dumps(api("POST", "/jobs/%s/%s" % (jid, action), {}), indent=2) if as_json else job_words.act(api, action, jid))
+    try:
+        # (all ids first: once one job has ended, a beginning that fitted two of them would mean the other)
+        each(act, dict.fromkeys(each(lambda jid: job_words.full_job_id(api, jid), ids)))
+    except urllib.error.URLError as e:
+        print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
+        return 1
+    return 1 if failed else 0
 
 
 def cmd_job_all(action, as_json=False):
@@ -780,7 +786,7 @@ def cmd_init(args):
         bad = [n for n in names if n not in agents.TARGETS]
         if bad:
             message = "init: unknown agent(s): %s (choose from %s)" % (", ".join(bad), ", ".join(agents.TARGETS))
-            hook_agents = [name for name in bad if name in HOOK_AGENTS]
+            hook_agents = [name for name in dict.fromkeys(bad) if name in HOOK_AGENTS]
             if hook_agents:
                 refusal = system.refuse("hook_command")
                 if refusal:
@@ -877,7 +883,7 @@ def _amount(option):
     return _number("expected a number of cores for %s, for example 4" % option)
 
 
-# --est reads a time the way --max-time and awake do, in minutes: 90, 90m and 1.5h are 90.
+# A plain number is minutes, as for awake. (For --max-time and --max-wait it is seconds.)
 _minutes = _number("expected a time for --est, for example 90, 90m or 1.5h", _parse_minutes)
 
 
@@ -1086,7 +1092,9 @@ def build_parser(only_run=False):
     f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM, or full for no limit; without it: what is set, and what it does now")
     f.set_defaults(fn=cmd_fan)
 
-    for act, helptext, more in (("pause", "pause jobs", None), ("resume", "resume jobs", None),
+    for act, helptext, more in (("pause", "pause jobs", "Pauses one or more jobs. --all takes every job that runs or waits now, whoever started it; "
+                                                          "one that is started later isn't paused."),
+                                ("resume", "resume jobs", "Lets one or more jobs go on. --all takes every paused job, whoever paused it."),
                                 ("stop", "end jobs; a training can go on later from its last save",
                                  "Ends one or more jobs and frees their memory. A training can go on later from its last save."),
                                 ("cancel", "end jobs and drop them from the list",
@@ -1282,7 +1290,8 @@ def _main(argv):
     if given[0] == "help":          # (`loadcap help run`, as with git and brew)
         argv = given = [c for c in given[1:2] if c in parser.commands] + ["--help"]
     if len(given) == 1 and given[0] in NEED_A_JOB:
-        suffix = {"stop": ". To stop loadcap itself: loadcap shutdown", "priority": " 1 (first), 2 or 3 (last)"}.get(given[0], "")
+        suffix = {"stop": ". To stop loadcap itself: loadcap shutdown", "priority": " 1 (first), 2 or 3 (last)",
+                  "pause": ", or all of them: loadcap pause --all", "resume": ", or all of them: loadcap resume --all"}.get(given[0], "")
         print("loadcap %s: which job? `loadcap status` shows them with their ids, then: loadcap %s ID%s" % (
             given[0], given[0], suffix), file=sys.stderr)
         sys.exit(2)

@@ -183,6 +183,17 @@ test('a package uses the nearest lock file inside its Git repository', (t) => {
   }
 })
 
+test('a lock file left in the home folder says nothing about a project below it', (t) => {
+  const top = computer(t, []), app = path.join(top, 'code', 'app')
+  t.mock.method(os, 'homedir', () => top)
+  fs.mkdirSync(app, { recursive: true })
+  fs.writeFileSync(path.join(top, 'yarn.lock'), '')
+  fs.writeFileSync(path.join(app, 'package.json'), '{"scripts":{"build":"x"}}')
+  assert.equal(build(app), 'npm run build')
+  fs.writeFileSync(path.join(top, 'code', 'pnpm-lock.yaml'), '')
+  assert.equal(build(app), 'pnpm run build')
+})
+
 test('from a click to loadcap and back', async (t) => {
   const top = computer(t, ['brew', 'uv', 'git'])
   const asked = []

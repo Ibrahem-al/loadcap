@@ -28,7 +28,7 @@ Jobs: 2 running, 1 waiting
 Last 7 days: 6 jobs, none waited 3 s or more except the 1 still waiting
 ```
 
-- **The id** in front is what `loadcap pause`, `resume`, `stop` and `cancel` need.
+- **The id** in front is what `loadcap pause`, `resume`, `stop` and `cancel` need: one, or several at once.
 - **Jobs with the same name** in several folders, such as builds in Git worktrees, have the folder behind it: `go build in fix-login`.
 - **The order:** what runs, then the queue as it will be served.
 - **Jobs wait for what others asked for**, not for what those use. Here 16 of 18 cores are taken, and `cargo build` wants 8.
