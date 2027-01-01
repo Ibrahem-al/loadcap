@@ -345,34 +345,6 @@ def test_the_hook_knows_the_same_servers():
     ("zola serve", "dev server"), ("zola build", None),
     ("quarto preview", "dev server"), ("quarto render", None),
     ("php artisan serve", "dev server"), ("php artisan test", None),
-    ("php artisan test --filter serve", None), ("php -c php.ini artisan serve", "dev server"),
-    ("php artisan --filter serve test", None), ("php artisan --env production serve", "dev server"),
-    ("vercel --scope team dev", "dev server"), ("vercel --scope=team dev", "dev server"),
-    ("trunk --config trunk.yaml serve", "dev server"), ("trunk --config=trunk.yaml serve", "dev server"),
-    ("react-router --mode development dev", "dev server"), ("react-router --mode=development dev", "dev server"),
-    ("netlify --site foo dev", None), ("zola --base-url / serve", None), ("quarto --no-cache preview", None),
-    ("vercel --cwd apps/web dev", "dev server"), ("react-router --config rr.config.ts dev", "dev server"),
-    ("vercel --cwd apps/web deploy dev", None), ("react-router --config rr.config.ts build dev", None),
-    ("yarn run -T dev", "dev server"), ("yarn run -B dev", "dev server"),
-    ("yarn run --top-level dev", "dev server"), ("yarn --cwd web run -T dev", "dev server"),
-    ("yarn run -T build dev", None), ("yarn run -B test", None),
-    ("npm --no-fund exec vite dev", "dev server"), ("npm exec --no-fund vite dev", "dev server"),
-    ("npm --silent dev", None),
-    ("pnpm --silent dev", "dev server"), ("yarn --cwd web dev", "dev server"), ("bun --cwd web dev", "dev server"),
-    ("bun --bun run dev", "dev server"),
-    ("node /a/node_modules/npm/bin/npm-cli.js run dev", "dev server"),
-    ("npm --silent run dev", "dev server"), ("npm --loglevel verbose run dev", "dev server"),
-    ("pnpm --silent run dev", "dev server"), ("pnpm --reporter append-only run dev", "dev server"),
-    ("yarn --silent run dev", "dev server"), ("bun --silent run dev", "dev server"),
-    ("php -S 127.0.0.1:8000", "dev server"),
-    ("pnpm --filter web exec vercel dev", "dev server"),
-    ("npm --prefix web exec -- quarto preview", "dev server"),
-    ("bun --filter web x react-router dev", "dev server"),
-    ("npm --prefix web run dev", "dev server"), ("pnpm -F web run dev", "dev server"),
-    ("yarn --cwd web run dev", "dev server"), ("bun --cwd web run dev", "dev server"),
-    ("npm --prefix web run build", None),
-    ("react-router build dev", None), ("vercel deploy dev", None), ("netlify build dev", None),
-    ("trunk build serve", None), ("zola build serve", None), ("quarto render preview", None),
     ("rspack dev", "dev server"), ("rspack serve", "dev server"), ("rspack build", None),
     ("rsbuild dev", "dev server"), ("rsbuild preview", "dev server"), ("rsbuild build", None),
     ("docusaurus start", "dev server"), ("docusaurus serve", "dev server"), ("docusaurus build", None),
@@ -384,9 +356,6 @@ def test_the_hook_knows_the_same_servers():
     ("node /a/node_modules/netlify-cli/bin/run.js dev", "dev server"),
     ("node /a/node_modules/@react-router/dev/bin.cjs dev", "dev server"),
     ("node /a/node_modules/@react-router/dev/dist/cli.js dev", "dev server"),
-    ("node /a/node_modules/vercel/dist/vc.js deploy dev", None),
-    ("node /a/node_modules/netlify-cli/bin/run.js build dev", None),
-    ("php8.2 artisan serve", "dev server"),
     ("node /a/node_modules/vite/bin/vite.js build", None), ("python3 -m http.server 80", "dev server"),
     ("python manage.py runserver", "dev server"), ("python manage.py migrate", None), ("uv run uvicorn app:app", "dev server"),
     ("npm exec tsc --noEmit", "type checker"), ("node /a/node_modules/.bin/tsc --watch", "type checker"),
@@ -404,14 +373,6 @@ def test_the_hook_knows_the_same_servers():
 ])
 def test_kinds(line, kind):
     assert leftover_kinds.kind(line.split()) == kind
-
-
-@pytest.mark.parametrize("argv", [
-    ["node", "./node_modules/npm/bin/npm-cli.js", "exec", "--", "vercel", "dev"],
-    ["node", "./node_modules/npm/bin/npx-cli.js", "-y", "react-router", "dev"],
-])
-def test_node_started_package_manager_commands_are_dev_servers(argv):
-    assert leftover_kinds.kind(argv) == "dev server"
 
 
 @pytest.mark.parametrize("line, who", [

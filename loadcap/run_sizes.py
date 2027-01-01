@@ -84,26 +84,16 @@ UV = ("--with", "--group", "--extra", "-p", "--python", "--package", "--director
 # Programs that only start the command behind them: (options that take a value, how many plain words come first)
 WRAPPERS = {"env": (("-u", "-C", "-S"), 0), "nice": (("-n",), 0), "nohup": ((), 0),
             "timeout": (("-s", "-k"), 1), "gtimeout": (("-s", "-k"), 1), "caffeinate": (("-t", "-w"), 0),
-            "npx": (("-p", "--package"), 0), "npx-cli": (("-p", "--package"), 0),
-            "bunx": (("-p", "--package"), 0), "pnpx": ((), 0), "pnx": ((), 0), "corepack": ((), 0),
+            "npx": (("-p", "--package"), 0), "bunx": (("-p", "--package"), 0), "pnpx": ((), 0), "pnx": ((), 0), "corepack": ((), 0),
             "dotenv": (("-e", "-v", "-p"), 0), "xcrun": (("--sdk", "--toolchain", "-sdk", "-toolchain"), 0), "arch": ((), 0),
             "time": (("-o", "-f"), 0), "uvx": (UV, 0)}
 RUNS = {"uv": ("run",), "poetry": ("run",), "pdm": ("run",), "pipenv": ("run",), "bundle": ("exec",), "rbenv": ("exec",), "direnv": ("exec",),
-        "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"),
-        "bun": ("x",)}
-RUN_OPTIONS = {"npm": ("--prefix", "--workspace", "--package", "-w", "-p", "--loglevel"),
-               "pnpm": ("--filter", "--package", "-F", "-p", "-C", "--reporter"),
-               "yarn": ("--cwd",),
-               "bun": ("--filter", "-F", "--cwd")}
-RUN_FLAGS = {"npm": ("--yes", "-y", "--silent", "--no-fund"),
-             "pnpm": ("--silent",), "yarn": ("--silent",), "bun": ("--silent", "--bun")}
+        "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"), "bun": ("x",)}
 # ...or, with one of these first words, the command behind one of these marks: `mise x -- npm test`, `nix develop -c make`
 MARKS = {"mise": (("exec", "x"), ("--",)), "nix": (("develop",), ("-c", "--command")), "coverage": (("run",), ("-m",))}
 # `node node_modules/jest/bin/jest.js`, `php vendor/bin/phpstan`: the file is the program (as in agents/hooks/heavy_commands.py)
 FILES = {"node": re.compile(r"(?:.*/)?node_modules/(?:\.bin/|.+/)(?!(?:cli|index|main|server|bin|dev)\.)([\w-]+)(?:\.[cm]?js)?$"),
          "php": re.compile(r"(?:.*/)?(?:vendor/bin/([\w-]+)|(artisan))$")}
-NODE_PACKAGE_ENTRYPOINTS = {("vercel", "vc"): "vercel", ("netlify-cli", "run"): "netlify",
-                            ("@react-router/dev", "bin"): "react-router", ("@react-router/dev", "cli"): "react-router"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 # Test runners: everything but the number of workers is a filter, a report format or the like
 RUNNERS = {"pytest", "jest", "vitest", "mocha", "ava", "rspec", "phpunit", "ctest", "cypress", "tox", "nox", "unittest"}
@@ -132,12 +122,8 @@ def _temp(m):
 def program(word):
     """`/opt/homebrew/bin/python3.12` -> `python`: the short name, also what the table shows."""
     name = system.program_name(os.path.basename(word))
-    if name == "npm-cli":
-        return "npm"
     if name == "Blender":           # (in Blender.app)
         return "blender"
-    if re.match(r"php[\d.]*$", name):
-        return "php"
     return "python" if re.match(r"python[\d.]*$", name) else "pytest" if name == "py.test" else name
 
 
@@ -156,39 +142,6 @@ def _plain(words, valued):
 
 def _inside(prog, argv, rest):
     """The command that this one only starts, or None. prog, rest: its program and the words behind that."""
-    if prog == "yarn" and rest[:1] == ["run"] and rest[1:2] in (["-T"], ["--top-level"], ["-B"]):
-        return rest[2:]
-    if prog in RUN_OPTIONS:
-        index = 0
-        while index < len(rest):
-            word = rest[index]
-            if word in RUNS[prog]:
-                command = rest[index + 1:]
-                while command and (command[0] == "--" or command[0] in RUN_FLAGS.get(prog, ()) or
-                                   ASSIGN.match(command[0]) or command[0].partition("=")[0] in RUN_OPTIONS.get(prog, ())):
-                    if command[0] == "--":
-                        command = command[1:]
-                        break
-                    option = command[0].partition("=")[0]
-                    command = command[2 if "=" not in command[0] and option in RUN_OPTIONS.get(prog, ()) else 1:]
-                return command or None
-            if index and word in ("run", "run-script"):
-                return [prog, *rest[index:]]
-            if word.startswith("-"):
-                if word in RUN_FLAGS.get(prog, ()):
-                    index += 1
-                    continue
-                option = word.partition("=")[0]
-                if option in RUN_OPTIONS.get(prog, ()):
-                    index += 2 if "=" not in word else 1
-                    continue
-                if "=" in word:
-                    index += 1
-                    continue
-            if index and prog in ("pnpm", "yarn", "bun"):
-                return [prog, *rest[index:]]
-            break
-        return None
     if prog in WRAPPERS or rest and rest[0] in RUNS.get(prog, ()):
         valued, plain = WRAPPERS.get(prog) or (UV, int(prog == "direnv"))
         rest = rest if prog in WRAPPERS else rest[1:]
@@ -198,6 +151,8 @@ def _inside(prog, argv, rest):
     first, marks = MARKS.get(prog, ((), ()))
     if rest and rest[0] in first and set(marks) & set(rest):
         return rest[min(rest.index(m) for m in marks if m in rest) + 1:]
+    if prog == "yarn" and rest[:1] == ["run"] and rest[1:2] in (["-T"], ["--top-level"], ["-B"]):
+        return rest[2:]
     if prog == "fvm" and rest[:1] in (["flutter"], ["dart"]):
         return rest
     if prog == "bun" and rest[:1] == ["--bun"]:
@@ -208,11 +163,6 @@ def _inside(prog, argv, rest):
         return ["uv"] + rest[rest.index("run"):]
     if prog in FILES:
         script = next(iter(_plain(rest, ("-d", "--import", "--require", "--loader", "-r"))), "")
-        package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", script)
-        name = re.sub(r"\.[cm]?js$", "", os.path.basename(script))
-        command = NODE_PACKAGE_ENTRYPOINTS.get((package.group(1), name)) if package else None
-        if command:
-            return [command] + rest[rest.index(script) + 1:]
         m = FILES[prog].match(script)
         return [m.group(m.lastindex)] + rest[rest.index(script) + 1:] if m else None
     if prog == "python":

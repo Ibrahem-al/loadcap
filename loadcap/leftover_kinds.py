@@ -25,11 +25,8 @@ SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",),
                    "hugo": ("server", "serve"), "jekyll": ("serve", "server", "s"), "mkdocs": ("serve",), "flask": ("run",),
                    "docusaurus": ("start", "serve"), "vitepress": ("dev", "serve", "preview"),
                    "rails": ("server", "s"), "manage.py": ("runserver",), "fastapi": ("dev", "run"), "php": ("-S",)}
-SERVER_FLAGS = {"--ansi", "--debug", "--help", "--no-ansi", "--no-interaction", "--quiet", "--verbose", "--version",
-                "-h", "-n", "-q", "-v", "-V", "-vv", "-vvv"}
-SERVER_EXIT_FLAGS = {"--help", "--version", "-h", "-V"}
-SERVER_VALUE_OPTIONS = {"artisan": {"--env"}, "react-router": {"--config", "--mode"}, "trunk": {"--config"},
-                        "vercel": {"--cwd", "--scope"}}
+NODE_PACKAGE_ENTRYPOINTS = {("vercel", "vc"): "vercel", ("netlify-cli", "run"): "netlify",
+                            ("@react-router/dev", "bin"): "react-router", ("@react-router/dev", "cli"): "react-router"}
 BUILDERS = {"webpack", "rollup", "esbuild", "tailwindcss", "tsup", "parcel", "sass", "rspack", "rsbuild", "tsdown", "rolldown", "vite", "jekyll"}
 TESTS = {"vitest", "jest", "mocha", "ava", "karma", "pytest", "cypress", "rspec"}
 CHECKERS = {"tsc", "vue-tsc", "tsgo", "mypy", "pyright"}
@@ -116,16 +113,21 @@ def has_option(argv, *starts):
 def script(argv):
     """(the name of the program that really runs, the words after it): `node …/node_modules/.bin/vite --port 3000` is
     vite, `python -m http.server` is http.server. A package's own file (vite/bin/vite.js) is known by its file name."""
-    argv = unwrap(_slashes(list(argv)))
+    argv = _slashes(list(argv))
+    if len(argv) > 1 and program(argv[0]) == "node":
+        path = argv[1]
+        package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", path)
+        name = re.sub(r"\.[cm]?js$", "", os.path.basename(path))
+        entrypoint = NODE_PACKAGE_ENTRYPOINTS.get((package.group(1), name)) if package else None
+        if entrypoint:
+            return entrypoint, argv[2:]
+    argv = unwrap(argv)
     if not argv:
         return "", []
     name, rest = argv[0] if argv[0].startswith("@") else program(argv[0]), argv[1:]
     if name in INTERPRETERS:
         i = 0
         while i < len(rest) and rest[i].startswith("-"):
-            if name == "php" and rest[i] == "-c" and i + 1 < len(rest):
-                i += 2
-                continue
             if rest[i] == "-m" and i + 1 < len(rest):
                 return rest[i + 1], rest[i + 2:]
             if rest[i] in ("-e", "-c", "-p", "--eval", "-S"):
@@ -135,8 +137,10 @@ def script(argv):
             path, rest = rest[i], rest[i + 1:]
             name = re.sub(r"\.(?:[cm]?js|ts|py|rb|exe)$", "", os.path.basename(path)) if "manage.py" not in path else "manage.py"
             package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", path)
-            if package and name in ("cli", "index", "main", "server", "bin", "dev", "run"):
-                name = package.group(1)
+            if package:
+                name = NODE_PACKAGE_ENTRYPOINTS.get((package.group(1), name), name)
+                if name in ("cli", "index", "main", "server", "bin", "dev"):
+                    name = package.group(1)
     return re.sub(r"(?<=.)@[\w.^~-]+$", "", name), rest       # (vite@latest)
 
 
@@ -167,36 +171,13 @@ def kind(argv, exe=""):
     if LANGUAGE_SERVER.match(low) and "--stdio" in rest:
         return LANGUAGE
     if low in SERVERS:
-        return None if rest[:1] in (["build"], ["help"], ["--version"]) or any(
-            word in SERVER_EXIT_FLAGS for word in rest) else DEV
-    if low == "php" and rest[:1] == ["-S"]:
-        return DEV
-    if low in SERVER_COMMANDS and server_subcommand(rest, low) in SERVER_COMMANDS[low]:
+        return None if rest[:1] in (["build"], ["help"], ["--version"]) else DEV
+    if low in SERVER_COMMANDS and any(w in SERVER_COMMANDS[low] for w in rest):
         return DEV
     if low in TESTS or (low in ("playwright", "@playwright/test") and rest[:1] == ["test"]):
         return TEST_WATCH if watch else TEST
     if low in CHECKERS:
         return TYPES
-    return None
-
-
-def server_subcommand(rest, program):
-    """Return the first positional word, without mistaking an option's value for the command."""
-    if any(word in SERVER_EXIT_FLAGS for word in rest):
-        return None
-    valued_options = SERVER_VALUE_OPTIONS.get(program, set())
-    index = 0
-    while index < len(rest):
-        word = rest[index]
-        if not word.startswith("-"):
-            return word
-        option, equals, _ = word.partition("=")
-        if word in SERVER_FLAGS:
-            index += 1
-        elif option in valued_options and (equals or index + 1 < len(rest)):
-            index += 1 if equals else 2
-        else:
-            return None
     return None
 
 
@@ -206,13 +187,6 @@ def runs_dev_script(argv):
     if WINDOWS and argv and program(argv[0]) == "node":         # (npm calls itself `npm run dev` elsewhere, not there)
         name, rest = script(argv)
         argv = [re.sub("-cli$", "", name)] + rest
-    if program(argv[0]) == "yarn":
-        top_level = next((i for i, word in enumerate(argv[:-1])
-                          if word == "run" and argv[i + 1] in ("-T", "-B", "--top-level")), None)
-        if top_level is not None:
-            script_words = argv[top_level + 2:]
-            return bool(script_words and SCRIPT_NAMES.match(script_words[0]))
-    argv = unwrap(argv)
     if len(argv) < 2 or program(argv[0]) not in RUNNERS:
         return False
     rest = argv[2:] if argv[1] in ("run", "run-script") else argv[1:]

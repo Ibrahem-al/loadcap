@@ -715,43 +715,6 @@ def test_common_commands(tmp_path, command, want):
 
 
 @pytest.mark.parametrize("command, want", [
-    ("npm exec -y -- vite build", "vite build"),
-    ("npm exec --yes vite build", "vite build"),
-    ("npm --no-fund exec vite dev", "vite dev"),
-    ("npm exec --no-fund vite dev", "vite dev"),
-    ("pnpm --filter web exec vercel dev", "vercel dev"),
-    ("npm --prefix web exec -- quarto preview", "quarto preview"),
-    ("bun --filter web x react-router dev", "react-router dev"),
-    ("bun --bun run dev", "bun run dev"),
-    ("node /a/node_modules/npm/bin/npm-cli.js exec -- vercel dev", "vercel dev"),
-    ("node /a/node_modules/npm/bin/npx-cli.js -y react-router dev", "react-router dev"),
-])
-def test_unwraps_package_manager_commands_after_global_options(command, want):
-    assert " ".join(run_sizes.unwrap(command.split())) == want
-
-
-@pytest.mark.parametrize("command, want", [
-    ("npm --prefix web run dev", "npm run dev"),
-    ("npm --prefix=web run dev", "npm run dev"),
-    ("npm --silent run dev", "npm run dev"),
-    ("npm --loglevel verbose run dev", "npm run dev"),
-    ("pnpm --filter web run dev", "pnpm run dev"),
-    ("pnpm -F web run dev", "pnpm run dev"),
-    ("pnpm --silent run dev", "pnpm run dev"),
-    ("pnpm --reporter append-only run dev", "pnpm run dev"),
-    ("yarn --cwd web run dev", "yarn run dev"),
-    ("yarn --silent run dev", "yarn run dev"),
-    ("bun --cwd web run dev", "bun run dev"),
-    ("bun --silent run dev", "bun run dev"),
-    ("pnpm --silent dev", "pnpm dev"),
-    ("yarn --cwd web dev", "yarn dev"),
-    ("bun --cwd web dev", "bun dev"),
-])
-def test_unwraps_package_manager_options_before_run(command, want):
-    assert " ".join(run_sizes.unwrap(command.split())) == want
-
-
-@pytest.mark.parametrize("command, want", [
     ('sbt "core / test"', 'sbt test'),
     ('sbt "Test / compile"', 'sbt compile'),
     ('sbt "clean; coverage; test; coverageReport"', 'sbt test'),
