@@ -1078,6 +1078,37 @@ def test_help_is_a_command_too(capsys, argv, shown):
     assert run_cli(*argv) == 0 and shown in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("value, patch", [
+    ("3000rpm", {"fan_limit": "custom", "fan_max_rpm": 3000}),
+    ("3000RPM", {"fan_limit": "custom", "fan_max_rpm": 3000}),
+    ("3000 rpm", {"fan_limit": "custom", "fan_max_rpm": 3000}),
+    ("1500rpm", {"fan_limit": "custom", "fan_max_rpm": 1500}),
+    ("7000rpm", {"fan_limit": "custom", "fan_max_rpm": 7000}),
+    ("3000", {"fan_limit": "custom", "fan_max_rpm": 3000}),
+    ("quiet", {"fan_limit": "quiet"}),
+    ("balanced", {"fan_limit": "balanced"}),
+    ("full", {"fan_limit": "full"}),
+    ("off", {"fan_limit": "full"}),
+])
+def test_fan_accepts_rpm_units_and_existing_values(monkeypatch, value, patch):
+    calls = []
+
+    def api(method, path, body=None):
+        calls.append((method, path, body))
+        return {"settings": {"fan_limit": "full"}}
+
+    monkeypatch.setattr(cli, "api", api)
+    assert run_cli("fan", value) == 0
+    assert calls == [("GET", "/state", None), ("PUT", "/settings", patch), ("GET", "/state", None)]
+
+
+@pytest.mark.parametrize("value", ["100rpm", "1499rpm", "7001RPM", "rpm", "3000rpms", "3krpm"])
+def test_fan_rejects_invalid_rpm_units(monkeypatch, capsys, value):
+    monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing is asked of the coordinator"))
+    assert run_cli("fan", value) == 2
+    assert "expected quiet, balanced, full or a speed from 1500 to 7000 RPM (got %r)" % value in capsys.readouterr().err
+
+
 def test_the_speeds_that_loadcap_fan_takes_are_those_of_the_setting():
     kind = settings_table.SETTINGS["fan_max_rpm"].kind
     assert [kind.clean(rpm, None) == rpm for rpm in (1499, 1500, 7000, 7001)] == [False, True, True, False]

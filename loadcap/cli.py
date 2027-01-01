@@ -273,7 +273,7 @@ def cmd_fan(args):
     patch = {"fan_limit": "full" if val == "off" else val}
     if val not in ("", "quiet", "balanced", "full", "off"):
         try:
-            rpm = int(val)
+            rpm = int(val[:-3].strip() if val.endswith("rpm") else val)
         except ValueError:
             rpm = 0
         if not 1500 <= rpm <= 7000:         # (as in core/settings_table.py, which would answer with the name of the setting)
