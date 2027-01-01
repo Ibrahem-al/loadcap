@@ -1,7 +1,9 @@
-"""Tests divided among several computers: `pytest --part 2/3 ...` runs the second of three parts (conftest.py; ci.yml uses it)."""
+"""Tests divided among several computers: `pytest --part 2/3 ...` runs the second of three parts (conftest.py; tests.yml uses it).
+And among the workers of pytest-xdist: the longest start first, so that none is left over when the other workers are done."""
+import os
 
-# How long the longest tests take on GitHub's computers, in seconds. It only makes the parts equally long: a test that isn't here,
-# or takes longer than it says here, runs all the same.
+# How long the longest tests take on GitHub's computers, in seconds. It only makes the parts equally long, and says what starts first:
+# a test that isn't here, or takes longer than it says here, runs all the same.
 SECONDS = {
     "test_a_paused_command_runs_on_when_the_coordinator_goes_and_is_held_again_when_it_is_back": 12,
     "test_the_cpu_cap_holds_the_jobs_back_shares_it_out_and_lets_them_go": 14,
@@ -24,6 +26,19 @@ SECONDS = {
     "test_ctrl_c_and_ctrl_break_reach_the_command_once_and_its_exit_code_is_kept": 2,
 }
 OTHERS = 0.5
+# The same for the other files, where a test takes a fifth of a second on average. (The names are in more than one of them.)
+LONG = {
+    "test_a_changed_line_does_the_same": 60,            # test_powershell_real.py, test_git_bash_real.py
+    "test_real_npm_does_the_same": 25,
+    "test_a_build_is_compared_with_what_builds_alone_have_in_common": 15,
+    "test_github_a_build_that_ignores_every_request_is_left_to_the_guard": 10,
+    "test_a_paused_job_has_time_left_when_it_goes_on": 10,
+    "test_github_with_shell_a_build_that_outlives_its_shell_keeps_the_place_and_is_ended": 7,
+}
+SHORT = 0.2
+# Files whose tests stay together, on one computer and one worker: the first one builds what the others use, and that takes longer than they do.
+# (Neither Gradle's tests nor those of the code for tool makers run on Windows.)
+TOGETHER = {} if os.name == "nt" else {"test_gradle_init.py": 40, "test_for_tool_makers.py": 60}
 
 
 def which(text):
@@ -34,13 +49,51 @@ def which(text):
     return part, of
 
 
-def divide(names, of):
-    """The number of the part (1 to `of`) for each of these tests. The longest first, each to the part that has least so far: with the same
-    names every computer comes to the same answer, so together they run every test, and none twice."""
-    seconds = [SECONDS.get(name.split("[")[0], OTHERS) for name in names]
-    total, part = [0.0] * of, [0] * len(names)
-    for i in sorted(range(len(names)), key=lambda i: (-seconds[i], i)):
+def _pieces(tests):
+    """tests: (file, name) of each -> (seconds, the numbers of its tests) of each piece that stays in one place, the longest first"""
+    pieces, files = [], {}
+    for i, (file, name) in enumerate(tests):
+        if file in TOGETHER:
+            files.setdefault(file, []).append(i)
+        else:
+            name = name.split("[")[0]
+            pieces.append((SECONDS.get(name, OTHERS) if file == "test_windows.py" else LONG.get(name, SHORT), [i]))
+    pieces += [(TOGETHER[file], numbers) for file, numbers in files.items()]
+    return sorted(pieces, key=lambda piece: (-piece[0], piece[1]))
+
+
+def _share_out(pieces, of):
+    """The longest first, each to the one of `of` places that has least so far -> the pieces of each place"""
+    total, places = [0.0] * of, [[] for _ in range(of)]
+    for seconds, numbers in pieces:
         least = total.index(min(total))
-        total[least] += seconds[i]
-        part[i] = least + 1
+        total[least] += seconds
+        places[least].append(numbers)
+    return places
+
+
+def divide(tests, of):
+    """tests: (file, name) of each -> the number of its part (1 to `of`). With the same tests every computer comes to the same answer, so
+    together they run every test, and none twice."""
+    part = [0] * len(tests)
+    for n, place in enumerate(_share_out(_pieces(tests), of), 1):
+        for numbers in place:
+            for i in numbers:
+                part[i] = n
     return part
+
+
+def longest_first(tests, workers):
+    """The order for `pytest -n <workers> --dist=worksteal`, which gives each worker an equally long stretch of the list, and lets one that
+    is done take from the end of another's: each stretch begins with its share of the long tests. -> the numbers of the tests"""
+    long = [piece for piece in _pieces(tests) if piece[0] > SHORT]
+    begins = [[i for numbers in place for i in numbers] for place in _share_out(long, workers)]
+    moved = {i for numbers in begins for i in numbers}
+    others = [i for i in range(len(tests)) if i not in moved]
+    order, left = [], len(tests)
+    for n, numbers in enumerate(begins):
+        more = max(0, left // (workers - n) - len(numbers))       # (as xdist divides them)
+        order += numbers + others[:more]
+        del others[:more]
+        left = len(tests) - len(order)
+    return order + others

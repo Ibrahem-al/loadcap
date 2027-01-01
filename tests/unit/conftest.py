@@ -183,12 +183,18 @@ def _no_ps():
     return False
 
 
+def _names(items):
+    return [(os.path.basename(str(item.fspath)), item.name) for item in items]
+
+
 def pytest_collection_modifyitems(config, items):
     if config.getoption("--part"):
         k, n = parts.which(config.getoption("--part"))
-        mine = [part == k for part in parts.divide([item.name for item in items], n)]
+        mine = [part == k for part in parts.divide(_names(items), n)]
         config.hook.pytest_deselected(items=[item for item, yes in zip(items, mine) if not yes])
         items[:] = [item for item, yes in zip(items, mine) if yes]
+    if os.environ.get("PYTEST_XDIST_WORKER_COUNT"):         # (each worker puts them in the same order: pytest-xdist wants that)
+        items[:] = [items[i] for i in parts.longest_first(_names(items), int(os.environ["PYTEST_XDIST_WORKER_COUNT"]))]
     for item in items if os.name == "nt" else ():
         file = os.path.basename(str(item.fspath))
         why = WINDOWS_SKIPS.get(file) or WINDOWS_SKIPS.get("%s::%s" % (file, getattr(item, "originalname", None) or item.name))

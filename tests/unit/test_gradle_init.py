@@ -51,6 +51,8 @@ def gradle(tmp_path_factory):
     def run(*args, **more):
         log.write_text("")
         env = dict({k: v for k, v in os.environ.items() if not k.startswith("LOADCAP")}, LOG=str(log), LOADCAP_PORT="1",
+                   # (each Java process here lives for seconds: translating its code as well as it can takes longer than that code then saves)
+                   JAVA_TOOL_OPTIONS="-XX:TieredStopAtLevel=1 -XX:+UseSerialGC",
                    GRADLE_USER_HOME=str(top / "home"), PATH="%s%s%s" % (top / "bin", os.pathsep, os.environ["PATH"]), **more)
         done = subprocess.run(["gradle", "--no-daemon", "--offline", "--configuration-cache", "-I", os.path.join(IDE, "loadcap.init.gradle"), *args],
                               cwd=str(top / "shop"), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=300)

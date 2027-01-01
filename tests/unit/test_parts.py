@@ -30,11 +30,37 @@ def test_the_parts_together_are_the_whole():
 
 
 def test_the_parts_take_equally_long():
-    names = sorted(parts.SECONDS) + ["test_short[%d]" % n for n in range(40)]
-    of = parts.divide(names, 3)
+    tests = [("test_windows.py", name) for name in sorted(parts.SECONDS) + ["test_short[%d]" % n for n in range(40)]]
+    of = parts.divide(tests, 3)
     assert set(of) == {1, 2, 3}
-    took = [sum(parts.SECONDS.get(n, parts.OTHERS) for n, p in zip(names, of) if p == part) for part in (1, 2, 3)]
+    took = [sum(parts.SECONDS.get(name, parts.OTHERS) for (_, name), p in zip(tests, of) if p == part) for part in (1, 2, 3)]
     assert max(took) - min(took) <= 2, took
+
+
+MANY = [("test_a.py", "test_%d" % n) for n in range(500)] + [("test_b.py", name) for name in sorted(parts.LONG)] \
+    + [(file, "test_%d" % n) for file in sorted(parts.TOGETHER) for n in range(9)] + [("test_c.py", "test_%d" % n) for n in range(500)]
+
+
+def test_what_belongs_together_is_in_one_part():
+    of = parts.divide(MANY, 2)
+    assert set(of) == {1, 2}
+    for file in parts.TOGETHER:
+        assert len({part for (f, _), part in zip(MANY, of) if f == file}) == 1
+
+
+@pytest.mark.parametrize("tests, workers", [(MANY, 1), (MANY, 3), (MANY, 8), (MANY[:3], 8), ([], 2)])
+def test_the_long_tests_start_first_and_none_is_lost(tests, workers):
+    order = parts.longest_first(tests, workers)
+    assert sorted(order) == list(range(len(tests)))
+    if len(tests) < 100:
+        return
+    first, left = [], len(tests)
+    for n in range(workers):            # (where the stretch of each worker begins: xdist's WorkStealingScheduling.check_schedule)
+        first.append(len(tests) - left)
+        left -= left // (workers - n)
+    long = [i for i, (file, name) in enumerate(tests) if name in parts.LONG or file in parts.TOGETHER]
+    begins = {order[at] for at in first}
+    assert len(begins & set(long)) == min(workers, len(parts.LONG) + len(parts.TOGETHER))
 
 
 def test_a_part_that_does_not_exist_is_an_error_and_not_an_empty_run():
@@ -47,6 +73,9 @@ def test_a_part_that_does_not_exist_is_an_error_and_not_an_empty_run():
 
 
 def test_the_long_tests_have_not_been_renamed():
-    with open(os.path.join(HERE, "test_windows.py"), encoding="utf-8") as f:
-        there = set(re.findall(r"^def (test_\w+)", f.read(), re.M))
-    assert set(parts.SECONDS) <= there
+    def there(file):
+        with open(os.path.join(HERE, file), encoding="utf-8") as f:
+            return set(re.findall(r"^def (test_\w+)", f.read(), re.M))
+    assert set(parts.SECONDS) <= there("test_windows.py")
+    assert set(parts.LONG) <= set().union(*(there(f) for f in os.listdir(HERE) if f.startswith("test_") and f != "test_windows.py"))
+    assert all(there(file) for file in parts.TOGETHER)
