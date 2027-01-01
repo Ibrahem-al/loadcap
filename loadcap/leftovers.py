@@ -127,14 +127,16 @@ def _own_words(argv, exe):
 
 
 def _in_open_console(p):
-    """Windows: does somebody work in the console that this process prints to? Another program of it says so, one that was started by something
-    that still runs. What an agent started says nothing: it gives its commands a console that nobody sees."""
+    """Windows: does somebody work in the console that this process prints to? Another program of it says so: one that was started by something
+    that still runs, or a shell that waits for input (Git Bash starts programs through others that have ended, so nearly all of its own look
+    like orphans). What an agent started says nothing: it gives its commands a console that nobody sees."""
     console = p.console()
     for q in p.table.values() if console else ():
         above = [q]
         while parent(above[-1], p.table) and len(above) < 200:
             above.append(parent(above[-1], p.table))
-        if not _parent_gone(above[-1], p.table) and not any(kinds.agent(a.argv, a.exe) for a in above[1:]) and q.console() == console:
+        if (kinds.is_prompt(q.argv) or not _parent_gone(above[-1], p.table)) and q.console() == console and not any(
+                kinds.agent(a.argv, a.exe) for a in above[1:]):
             return True
     return False
 
@@ -552,7 +554,7 @@ def _home(path):
 
 def _short(argv, folder):
     """For one line on the screen: the program without its folder, and paths in its own folder from there."""
-    argv = kinds.words(argv)
+    argv = kinds.as_typed(argv)
     argv = [system.program_name(os.path.basename(w)) if i == 0 else w for i, w in enumerate(argv)]
     return [w[len(folder) + 1:] if folder and folder != "/" and os.path.normcase(w).startswith(os.path.normcase(folder) + os.sep) else w for w in argv]
 

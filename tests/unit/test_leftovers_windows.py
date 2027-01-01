@@ -171,9 +171,29 @@ def test_programs_are_known_by_their_command_line(rules, argv, kind):
     (["cmd", "/cdev.cmd"], False, "dev.cmd"), (["cmd", "/c", "npm run dev & cleanup.bat"], True, None), (["cmd"], False, None), (["cmd", "/k", "npm run dev"], False, None),
     (["powershell.exe", "-NoProfile", "-Command", "npm run dev"], True, None), (["pwsh", "-NoLogo", "-ep", "Bypass", "-enc", "AAA"], True, None),
     (["powershell", "-ExecutionPolicy", "Bypass", "-File", "C:\\w\\dev.ps1"], False, "C:/w/dev.ps1"), (["pwsh", "dev.ps1"], False, "dev.ps1"),
-    (["pwsh"], False, None), (["powershell", "-NoExit"], False, None), (["bash.exe", "-c", "npm run dev"], True, None), (["bash.exe", "dev.sh"], False, "dev.sh")])
+    (["pwsh"], False, None), (["powershell", "-NoExit"], False, None), (["bash.exe", "-c", "npm run dev"], True, None), (["bash.exe", "dev.sh"], False, "dev.sh"),
+    (["C:\\Program Files\\Git\\usr\\bin\\bash.exe", "/c/Program Files/nodejs/npm", "run", "dev"], True, None), (["sh.exe", "node_modules/.bin/vite"], True, None)])
 def test_what_a_shell_was_told(rules, argv, wrapper, file):
     assert (kinds.is_wrapper(argv), kinds.shell_script(argv)) == (wrapper, file)
+
+
+def test_npm_in_git_bash_is_found_below_its_script(rules):
+    """As the real Claude Code left it: the two shells show no environment, and what started the first was there only for a moment."""
+    line = ["C:\\Program Files\\Git\\usr\\bin\\bash.exe", "/c/Program Files/nodejs/npm", "run", "dev"]
+    procs = [Fake(8, line, env={}), Fake(12, line, ppid=8, age=7190, env={}), Fake(16, NPM, ppid=12, age=7180), Fake(20, [CMD, "/d", "/s", "/c", "vite"], ppid=16, age=7170),
+             Fake(24, VITE, ppid=20, age=7160)]
+    i = only(*procs)
+    assert i.certain and i.agent == "claude" and len(i.tree) == 5 and leftovers._line(i.main.argv, W) == "npm run dev", i.doubts
+    # somebody's own, in an open window of Git Bash: nothing there has a parent that still runs
+    for p in procs:
+        p._console = 100
+    assert not find(Fake(4000, ["C:\\Program Files\\Git\\usr\\bin\\bash.exe", "--login", "-i"], env={}, console=100), *procs)
+
+
+@pytest.mark.parametrize("argv, prompt", [(["cmd"], True), (["cmd", "/k", "x"], True), (["pwsh.exe", "-NoLogo"], True), (["-bash"], True), (["bash", "-i"], True),
+                                          (["bash", "-c", "x"], False), (["cmd", "/c", "x"], False), (["pwsh", "a.ps1"], False), (["node"], False)])
+def test_a_shell_that_waits_for_input(rules, argv, prompt):
+    assert kinds.is_prompt(argv) is prompt
 
 
 def test_a_batch_file_that_runs_it_makes_it_a_maybe(rules):
@@ -203,7 +223,7 @@ if how in ("window", "hidden"):
     look = subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=0 if how == "hidden" else 4)
     p = subprocess.Popen(sys.argv[2:], env=env, startupinfo=look, creationflags=subprocess.CREATE_NEW_CONSOLE)
 elif how == "shared":
-    p = subprocess.Popen(sys.argv[2:], env=env)
+    p = subprocess.Popen(sys.argv[2:], env=env, stdout=subprocess.DEVNULL)
 else:
     p = subprocess.Popen(sys.argv[2:], stdin=subprocess.PIPE, stdout=out, env=env, creationflags=subprocess.CREATE_NO_WINDOW)
 print(p.pid, flush=True)
@@ -278,8 +298,7 @@ def test_a_real_server_is_listed_once_its_agent_has_ended_and_ended_with_its_chi
 def test_where_a_real_one_prints_and_whether_it_has_a_window(start, how, doubt):
     a = start(how, *vite())
     a.end()
-    i = listed(a.server, lambda i: i.ports)
-    assert any(doubt in d for d in i.doubts), (i.doubts, i.main.streams())
+    listed(a.server, lambda i: i.ports and any(doubt in d for d in i.doubts))       # (its window can come after its port)
 
 
 @real

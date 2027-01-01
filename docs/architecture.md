@@ -503,7 +503,7 @@ coordinator notices the wake from the clock. After waking the timers start again
 
 ## Leftovers
 
-`loadcap leftovers` looks for what agents left running outside the queue; the coordinator only says which processes are its jobs. macOS and Linux.
+`loadcap leftovers` looks for what agents left running outside the queue; the coordinator only says which processes are its jobs.
 
 **Listed** is a process of yours whose parent has ended, and that is a dev server, build watcher, headless browser, test run, type checker, MCP server, build
 helper or language server that loadcap knows (`leftover_kinds.py`). **Not listed** are services, what is in an open terminal, tmux or screen, children of an
@@ -524,6 +524,17 @@ something still runs or has started again. What a loop, `nodemon` or a service s
 **It can be wrong:** a dev server that you started and `disown`ed in a terminal opened by an agent can look certain. And it misses the MCP servers that Codex
 keeps for closed conversations, and what a loadcap job left behind.
 
+**On Windows** (`leftovers_windows.py`) the same rules go by other signs:
+
+- **Whose parent has ended.** Windows keeps the number of the parent after its end and gives numbers out again. A parent counts as ended if nothing has its
+  number, or something younger than the child. If that can't be told, the process isn't listed.
+- **Certain** are the end of Claude Code (`CLAUDE_PID`) and a closed pipe. Where a program's output goes is read from its own open files; for a 32-bit program that
+  can't be read, so it stays a "maybe".
+- **Two doubts more:** it has a window, or a console of its own, as after `Start-Process`. Windows has nothing like `nohup` that one could see afterward.
+- **Not listed:** what prints to a console in which a shell still waits for you, and what runs as another user or was started as administrator, unless your terminal was too.
+- **`--stop` ends at once.** A program can't be asked first there. loadcap holds each process while it compares its start time, so that its number can't
+  go to another program before it is ended. What the program has started in the meantime ends too.
+
 ## Windows
 
 Experimental ([what works](faq.md#does-it-run-on-windows)). `system.py` has the functions that differ, `windows.py` their Windows form. The rest of the code
@@ -533,7 +544,7 @@ speaks of groups and signals there too.
 - **Stop ends the job at once.** There is no SIGTERM, so nothing is cleaned up.
 - **Pause** suspends each process of the job. While it is paused, a thread of the coordinator keeps looking (`_keep_paused`): Windows adds threads to a
   suspended program when work waits in its thread pool, and they would do it.
-- What is missing is in `windows.UNSUPPORTED`: the fan limit, `loadcap awake`, relaunch, leftovers, shims and more. Each says so when you use it.
+- What is missing is in `windows.UNSUPPORTED`: the fan limit, `loadcap awake`, relaunch, shims and more. Each says so when you use it.
 
 ## Data storage
 

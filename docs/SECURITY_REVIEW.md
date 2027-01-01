@@ -50,7 +50,7 @@ On a computer that you share with people you don't trust, don't run loadcap.
 | Two tools that work against each other | loadcap continues only what it has stopped itself, and doesn't slow what somebody else has stopped. |
 
 `loadcap leftovers --stop` signals from the command line, not from the coordinator. It takes only what it has listed, looks at it again after your yes, and compares
-process and start time before each signal ([what counts as a leftover](architecture.md#leftovers)).
+process and start time before each signal, on Windows before it ends one ([what counts as a leftover](architecture.md#leftovers)).
 
 While a CPU cap or the fan limit slows jobs, busy programs that coding agents have started without loadcap get background priority too (macOS). They are stopped for moments only if you turn on
 [`throttle_agent_duty`](architecture.md#tier-3-children-of-coding-agent-clis).
@@ -218,4 +218,4 @@ normal database. It doesn't read the relay token or call `kaggle` unless you all
 | API, signals, snapshot, relay | `tests/test_review_fixes.py`, `tests/test_fast_throttle.py`, `tests/unit/test_watchdog.py`, `tests/harness/` |
 | Sandbox queue, short status | `tests/unit/test_sandbox_queue.py`, `tests/unit/test_sandbox_status.py` |
 | Project file, hook | `tests/unit/test_project_file.py`, `tests/unit/test_hostile_projects.py`, `tests/unit/test_agent_hook.py`, `tests/unit/test_other_agents.py` |
-| Shims, `loadcap disk`, CI, leftovers | `tests/unit/test_shims.py`, `test_disk_cmd.py`, `test_run_ci.py`, `test_leftovers.py` |
+| Shims, `loadcap disk`, CI, leftovers | `tests/unit/test_shims.py`, `test_disk_cmd.py`, `test_run_ci.py`, `test_leftovers.py`, `test_leftovers_windows.py` |

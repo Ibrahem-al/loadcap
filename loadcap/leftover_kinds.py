@@ -46,7 +46,8 @@ LOOP = re.compile(r"""(?:^|[\s;&|({'"])(?:while|until)\s.*?[\s;]do\s(.*?)[\s;]do
 WAITING = {"", "sleep", "echo", "printf", "true", ":", "date", "break", "exit", "if", "[", "[[", "then", "fi", "curl", "grep", "tail", "kill"}
 
 EXTENSION = re.compile(r"\.(?:exe|com|bat|cmd)$", re.I)          # of a program on Windows
-# A batch file that only starts a program of its own name: npm.cmd, node_modules\.bin\vite.cmd, and those of `npm install --global`
+# A file that only starts a program of its own name: npm.cmd, node_modules\.bin\vite.cmd, and those of `npm install --global`. Beside each
+# is one without .cmd, a script for Git Bash.
 SHIM = re.compile(r"(?:/\.bin|/npm)/[^/]+$")
 
 AGENTS = {"claude": "claude", "claude-code": "claude", "claude-agent-sdk": "claude", "codex": "codex", "codex-acp": "codex",
@@ -91,6 +92,13 @@ def _read(argv):
 
 def _file_name(path):
     return EXTENSION.sub("", re.split(r"[\\/]", path)[-1]) if WINDOWS else os.path.basename(path)
+
+
+def as_typed(argv):
+    """argv for the screen. npm's commands on Windows: `node "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js" run dev` is npm run dev."""
+    argv = words(argv)
+    npm = re.search(r"/npm/bin/(np[mx])-cli\.js$", _slashes(argv)[1]) if WINDOWS and len(argv) > 1 else None
+    return [npm.group(1)] + argv[2:] if npm else argv
 
 
 def has_option(argv, *starts):
@@ -183,16 +191,22 @@ def _is_shell(argv):
     return program(argv[0]).lstrip("-") in SHELLS           # (a login shell is `-zsh`)
 
 
+def _only_starts(path):
+    return path.rsplit("/", 1)[-1].lower() in STARTERS or bool(SHIM.search(path))
+
+
 def _told(argv):
-    """What cmd or PowerShell was told to run: ("line", "") or ("file", its path). None: it is another program, or waits for input."""
+    """What a shell of Windows was told to run: ("line", "") or ("file", its path). None: it is another program, or waits for input."""
     name, rest = program(argv[0]).lower() if WINDOWS and argv else "", argv[1:]
     if name == "cmd":
         at = next((i for i, a in enumerate(rest) if a[:2].lower() == "/c"), None)
         if at is None:
             return None
         batch = re.match(r"""["\s]*([^"&|<>]*?)\.(?:bat|cmd)\b""", " ".join([rest[at][2:]] + rest[at + 1:]), re.I)
-        if batch and batch.group(1).rsplit("/", 1)[-1].lower() not in STARTERS and not SHIM.search(batch.group(1)):
+        if batch and not _only_starts(batch.group(1)):
             return "file", batch.group(1).strip() + batch.group(0)[batch.end(1) - batch.start():]
+        return "line", ""
+    if name in SHELLS and rest and _only_starts(rest[0]):           # (Git Bash: `bash /c/Program Files/nodejs/npm run dev`)
         return "line", ""
     if name not in ("powershell", "pwsh"):
         return None
@@ -206,6 +220,13 @@ def _told(argv):
             return ("file", rest[1]) if rest[1:] else None
         rest = rest[1 if option.startswith(("no", "sta", "mta", "login", "interactive")) else 2:]
     return None
+
+
+def is_prompt(argv):
+    """A shell that waits for what somebody types."""
+    argv = _read(argv)
+    shell = bool(argv) and (_is_shell(argv) or WINDOWS and program(argv[0]) in ("cmd", "powershell", "pwsh"))
+    return shell and not is_wrapper(argv) and not shell_script(argv)
 
 
 def is_wrapper(argv):
