@@ -176,17 +176,19 @@ def test_real_npm_does_the_same(shell, env, tools, tmp_path, monkeypatch):
         (folder / "sub" / "package.json").write_text(json.dumps({"name": "x", "version": "1.0.0", "scripts": {
             "build": "args.exe built", "build:x": "args.exe other", "fails": "args.exe exit3"}}))
         return does(shell, line, env, folder, tools)
-    made, bad = [(n, line, changed(line, str(tmp_path), shell == "pwsh")) for n, line in enumerate(lines)], []
+    made = [(n, line, changed(line, str(tmp_path), shell == "pwsh")) for n, line in enumerate(lines)]
     npm = shutil.which("npm.ps1", path=env["PATH"]) or os.path.join(os.path.dirname(shutil.which("npm", path=env["PATH"])), "npm.ps1")
     with open(npm, encoding="utf-8") as f:
         keeps = "$MyInvocation.Statement" in f.read()               # (npm from 10.9 on)
     left = {lines[-1]} | ({lines[4]} if shell == "pwsh" else {ln for ln in lines if "2>&1" in ln})
     assert {line for _, line, new in made if not new} == left | (set() if keeps else {ln for ln in lines if " -- " in ln})
-    for n, line, new in made:
-        if new:
-            a, b = run(str(n), line), run(str(n), new)
-            if a != b:
-                bad.append((line, a, b))
+
+    def both(item):
+        n, line, new = item
+        a, b = run(str(n), line), run(str(n), new)
+        return None if a == b else (line, a, b)
+    with ThreadPoolExecutor(4) as pool:
+        bad = [x for x in pool.map(both, [item for item in made if item[2]]) if x]
     assert not bad
 
 

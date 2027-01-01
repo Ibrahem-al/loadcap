@@ -59,7 +59,8 @@ def test_the_parts_take_equally_long():
 
 
 MANY = [("test_a.py", "test_%d" % n) for n in range(500)] + [("test_b.py", name) for name in sorted(parts.LONG)] \
-    + [(file, "test_%d" % n) for file in sorted(parts.TOGETHER) for n in range(9)] + [("test_c.py", "test_%d" % n) for n in range(500)]
+    + [(key.split("[")[0], "test_%d%s" % (n, key[key.find("["):] if "[" in key else "")) for n in range(9) for key in sorted(parts.TOGETHER)] \
+    + [("test_c.py", "test_%d" % n) for n in range(500)]
 
 
 @pytest.mark.parametrize("tests, workers", [(MANY, 1), (MANY, 3), (MANY, 8), (MANY[:3], 8), ([], 2)])
@@ -72,9 +73,10 @@ def test_the_long_tests_start_first_and_none_is_lost(tests, workers):
     for n in range(workers):            # (where the stretch of each worker begins: xdist's WorkStealingScheduling.check_schedule)
         first.append(len(tests) - left)
         left -= left // (workers - n)
-    long = [i for i, (file, name) in enumerate(tests) if name in parts.LONG or file in parts.TOGETHER]
-    begins = {order[at] for at in first}
-    assert len(begins & set(long)) == min(workers, len(parts.LONG) + len(parts.TOGETHER))
+    long = [numbers for seconds, numbers in parts._pieces(tests) if seconds > parts.SHORT]
+    assert len(long) == len(parts.LONG) + len(parts.TOGETHER)
+    assert all(order[at:at + len(numbers)] == numbers for numbers in long for at in [order.index(numbers[0])]), "what belongs together is apart"
+    assert sum(numbers[0] in {order[at] for at in first} for numbers in long) == min(workers, len(long))
 
 
 def test_a_part_that_does_not_exist_is_an_error_and_not_an_empty_run():
@@ -92,4 +94,4 @@ def test_the_long_tests_have_not_been_renamed():
             return set(re.findall(r"^def (test_\w+)", f.read(), re.M))
     assert set(parts.SECONDS) <= there("test_windows.py")
     assert set(parts.LONG) <= set().union(*(there(f) for f in os.listdir(HERE) if f.startswith("test_") and f != "test_windows.py"))
-    assert all(there(file) for file in set(parts.TOGETHER) | set(parts.FILES) | parts.BY_TEST | parts.NO_PART)
+    assert all(there(file) for file in {key.split("[")[0] for key in parts.TOGETHER} | set(parts.FILES) | parts.BY_TEST | parts.NO_PART)

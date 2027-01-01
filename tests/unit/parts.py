@@ -58,9 +58,12 @@ LONG = {
     "test_github_with_shell_a_build_that_outlives_its_shell_keeps_the_place_and_is_ended": 7,
 }
 SHORT = 0.2
-# Files whose tests stay together on one worker: the first one builds what the others use, and that takes longer than they do.
-# (Neither Gradle's tests nor those of the code for tool makers run on Windows.)
-TOGETHER = {} if os.name == "nt" else {"test_gradle_init.py": 40, "test_for_tool_makers.py": 60}
+# Tests that stay together on one worker: the first one builds what the others use, and that takes longer than they do. A file, or what
+# one parameter stands for in it. (On Windows neither Gradle's tests run nor those of the code for tool makers.)
+TOGETHER = {} if os.name == "nt" else {
+    "test_gradle_init.py": 40, "test_for_tool_makers.py[rust]": 40, "test_for_tool_makers.py[go]": 30, "test_for_tool_makers.py[python]": 12,
+    "test_for_tool_makers.py[ts]": 12,
+}
 
 
 def which(text):
@@ -73,14 +76,15 @@ def which(text):
 
 def _pieces(tests):
     """tests: (file, name) of each -> (seconds, the numbers of its tests) of each piece that stays in one place, the longest first"""
-    pieces, files = [], {}
+    pieces, together = [], {}
     for i, (file, name) in enumerate(tests):
-        if file in TOGETHER:
-            files.setdefault(file, []).append(i)
+        name, bracket, parameter = name.partition("[")
+        key = file if file in TOGETHER else file + bracket + parameter
+        if key in TOGETHER:
+            together.setdefault(key, []).append(i)
         else:
-            name = name.split("[")[0]
             pieces.append((SECONDS.get(name, OTHERS) if file == "test_windows.py" else LONG.get(name, SHORT), [i]))
-    pieces += [(TOGETHER[file], numbers) for file, numbers in files.items()]
+    pieces += [(TOGETHER[key], numbers) for key, numbers in together.items()]
     return sorted(pieces, key=lambda piece: (-piece[0], piece[1]))
 
 
