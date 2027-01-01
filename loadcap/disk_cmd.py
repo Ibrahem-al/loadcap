@@ -57,7 +57,16 @@ def advice(name, beside, path, root):
         except OSError:
             return False
         return bool(names) and all(SETUPTOOLS.match(n) for n in names)
-    if inside("CMakeCache.txt") and not inside("CMakeLists.txt"):
+
+    def holds_its_source():
+        """Was CMake run in a folder above the source (`cmake ./src`)? Then not all of it is made again."""
+        try:
+            m = re.search(r"^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)", system.start_of(os.path.join(path, "CMakeCache.txt"), 1 << 24), re.M)
+        except OSError:
+            return False
+        here, source = (os.path.normcase(os.path.realpath(p)) for p in (path, m.group(1).strip() if m else os.sep))
+        return (source + os.sep).startswith(here + os.sep)
+    if inside("CMakeCache.txt") and not inside("CMakeLists.txt") and not holds_its_source():
         return "cmake --build %s --target clean" % system.command_line([name])
     if name in MADE_BY:
         return next((how for f, how in MADE_BY[name] if f in beside), None)

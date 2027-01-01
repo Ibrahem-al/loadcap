@@ -97,6 +97,16 @@ def test_cmake_build_folders_with_any_name(tmp_path):
     }
 
 
+def test_a_folder_with_the_source_in_it_is_no_build_folder(tmp_path):
+    """`cmake ./src` writes its cache beside src: deleted by hand, the source would go too."""
+    fill(tmp_path / "native" / "src" / "CMakeLists.txt", 1)
+    fill(tmp_path / "out" / "x", 1)
+    for folder in ("native", "out"):
+        (tmp_path / folder / "CMakeCache.txt").write_text("# x\nCMAKE_HOME_DIRECTORY:INTERNAL=%s\n" % (tmp_path / "native" / "src").as_posix(),
+                                                          encoding="utf-8")
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / "out"), "cmake --build out --target clean")]
+
+
 def test_the_cache_of_zig(tmp_path):
     """It only grows."""
     fill(tmp_path / "build.zig", 1)
