@@ -530,7 +530,7 @@ keeps for closed conversations, and what a loadcap job left behind.
   number, or something younger than the child. If that can't be told, the process isn't listed.
 - **Certain** are the end of Claude Code (`CLAUDE_PID`) and a closed pipe. Where a program's output goes is read from its own open files; for a 32-bit program that
   can't be read, so it stays a "maybe".
-- **Two doubts more:** it has a window, or a console of its own, as after `Start-Process`. Windows has nothing like `nohup` that one could see afterward.
+- **One doubt more:** it prints to a console of its own, as after `Start-Process`, which may be an open window. Windows has nothing like `nohup` that one could see afterward.
 - **Not listed:** what prints to a console in which a shell still waits for you, and what runs as another user or was started as administrator, unless your terminal was too.
 - **`--stop` ends at once.** A program can't be asked first there. loadcap holds each process while it compares its start time, so that its number can't
   go to another program before it is ended. What the program has started in the meantime ends too.

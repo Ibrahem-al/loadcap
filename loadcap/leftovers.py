@@ -313,7 +313,7 @@ def find(table=None, own=None, jobs=(), now=None, min_age=None):
     own = set(process_id.ancestors()) | {os.getpid()} if own is None else set(own)
     now, min_age = now or time.time(), MIN_AGE_S if min_age is None else min_age
     kids = children(table)
-    agents, out, windows = Agents(table, kids), [], win.with_window() if WINDOWS else ()
+    agents, out = Agents(table, kids), []
     for root in orphans(table, kids):
         got = _recognise(root, kids)
         if got is None:
@@ -324,8 +324,6 @@ def find(table=None, own=None, jobs=(), now=None, min_age=None):
             continue
         item = Leftover(root, got[0], got[1], tree)
         if agents.judge(item) and _weigh(item, agents, kids, now, min_age):
-            if pids & set(windows) and "it has a window" not in item.doubts:
-                item.doubts.append("it has a window")
             out.append(item)
     return sorted(out, key=lambda i: (not i.certain, i.root.started or 0))
 
@@ -512,7 +510,7 @@ def _weigh_streams(item, streams):
     elif out is None:
         doubts.append("can't tell where its output goes")
     elif out == "terminal" and WINDOWS:
-        doubts.append("it prints to a console of its own, as after Start-Process, so it may be meant to stay")
+        doubts.append("it prints to a console of its own, maybe an open window, as after Start-Process, so it may be meant to stay")
     elif out not in ("pipe", "closed pipe", "terminal") and not AGENTS_FILE.search(out):
         doubts.append("its output was sent to %s, so it may be meant to stay" % ("/dev/null" if out == "null" else os.path.basename(out)))
     return True

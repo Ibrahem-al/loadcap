@@ -1,7 +1,6 @@
 """`loadcap leftovers` on Windows: who is an orphan there, how command lines look, what is only a "maybe", and how one is ended.
 
 The rules run on made-up processes, on every system. The tests at the end start real ones of their own, on Windows only."""
-import argparse
 import ntpath
 import os
 import subprocess
@@ -46,11 +45,9 @@ for _name in ("cwd", "streams", "connections", "memory"):
 @pytest.fixture
 def rules(monkeypatch):
     """The rules for Windows, here; and no process outside the table, apart from 4."""
-    windows = argparse.Namespace(with_window=lambda: windows.shown, shown=set())
     monkeypatch.setattr(leftovers, "WINDOWS", True)
     monkeypatch.setattr(leftovers, "MAC", False)
     monkeypatch.setattr(kinds, "WINDOWS", True)
-    monkeypatch.setattr(leftovers, "win", windows, raising=False)
     monkeypatch.setattr(system, "program_name", lambda n: kinds.EXTENSION.sub("", n))
     monkeypatch.setattr(leftovers.os, "path", ntpath)
     monkeypatch.setattr(ntpath, "realpath", lambda p: p)
@@ -58,7 +55,6 @@ def rules(monkeypatch):
     monkeypatch.setattr(leftovers.os, "sep", "\\")
     monkeypatch.setattr(process_id, "birth", lambda pid: None)
     monkeypatch.setattr(psutil, "pid_exists", lambda pid: pid == 4)
-    return windows
 
 
 def find(*procs, **kw):
@@ -125,12 +121,6 @@ def test_an_agent_that_still_runs_keeps_what_it_started(rules):
 def test_one_sign_against_it_makes_it_a_maybe(rules, facts, word):
     i = only(Fake(8, VITE, **facts))
     assert not i.certain and any(word in d for d in i.doubts), i.doubts
-
-
-def test_a_window_is_a_sign_too(rules):
-    rules.shown = {12}
-    i = only(Fake(8, NPM), Fake(12, VITE, ppid=8, age=7100))
-    assert i.doubts == ["it has a window"]
 
 
 @pytest.mark.parametrize("folder, certain", [("c:\\W\\APP", False), (W + "\\web", False), ("C:\\", True), ("C:\\Users\\me", True), ("C:\\w\\app2", True)])
@@ -295,11 +285,11 @@ def test_a_real_server_is_listed_once_its_agent_has_ended_and_ended_with_its_chi
 
 
 @real
-@pytest.mark.parametrize("how, doubt", [("file", "dev.log"), ("null", "/dev/null"), ("hidden", "a console of its own"), ("window", "it has a window")])
-def test_where_a_real_one_prints_and_whether_it_has_a_window(start, how, doubt):
+@pytest.mark.parametrize("how, doubt", [("file", "dev.log"), ("null", "/dev/null"), ("hidden", "a console of its own"), ("window", "a console of its own")])
+def test_where_a_real_one_prints(start, how, doubt):
     a = start(how, *vite())
     a.end()
-    listed(a.server, lambda i: i.ports and any(doubt in d for d in i.doubts))       # (its window can come after its port)
+    listed(a.server, lambda i: i.ports and any(doubt in d for d in i.doubts))
 
 
 @real

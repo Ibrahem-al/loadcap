@@ -10,7 +10,7 @@ LOOK_S = 1.0                # so long it waits for an answer about an open file 
 CONSOLE_HOSTS = {"conhost.exe", "openconsole.exe"}      # one runs beside each console and ends with its last program
 
 _k, _a = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("advapi32", use_last_error=True)
-_nt, _u = ctypes.WinDLL("ntdll"), ctypes.WinDLL("user32", use_last_error=True)
+_nt = ctypes.WinDLL("ntdll")
 _TERMINATE, _VM_READ, _DUP_HANDLE, _QUERY, _QUERY_LIMITED, _SYNCHRONIZE = 0x1, 0x10, 0x40, 0x400, 0x1000, 0x100000
 _BASIC, _WOW64, _CONSOLE_HOST = 0, 26, 49           # PROCESSINFOCLASS
 _PIPE, _NULL, _CONSOLE, _DISK = 0x11, 0x15, 0x50, 0x7           # the device types
@@ -37,10 +37,6 @@ _TokenInfo = _api(_a, "GetTokenInformation", w.BOOL, w.HANDLE, ctypes.c_int, w.L
 _SidLength = _api(_a, "GetLengthSid", w.DWORD, w.LPVOID)
 _ProcessInfo = _api(_nt, "NtQueryInformationProcess", ctypes.c_long, w.HANDLE, ctypes.c_int, w.LPVOID, w.ULONG, w.LPVOID)
 _VolumeInfo = _api(_nt, "NtQueryVolumeInformationFile", ctypes.c_long, w.HANDLE, w.LPVOID, w.LPVOID, w.ULONG, ctypes.c_int)
-_ForEachWindow = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
-_EnumWindows = _api(_u, "EnumWindows", w.BOOL, _ForEachWindow, w.LPARAM)
-_IsVisible = _api(_u, "IsWindowVisible", w.BOOL, w.HWND)
-_OwnerOf = _api(_u, "GetWindowThreadProcessId", w.DWORD, w.HWND, w.LPDWORD)
 
 
 class _Open(object):
@@ -84,7 +80,7 @@ def is_mine(pid):
         return bool(h and _me[0]) and _user(h) == _me[0]
 
 
-# ------------------------------------------------------------------------------------------- consoles and windows
+# ------------------------------------------------------------------------------------------- ------- consoles
 def console(pid):
     """Which console it has: a number that all programs of one console share. 0: none, or it can't be told."""
     host = ctypes.c_size_t()
@@ -92,19 +88,6 @@ def console(pid):
         if not h or _ProcessInfo(h, _CONSOLE_HOST, ctypes.byref(host), ctypes.sizeof(host), None) < 0:
             return 0
     return host.value & ~3              # (the lowest bits are flags)
-
-
-def with_window():
-    """The processes that have a window one can see. A classic console window counts as one of the program in it."""
-    found = set()
-
-    def look(window, _):
-        pid = w.DWORD()
-        if _IsVisible(window) and _OwnerOf(window, ctypes.byref(pid)):
-            found.add(pid.value)
-        return True
-    _EnumWindows(_ForEachWindow(look), 0)
-    return found
 
 
 # ------------------------------------------------------------------------------------------- standard input and output
