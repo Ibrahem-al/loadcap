@@ -23,6 +23,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Windows: `loadcap awake` works, and a command of `loadcap run` keeps the computer from going to sleep by itself while it runs, as on macOS. A closed lid, and on battery many newer laptops, still sleep (#291).
 - Windows: `loadcap leftovers` works. It lists the dev servers, MCP servers, test runs and browsers that agents left running, and `--stop ID` ends one. Windows can't ask a program to end, so it [ends at once](docs/architecture.md#leftovers) (#291). Thanks to @JoelObinnaEze for trying it in a virtual environment (#321).
 - `loadcap leftovers` also knows React Router, Vercel, Netlify, Trunk, Zola, Quarto and Laravel. Thanks to @JoelObinnaEze (#320).
+- The website [measures how much memory eight coding agents take](https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/) over 300 commands, with the script and the raw data.
 
 ### Fixed
 
