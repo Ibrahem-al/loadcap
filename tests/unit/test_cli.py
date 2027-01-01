@@ -1083,6 +1083,35 @@ def test_a_name_from_other_tools_is_answered_with_ours(capsys, typed, answer):
     assert "loadcap run -- %s x" % typed in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("typed, ours", [
+    ("kill", "stop"), ("end", "stop"), ("terminate", "stop"),
+    ("rm", "cancel"), ("remove", "cancel"), ("delete", "cancel"),
+    ("unpause", "resume"), ("continue", "resume"),
+    ("suspend", "pause"),
+])
+@pytest.mark.parametrize("ids", [("j_4aadd5ee960d",), ("j_1a2b", "j_3c4d")])
+def test_a_job_command_from_other_tools_names_ours(monkeypatch, capsys, typed, ours, ids):
+    monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing is asked of the coordinator"))
+    code, err = run_cli(typed, *ids), capsys.readouterr().err
+    expected = "loadcap: %s is not one of its commands: did you mean `loadcap %s %s`?\n" % (typed, ours, " ".join(ids))
+    assert (code, err) == (2, expected)
+
+
+@pytest.mark.parametrize("argv", [
+    ("kill",),
+    ("kill", "4711"),
+    ("kill", "-9", "j_1a2b"),
+    ("rm", "-rf", "build"),
+    ("rm", "j_1a2b", "dist"),
+    ("kill", "j_1a2b\n"),
+])
+def test_a_job_command_alias_without_only_job_ids_keeps_the_usual_answer(monkeypatch, capsys, argv):
+    monkeypatch.setattr(cli, "api", lambda *a, **k: pytest.fail("nothing is asked of the coordinator"))
+    code, err = run_cli(*argv), capsys.readouterr().err
+    assert code == 2
+    assert "did you mean" not in err and "loadcap --help lists them. To put a command into the queue: loadcap run -- " in err, err
+
+
 def test_the_upgrade_on_windows_waits_for_the_jobs(monkeypatch):
     monkeypatch.setattr(cli.system, "WINDOWS", True)
     said = cli._other_name("upgrade")
