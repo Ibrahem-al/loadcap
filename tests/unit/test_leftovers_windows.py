@@ -326,8 +326,26 @@ def item(server):
 
 def listed(server, ok=lambda i: True):
     got = []
-    until(lambda: got.append(item(server)) or (got[-1] and ok(got[-1])), "the leftover")
+    until(lambda: got.append(item(server)) or (got[-1] and ok(got[-1])), lambda: "the leftover\n" + seen(server, got[-1]))
     return got[-1]
+
+
+def seen(server, i):
+    """What loadcap said last of this server, and each of its processes: as it is, and as loadcap's table has it."""
+    out = ["last listed: " + ("no" if i is None else "%s, root %d, main %d, tree %s, ports %s, doubts %s" % (
+        i.kind, i.root.pid, i.main.pid, [p.pid for p in i.tree], i.ports, i.doubts))]
+    table, ask = leftovers.processes(), leftovers._try
+    try:
+        root = psutil.Process(server)
+        there = [root] + root.children(recursive=True)
+    except psutil.Error as e:
+        return "\n".join(out + ["the server itself: %r" % e])
+    for p in there:
+        q = table.get(p.pid)
+        out.append("%d %s, parent %s, birth %s, streams %s: %s" % (
+            p.pid, ask(p.name), ask(p.ppid), process_id.birth(p.pid), leftovers.win.streams(p.pid), ask(p.cmdline)))
+        out.append("    in loadcap's table: " + ("no" if q is None else "%s, parent %s, birth %s: %s" % (q.name, q.ppid, q.birth, q.argv)))
+    return "\n".join(out)
 
 
 @real
@@ -396,6 +414,15 @@ def test_a_python_in_a_virtual_environment_is_judged_like_any_other(start, tmp_p
     assert i.main in i.tree
     assert leftovers.stop([i])[0]["result"] == "ended"
     assert all(process_id.is_gone(p.pid, p.birth) for p in i.tree)
+
+
+@real
+def test_a_number_that_a_console_had_before_hides_no_program(start):
+    """Windows gives the number of a process that has ended to another, and psutil.process_iter() still has the old one's name for it."""
+    a = start("pipe", *vite())
+    remembered = next(p for p in psutil.process_iter() if p.pid == a.server)
+    remembered._name, remembered._ident = "conhost.exe", (a.server, 1.0)
+    assert leftovers.processes()[a.server].name.lower() == os.path.basename(PYTHON).lower()
 
 
 @real
