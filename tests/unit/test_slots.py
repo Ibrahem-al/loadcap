@@ -381,6 +381,42 @@ def test_set_and_remove(coordinator, monkeypatch, capsys):
         assert e.value.code == code and (out.err if code else out.out).startswith(says), args
 
 
+def test_slots_undo_line(coordinator, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "api", lambda method, path, body=None: coordinator.api(path, method, body))
+
+    def run(argv):
+        with pytest.raises(SystemExit) as e:
+            cli.main(argv)
+        assert e.value.code == 0
+        return capsys.readouterr().out.splitlines()
+
+    for argv, expected_undo in (
+        (["slots", "set", "simulator", "2"], "Undo: loadcap slots remove simulator"),
+        (["slots", "set", "simulator", "2"], None),
+        (["slots", "set", "simulator", "--values", "A,B"], "Undo: loadcap slots set simulator 2"),
+        (["slots", "set", "simulator", "1"], "Undo: loadcap slots set simulator --values A,B"),
+        (["slots", "remove", "simulator"], "Undo: loadcap slots set simulator 1"),
+    ):
+        before = coordinator.api("/settings", "GET")["slots"]
+        lines = run(argv)
+        if expected_undo is None:
+            assert len(lines) == 1
+            continue
+        assert lines[-1] == expected_undo
+        undo_argv = shlex.split(lines[-1].removeprefix("Undo: loadcap "))
+        run(undo_argv)
+        assert coordinator.api("/settings", "GET")["slots"] == before
+        # Re-apply so the next transition starts from the updated state.
+        run(argv)
+
+    # Values with spaces are quoted with system.command_line.
+    assert slots_cmd._undo("sim", {"sim": {"values": ["a b", "c"]}}, {}) == (
+        "Undo: loadcap slots set sim --values " + slots_cmd.system.command_line(["a b,c"])
+    )
+    # Older coordinator (was is None) prints no undo line.
+    assert slots_cmd._undo("sim", None, {"sim": {"places": 2}}) is None
+
+
 # --------------------------------------------------------------------------------------------- Codex's sandbox
 def test_in_a_sandbox(boxes):
     boxes.core.update_settings({"slots": {"x": {"values": ["A"]}}})

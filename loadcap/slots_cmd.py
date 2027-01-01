@@ -9,7 +9,7 @@ import sys
 import time
 import urllib.error
 
-from . import run_wait
+from . import run_wait, system
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,31}\Z")
 MOST = 4                # slots of one job
@@ -121,6 +121,20 @@ def _show(s, now):
     return out
 
 
+def _undo(name, was, now_):
+    if was is None or now_ is None:
+        return None
+    before = was.get(name)
+    after = now_.get(name)
+    if before == after:
+        return None
+    if not before:
+        return "Undo: loadcap slots remove %s" % name
+    if before.get("values"):
+        return "Undo: loadcap slots set %s --values %s" % (name, system.command_line([",".join(before["values"])]))
+    return "Undo: loadcap slots set %s %d" % (name, places(before))
+
+
 def main(args, api):
     if args.action:
         conf = None
@@ -138,6 +152,9 @@ def main(args, api):
         c = now_.get(args.name) or {}
         print("%s has %s%s" % (args.name, places_word(places(c)),
                                ": " + ", ".join(c["values"]) if c.get("values") else "" if c else " again"))
+        undo = _undo(args.name, was, now_)
+        if undo:
+            print(undo)
         return 0
     try:
         rows = api("GET", "/slots")["slots"]
