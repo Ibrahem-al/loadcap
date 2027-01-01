@@ -461,6 +461,24 @@ def test_awake_reports_an_existing_longer_hold(tmp_path, monkeypatch, capsys, se
     assert json.loads(path.read_text()) == state
 
 
+@pytest.mark.parametrize(
+    "holder, said",
+    [({}, "keep-awake was off already\n"), ({"pid": 1}, "keep-awake released\n")],
+)
+def test_awake_off_reports_whether_a_hold_existed(tmp_path, monkeypatch, capsys, holder, said):
+    path = tmp_path / "awake.json"
+    path.write_text("{}")
+    ended = []
+    monkeypatch.setattr(cli.system, "refuse", lambda feature: None)
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(path))
+    monkeypatch.setattr(cli, "_holder", lambda: holder)
+    monkeypatch.setattr(cli, "_end_holder", lambda state: ended.append(state) or True)
+
+    assert run_cli("awake", "--off") == 0
+    assert capsys.readouterr().out == said
+    assert ended == [holder] and not path.exists()
+
+
 def test_a_refused_awake_leaves_an_older_hold_alone(held_by, capsys):
     old = subprocess.Popen(["sleep", "60"])
     try:
