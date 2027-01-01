@@ -183,6 +183,14 @@ def _no_ps():
     return False
 
 
+def pytest_ignore_collect(collection_path, config):
+    """The files of the other parts aren't read at all. (One that is named on the command line is, and its tests are then left out below.)"""
+    if config.getoption("--part") and collection_path.suffix == ".py" and str(collection_path.parent) == parts.HERE:
+        k, n = parts.which(config.getoption("--part"))
+        if parts.files(n).get(collection_path.name, k) != k:
+            return True
+
+
 def _names(items):
     return [(os.path.basename(str(item.fspath)), item.name) for item in items]
 
@@ -204,6 +212,12 @@ def pytest_collection_modifyitems(config, items):
         for item in items:
             if "%s::%s" % (os.path.basename(str(item.fspath)), item.name) in NEEDS_PS:
                 item.add_marker(pytest.mark.skip(reason="this sandbox does not start /bin/ps, which the watchdog needs"))
+
+
+def pytest_collection_finish():
+    """Python looks through all objects again and again for what can go, and most of them are the tests themselves and the modules, which stay."""
+    gc.collect()
+    gc.freeze()
 
 
 _ended = [0]
