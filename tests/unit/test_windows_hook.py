@@ -411,11 +411,12 @@ def test_a_rule_that_claude_code_got_as_an_option_counts(home, monkeypatch, tmp_
     if not shutil.which("loadcap", path=loadcap):
         pytest.skip("loadcap is not installed here as a command")
     event = {"tool_name": tool, "tool_input": {"command": "cargo build --release"}, "cwd": str(tmp_path), "permission_mode": "default"}
+    python = getattr(sys, "_base_executable", sys.executable)       # (that of a virtual environment starts a second one: two of Claude Code)
     with Instance() as inst:
         env = dict(inst.env(), PATH=str(tmp_path / "bin") + os.pathsep + loadcap + os.pathsep + os.environ["PATH"], CLAUDE_CODE_SESSION_ATTENDED="1")
 
         def queued(*options):
-            p = subprocess.run([sys.executable, str(fake), str(tmp_path / "hook.json")] + list(options), input=json.dumps(event).encode(), env=env,
+            p = subprocess.run([python, str(fake), str(tmp_path / "hook.json")] + list(options), input=json.dumps(event).encode(), env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
             assert not p.stderr, p.stderr
             return b"updatedInput" in p.stdout

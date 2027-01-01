@@ -1119,12 +1119,16 @@ def test_shutdown_says_that_running_jobs_lose_their_cpu_limit(tmp_path, cap, wor
                 p.wait()
 
 
-def test_after_shutdown_the_port_is_free_also_in_a_virtual_environment(tmp_path, monkeypatch):
-    import socket
+@pytest.fixture
+def starter(tmp_path):
+    """The python.exe of a virtual environment, which only starts the real one. It finds the packages of this Python."""
     subprocess.run([PY, "-m", "venv", "--without-pip", str(tmp_path / "venv")], check=True, timeout=60)
-    packages = os.path.dirname(os.path.dirname(psutil.__file__))
-    monkeypatch.setenv("PYTHONPATH", packages)
-    starter = str(tmp_path / "venv" / "Scripts" / "python.exe")
+    (tmp_path / "venv" / "Lib" / "site-packages" / "here.pth").write_text(os.path.dirname(os.path.dirname(psutil.__file__)))
+    return str(tmp_path / "venv" / "Scripts" / "python.exe")
+
+
+def test_after_shutdown_the_port_is_free_also_in_a_virtual_environment(tmp_path, starter):
+    import socket
     inst = Instance(home=str(tmp_path / "home"), python=starter)
     env = inst.env()
     try:
@@ -1341,9 +1345,11 @@ def test_a_job_keeps_it_awake_without_the_coordinator_too(awake, start, tmp_path
         only()
 
 
-def test_awake_inside_a_job_says_that_it_may_end_with_it(awake, start):
+@pytest.mark.parametrize("python", ["this one", "of a virtual environment"])
+def test_awake_inside_a_job_says_that_it_may_end_with_it(awake, start, request, python):
     """Nothing leaves the job object of a `loadcap run`, and some agents and CI runners have one like it."""
-    p = start(*RUN + ["-q", "--"] + CLI + ["awake", "-m", "60"])
+    cli = CLI if python == "this one" else [request.getfixturevalue("starter"), "-m", "loadcap"]
+    p = start(*RUN + ["-q", "--"] + cli + ["awake", "-m", "60"])
     out, err = p.communicate(timeout=60)
     assert p.returncode == 0 and b"kept awake for 60 min" in out
     only()
