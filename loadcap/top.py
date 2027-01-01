@@ -364,8 +364,11 @@ def window(rows, height, chosen):
 
 # ------------------------------------------------------------------------------------------------ the terminal
 STYLE = {"alert": "\x1b[1;7m", "title": "\x1b[1m", "columns": "\x1b[2m", "note": "\x1b[2m"}
-KEYS = {"\x1b[A": "up", "\x1bOA": "up", "k": "up", "\x1b[B": "down", "\x1bOB": "down", "j": "down", "=": "+", "_": "-",
-        "\x03": "q", "Q": "q"}
+KEYS = {"\x1b[A": "up", "\x1bOA": "up", "k": "up", "\x1b[B": "down", "\x1bOB": "down", "j": "down",
+        "\x1b[H": "home", "\x1bOH": "home", "\x1b[1~": "home", "g": "home",
+        "\x1b[F": "end", "\x1bOF": "end", "\x1b[4~": "end", "G": "end",
+        "\x1b[5~": "page_up", "\x1b[6~": "page_down", "=": "+", "_": "-", "\x03": "q", "Q": "q"}
+STEPS = {"up": -1, "down": 1, "page_up": -10, "page_down": 10}
 
 
 def keys_in(text):
@@ -495,8 +498,10 @@ class Top(object):
         if at is None:
             return True
         row, jobs = self.rows()[at], [r["id"] for r in self.rows() if r["id"]]
-        if k in ("up", "down"):
-            n = jobs.index(row["id"]) + (1 if k == "down" else -1)
+        if k in ("home", "end"):
+            self.id = jobs[0] if k == "home" else jobs[-1]
+        elif k in STEPS:
+            n = jobs.index(row["id"]) + STEPS[k]
             self.id = jobs[max(0, min(len(jobs) - 1, n))]
         elif gone and k in ("p", "+", "-"):      # (typed for that one, maybe. Stop and Cancel ask, with the name)
             self.message = "'%s' has ended; chosen now: '%s'" % (cut(gone, 25), cut(row["name"], 25))
