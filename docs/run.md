@@ -346,6 +346,9 @@ Tried with stand-in cards, not with a real NVIDIA card.
 If no loadcap job runs and only other programs hold the memory, the first in the queue starts after 30 seconds all the same, if it fits
 with a little to spare.
 
+An idle Gradle daemon keeps several GB for up to three hours. On macOS and Linux the next Gradle build, which uses that memory, doesn't wait for it: about 1 GB
+free beside the daemon is enough on a small computer. Other commands do wait. If they wait long, `./gradlew --stop` gives the memory back, but ends running builds of that Gradle version too.
+
 ### Giving up after a while: `--max-wait`
 
 ```console
