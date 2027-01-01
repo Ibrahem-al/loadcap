@@ -88,10 +88,10 @@ async function show(second) {
   terms.forEach(crop)
   const used = (s.memory.filter(m => m[0] <= at).pop() || s.memory[0])[1], jobs = (s.jobs.filter(j => j[0] <= at).pop() || [0, []])[1]
   const good = s.ended.filter(e => e[0]).length, all = s.ended.length
-  $('what').innerHTML = n ? `<span class="ok">With loadcap: ${good == all ? 'all ' + all : good + ' of ' + all} finish, in turns</span>` : `<span class="bad">Without loadcap: ${all - good} of ${all} get killed</span>`
+  $('what').innerHTML = n ? `<span class="ok">With it: ${good == all ? 'all ' + all : good + ' of ' + all} VS Code checks finish</span>` : `<span class="bad">Without it: ${all - good} of ${all} VS Code checks killed</span>`
   s.ended.forEach((e, i) => {
     const waits = jobs.some(j => j[0] == i && j[1] == 'queued'), ran = at >= e[1], b = $('s' + i)
-    b.textContent = ran ? (e[0] ? 'done after ' : 'killed after ') + Math.round(e[1]) + ' s' : waits ? 'waits its turn' : at > i + 1.5 ? 'runs' : ''
+    b.textContent = ran ? (e[0] ? 'check done after ' : 'check killed after ') + Math.round(e[1]) + ' s' : waits ? 'waits its turn' : at > i + 1.5 ? 'runs' : ''
     b.className = ran && e[0] ? 'ok' : waits ? 'wait' : ''
     $('p' + i).className = 'pane' + (ran && !e[0] ? ' dead' : '')
   })

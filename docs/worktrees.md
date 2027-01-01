@@ -166,6 +166,7 @@ The last picture has the numbers of all rounds.
   all finished, but up to 15.4 GB were in use, and loadcap asked a job to pause each time. A longer job could have been stopped.
 - **In one round** the two checks that survived without loadcap were done sooner (162 s) than all four with it (182 s, and 173 s in the second round).
 - **Four builds of Grafana fitted,** so there was nothing to win.
+- **Not in the table:** a first trial on the Mac in which only two of the four builds started, because of a mistake in its setup. Two at once took 131 s without loadcap and 117 s with it.
 
 **What is real.** The agents (Codex 0.180.0, Claude Code 2.1.358), the commands, loadcap and its decisions, every time and number. It runs 25 times as fast as it was.
 

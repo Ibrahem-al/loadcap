@@ -49,14 +49,14 @@ PROJECTS = {
     "grafana": {"command": "pnpm run build", "asked": "Build it", "size": {"cpu": 3, "ram": "4.5GB"}},
 }
 OK, BAD = "Finished without errors.", "It failed."
-TITLE = "4 agents type-check VS Code on 16 GB"
-NOTES = ["Linux on GitHub, 4 cores, 3 GB of swap", "2nd round: loadcap knows the size by now"]
+TITLE = "loadcap: agents' heavy jobs take turns"
+NOTES = ["4 agents at once, Linux, 4 cores, 3 GB swap", "2nd round: loadcap knows the size by now"]
 END = """<table>
 <tr><th>Without loadcap</th><th>With loadcap</th></tr>
-<tr><td><b class="n bad">18 of 36</b>type-checks of VS Code killed, memory full</td><td><b class="n ok">0 of 36</b>killed, also in the first round</td></tr>
+<tr><td><b class="n bad">18 of 36</b>type-checks of VS Code killed, memory full</td><td><b class="n ok">0 of 36</b>killed, in the same 9 rounds</td></tr>
 <tr><td><b class="n bad">7 min or more</b>until 4 builds of Excalidraw were done. In 3 of 5 rounds none was after 10 min</td><td><b class="n ok">under 5 min</b>until all 4 were done, in 5 of 5 rounds</td></tr>
 </table>
-<p class="s">VS Code: Linux, 16 GB, 9 rounds. Excalidraw: a Mac with 7 GB, 5 rounds. Always 4 agents at once. loadcap 0.7.1, first round.</p>
+<p class="s">VS Code: Linux, 16 GB, 9 rounds. Excalidraw: a Mac with 7 GB, 5 rounds. Always 4 agents at once. loadcap 0.7.1, which saw each command for the first time.</p>
 <p>Jobs that fit side by side don’t need it.</p>
 <p>github.com/Ibrahem-al/loadcap</p>"""
 
