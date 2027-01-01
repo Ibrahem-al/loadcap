@@ -27,6 +27,7 @@
     slots      named slots: a simulator, a port, a test database
     job_limits CPU and memory limits of one job
     alone      a job that fits only without the RAM headroom
+    gradle     the memory of a Gradle daemon that waits for the next build
     calm       start only while other programs leave enough of the CPU
     disk       waiting for free disk space
     guard      swap/RAM guard and stop escalation (SIGTERM/SIGKILL gate)
@@ -42,7 +43,7 @@ as tests do) rebinds it in every module of the package that uses it.
 import sys as _sys
 import types as _types
 
-from . import (alone, anomalies, base, calm, config, disk, fans, guard, held, job_limits, jobs, learned, limits_lock, order, over_use, paused, places, procs,  # noqa: F401
+from . import (alone, anomalies, base, calm, config, disk, fans, gradle, guard, held, job_limits, jobs, learned, limits_lock, order, over_use, paused, places, procs,  # noqa: F401
                progress, real_use, records, relaunch, relay, scheduler, scrub, sessions, settings_table, sleep, slots, snapshot, throttle,
                unwaited, validate, waiting, when)
 from .config import *  # noqa: F401,F403
@@ -90,6 +91,7 @@ class Core(sessions.SessionsMixin,
            held.HeldMixin,
            paused.PausedMixin,
            alone.AloneMixin,
+           gradle.GradleMixin,
            disk.DiskMixin,
            guard.GuardMixin,
            fans.FansMixin,
@@ -102,7 +104,7 @@ class Core(sessions.SessionsMixin,
     """The coordinator: one instance per process, over one database (see loadcap/app.py)."""
 
 
-_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, limits_lock, real_use, over_use, waiting, unwaited, when, order, places, slots, held, alone, calm, disk, guard, fans, throttle, job_limits, relay)
+_SUBMODULES = (config, scrub, procs, validate, anomalies, snapshot, base, sessions, records, jobs, relaunch, progress, sleep, scheduler, learned, limits_lock, real_use, over_use, waiting, unwaited, when, order, places, slots, held, alone, gradle, calm, disk, guard, fans, throttle, job_limits, relay)
 
 
 class _Package(_types.ModuleType):
