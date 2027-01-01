@@ -630,9 +630,10 @@ cp packaging/integrations/shell/loadcap.bash ~/.local/share/loadcap/
 source ~/.local/share/loadcap/loadcap.bash
 ```
 
-For new shells, add the `source` line to `~/.bashrc`. Try Tab after `loadcap limi`, `loadcap run --max` or
-`loadcap cancel ` (with a space). Bash reads the commands and options from the installed loadcap once per shell
-and asks for the current job IDs each time. After `loadcap run -- `, Tab completes the command to run.
+For new shells, add the `source` line to `~/.bashrc`. Type `loadcap limi` and press Tab to complete `limits`.
+After `loadcap run`, type a space and `--max`, then press Tab twice to see the matching options.
+Bash reads each help page once per shell. After `loadcap cancel` and a space, Tab asks for the current job IDs.
+After `loadcap run --` and a space, Tab completes the command to run.
 With bash-completion installed, it can also complete that command's arguments.
 
 For **zsh**, see [zsh-loadcap](https://github.com/Ibrahem-al/zsh-loadcap).
