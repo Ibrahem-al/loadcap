@@ -55,6 +55,9 @@ Not if that user is root: then set `remoteUser` to another one of the image.
 }
 ```
 
+Instead of the last line, the [loadcap feature](https://github.com/Ibrahem-al/devcontainer-features) can install it, also in images without Python:
+`"features": {"ghcr.io/ibrahem-al/devcontainer-features/loadcap:1": {}}`.
+
 If others on Macs open the same project, leave out `initializeCommand`, `mounts` and `containerEnv`: with them, a container on a Mac has no queue at all. Without them,
 each dev container has one of its own.
 
