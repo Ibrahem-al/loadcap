@@ -181,7 +181,10 @@ def test_the_chosen_job_stays_in_sight():
 
 
 def test_keys():
-    assert top.keys_in("\x1b[A\x1bOBkjp+=-\x1b[5~q\x03") == ["up", "down", "up", "down", "p", "+", "+", "-", "q", "q"]
+    assert top.keys_in("\x1b[A\x1bOBkjp+=-\x1b[3~q\x03") == ["up", "down", "up", "down", "p", "+", "+", "-", "q", "q"]
+    assert top.keys_in("\x1b[H\x1bOH\x1b[1~g") == ["home"] * 4
+    assert top.keys_in("\x1b[F\x1bOF\x1b[4~G") == ["end"] * 4
+    assert top.keys_in("\x1b[5~\x1b[6~") == ["page_up", "page_down"]
     assert top.keys_in("\x1b") == []
 
 
@@ -202,6 +205,16 @@ def a_top(st):
     t.agents = Nobody()
     t.look()
     return t, c
+
+
+def test_jumping_through_the_queue_only_changes_the_chosen_job():
+    jobs = [("j_%d" % i, "job %d" % i, "queued", {}, {}) for i in range(30)]
+    t, c = a_top(state(*jobs))
+    for key, chosen in (("page_down", 10), ("page_down", 20), ("page_down", 29),
+                        ("page_up", 19), ("page_up", 9), ("page_up", 0),
+                        ("end", 29), ("home", 0)):
+        assert t.key(key) and t.chosen() == chosen
+        assert not t.asking and not c.calls
 
 
 def test_stop_and_cancel_ask_first_and_mean_the_job_that_was_chosen():

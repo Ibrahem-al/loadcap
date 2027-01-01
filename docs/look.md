@@ -59,6 +59,9 @@ has one of its own (`--max-cpu`, `--max-ram`).
 | Key | |
 |---|---|
 | Up, down | choose a job |
+| Home or `g` | choose the first job |
+| End or `G` | choose the last job |
+| Page Up, Page Down | move up or down ten jobs, stopping at the first or last job |
 | `p` | pause or resume. A waiting job keeps its place and doesn't start until you resume it |
 | `s` | end it, after a question. A [training](training-client.md) stays in the list and can go on later from its last save |
 | `c` | end it for good, after a question |
