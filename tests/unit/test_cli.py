@@ -475,6 +475,40 @@ def test_a_refused_awake_leaves_an_older_hold_alone(held_by, capsys):
         old.wait()
 
 
+def test_awake_ends_no_program_that_has_got_the_number_of_an_older_hold():
+    """A longer hold ends the older one only after it has started. That one may have run out meanwhile, and its number be another program's."""
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        cli._end_holder({"pid": other.pid, "cmd": "caffeinate"})
+        with pytest.raises(subprocess.TimeoutExpired):
+            other.wait(1)
+    finally:
+        other.kill()
+        other.wait()
+
+
+def test_awake_off_does_not_say_released_when_it_may_not_end_the_hold(tmp_path, monkeypatch, capsys):
+    """One that was started as administrator, and --off in an ordinary terminal."""
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "the hold"])
+    file = tmp_path / "awake.json"
+    file.write_text(json.dumps({"pid": other.pid, "until": time.time() + 60, "cmd": "the hold"}))
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(file))
+
+    def refused(_pid, _signal):
+        raise PermissionError(13, "Access is denied")
+    try:
+        with monkeypatch.context() as m:
+            m.setattr(cli.os, "kill", refused)
+            assert run_cli("awake", "--off") == 1
+        out, err = capsys.readouterr()
+        assert out == "" and "still kept awake" in err and file.exists()
+        assert run_cli("awake", "--off") == 0 and other.wait(10) is not None
+        assert "released" in capsys.readouterr().out and not file.exists()
+    finally:
+        other.kill()
+        other.wait()
+
+
 def test_awake_hold_goes_on_after_loadcap_ends(held_by, capsys):
     file, _ = held_by("sleep", "30")
     assert run_cli("awake", "-m", "30") == 0
@@ -1155,8 +1189,6 @@ def test_no_command_of_ours_is_taken_for_another_name():
 
 @pytest.mark.parametrize("text,minutes", [("90", 90), ("90m", 90), ("2h", 120), ("1.5h", 90)])
 def test_awake_minutes_or_hours(monkeypatch, text, minutes):
-    # Exercise the duration even on Windows, where the real hold is unavailable.
-    monkeypatch.setattr(cli.system, "refuse", lambda command: None)
     calls = []
     monkeypatch.setattr(cli, "keep_awake", calls.append)
     assert run_cli("awake", "-m", text) == 0

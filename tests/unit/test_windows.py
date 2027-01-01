@@ -4,6 +4,7 @@ import asyncio
 import ctypes
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -24,7 +25,7 @@ if os.name != "nt":
 
 import psutil  # noqa: E402
 
-from loadcap import process_id, run_cmd, run_limits, run_memory, system, windows  # noqa: E402
+from loadcap import awake as awake_py, cli, process_id, run_cmd, run_limits, run_memory, system, windows  # noqa: E402
 from loadcap.core import Core  # noqa: E402
 from loadcap.db import DB  # noqa: E402
 
@@ -1215,13 +1216,168 @@ def test_a_startup_entry_of_that_name_that_is_not_ours_is_left_alone(home, monke
 
 @pytest.mark.parametrize("args, words", [
     (["fan", "quiet"], b"fan readings"),
-    (["awake"], b"not supported on Windows"),
-    (["awake", "--", "cmd", "/c", "exit"], b"not supported on Windows"),
 ])
 def test_what_does_not_work_says_so(start, args, words):
     p = start(*CLI + args)
     err = p.communicate(timeout=30)[1]
     assert p.returncode != 0 and words in err, err
+
+
+# --------------------------------------------------------------------------------------------------- kept awake
+def kept_awake():
+    """Why the system may not sleep by itself, as Windows itself lists it: of loadcap's reasons, one for each process."""
+    p = subprocess.run(["powercfg", "/requests"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    if p.returncode:
+        pytest.skip("powercfg /requests needs an administrator")
+    system_part = re.search(rb"^SYSTEM:(.*?)^\S+:\s*$", p.stdout, re.M | re.S).group(1)
+    return sorted(line.strip().decode() for line in system_part.splitlines() if line.strip().startswith(b"loadcap "))
+
+
+def only(*reasons):
+    until(lambda: kept_awake() == list(reasons), "%s in powercfg /requests" % (reasons or "nothing",))
+
+
+@pytest.fixture
+def awake(start, coordinator):
+    only()
+
+    def f(*args):
+        p = start(*CLI + ["awake"] + list(args))
+        out, err = p.communicate(timeout=30)        # (also: what goes on in the background leaves our pipes alone)
+        assert p.returncode == 0, err
+        return out.decode()
+    f.state = os.path.join(coordinator.home, "run", "awake.json")
+    yield f
+    f("--off")
+    only()
+
+
+def test_awake_for_a_time_until_it_is_let_go(awake):
+    said = awake("-m", "60")
+    assert "kept awake for 60 min" in said and "lid" in said and "battery" in said
+    assert kept_awake() == ["loadcap awake"]
+    assert "60 min left" in awake("--status")
+    assert "already kept awake for longer" in awake("-m", "5") and kept_awake() == ["loadcap awake"]
+    awake("-m", "90")
+    only("loadcap awake")               # (the longer one has taken the place of the first)
+    assert "90 min left" in awake("--status")
+    awake("--off")
+    only()
+    assert "off" in awake("--status")
+
+
+def test_awake_ends_by_itself_and_when_its_process_is_killed(awake):
+    awake("-m", "0.1")
+    assert kept_awake() == ["loadcap awake"]
+    only()
+    awake("-m", "60")
+    with open(awake.state) as f:
+        psutil.Process(json.load(f)["pid"]).kill()
+    only()
+    assert "off" in awake("--status")
+
+
+def test_awake_off_leaves_a_stranger_with_the_old_number_alone(awake):
+    awake("-m", "60")
+    with open(awake.state) as f:
+        state = json.load(f)
+    psutil.Process(state["pid"]).kill()
+    other = subprocess.Popen([PY, "-c", SLEEP])
+    try:
+        with open(awake.state, "w") as f:
+            json.dump(dict(state, pid=other.pid), f)
+        awake("--off")
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait()
+
+
+@pytest.mark.parametrize("killed", [False, True])
+def test_awake_while_a_command_runs(awake, start, tmp_path, killed):
+    go = tmp_path / "go"
+    (tmp_path / "wait.py").write_text("import os, sys, time\nwhile not os.path.exists(sys.argv[1]): time.sleep(0.1)\n")
+    (tmp_path / "build it.cmd").write_text('@"%s" "%s" %%1\n@exit /b 7\n' % (PY, tmp_path / "wait.py"))
+    p = start(*CLI + ["awake", "--", str(tmp_path / "build it"), str(go)])
+    only("loadcap awake")
+    if killed:
+        p.kill()
+        only()
+    go.write_text("")
+    if not killed:
+        out, err = p.communicate(timeout=30)
+        assert (p.returncode, out, err) == (7, b"", b"")
+        only()
+
+
+@pytest.mark.parametrize("end", ["by itself", "stop", "killed"])
+def test_a_job_keeps_the_computer_awake(awake, coordinator, start, tmp_path, end):
+    go = tmp_path / "go"
+    p = start(*RUN + ["--label", "awake " + end, "--", PY, "-c",
+                      "import os, sys, time\nwhile not os.path.exists(sys.argv[1]): time.sleep(0.1)", str(go)])
+    only("loadcap run")
+    if end == "by itself":
+        go.write_text("")
+    elif end == "stop":
+        jid = next(j["id"] for j in coordinator.api("/state")["jobs"] if j["label"] == "awake stop")
+        coordinator.api("/jobs/%s/stop" % jid, "POST", {})
+    else:
+        p.kill()
+    p.communicate(timeout=60)
+    only()
+
+
+def test_a_job_keeps_it_awake_without_the_coordinator_too(awake, start, tmp_path):
+    """It is the job that needs the computer. So a coordinator that ends lets nothing go, and the end of the job does."""
+    go = tmp_path / "go"
+    with Instance() as inst:
+        p = start(*RUN + ["--", PY, "-c", "import os, sys, time\nwhile not os.path.exists(sys.argv[1]): time.sleep(0.1)", str(go)], env=inst.env())
+        only("loadcap run")
+        off = subprocess.run(CLI + ["shutdown"], env=inst.env(), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+        assert off.returncode == 0, off.stdout
+        assert kept_awake() == ["loadcap run"] and p.poll() is None
+        go.write_text("")
+        p.communicate(timeout=120)
+        only()
+
+
+def test_awake_inside_a_job_says_that_it_may_end_with_it(awake, start):
+    """Nothing leaves the job object of a `loadcap run`, and some agents and CI runners have one like it."""
+    p = start(*RUN + ["-q", "--"] + CLI + ["awake", "-m", "60"])
+    out, err = p.communicate(timeout=60)
+    assert p.returncode == 0 and b"kept awake for 60 min" in out
+    only()
+    assert "off" in awake("--status")
+    assert b"may end earlier" in err
+
+
+def test_a_command_is_not_ended_when_an_upgrade_has_taken_awake_py_away(start):
+    """A command may wait for hours, and `uv tool upgrade` replaces the files meanwhile."""
+    p = start(PY, "-c", "import sys\nfrom loadcap import cli, run_cmd\n"
+                        "class Gone:\n"
+                        "    def find_spec(self, name, *_):\n"
+                        "        if name == 'loadcap.awake': raise ModuleNotFoundError(name)\n"
+                        "sys.meta_path.insert(0, Gone())\n"
+                        "cli.main(sys.argv[1:])",
+              "run", "-q", "--ram", "0.1", "--", PY, "-c", "import time; time.sleep(1); print('built')")
+    out, err = p.communicate(timeout=60)
+    assert (p.returncode, out.strip()) == (0, b"built"), err
+
+
+def test_awake_that_windows_refuses_says_so(tmp_path, monkeypatch, capsys):
+    def refused(_why):
+        raise OSError("no such service")
+    monkeypatch.setattr(awake_py, "hold", refused)
+    monkeypatch.setattr(cli, "_awake_state", lambda: str(tmp_path / "awake.json"))
+    for argv, code in ((["awake", "--", PY, "-c", "raise SystemExit(3)"], 3), (["awake", "-m", "5"], 1)):
+        if code == 1:
+            monkeypatch.setattr(cli, "_inhibitor", lambda seconds: [PY, "-c", "raise SystemExit('no such service')"])
+        with pytest.raises(SystemExit) as e:
+            cli.main(argv)
+        assert e.value.code == code
+        out, err = capsys.readouterr()
+        assert out == "" and "not kept awake: no such service" in err
+    assert not (tmp_path / "awake.json").exists()
 
 
 @pytest.mark.parametrize("shell, words", [({}, "$env:CI = '...' in PowerShell, set CI=... in cmd"), ({"MSYSTEM": "MINGW64"}, "put CI= in front of `loadcap run`")])

@@ -18,6 +18,7 @@ SECONDS = {
     "test_cpu_time_and_memory_of_a_whole_tree_are_read": 4,
     "test_a_startup_entry_of_that_name_that_is_not_ours_is_left_alone": 4,
     "test_npm_works": 5,
+    "test_awake_ends_by_itself_and_when_its_process_is_killed": 7,
     "test_a_pause_that_did_not_work_is_not_called_one": 2,
     "test_the_exit_code_is_kept": 2,
     "test_ctrl_c_and_ctrl_break_reach_the_command_once_and_its_exit_code_is_kept": 2,
