@@ -88,6 +88,7 @@ def _api(name, result, *args):
 _CreateJob = _api("CreateJobObjectW", w.HANDLE, w.LPVOID, w.LPCWSTR)
 _OpenJob = _api("OpenJobObjectW", w.HANDLE, w.DWORD, w.BOOL, w.LPCWSTR)
 _AssignProcess = _api("AssignProcessToJobObject", w.BOOL, w.HANDLE, w.HANDLE)
+_IsInJob = _api("IsProcessInJob", w.BOOL, w.HANDLE, w.HANDLE, ctypes.POINTER(w.BOOL))
 _TerminateJob = _api("TerminateJobObject", w.BOOL, w.HANDLE, w.UINT)
 _SetJob = _api("SetInformationJobObject", w.BOOL, w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD)
 _QueryJob = _api("QueryInformationJobObject", w.BOOL, w.HANDLE, ctypes.c_int, w.LPVOID, w.DWORD, w.LPDWORD)
@@ -879,14 +880,17 @@ def inherited():
 
 def spawn_detached(argv, **kw):
     """Without a window, and outside the job of whoever starts it, if that job allows it: agents and CI runners end
-    everything in theirs when a command is done. (its .tied: that job did not allow it.)"""
+    everything in theirs when a command is done. (its .tied: it is in one all the same.)"""
     flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     try:
-        return subprocess.Popen(argv, creationflags=flags | _CREATE_BREAKAWAY, close_fds=True, **kw)
+        p = subprocess.Popen(argv, creationflags=flags | _CREATE_BREAKAWAY, close_fds=True, **kw)
     except PermissionError:
         p = subprocess.Popen(argv, creationflags=flags, close_fds=True, **kw)
-        p.tied = True
-        return p
+    # (Asked, as no error doesn't mean that it got out: python.exe of a virtual environment puts the real Python into a job of its own, which
+    # lets go of everything, and the one around that doesn't.)
+    inside = w.BOOL()
+    p.tied = bool(_IsInJob(int(p._handle), None, ctypes.byref(inside)) and inside.value)
+    return p
 
 
 LOGIN_KEY, LOGIN_NAME = "Software\\Microsoft\\Windows\\CurrentVersion\\Run", "loadcap"
