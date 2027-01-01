@@ -99,7 +99,7 @@ WINDOWS_SKIPS = {
     "test_run_retry.py::test_a_real_coordinator_killed_and_started_again": _SH,
     "test_run_retry.py::test_a_signal_during_a_request_leaves_nothing_behind": "os.kill there ends the process at once, here pytest itself",
     "test_run_retry.py::test_a_signal_does_not_wait_for_a_coordinator_that_is_away": "os.kill there ends the process at once, here pytest itself",
-    "test_leftovers.py": _REFUSED,
+    "test_leftovers.py": "its paths and commands are those of macOS and Linux; test_leftovers_windows.py has the Windows ones",
     "test_run_endings.py": _SH,
     "test_max_wait.py::test_the_key_is_the_command_the_folder_and_the_agent": _BOXES,
     "test_max_wait.py::test_without_a_session_id_the_processes_decide": _SH,

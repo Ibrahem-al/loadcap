@@ -262,7 +262,7 @@ Less may come free than it says where copies share their data (APFS, btrfs).
 
 ## What agents left running: `loadcap leftovers`
 
-Dev servers, headless browsers, test runs, MCP servers and the like whose parent has ended. macOS and Linux.
+Dev servers, headless browsers, test runs, MCP servers and the like whose parent has ended.
 
 ```console
 $ loadcap leftovers

@@ -632,7 +632,8 @@ def _open_jobs():
 
 def _job_pids():
     """The processes of loadcap's running jobs."""
-    return {j[k] for j in _open_jobs() for k in ("pid", "launch_pgid") if j.get(k)}
+    pids = {j[k] for j in _open_jobs() for k in ("pid", "launch_pgid") if j.get(k)}
+    return pids | {m for p in pids for m in system.group_members(p) or ()} if system.WINDOWS else pids      # (all of a job, also those whose parent can't be told)
 
 
 def cmd_disk(args):

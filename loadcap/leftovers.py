@@ -18,17 +18,20 @@ import time
 import psutil
 
 from . import leftover_kinds as kinds
-from . import process_id, run_wait
+from . import process_id, run_wait, system
 from .core import procs as core_procs
 from .credentials import _printable, without_credentials
 
-MAC = sys.platform == "darwin"
+MAC, WINDOWS = sys.platform == "darwin", system.WINDOWS
+if WINDOWS:
+    from . import leftovers_windows as win
 MIN_AGE_S = 600.0           # younger: its agent may be restarting right now
 TERM_WAIT_S, KILL_WAIT_S = 8.0, 3.0
+CLOCK_S = 5.0               # Windows: a clock that was set back by less than this makes no process look like an orphan
 INITS = {"launchd", "systemd", "init", "openrc-init", "runit"}
 ERRORS = core_procs.PROC_ERRORS + (ValueError, IndexError, AttributeError, KeyError)
 # Claude Code sends what its background commands print to a file of its own
-AGENTS_FILE = re.compile(r"/claude-\d+/.*/tasks/[^/]+\.output(?: \(deleted\))?$")
+AGENTS_FILE = re.compile(r"\\claude\\.*\\tasks\\[^\\]+\.output$" if WINDOWS else r"/claude-\d+/.*/tasks/[^/]+\.output(?: \(deleted\))?$")
 
 
 def _try(fn, default=None):
@@ -49,6 +52,7 @@ class Proc(object):
         self.exe = _try(p.exe, "")
         self.argv = _own_words(_try(p.cmdline, []), self.exe)
         self.started = _try(p.create_time)
+        self.table = {}                 # (Windows: the others, for in_open_terminal)
         self.env = None                 # (read only for the few processes that need it: read_env)
 
     def read_env(self):
@@ -70,20 +74,31 @@ class Proc(object):
 
     def in_open_terminal(self):
         """The first process of the terminal's session still runs. In macOS's Terminal that is `login`, which is root's."""
+        if WINDOWS:
+            return _in_open_console(self)
         return bool(self.terminal()) and (self.session() is None or psutil.pid_exists(self.session()))
+
+    def console(self):
+        """Windows: a number that all programs of one console share, or 0."""
+        if self._console is None:
+            self._console = win.console(self.pid) if WINDOWS else 0
+        return self._console
+    _console = None
 
     def unit(self):
         """Linux: the systemd service it belongs to, or ""."""
         return _unit_of(self.pid)
 
     def ignores_hangup(self):
-        """Started with nohup (or it ignores the signal itself). None: can't tell."""
+        """Started with nohup (or it ignores the signal itself). None: can't tell. (Windows has no such thing.)"""
+        if WINDOWS:
+            return False
         return _try(lambda: _ignores_hangup(self.pid))
 
     def streams(self):
         """What standard input and output are: {0: ..., 1: ...} with "pipe", "closed pipe" (nobody is left at its other
         end), "terminal", "null" or a file's path."""
-        return (_streams_mac if MAC else _streams_linux)(self.pid)
+        return (win.streams if WINDOWS else _streams_mac if MAC else _streams_linux)(self.pid)
 
     def connections(self):
         """(ports it listens on, connections others have to them), or None."""
@@ -97,6 +112,8 @@ class Proc(object):
 
     def memory(self):
         """Bytes that ending it would free: not what it shares with others."""
+        if WINDOWS:
+            return system.footprint(self.pid) or 0
         if MAC:
             return core_procs.proc_footprint(self.pid) or 0
         return _try(lambda: self.ps.memory_full_info().pss) or _try(lambda: self.ps.memory_info().rss, 0)
@@ -109,8 +126,23 @@ def _own_words(argv, exe):
     return argv[:1] if MAC and named and all(re.match(r"[^-=][^=]*=|$", a) for a in argv[1:]) else argv
 
 
+def _in_open_console(p):
+    """Windows: does somebody work in the console that this process prints to? Another program of it says so: one that was started by something
+    that still runs, or a shell that waits for input (Git Bash starts programs through others that have ended, so nearly all of its own look
+    like orphans). What an agent started says nothing: it gives its commands a console that nobody sees."""
+    console = p.console()
+    for q in p.table.values() if console else ():
+        above = [q]
+        while parent(above[-1], p.table) and len(above) < 200:
+            above.append(parent(above[-1], p.table))
+        if (kinds.is_prompt(q.argv) or not _parent_gone(above[-1], p.table)) and q.console() == console and not any(
+                kinds.agent(a.argv, a.exe) for a in above[1:]):
+            return True
+    return False
+
+
 def _unit_of(pid):
-    if MAC:
+    if MAC or WINDOWS:
         return ""
     with open("/proc/%s/cgroup" % pid) as f:
         return _unit(f.read())
@@ -196,6 +228,8 @@ def _other_end_closed(link):
 
 def processes():
     """{pid: Proc} of this user's processes (zombies left out)."""
+    if WINDOWS:
+        return _processes_windows()
     me, table = os.getuid(), {}
     for p in psutil.process_iter():
         try:
@@ -209,17 +243,62 @@ def processes():
     return table
 
 
+def _processes_windows():
+    """The same. What was started as administrator can't be read from an ordinary terminal, so it is left out there."""
+    table = {}
+    for p in psutil.process_iter():
+        try:
+            if p.pid > 4 and win.is_mine(p.pid) and p.name().lower() not in win.CONSOLE_HOSTS:
+                q = Proc(p)
+                if q.birth is not None:
+                    table[p.pid], q.table = q, table
+        except ERRORS:
+            continue
+    return table
+
+
+def _hidden_agents():
+    """Windows: the agents that run but can't be read: started as administrator, or by somebody else. Only their name can be seen."""
+    return [p.pid for p in psutil.process_iter() if kinds.agent([_try(p.name, "")]) and win.is_mine(p.pid) is None] if WINDOWS else []
+
+
+def _with_window():
+    """Windows: the pids of the programs that have a window on the screen."""
+    return win.with_window() if WINDOWS else set()
+
+
+def parent(p, table):
+    """The process that started it, if that is in the table. Windows keeps its number when it has ended, and may give that to another
+    program: one that is younger than its "child"."""
+    q = table.get(p.ppid)
+    return q if q and not (WINDOWS and q.birth > p.birth) else None
+
+
 def children(table):
     """{pid: the processes it is the parent of}"""
     kids = {}
     for p in table.values():
-        kids.setdefault(p.ppid, []).append(p)
+        if not WINDOWS or parent(p, table):
+            kids.setdefault(p.ppid, []).append(p)
     return kids
 
 
+def _parent_gone(p, table):
+    """Windows: has the process that started it certainly ended?"""
+    born = table[p.ppid].birth if p.ppid in table else process_id.birth(p.ppid)
+    return not psutil.pid_exists(p.ppid) if born is None else born > p.birth + CLOCK_S
+
+
+def orphans(table, kids):
+    """The processes whose parent has ended."""
+    if WINDOWS:
+        return [p for p in table.values() if _parent_gone(p, table)]
+    return [p for a in adopters(table) for p in kids.get(a, [])]
+
+
 def adopters(table):
-    """The pids that take in processes whose parent has ended: pid 1 and, on Linux, the user's own systemd."""
-    return {1} | {p.pid for p in table.values() if not MAC and p.name == "systemd" and p.ppid == 1}
+    """The pids that take in processes whose parent has ended: pid 1 and, on Linux, the user's own systemd. (Windows has none.)"""
+    return set() if WINDOWS else {1} | {p.pid for p in table.values() if not MAC and p.name == "systemd" and p.ppid == 1}
 
 
 # ---------------------------------------------------------------------------------------------------- judging
@@ -245,7 +324,7 @@ def find(table=None, own=None, jobs=(), now=None, min_age=None):
     now, min_age = now or time.time(), MIN_AGE_S if min_age is None else min_age
     kids = children(table)
     agents, out = Agents(table, kids), []
-    for root in [p for a in adopters(table) for p in kids.get(a, [])]:
+    for root in orphans(table, kids):
         got = _recognise(root, kids)
         if got is None:
             continue
@@ -321,7 +400,7 @@ def _own_unit():
 
 
 def _real(folder):
-    return os.path.realpath(folder) if folder else None
+    return os.path.normcase(os.path.realpath(folder)) if folder else None
 
 
 class Agents(object):
@@ -335,14 +414,15 @@ class Agents(object):
         self.sessions = " ".join(w for _, p in self.live for w in p.argv)       # (claude --resume <session>)
         self.sessions += " ".join(q.read_env().get("CLAUDE_CODE_SESSION_ID", "") for q in below)
         self.folders = {_real(p.cwd()) for _, p in self.live}
+        self.hidden, self.with_window = _hidden_agents(), _with_window()
 
     def in_same_folder(self, folder):
         """Does an agent work in this folder, above or below it? (It may have taken over from the one that ended.)"""
         folder = _real(folder)
-        broad = {"/", _real(os.path.expanduser("~"))}       # (from there every folder is "below")
+        broad = {_real(os.path.expanduser("~"))} | {f for f in self.folders | {folder} if f and os.path.dirname(f) == f}   # (from there every folder is "below")
         for f in self.folders - {None}:
-            if folder is None or f == folder or (f not in broad and folder.startswith(f + "/")) \
-                    or (folder not in broad and f.startswith(folder + "/")):
+            if folder is None or f == folder or (f not in broad and folder.startswith(f + os.sep)) \
+                    or (folder not in broad and f.startswith(folder + os.sep)):
                 return True
         return False
 
@@ -371,11 +451,13 @@ class Agents(object):
             if item.kind != kinds.MCP:          # (only agents have MCP servers)
                 item.doubts.append("nothing says that an agent started it")
         elif pids and names == {"claude"}:
-            item.evidence.append("started by %s (process %s), which has ended" % (who, ", ".join(str(p) for p, _ in sorted(pids))))
+            item.evidence.append("started by %s (process %s), which has ended" % (who, ", ".join(str(p) for p in sorted({p for p, _ in pids}))))
         elif item.kind in kinds.PIPED:      # (its own client is gone, whatever else runs: see _weigh)
             item.evidence.append("started by %s" % who)
-        elif not any(a in names and p.birth <= item.root.birth for a, p in self.live):
-            item.evidence.append("started by %s; no %s from that time still runs" % (who, who))
+        elif not any(a in names and (WINDOWS or p.birth <= item.root.birth) for a, p in self.live):   # (there a birth is the clock's time, which can be set back)
+            item.evidence.append("started by %s; no %s%s still runs" % (who, who, "" if WINDOWS else " from that time"))
+        elif WINDOWS:
+            item.doubts.append("started by %s, and %s is open, maybe the same one" % (who, who))
         else:
             item.doubts.append("started by %s, and one that was running then still is" % who)
         return True
@@ -384,7 +466,8 @@ class Agents(object):
 def _weigh(item, agents, kids, now, min_age):
     """The facts for the listing, and everything that speaks against "certain". False: somebody still uses it."""
     main, doubts = item.main, item.doubts
-    item.evidence.insert(0, "its parent has ended (now under %s)" % ("launchd" if MAC else "process %d" % item.root.ppid))
+    item.evidence.insert(0, "the process that started it (%d) has ended" % item.root.ppid if WINDOWS else
+                         "its parent has ended (now under %s)" % ("launchd" if MAC else "process %d" % item.root.ppid))
     loop = next((p for p in item.tree if kinds.restarts(p.argv)), None)
     if loop:
         item.evidence.append("process %d starts it again when it ends; both are ended together" % loop.pid)
@@ -410,11 +493,16 @@ def _weigh(item, agents, kids, now, min_age):
     others = [_line(p.argv, p.cwd(), 80) for p in _unknown(item.root, main, kids, item.ports)]
     if others:
         doubts.append("this would be ended too: " + ", ".join(others[:3]) + (" and %d more" % (len(others) - 3) if others[3:] else ""))
+    shown = [_line(p.argv, p.cwd(), 80) for p in item.tree if p.pid in agents.with_window]
+    if shown:           # (a dev server can have opened an editor or the browser; it would end at once, with what isn't saved)
+        doubts.append("it has an open window, which would be closed: " + ", ".join(shown[:3]) + (" and %d more" % (len(shown) - 3) if shown[3:] else ""))
     if streams.get(0) != "closed pipe" and agents.in_same_folder(main.cwd()):
         doubts.append("an agent is open in the same folder")
+    if streams.get(0) != "closed pipe" and agents.hidden:
+        doubts.append("an agent is open that can't be read (process %d), maybe started as administrator" % agents.hidden[0])
     if item.root.started is None or now - item.root.started < min_age:
         doubts.append("it started less than %d minutes ago" % round(min_age / 60))
-    if _init_name() not in INITS:
+    if not WINDOWS and _init_name() not in INITS:
         doubts.append("process 1 is no system's init here, so it may be the parent")
     return True
 
@@ -439,6 +527,8 @@ def _weigh_streams(item, streams):
             doubts.append("it has a window")
     elif out is None:
         doubts.append("can't tell where its output goes")
+    elif out == "terminal" and WINDOWS:
+        doubts.append("it prints to a console of its own, maybe an open window, as after Start-Process, so it may be meant to stay")
     elif out not in ("pipe", "closed pipe", "terminal") and not AGENTS_FILE.search(out):
         doubts.append("its output was sent to %s, so it may be meant to stay" % ("/dev/null" if out == "null" else os.path.basename(out)))
     return True
@@ -470,19 +560,19 @@ def measure(items):
 def command(argv):
     """The command line without the credentials in it (credentials.py). Its paths stay: it is shown to the
     user of this machine only, who has to recognise it."""
-    return without_credentials(kinds.words(argv), shlex.quote)
+    return without_credentials(kinds.words(argv), (lambda w: subprocess.list2cmdline([w])) if WINDOWS else shlex.quote)
 
 
 def _home(path):
     home, path = os.path.expanduser("~"), _printable(path or "")
-    return "~" + path[len(home):] if path == home or path.startswith(home + "/") else path
+    return "~" + path[len(home):] if path == home or path.startswith(home + os.sep) else path
 
 
 def _short(argv, folder):
     """For one line on the screen: the program without its folder, and paths in its own folder from there."""
-    argv = kinds.words(argv)
-    argv = [os.path.basename(w) if i == 0 else w for i, w in enumerate(argv)]
-    return [w[len(folder) + 1:] if folder and folder != "/" and w.startswith(folder + "/") else w for w in argv]
+    argv = kinds.as_typed(argv)
+    argv = [system.program_name(os.path.basename(w)) if i == 0 else w for i, w in enumerate(argv)]
+    return [w[len(folder) + 1:] if folder and folder != "/" and os.path.normcase(w).startswith(os.path.normcase(folder) + os.sep) else w for w in argv]
 
 
 def _line(argv, folder, width=150):
@@ -580,6 +670,9 @@ class Stopping(object):
             if self._same(pid):
                 self._send(os.kill, pid, sig)
 
+    def let_go(self):
+        """(Only Windows holds something.)"""
+
     @staticmethod
     def _send(how, target, sig):
         try:
@@ -590,6 +683,48 @@ class Stopping(object):
             pass
 
 
+class WindowsStopping(Stopping):
+    """The same on Windows, where a program can't be asked: it ends at once. Each process is held first and looked at after that: as long as
+    it is held, its number is given to no other."""
+
+    def __init__(self, item):
+        self.item, self.births, self.held = item, {}, {}
+        self.safe = set(process_id.ancestors()) | {0, 4, os.getpid()}
+        for p in item.tree:                 # (the nearest to the root first: what starts another again ends before that)
+            self._hold(p.pid, p.birth)
+
+    def _hold(self, pid, birth):
+        self.births[pid] = birth
+        handle = win.hold(pid)
+        if handle and self._same(pid):
+            self.held[pid] = handle
+        elif handle:
+            win.let_go(handle)
+
+    def left(self):
+        return sorted(pid for pid in self.births if (not win.has_ended(self.held[pid]) if pid in self.held else self._same(pid)))
+
+    def send(self, _sig):
+        new = list(self.held)
+        while new:
+            for pid in new:
+                win.end(self.held[pid])
+            new = self._started_since()
+
+    def _started_since(self):
+        """What the held ones have started after they were listed is theirs too. -> the pids that are held now"""
+        before = set(self.births)
+        for p in psutil.process_iter():
+            born = process_id.birth(p.pid) if p.pid not in before and _try(p.ppid) in self.held else None
+            if born is not None and born >= self.births[p.ppid()] and _try(p.name, "").lower() not in win.CONSOLE_HOSTS:
+                self._hold(p.pid, born)
+        return [pid for pid in self.held if pid not in before]
+
+    def let_go(self):
+        for pid in list(self.held):
+            win.let_go(self.held.pop(pid))
+
+
 def _wait(all_, seconds):
     end = time.monotonic() + seconds
     while any(s.left() for s in all_) and time.monotonic() < end:
@@ -598,11 +733,11 @@ def _wait(all_, seconds):
 
 def stop(items):
     """Ends them, politely first. -> [{id, result: "ended" | "killed" | "still running", pids: what is left}]"""
-    all_ = [Stopping(i) for i in items]
+    all_ = [(WindowsStopping if WINDOWS else Stopping)(i) for i in items]
     for s in all_:
         s.send(signal.SIGTERM)
     _wait(all_, TERM_WAIT_S)
-    deaf = [s for s in all_ if s.left()]
+    deaf = [s for s in all_ if s.left()] if not WINDOWS else []
     for s in deaf:
         s.send(signal.SIGKILL)
     _wait(deaf, KILL_WAIT_S)
@@ -610,6 +745,7 @@ def stop(items):
     for s in all_:
         left = s.left()
         out.append({"id": s.item.id, "result": "still running" if left else "killed" if s in deaf else "ended", "pids": left})
+        s.let_go()
     return out
 
 
@@ -646,7 +782,7 @@ def main(args, jobs=lambda: (), unwaited=lambda: ()):
         return 2
     chosen = [known[x] for x in dict.fromkeys(args.stop)] if args.stop else [i for i in items if i.certain]
     if chosen and not args.yes:
-        if args.json or not sys.stdin.isatty():
+        if args.json or not _somebody_there():
             print("loadcap leftovers: nothing was stopped: there is nobody to ask here, so add --yes", file=sys.stderr)
             return 2
         if not _asked(chosen):
@@ -663,10 +799,16 @@ def main(args, jobs=lambda: (), unwaited=lambda: ()):
     return 1 if any(r["result"] in ("still running", "changed") or r.get("again") for r in results) else 0
 
 
+def _somebody_there():
+    return system.typed_in() if WINDOWS else sys.stdin.isatty()         # (there isatty() says yes to NUL too)
+
+
 def _asked(chosen):
     measure(chosen)
     for i in chosen:
         print("\n".join(lines(i)))
+    if WINDOWS:
+        print("Windows can't ask a program to end, so it ends at once, and what it hasn't saved is lost.")
     return input("End %s? [y/N] " % ("this one" if len(chosen) == 1 else "these %d" % len(chosen))).strip().lower() in ("y", "yes")
 
 

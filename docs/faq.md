@@ -366,8 +366,9 @@ yet: a real model, a restart of the whole computer, a computer that really runs 
 | A command started as administrator | Can only be paused or stopped if loadcap was started as administrator too. |
 | If loadcap was started by an agent or CI runner | It may end with that program. Starting at login avoids this. After a crash the next `loadcap run` starts it. |
 | WSL | Is like a second computer: loadcap in Windows doesn't see what runs in there. If you install it in both, give the one in WSL [another port](configuration.md#another-port), since Windows programs can reach WSL's port 7777 too (not tried). |
+| `loadcap leftovers --stop` | Ends a program at once. What was started as administrator is listed only in a terminal opened as administrator. [What else differs](architecture.md#leftovers) |
 | `loadcap top` | Prints once, no live view. |
-| Not there yet | `loadcap leftovers`, `fan`, `hook` and `shims`, the training client, starting an ended job again, pausing before sleep, and the GPU's load. |
+| Not there yet | `loadcap fan`, `hook` and `shims`, the training client, starting an ended job again, pausing before sleep, and the GPU's load. |
 
 ### Can several CI runners on one machine share it?
 
