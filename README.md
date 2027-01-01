@@ -231,10 +231,12 @@ uv tool install git+https://github.com/Ibrahem-al/loadcap
 ```
 
 With [mise](https://mise.jdx.dev), and uv or pipx: `mise use -g pypi:Ibrahem-al/loadcap`
-(it offers a new release after 24 hours). [With Nix, also on NixOS](docs/faq.md#nixos-and-nix)
+(it skips releases of the last 24 hours, so you may get an older one; `--minimum-release-age 0s` in front of `pypi:` takes the newest).
+[With Nix, also on NixOS](docs/faq.md#nixos-and-nix)
 
 **Upgrade** with `brew update` and `brew upgrade loadcap`, `pipx upgrade loadcap`, `uv tool upgrade loadcap`,
-`mise upgrade pypi:Ibrahem-al/loadcap`, or `scoop update` and `scoop update loadcap`. On macOS and Linux, jobs that run or wait go on.
+`mise upgrade pypi:Ibrahem-al/loadcap` (for a security repair of today with `--minimum-release-age 0s`, as above), or `scoop update` and
+`scoop update loadcap`. On macOS and Linux, jobs that run or wait go on.
 On Windows, first wait until `loadcap status` shows no job, then run `loadcap shutdown`. After the upgrade check `loadcap --version`
 ([still the old one?](docs/faq.md#the-version-did-not-change-after-an-upgrade)), and run `loadcap doctor`: it says how to restart the coordinator.
 

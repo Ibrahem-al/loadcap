@@ -4,11 +4,13 @@ Installs loadcap in a [dev container](https://containers.dev). By itself the con
 Linux computer, add the `mounts` and `containerEnv` lines of [Agents in containers](../../docs/containers.md#in-a-dev-container): a feature
 [can't name a folder of your home](https://containers.dev/implementors/features/) itself.
 
-**Not published yet.** Until then copy `src/loadcap` into the `.devcontainer` folder of your project:
+It is published from [a repository of its own](https://github.com/Ibrahem-al/devcontainer-features):
 
 ```json
-"features": {"./loadcap": {}}
+"features": {"ghcr.io/ibrahem-al/devcontainer-features/loadcap:1": {}}
 ```
+
+To try a change to the copy here, put `src/loadcap` into the `.devcontainer` folder of a project and write `"./loadcap"` instead of the address.
 
 | Option | Default | |
 |---|---|---|

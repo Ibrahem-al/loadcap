@@ -36,7 +36,7 @@ docker run --user "$(id -u):$(id -g)" \
 
 Pause, Stop, `--max-cpu`, `--max-ram` and `loadcap cancel` work from outside, and `loadcap status` and `loadcap limits` inside show a
 [short view](agent-integration.md#codex-and-its-sandbox). When a container is killed, its place is free within seconds. An agent's hook in the container
-queues as well (tried with the hook itself, not with a whole agent). It needs `loadcap agents install --hooks` in there.
+queues as well (tried with the hook itself, not with a whole agent). It needs `loadcap agents install --codex --claude --hooks` in there.
 
 If loadcap isn't running outside, commands start at once, without the queue. With [`--strict`](run.md#never-without-the-queue---strict) they don't start.
 
@@ -78,7 +78,7 @@ services:
     image: my-agents
     command: loadcap serve
     user: "1000:1000"
-    init: true
+    init: true              # with Podman leave this line out: it refuses it together with the next one
     pid: host               # it has to see the commands of the other containers
     network_mode: none      # nobody else can reach it
     volumes: ["loadcap:/loadcap"]

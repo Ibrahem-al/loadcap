@@ -7,6 +7,17 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `loadcap pause`, `resume`, `stop`, `cancel` and `stop-after-save` take several jobs: `loadcap cancel ID ID`. Thanks to @alessiocapelli9-max (#267).
+- VS Code extension: a project with Maven's wrapper is built with `./mvnw` instead of `mvn`, which may not be installed. Thanks to @liu-yanhwr (#269).
+
+### Fixed
+
+- `loadcap hook claude`, `codex` and `gemini` name the command that sets those up, instead of only refusing. Thanks to @JoelObinnaEze (#266).
+- `loadcap shims` on Windows names a command that works.
+- The pages say how to get a release with mise on its first day, and how to run the shared queue for containers with Podman.
+
 ## [0.8.0] - 2027-01-01
 
 **Did you save a hook file with `loadcap hook NAME --write`** (Cursor, Copilot CLI, opencode, Kilo Code, Cline, Antigravity, Qwen Code)? Run that command again after the upgrade.
