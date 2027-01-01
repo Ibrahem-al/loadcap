@@ -57,6 +57,8 @@ def advice(name, beside, path, root):
         except OSError:
             return False
         return bool(names) and all(SETUPTOOLS.match(n) for n in names)
+    if inside("CMakeCache.txt") and not inside("CMakeLists.txt"):
+        return "cmake --build %s --target clean" % system.command_line([name])
     if name in MADE_BY:
         return next((how for f, how in MADE_BY[name] if f in beside), None)
     if name == "node_modules":
@@ -65,8 +67,6 @@ def advice(name, beside, path, root):
             cmd = next((c for f, c in INSTALLS if c != "npm ci" and f != "package.json" and above(f)), cmd)
         return "delete it; `%s` brings it back" % cmd if cmd else None
     if name == "build":
-        if inside("CMakeCache.txt"):
-            return "cmake --build build --target clean"
         if inside("meson-private"):
             return "meson compile -C build --clean"
         if has(*GRADLE):
@@ -160,7 +160,9 @@ def find(root, until):
             for e, st in entries:
                 if not e.is_dir(follow_symlinks=False) or not _same_volume(st, dev):
                     continue
-                how = advice(e.name, beside, e.path, root) if e.name in NAMES else None
+                how = advice(e.name, beside, e.path, root) if (
+                    e.name in NAMES or os.path.lexists(os.path.join(e.path, "CMakeCache.txt"))
+                ) else None
                 if how:
                     out.append((e.path, how))
                 elif not e.name.startswith(".") and e.name != "node_modules":

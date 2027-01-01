@@ -83,6 +83,20 @@ def test_what_made_a_build_folder(tmp_path, beside, inside, how):
     assert disk_cmd.advice("build", set(beside), str(tmp_path), str(tmp_path.parent)) == how
 
 
+def test_cmake_build_folders_with_any_name(tmp_path):
+    fill(tmp_path / "CMakeLists.txt", 1)
+    fill(tmp_path / "cmake-build-debug" / "CMakeCache.txt", 1)
+    fill(tmp_path / "cmake-build-debug" / "_deps" / "sub" / "CMakeCache.txt", 1)
+    fill(tmp_path / "my build" / "CMakeCache.txt", 1)
+    fill(tmp_path / "in-source" / "CMakeCache.txt", 1)
+    fill(tmp_path / "in-source" / "CMakeLists.txt", 1)
+    found = dict(disk_cmd.find(str(tmp_path), time.monotonic() + LATER))
+    assert found == {
+        str(tmp_path / "cmake-build-debug"): "cmake --build cmake-build-debug --target clean",
+        str(tmp_path / "my build"): "cmake --build %s --target clean" % disk_cmd.system.command_line(["my build"]),
+    }
+
+
 def test_the_cache_of_zig(tmp_path):
     """It only grows."""
     fill(tmp_path / "build.zig", 1)
