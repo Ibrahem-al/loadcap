@@ -11,6 +11,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const go = (command, ...args) => vscode.commands.executeCommand(command, ...args)
 const exe = process.platform === 'win32' ? '.exe' : ''
 
+const began = Date.now()
+const say = (text) => console.log(`${((Date.now() - began) / 1000).toFixed(1).padStart(6)} s  ${text}`)
+
+/** The window in front, as it is for a person: the extension looks every 5 s then, and only every 30 s in a window behind others. A program
+ * that a CI machine starts on macOS stays behind. */
+async function front() {
+  if (process.platform !== 'darwin' || vscode.window.state.focused) return
+  execFileSync('open', [vscode.env.appRoot.replace(/\.app\/.*/, '.app')])
+  for (let i = 0; i < 20 && !vscode.window.state.focused; i++) await sleep(250)
+  say(`the window is ${vscode.window.state.focused ? 'in front now' : 'still behind others'}`)
+}
+
 let shots = 0
 /** A picture of the screen for whoever reads the run. No test depends on it. */
 function shot(name) {
@@ -19,7 +31,8 @@ function shot(name) {
     $b = New-Object Drawing.Bitmap $s.Width, $s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${file}')`
   const [program, ...args] = { darwin: ['screencapture', '-x', file], win32: ['powershell', '-NoProfile', '-Command', windows] }[process.platform] ||
     ['import', '-window', 'root', file]
-  try { execFileSync(program, args, { timeout: 30000, stdio: 'ignore' }) } catch (e) { console.log(`no picture: ${e.message}`) }
+  try { execFileSync(program, args, { timeout: 30000, stdio: 'ignore' }) } catch (e) { say(`no picture: ${e.message}`) }
+  say(`picture: ${name}`)
 }
 
 async function until(what, get, seconds = 60) {
@@ -46,6 +59,7 @@ async function types(command, line) {
   await go(command)
   assert.equal(vscode.window.terminals.length, before + 1)
   await until(`the line: ${line}`, async () => (await screen()).replace(/\r?\n/g, '').includes(line))
+  say(`typed: ${line}`)
   return vscode.window.activeTerminal
 }
 
@@ -59,16 +73,19 @@ exports.run = async () => {
   const seen = []
   const bar = () => {
     const text = extension.exports.text()
-    if (text !== seen.at(-1)) { seen.push(text); console.log(`status bar: ${text}`) }
+    if (text !== seen.at(-1)) { seen.push(text); say(`status bar: ${text}${vscode.window.state.focused ? '' : ' (window behind others)'}`) }
     return text
   }
-  const says = (text, seconds = 90) => until(`status bar: ${text}`, () => text.test(bar()), seconds)
+  const says = async (text, seconds = 90) => {
+    await front()
+    return until(`status bar: ${text}`, () => text.test(bar()), seconds)
+  }
 
   // 1. No loadcap on this computer
   await says(/^loadcap: set up$/)
   await sleep(8000)
   const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((t) => t.label)
-  console.log(`tabs after the installation: ${tabs.join(', ') || 'none'}`)
+  say(`tabs after the installation: ${tabs.join(', ') || 'none'}`)
   shot('installed')
   let menu = go('loadcap.menu')
   await sleep(1500)
@@ -98,7 +115,8 @@ exports.run = async () => {
     terminal.sendText('y', true)
   }
   await says(/^loadcap (idle|\d)/, PROGRAM ? 90 : 480)
-  if (PROGRAM) await until('one job waits for the other', async () => (bar(), /works: the second job\s+waited/.test(await screen())), 90)
+  // (Between `start` and `doctor` the status bar can say idle too: only these words say that both jobs are over.)
+  await until('one job waits for the other', async () => (bar(), /works: the second job\s+waited/.test(await screen())), 90)
   await says(/^loadcap idle$/)
   shot('one-waited')
   terminal.dispose()              // loadcap doesn't end with the terminal it was started in
@@ -118,7 +136,9 @@ exports.run = async () => {
   await go('loadcap.steps')
   await sleep(2000)
   shot('steps')
-  await says(/^loadcap idle$/)
+  assert.equal(bar(), 'loadcap 1 running')
+  fs.writeFileSync(path.join(vscode.workspace.workspaceFolders[0].uri.fsPath, 'enough'), '')        // the build ends: see real.js
+  await says(/^loadcap idle$/, vscode.window.state.focused ? 20 : 90)        // (after 30 s an event of VS Code would hide that it looks no more)
   await types('loadcap.init', 'init')
-  console.log(`the status bar said: ${seen.join(' | ')}`)
+  say(`the status bar said: ${seen.join(' | ')}`)
 }
