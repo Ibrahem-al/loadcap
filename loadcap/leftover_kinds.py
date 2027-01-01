@@ -17,12 +17,16 @@ SERVERS = {"vite", "next-server", "webpack-dev-server", "live-server", "http-ser
            "react-scripts", "start-storybook", "metro", "http.server", "puma", "rackup", "parcel", "gunicorn", "sphinx-autobuild"}
 # program -> the words of which one must follow
 SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",), "astro": ("dev", "preview"), "ng": ("serve",),
-                   "remix": ("dev",), "gatsby": ("develop",), "vue-cli-service": ("serve",), "webpack": ("serve", "server", "s"),
+                   "remix": ("dev",), "react-router": ("dev",), "vercel": ("dev",), "netlify": ("dev",),
+                   "trunk": ("serve",), "zola": ("serve",), "quarto": ("preview",), "artisan": ("serve",),
+                   "gatsby": ("develop",), "vue-cli-service": ("serve",), "webpack": ("serve", "server", "s"),
                    "rspack": ("serve", "server", "s", "dev"), "rsbuild": ("dev", "preview"), "vp": ("dev", "preview"),
                    "storybook": ("dev",), "expo": ("start",), "react-native": ("start",), "wrangler": ("dev",),
                    "hugo": ("server", "serve"), "jekyll": ("serve", "server", "s"), "mkdocs": ("serve",), "flask": ("run",),
                    "docusaurus": ("start", "serve"), "vitepress": ("dev", "serve", "preview"),
                    "rails": ("server", "s"), "manage.py": ("runserver",), "fastapi": ("dev", "run"), "php": ("-S",)}
+NODE_PACKAGE_ENTRYPOINTS = {("vercel", "vc"): "vercel", ("netlify-cli", "run"): "netlify",
+                            ("@react-router/dev", "bin"): "react-router", ("@react-router/dev", "cli"): "react-router"}
 BUILDERS = {"webpack", "rollup", "esbuild", "tailwindcss", "tsup", "parcel", "sass", "rspack", "rsbuild", "tsdown", "rolldown", "vite", "jekyll"}
 TESTS = {"vitest", "jest", "mocha", "ava", "karma", "pytest", "cypress", "rspec"}
 CHECKERS = {"tsc", "vue-tsc", "tsgo", "mypy", "pyright"}
@@ -109,7 +113,15 @@ def has_option(argv, *starts):
 def script(argv):
     """(the name of the program that really runs, the words after it): `node …/node_modules/.bin/vite --port 3000` is
     vite, `python -m http.server` is http.server. A package's own file (vite/bin/vite.js) is known by its file name."""
-    argv = unwrap(_slashes(list(argv)))
+    argv = _slashes(list(argv))
+    if len(argv) > 1 and program(argv[0]) == "node":
+        path = argv[1]
+        package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", path)
+        name = re.sub(r"\.[cm]?js$", "", os.path.basename(path))
+        entrypoint = NODE_PACKAGE_ENTRYPOINTS.get((package.group(1), name)) if package else None
+        if entrypoint:
+            return entrypoint, argv[2:]
+    argv = unwrap(argv)
     if not argv:
         return "", []
     name, rest = argv[0] if argv[0].startswith("@") else program(argv[0]), argv[1:]
@@ -125,8 +137,10 @@ def script(argv):
             path, rest = rest[i], rest[i + 1:]
             name = re.sub(r"\.(?:[cm]?js|ts|py|rb|exe)$", "", os.path.basename(path)) if "manage.py" not in path else "manage.py"
             package = re.search(r".*/node_modules/((?:@[^/]+/)?[^/]+)/", path)
-            if package and name in ("cli", "index", "main", "server", "bin", "dev"):
-                name = package.group(1)
+            if package:
+                name = NODE_PACKAGE_ENTRYPOINTS.get((package.group(1), name), name)
+                if name in ("cli", "index", "main", "server", "bin", "dev"):
+                    name = package.group(1)
     return re.sub(r"(?<=.)@[\w.^~-]+$", "", name), rest       # (vite@latest)
 
 

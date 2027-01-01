@@ -174,6 +174,11 @@ def test_an_mcp_server_is_certain_only_with_a_closed_pipe(rules):
 # -------------------------------------------------------------------------------------------------- command lines
 @pytest.mark.parametrize("argv, kind", [
     (VITE, kinds.DEV), (NPM, kinds.DEV), (MCP, kinds.MCP), ([NODE, "C:\\x\\pnpm\\bin\\pnpm.cjs", "dev"], kinds.DEV),
+    ([NODE, "C:\\Users\\testuser\\AppData\\Roaming\\npm\\node_modules\\vercel\\dist\\vc.js", "dev"], kinds.DEV),
+    ([NODE, "C:\\w\\app\\node_modules\\netlify-cli\\bin\\run.js", "dev"], kinds.DEV),
+    ([NODE, "C:\\w\\app\\node_modules\\.bin\\..\\netlify-cli\\bin\\run.js", "dev"], kinds.DEV),
+    ([NODE, "C:\\w\\app\\node_modules\\@react-router\\dev\\bin.cjs", "dev"], kinds.DEV),
+    ([NODE, "C:\\w\\app\\node_modules\\@react-router\\dev\\dist\\cli.js", "dev"], kinds.DEV),
     (["C:\\Python313\\python.exe", "-m", "http.server"], kinds.DEV), (["C:\\v\\Scripts\\python.exe", "C:\\v\\Scripts\\uvicorn.exe", "a:b"], kinds.DEV),
     ([W + "\\node_modules\\@esbuild\\win32-x64\\esbuild.exe", "--service=0.25.0", "--ping"], kinds.HELPER),
     (["C:\\p\\chrome-headless-shell.exe", "--remote-debugging-pipe"], kinds.BROWSER), (["C:\\p\\chrome.exe"], None),
