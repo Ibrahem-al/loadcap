@@ -112,6 +112,7 @@ cargo test -j 1 -- --test-threads=1</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- \
   cargo test -j 2 -- --test-threads=1</code></pre></div>
 <p>It cannot release Cargo’s lock, shrink a single link or control an editor’s checks started outside loadcap. If waiting for your editor’s check is short enough, change nothing.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Terminal commands checked with Cargo 1.101.0 on macOS 27.2.1, 26 and 29 December 2026. Editor setting checked against the rust-analyzer manual.</p>
 </div>

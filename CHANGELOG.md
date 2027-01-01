@@ -25,6 +25,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap leftovers` also knows React Router, Vercel, Netlify, Trunk, Zola, Quarto and Laravel. Thanks to @JoelObinnaEze (#320).
 - The website [measures how much memory eight coding agents take](https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/) over 300 commands, with the script and the raw data.
 
+### Changed
+
+- `loadcap init` ends with a command to try, and says more briefly what happens where a build asks for more memory than is free.
+
 ### Fixed
 
 - A Gradle build no longer waits for memory that an idle Gradle daemon holds and that the build is about to use (macOS, Linux). On small computers the queue could stand still for that

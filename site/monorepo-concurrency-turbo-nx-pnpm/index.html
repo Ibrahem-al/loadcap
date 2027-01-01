@@ -139,6 +139,7 @@ concurrencyGroups:
 <p><a href="/loadcap/">loadcap</a> is a queue for whole commands, from any tool. A run waits until the cores and memory you name are free, also behind a Cargo or Xcode build. Keep the tool’s own limit, because loadcap does not set it for these three:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 -- turbo run build --concurrency=4</code></pre></div>
 <p>Replace 8 GB with what your build uses. loadcap does not see single packages: it cannot let half of a run start. If all your heavy work goes through pnpm scripts of similar size, a concurrency group is enough.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands run on 29 and 30 December 2026 with Turborepo 2.11.18, Nx 24.2.1 and pnpm 12.31.0 on macOS 27.2, 18 cores.</p>
 </div>

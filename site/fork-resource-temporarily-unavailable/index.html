@@ -143,6 +143,7 @@ sudo sysctl fs.inotify.max_user_instances=512</code></pre></div>
 <p><a href="/loadcap/">loadcap</a>, our open-source tool, does not count processes or open files and cannot stop a loop. It helps if the number comes from several builds and test runs with <a href="/loadcap/limit-test-and-build-workers/">one worker per core each</a>. They then start when their cores and memory are free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm test</code></pre></div>
 <p>If one program is the cause, fix that one.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 28 and 30 December 2026 with macOS 27.2.1 on Apple silicon, bash, zsh, Node 24.22, Python 3.9 and OpenJDK 27. We lowered the limits of a test shell and did not fill the real ones. We ran no Linux command; those come from the linked manual pages. The limit of 4,097 watched paths is from the report.</p>
 </div>

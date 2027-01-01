@@ -183,6 +183,7 @@ git worktree prune</code></pre></div>
 <p><a href="/loadcap/ja/">loadcap</a>は、私たちが作っている無料のローカルキューです。どのworktreeのビルドも、指定したコア数とメモリが空くまで待たせます。小さなジョブは、これまでどおり並行して動かせます。</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "login" -- npm run build</code></pre></div>
 <p>worktreeどうしで共有するしかないポート、シミュレーター、データベースには、<code>loadcap run --slot test-db -- npm test</code>を使うと、1つずつ順番に使えます。worktreeの作成やパッケージのインストールはしません。エージェントが2つでビルドも軽いなら、ワーカーを減らすだけで十分です。</p>
+<p>インストール（macOS、Linux）：<code>brew install ibrahem-al/tap/loadcap</code>、続けて<code>loadcap init</code>。<a href="/loadcap/ja/#install">Homebrewを使わない方法</a>もあります。</p>
 </section>
 <p class="meta">コマンドは、2026年12月25日にUbuntuで、Git 2.56、Next.js 16.5、Vite 8.4、pnpm 12.30、Docker 29.4を使って確認しました。Git、npm、Next.js、Viteは、12月30日にmacOS 27.2でも確認しています。Claude Code、Codex、Composeのプロジェクト名に関する説明は、それぞれのドキュメントによるものです。</p>
 <p class="meta">この日本語版は、<a href="/loadcap/git-worktrees-parallel-agents/" hreflang="en">英語の原文</a>をもとにClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>

@@ -149,6 +149,7 @@ export default {
 <p>Only in that last case. <a href="/loadcap/">loadcap</a>, our open-source tool, lets a build wait until the cores and memory you ask for are free, whichever terminal or agent starts it:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
 <p>It does not make one build smaller and does not change its number of workers. From outside a container it does not see the container’s limit. If a single build is killed, use the settings above.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 29 and 30 December 2026 with Next.js 16.5.3 and 15.5.31, Node 24.22 and pnpm 10.34 and 12.31 on macOS 27.2, with a small generated project. We killed the processes by hand and did not let a computer run out of memory. We did not run Turborepo, and did not measure a large app: those figures come from the linked issues. What the webpack and source map settings save, <code>standalone</code> and swap are from the linked documentation.</p>
 </div>

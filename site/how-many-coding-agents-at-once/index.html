@@ -178,6 +178,7 @@
 <p id="need">Your numbers call for turns: 2 builds at a time. <a href="/loadcap/">loadcap</a> does this sum again before every build, with the memory that is free at that moment. A build that does not fit waits until it does:</p>
 <div class="code"><pre tabindex="0"><code id="cmd">loadcap run --cpu 3 --ram 2.5 -- yarn build</code></pre></div>
 <p>It is free and open source, for Mac and Linux. It is one more thing to install and a small process that keeps running. If all your builds fit, you do not need it. If only one fits, the two-line script does the same job.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 
 <p class="meta">The builds were measured on GitHub’s machines, on <code>ubuntu-26.04</code> on 31 December 2026 and on <code>macos-26</code> on 26 December: <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">method, limits and every run</a>. AI helped run the measurements and write this page. Also in <a href="/loadcap/zh/how-many-coding-agents-at-once/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a> · <a href="/loadcap/ja/how-many-coding-agents-at-once/" lang="ja" hreflang="ja">日本語</a>.</p>

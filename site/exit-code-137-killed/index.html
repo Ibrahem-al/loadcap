@@ -149,6 +149,7 @@ sudo swapon /swapfile</code></pre></div>
 <p>If each job fits alone and they die only when several run at once, for example because coding agents start them, <a href="/loadcap/">loadcap</a> can queue them. A job starts when the memory you say it needs is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm run build</code></pre></div>
 <p>In the <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md">benchmark</a> on 16 GB Linux machines, 20 of 88 jobs were killed when all started together, and none through loadcap. It cannot help a single job that is too big for the machine, and from outside a container it does not see the container’s limit.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on 25 December 2026: Ubuntu 26.04 with systemd 259 and Docker 29.4 on a GitHub runner, and macOS 27.2 with Apple silicon. The lines about Kubernetes and WSL 2 come from their documentation.</p>
 </div>

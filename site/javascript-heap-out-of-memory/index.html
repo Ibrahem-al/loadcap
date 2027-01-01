@@ -154,6 +154,7 @@
 <p>Not here, if one build hits its own heap limit: use the settings above. <a href="/loadcap/">loadcap</a> helps with what can come next. Once every build may use 8 GB, two or three at the same time no longer fit, and the error changes to <code>Killed</code>. loadcap lets each one wait until its memory is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 -- npm run build</code></pre></div>
 <p>It does not make a build smaller. If you only run one build at a time, you do not need it.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands and versions checked on 25 December 2026, on GitHub’s Ubuntu runners with Node 24 and on macOS 27.2, and again on macOS on 29 December.</p>
 </div>

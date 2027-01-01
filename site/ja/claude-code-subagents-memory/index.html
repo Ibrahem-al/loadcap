@@ -202,6 +202,7 @@ claude</code></pre></div>
 <p>ロックでは、3つ同時に収まる場合でも、コマンドは1つずつしか動きません。私たちが作っているオープンソースの<a href="/loadcap/ja/">loadcap</a>は、必要な量を見て順番を決めるキューです。複数のセッションにまたがって働き、フックを使えば、サブエージェントのビルドやテストもキューに入ります。loadcapをインストールしてから、次を実行します。</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --claude --hooks</code></pre></div>
 <p>起動するサブエージェントの数は制限しません。MCPサーバーや、大きくなりすぎた<code>claude</code>プロセスにも何もしません。Windowsではフックはまだ実験的で、書き換えるのはPowerShellツールの単純なコマンドだけです。<code>claude -p</code>では、<code>bypassPermissions</code>のときだけ働きます。</p>
+<p>インストール（macOS、Linux）：<code>brew install ibrahem-al/tap/loadcap</code>、続けて<code>loadcap init</code>。<a href="/loadcap/ja/#install">Homebrewを使わない方法</a>もあります。</p>
 </section>
 <p class="meta">測定は2026年12月29日と30日に、macOS 27.2とClaude Code 2.1.358で行いました。<code>claude -p</code>を使い、モデルの代わりにスクリプトを動かしたので、実際の作業はさせていません。メモリは、<code>ps</code>が示す常駐サイズです。ワークフローの上限、実行中のセッションへの反映、Linuxの設定、バックグラウンドのコマンドの3分と10分、キーボードショートカットは、Anthropicのドキュメントによるものです。heavy-onlyのフックは、同ドキュメントにある形式の入力を15個のコマンドで与えて確かめたもので、実際のセッションでは動かしていません。Linuxでは何も実行していません。測定の実行と原文の執筆にはAIを使いました。</p>
 <p class="meta">この日本語版は、<a href="/loadcap/claude-code-subagents-memory/" hreflang="en">英語の原文</a>をもとにClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>

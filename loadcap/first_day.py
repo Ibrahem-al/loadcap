@@ -41,8 +41,7 @@ def lines(st, always=False):
     if n > 1:
         out.append("  So %d of them start at once, as without loadcap. One more would wait." % n)
     elif not n and st["free"]["cpu_cores"] >= cores and not most_jobs(st):
-        out.append("  That is less than it asks for. With no other job it starts with less, at once or after a short wait, or it waits until there is more, "
-                   "and says so. Two at once take turns.")
+        out.append("  That is less than it asks for. Alone it starts with less, or waits until there is more, and says so. Two at once take turns.")
     else:
         out.append("  So they take turns: while one runs, the next one waits and says for what.")
     limits = st.get("limits") or {}

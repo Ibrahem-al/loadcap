@@ -182,6 +182,7 @@ git worktree prune</code></pre></div>
 <p>With <a href="/loadcap/">loadcap</a>, a build in any worktree waits until the cores and memory it asks for are free, and small jobs can still run side by side:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "login" -- npm run build</code></pre></div>
 <p>For a port, simulator or database that the worktrees must share, <code>loadcap run --slot test-db -- npm test</code> lets one run use it at a time. It does not create worktrees or install packages. With two agents and light builds, a lower worker count is enough.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on 25 December 2026 with Git 2.56, Next.js 16.5, Vite 8.4, pnpm 12.30 and Docker 29.4 on Ubuntu. Git, npm, Next.js and Vite checked again on macOS 27.2 on 30 December. The notes on Claude Code, Codex and the Compose project name come from their documentation. Also in <a href="/loadcap/zh/git-worktrees-parallel-agents/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a> · <a href="/loadcap/ja/git-worktrees-parallel-agents/" lang="ja" hreflang="ja">日本語</a>.</p>
 </div>

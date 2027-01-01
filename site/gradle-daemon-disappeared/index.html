@@ -130,6 +130,7 @@ org.gradle.daemon.idletimeout=600000</code></pre></div>
 <p>Gradle limits the workers of one build. It does not make the build in the next worktree wait. <a href="/loadcap/">loadcap</a>, our open-source tool, does: a build starts when the cores and memory you ask for are free.</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- ./gradlew build</code></pre></div>
 <p><code class="flag">--cpu 4</code> also gives Gradle four workers, unless a <code>gradle.properties</code> sets the number. Count the daemon in the memory you ask for. It stays after the build, and on macOS and Linux loadcap does not stop it. If you build one project at a time, the two lines above are enough.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 28 December 2026 with Gradle 9.9.4 and OpenJDK 27 on macOS 27.2.1, with two tiny projects; with Kotlin 2.4.21 on 29 December. We ended the daemon by hand and did not let a computer run out of memory. The Linux command was checked for <a href="/loadcap/exit-code-137-killed/">another guide</a>; we ran no Gradle on Linux.</p>
 </div>

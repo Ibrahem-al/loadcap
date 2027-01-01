@@ -122,6 +122,7 @@ unlimited</code></pre>
 <p><a href="/loadcap/">loadcap</a> is a queue for heavy commands. You say how much memory a job needs, and it does not start until that much is free. With <code class="flag">--max-ram</code> it also ends a job that takes too much:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --ram 6 --max-ram 8 -- npm run build</code></pre></div>
 <p>Unlike <code>taskpolicy</code>, this covers everything the command starts. macOS does not hold this limit; a small process measures the whole build many times a second. A build that fills memory fast gets a little past 8 GB before it is ended (<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/run.md#a-hard-memory-limit">how far, measured</a>). loadcap cannot make a job fit that needs more memory than your Mac has.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">macOS commands checked on macOS 27.2.1 with Apple silicon, 30 December 2026. The Docker line follows Docker’s documentation.</p>
 </div>

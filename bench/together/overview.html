@@ -86,6 +86,7 @@
 <div class="code"><pre tabindex="0"><code>loadcap run --slot install -- npm install zod</code></pre></div>
 <p>We tried it with two <code>npm install</code> of different packages in one folder. Without it, one package was missing in 10 of 10 rounds. With it, both were there in 10 of 10. It also waits until enough memory and cores are free.</p>
 <p>It can’t hold back a command that was started without it, such as the one your editor runs. And it doesn’t know which tools share something: that is what the table is for.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 </div>
 </div>

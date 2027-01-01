@@ -116,6 +116,7 @@
 <p>These settings make one build smaller. If several builds start on their own, for example from coding agents, <a href="/loadcap/">loadcap</a> makes a build wait until its cores and memory are free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- cargo build</code></pre></div>
 <p><code class="flag">--cpu 4</code> also tells <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/run.md#workers-inside-a-command">Cargo, Go, CMake, Gradle, <code>dotnet build</code> and some others</a> to start four workers, if you have not set a number yourself. For the rest, set it as above. It reserves a place in the queue and is not a ceiling. <code class="flag">--max-cpu 4</code> is one: it holds the build to four cores on average.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Checked on 28 December 2026: make 3.81, Cargo 1.99.1, Swift and xcodebuild from Xcode 27.3, on macOS 27.2. On 29 December: .NET SDK 11.0.100. On 30 December: CMake 4.5.2, Ninja 1.13.2, Go 1.27.5, Maven 3.10.3, Gradle 9.9.4, Jest 30.5.2, Vitest 5.1.2.</p>
 </div>

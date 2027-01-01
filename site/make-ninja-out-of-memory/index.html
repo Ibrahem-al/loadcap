@@ -148,6 +148,7 @@ cmake --build build -j4</code></pre></div>
 <p>All of this limits one build. Two builds in two terminals, or started by two coding agents, each think that the memory is theirs. <a href="/loadcap/">loadcap</a> lets a build wait until the memory you name is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 8 -- make -j4</code></pre></div>
 <p>Keep the <code class="flag">-j4</code>: loadcap does not set the number for make, or for a direct call of Ninja. It decides about whole builds, not about the jobs inside, so it cannot save a build that is too large alone. If you only ever run one build, you do not need it.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Checked on 29 and 30 December 2026 on macOS 27.2: GNU make 4.4.1 and 3.81, Ninja 1.13.2, CMake 4.5.2, GNU time 1.10, Apple clang 21. We had no Linux machine for this page: the commands for GNU time ran on the Mac, the one for <code>/proc/meminfo</code> on a sample file.</p>
 </div>

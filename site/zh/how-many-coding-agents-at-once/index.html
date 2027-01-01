@@ -180,6 +180,7 @@
 <p id="need">按你的数字，需要轮流运行，每次 2 个构建。<a href="/loadcap/zh/">loadcap</a> 会在每次构建前，按当时空闲的内存重新计算一遍。放不下的构建会一直等到放得下为止：</p>
 <div class="code"><pre tabindex="0"><code id="cmd">loadcap run --cpu 3 --ram 2.5 -- yarn build</code></pre></div>
 <p>它免费、开源，支持 Mac 和 Linux。代价是多装一个工具，并有一个小进程一直在运行。如果所有构建都放得下，你就不需要它。如果只放得下一个，那个两行的脚本效果相同。</p>
+<p>安装（macOS 或 Linux）：先运行 <code>brew install ibrahem-al/tap/loadcap</code>，再运行 <code>loadcap init</code>。<a href="/loadcap/zh/#install">不用 Homebrew 的装法</a>。</p>
 </section>
 <p class="meta">构建是在 GitHub 的机器上测量的，<code>ubuntu-26.04</code> 在 2026 年 12 月 31 日，<code>macos-26</code> 在 12 月 26 日：<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">方法、局限和每一次运行</a>。测量和英文原文都有 AI 协助。本页由 AI 根据<a href="/loadcap/how-many-coding-agents-at-once/" hreflang="en">英文原文</a>翻译并校对，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。</p>
 </div>

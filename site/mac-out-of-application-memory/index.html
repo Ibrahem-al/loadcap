@@ -153,6 +153,7 @@ exit $code</code></pre></div>
 <p>If the window comes when several builds or coding agents run together, <a href="/loadcap/">loadcap</a> can make them take turns. Each command says how much memory it needs and waits until that much is free:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --ram 6 -- npm run build</code></pre></div>
 <p>If memory still runs short, it can stop one of its jobs, first one that uses far more than it asked for. The number is your estimate, so the Mac can still swap. loadcap does not free disk space, shrink an app that has grown, or make one build fit that is too large by itself.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on macOS 27.2.1 with Apple silicon, 29 December 2026. We did not fill a Mac’s memory to bring up the window or a watchdog restart: what triggers the window, and what the line in the report means, comes from Apple’s kernel source, version xnu-12377.121.6.</p>
 </div>

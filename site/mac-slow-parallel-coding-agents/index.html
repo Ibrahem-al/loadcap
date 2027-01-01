@@ -125,6 +125,7 @@ Pass this rule to subagents.</code></pre></div>
 <p>To let everything the agents start through loadcap together ask for only half of the Mac while you use it (<code>loadcap limits when active off</code> undoes it):</p>
 <div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
 <p><code>loadcap agents install --codex --claude --hooks</code> tells the agents, and puts <code>loadcap run</code> in front of heavy commands when they forget. If memory still runs short, loadcap stops one of its jobs. It does nothing about an agent process that has grown too large.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked on macOS 27.2.1 with Apple silicon on 25 and 29 December 2026, the lock script in Codex’s sandbox on 28 December. Agent commands are from the linked documentation. Also in <a href="/loadcap/zh/mac-slow-parallel-coding-agents/" lang="zh-Hans" hreflang="zh-Hans">简体中文</a> · <a href="/loadcap/ja/mac-slow-parallel-coding-agents/" lang="ja" hreflang="ja">日本語</a>.</p>
 </div>

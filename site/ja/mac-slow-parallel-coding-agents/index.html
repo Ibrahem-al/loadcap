@@ -128,6 +128,7 @@ exec lockf -k "/tmp/heavy-$(id -u).lock" "$@"</code></pre></div>
 <p>Macを使っている間、エージェントがloadcap経由で起動するジョブが要求できる量を、合計でMacの半分までに抑えることもできます（<code>loadcap limits when active off</code>で元に戻ります）。</p>
 <div class="code"><pre tabindex="0"><code>loadcap limits when active 50%</code></pre></div>
 <p><code>loadcap agents install --codex --claude --hooks</code>を実行すると、使い方がエージェントに伝わり、付け忘れたときも重いコマンドの前に<code>loadcap run</code>が付きます。それでもメモリが足りなくなると、loadcapは自分が動かしているジョブを1つ止めます。大きくなりすぎたエージェント本体のプロセスには、何もしません。</p>
+<p>インストール（macOS、Linux）：<code>brew install ibrahem-al/tap/loadcap</code>、続けて<code>loadcap init</code>。<a href="/loadcap/ja/#install">Homebrewを使わない方法</a>もあります。</p>
 </section>
 <p class="meta">コマンドは、2026年12月25日と29日に、Appleシリコン搭載のMac（macOS 27.2.1）で確認しました。ロックのスクリプトは、12月28日にCodexのサンドボックス内で確認しています。エージェントのコマンドは、リンク先のドキュメントによるものです。日本語で書いたエージェント向けのルールは、実際には試していません。</p>
 <p class="meta">この日本語版は、<a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">英語の原文</a>をもとにClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>

@@ -144,6 +144,7 @@ do sleep 2; done</code></pre></div>
 <p>Hardly. <a href="/loadcap/">loadcap</a>, our open-source tool, can let the test runs of several agents take turns, so that fewer connections fall into the same half minute:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --slot http-tests -- npm test</code></pre></div>
 <p>But it doesn’t count ports, and the next run starts at once when the last one ends. Repair the tests first.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 31 December 2026 on GitHub’s computers: macOS 26.7.3 with Node 24.24 (three runs; the tables show the second) and Ubuntu 24.04 with Node 22.23. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/messages/local-ports.mjs">The program</a>, which you shouldn’t start on a computer in use, and <a href="https://github.com/Ibrahem-al/loadcap/blob/main/bench/results/messages-20261231/local-ports.txt">its output</a>. Why a new server for each request fails on <code>127.0.0.1</code> and not on all addresses, we measured but can’t explain. AI helped research and write this guide.</p>
 </div>

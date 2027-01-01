@@ -136,6 +136,7 @@ isolated    a1+b1   a2+b2   c1   c2   a1 again   b1 again</code></pre></div>
 <p>The worker count holds for one run. Two terminals or two coding agents with four workers each start eight browsers. Run them one after the other, use <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">a shared lock</a>, or let <a href="/loadcap/">loadcap</a> start each run when enough cores and memory are free. The 4 GB here is an example.</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 4 -- npx playwright test --workers=4</code></pre></div>
 <p>It only knows about commands started through it. It cannot repair a test that fails alone, and it does not change Playwright’s number of workers.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Run on 29 and 30 December 2026 with Playwright 1.66.1, its headless Chromium and Node 24.22 on macOS 27.2.1. We did not run the Docker option.</p>
 </div>

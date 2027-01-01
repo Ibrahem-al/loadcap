@@ -155,6 +155,7 @@ the code is wrong. Run the command again once before changing anything.</code></
 <p>A lock knows one number: one. <a href="/loadcap/">loadcap</a> knows cores and gigabytes, so three small builds run together and a large one waits for room:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 3 --ram 7.5 -- pnpm run typecheck-client</code></pre></div>
 <p>It helps when the jobs differ and you do not want to do the sums. It is one more thing to install and a small process that keeps running. If your builds are all alike, the script above is enough.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 
 <h2 id="method">How it was measured</h2>

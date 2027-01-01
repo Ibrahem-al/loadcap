@@ -121,6 +121,7 @@ FAIL	x/a	0.059s</code></pre>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 2 --ram 4 -- \
   go test -p 2 -parallel 1 ./...</code></pre></div>
 <p>This cannot make a single link smaller. If the runs share a database, add <code class="flag">--slot test-db</code> to both commands: they then take turns. <a href="/loadcap/mac-slow-parallel-coding-agents/#lock">A shared lock</a> does that without loadcap.</p>
+<p>To install it on macOS or Linux: <code>brew install ibrahem-al/tap/loadcap</code>, then <code>loadcap init</code>. <a href="/loadcap/#install">Without Homebrew</a>.</p>
 </section>
 <p class="meta">Commands checked with Go 1.27.5 on macOS 27.2.1, 26 to 30 December 2026.</p>
 </div>
