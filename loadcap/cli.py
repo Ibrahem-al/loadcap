@@ -1255,6 +1255,14 @@ def _other_name(word):
     return "the dashboard is at %s while loadcap runs." % service.url() if word in ("dashboard", "ui", "web") else None
 
 
+_OTHER_JOB_NAMES = {
+    "kill": "stop", "end": "stop", "terminate": "stop",
+    "rm": "cancel", "remove": "cancel", "delete": "cancel",
+    "unpause": "resume", "continue": "resume",
+    "suspend": "pause",
+}
+
+
 def main(argv=None):
     try:
         _main(argv)
@@ -1279,7 +1287,10 @@ def _main(argv):
             given[0], given[0], suffix), file=sys.stderr)
         sys.exit(2)
     if not given[0].startswith("-") and given[0] not in parser.commands:       # (`loadcap npm test`: `run` is easily forgotten)
-        other = _other_name(given[0]) if len(given) == 1 else None
+        other = (_other_name(given[0]) if len(given) == 1
+                 else "did you mean `loadcap %s %s`?" % (_OTHER_JOB_NAMES[given[0]], " ".join(given[1:]))
+                 if given[0] in _OTHER_JOB_NAMES and all(run_limits.JOB.fullmatch(a) for a in given[1:])
+                 else None)
         if other:
             print("loadcap: %s is not one of its commands: %s" % (given[0], other), file=sys.stderr)
             sys.exit(2)
