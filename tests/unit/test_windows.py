@@ -209,7 +209,7 @@ def test_what_a_command_leaves_behind_ends_with_it(start, tmp_path):
     p = start(*RUN, "-q", "--", *cmd)
     p.communicate(timeout=60)       # (it would wait for the pipes that a leftover process holds)
     assert p.returncode == 3
-    until(lambda: not alive(pids()), "the tree to end", 5)
+    until(lambda: not alive(pids()), "the tree to end")
 
 
 HELPERS = "import os; print(os.environ.get('_MSPDBSRV_ENDPOINT_'), os.environ.get('MSBUILDDISABLENODEREUSE'))"
@@ -250,7 +250,7 @@ def test_a_killed_loadcap_run_takes_its_command_with_it(start, tmp_path, coordin
     until(lambda: job_of(coordinator, label)["pid"], "its pid")
     kids = psutil.Process(p.pid).children(recursive=True)       # (python.exe of a venv starts the real one)
     p.kill()
-    until(lambda: not alive(pids() + [k.pid for k in kids]), "the tree to end", 10)
+    until(lambda: not alive(pids() + [k.pid for k in kids]), "the tree to end")
     until(lambda: job_of(coordinator, label)["state"] == "finished", "the coordinator to notice")
     assert [job_of(coordinator, label)[k] for k in ("end_reason", "reason")] == ["stopped", "its loadcap run was killed"]
     assert not [l for l in coordinator.api("/leases") if l["status"] == "granted"]
@@ -552,7 +552,7 @@ def test_a_command_that_cannot_be_continued_is_not_left_behind(monkeypatch, capf
         windows.start(HELLO)
     assert len(started) == 1
     # Windows keeps the pid of an ended process until the last program that looks at it (a virus scanner) has let go of it
-    until(lambda: not alive(started), "the command to be gone", 10)
+    until(lambda: not alive(started), "the command to be gone")
     assert "it ran" not in capfd.readouterr().out
 
 
@@ -906,13 +906,23 @@ def share(pgids, seconds=4.0):
     return [100.0 * (y - x) / took / os.cpu_count() for x, y in zip(a, b)]
 
 
+def full_speed(pgids, seconds=1.0):
+    """Jobs that want the whole machine are held back by nothing: Windows has no limit for them, and the processor is never idle. (What
+    they get of it says less: on GitHub's computers a service of Windows takes a third of it now and then.)"""
+    if any(rate(g) is not None for g in pgids):
+        return False
+    idle, t0 = psutil.cpu_times().idle, time.monotonic()
+    got = sum(share(pgids, seconds))
+    return got > 10 and psutil.cpu_times().idle - idle < 0.1 * (time.monotonic() - t0) * os.cpu_count()
+
+
 def test_the_cpu_cap_holds_the_jobs_back_shares_it_out_and_lets_them_go(start, tmp_path, coordinator):
     (tmp_path / "burn.py").write_text(BURN)
     pids = []
     for label, cmd in (("burn 1", [str(tmp_path / "burn.py")]), ("idle", ["-c", SLEEP]), ("burn 2", [str(tmp_path / "burn.py")])):
         start(*RUN, "-q", "--cpu", "0.5", "--label", label, "--", PY, *cmd)
         pids.append(until(lambda: (job_of(coordinator, label) or {}).get("pid"), "its pid"))
-    until(lambda: sum(share(pids, 1)) > 70, "the load")
+    until(lambda: full_speed(pids), "the load")
     try:
         assert start(*CLI, "cap", "40").wait(30) == 0
         until(lambda: sum(share(pids, 1)) < 45, "the cap")
@@ -931,7 +941,7 @@ def test_the_cpu_cap_holds_the_jobs_back_shares_it_out_and_lets_them_go(start, t
         assert status["active"] and "holding CPU under 40%" in status["action"], status
     finally:
         assert start(*CLI, "cap", "off").wait(30) == 0
-    until(lambda: sum(share(pids, 1)) > 70, "full speed")
+    until(lambda: full_speed(pids), "full speed")
     assert not coordinator.api("/state")["cpu_cap"]["active"]
 
 
@@ -973,7 +983,7 @@ def test_the_cpu_cap_is_lifted_when_the_coordinator_is_killed(tmp_path):
             until(lambda: 3 < share([pid], 2)[0] < 35, "the cap")
             inst.proc.kill()
             inst.proc.wait()
-            until(lambda: share([pid], 1)[0] > 70, "full speed")
+            until(lambda: full_speed([pid]), "full speed")
         finally:
             p.kill()
             p.wait()

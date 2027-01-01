@@ -36,6 +36,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap disk` finds CMake's build folders whatever their name is, such as CLion's `cmake-build-debug`. Thanks to @Sinchu-xD (#278).
 - VS Code extension: in a package of a monorepo, the build line names the package manager whose lock file is nearest, not always npm. Thanks to @4onv (#279).
 - `loadcap shims` on Windows names a command that works.
+- Windows: a command of `loadcap run` sometimes started two seconds late, and `loadcap resume` or `cancel` could fail on a busy computer: the coordinator's answer was lost when
+  it came before the whole request had arrived.
 - The pages say how to get a release with mise on its first day, and how to run the shared queue for containers with Podman.
 
 ## [0.8.0] - 2027-01-01

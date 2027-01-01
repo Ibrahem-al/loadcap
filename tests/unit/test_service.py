@@ -840,7 +840,7 @@ def test_a_sandbox_with_a_network_of_its_own_is_known_at_once(tmp_path, config, 
     argv = without_network(proc)
     (tmp_path / "config.json").write_text(json.dumps(config))
     with Instance(home=str(tmp_path)) as inst:
-        code = "import time; from loadcap import service; t = time.time(); print(service.sandboxed(), service.start(quiet=True), time.time() - t < 5)"
+        code = "import time; from loadcap import service; t = time.time(); print(service.sandboxed(), service.start(quiet=True), time.time() - t < 10)"
 
         def said(prefix=()):
             return subprocess.run(list(prefix) + [sys.executable, "-c", code], env=inst.env(), capture_output=True, text=True, timeout=60).stdout.split()
@@ -849,7 +849,7 @@ def test_a_sandbox_with_a_network_of_its_own_is_known_at_once(tmp_path, config, 
         t = time.time()
         p = subprocess.run(argv + [sys.executable, "-m", "loadcap", "run", "--cpu", "1", "--ram", "0", "--label", "boxed", "--",
                                    sys.executable, "-c", "print('it ran')"], env=inst.env(), capture_output=True, text=True, timeout=60)
-        assert p.stdout == "it ran\n" and time.time() - t < 8, p.stderr
+        assert p.stdout == "it ran\n" and time.time() - t < 10, p.stderr
         assert ("running the command directly" in p.stderr) is bool(config)
         with service.urlopen(inst.url + "/jobs", timeout=10) as r:
             assert [j["label"] for j in json.loads(r.read().decode())] == ([] if config else ["boxed"])

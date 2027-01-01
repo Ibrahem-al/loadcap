@@ -173,6 +173,36 @@ async def local_only(request: Request, call_next):
     return resp
 
 
+class WholeRequest(object):
+    """No answer before the whole request is there. Most clients send the body after the headers, and some requests are answered without
+    a look at it (POST /jobs/{id}/claim). The connection was then closed while the body was still on its way, and Windows throws away
+    an answer that the client hasn't read by then: `loadcap run` asked again 2 s later, `loadcap resume` failed."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not any(k in (b"content-length", b"transfer-encoding") for k, _ in scope["headers"]):
+            return await self.app(scope, receive, send)
+        n, whole = 0, False
+
+        async def hear():
+            nonlocal n, whole
+            m = await receive()
+            n += len(m.get("body", b""))
+            whole = not m.get("more_body")          # (also when the client has gone)
+            return m
+
+        async def answer(m):
+            while m["type"] == "http.response.start" and not whole and n <= 16 * MAX_BODY:      # (as in body())
+                await hear()
+            await send(m)
+        await self.app(scope, hear, answer)
+
+
+app.add_middleware(WholeRequest)
+
+
 @app.exception_handler(ApiError)
 async def api_error(request, e):
     return jresp({"error": e.msg}, e.status)
