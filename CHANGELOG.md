@@ -15,6 +15,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap pause --all` and `loadcap resume --all`, as the dashboard's buttons do. Thanks to @alessiocapelli9-max (#284).
 - `loadcap top`: Home or `g` chooses the first job, End or `G` the last one, and Page Up and Page Down move by ten. Thanks to @4onv (#282).
 - `loadcap slots set` and `loadcap slots remove` name the command that brings back what was set before. Thanks to @JoelObinnaEze (#287).
+- `loadcap status --json` says since when each job runs or waits, in `since`. Thanks to @JoelObinnaEze (#297).
+- `loadcap kill ID`, `rm ID` and seven others name the command that loadcap has for it: `loadcap stop ID`. Thanks to @JoelObinnaEze (#299).
 
 ### Fixed
 
