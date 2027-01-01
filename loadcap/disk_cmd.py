@@ -27,7 +27,12 @@ MADE_BY = {"target": (("Cargo.toml", "cargo clean"), ("pom.xml", "mvn clean")),
            ".next": (("package.json", "delete it; `next build` makes it again"),),
            ".build": (("Package.swift", "swift package clean"),),
            ".zig-cache": (("build.zig", "delete it; `zig build` makes it again"),),
-           ".gradle": tuple((f, "delete it; Gradle makes it again") for f in ("gradlew",) + GRADLE)}
+           ".gradle": tuple((f, "delete it; Gradle makes it again") for f in ("gradlew",) + GRADLE),
+           "_build": (("mix.exs", "delete it; `mix compile` makes it again"), ("dune-project", "dune clean")),
+           ".dart_tool": (("pubspec.yaml", "delete it; `dart pub get` or `flutter pub get` makes it again"),),
+           ".angular": (("angular.json", "ng cache clean"),),
+           ".stack-work": (("stack.yaml", "stack purge"),),
+           "dist-newstyle": (("cabal.project", "cabal clean"),)}
 NAMES = set(MADE_BY) | {"node_modules", "build", ".venv", "venv", "DerivedData"}
 INSTALLS = (("pnpm-lock.yaml", "pnpm install"), ("yarn.lock", "yarn install"), ("bun.lock", "bun install"), ("bun.lockb", "bun install"),
             ("package-lock.json", "npm ci"), ("package.json", "npm install"))

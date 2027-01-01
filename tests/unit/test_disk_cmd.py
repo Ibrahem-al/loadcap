@@ -114,6 +114,44 @@ def test_the_cache_of_zig(tmp_path):
     assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / ".zig-cache"), "delete it; `zig build` makes it again")]
 
 
+@pytest.mark.parametrize("folder, marker, how", [
+    ("_build", "mix.exs", "delete it; `mix compile` makes it again"),
+    ("_build", "dune-project", "dune clean"),
+    (".dart_tool", "pubspec.yaml", "delete it; `dart pub get` or `flutter pub get` makes it again"),
+    (".angular", "angular.json", "ng cache clean"),
+    (".stack-work", "stack.yaml", "stack purge"),
+    ("dist-newstyle", "cabal.project", "cabal clean"),
+])
+def test_build_folders_of_elixir_ocaml_dart_angular_and_haskell(tmp_path, folder, marker, how):
+    fill(tmp_path / marker, 1)
+    fill(tmp_path / folder / "x", 1)
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / folder), how)]
+
+
+@pytest.mark.parametrize("folder, marker", [
+    ("_build", "conf.py"),
+    ("_build", None),
+    (".dart_tool", None),
+    (".angular", None),
+    (".stack-work", None),
+    ("dist-newstyle", None),
+])
+def test_those_build_folders_without_their_marker_are_not_found(tmp_path, folder, marker):
+    if marker:
+        fill(tmp_path / marker, 1)
+    fill(tmp_path / folder / "x", 1)
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == []
+
+
+def test_build_folder_with_both_mix_and_dune_uses_first_match(tmp_path):
+    fill(tmp_path / "mix.exs", 1)
+    fill(tmp_path / "dune-project", 1)
+    fill(tmp_path / "_build" / "x", 1)
+    assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [
+        (str(tmp_path / "_build"), "delete it; `mix compile` makes it again")
+    ]
+
+
 @pytest.mark.parametrize("lock, how", [("pnpm-lock.yaml", "pnpm install"), ("yarn.lock", "yarn install"), ("bun.lock", "bun install"),
                                        ("package-lock.json", "npm install"), ("README.md", "npm install")])
 def test_a_package_of_a_workspace_gets_the_command_of_the_workspace(places, lock, how):
