@@ -184,6 +184,7 @@ from earlier runs if it can. Give `--ram` for anything big.
 | `loadcap report` | [looks back](docs/look.md#look-back-loadcap-report): did the queue help, long waits, wrong sizes, bad ends |
 | `loadcap disk` | shows [what takes the space](docs/look.md#what-takes-the-space-loadcap-disk); deletes nothing |
 | <a id="what-agents-left-running"></a>`loadcap leftovers` | lists dev servers, browsers and tests that [agents left running](docs/look.md#what-agents-left-running-loadcap-leftovers); `--stop` ends those that certainly are, after a question (macOS and Linux) |
+| `/loadcap-queue` in Claude Code | shows the jobs and the leftovers [beside the chat](docs/look.md#beside-the-chat-in-claude-code-loadcap-queue). Needs loadcap's plugin |
 
 The dashboard can pause, stop and cancel jobs too, and set limits. `loadcap start` prints its address.
 

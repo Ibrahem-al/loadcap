@@ -54,6 +54,9 @@ coordinator can't be reached or started, your commands run as usual.
 - **Five more lines**: while the queue is busy, what a command waits for; once, how to see that in the status line while it waits; once per project, that a permission rule of yours keeps a build out of the queue, or that the hook
   can't tell whether you answer Claude Code's questions in this app; once per session, that loadcap
   wasn't running. `LOADCAP_HOOK=quiet` turns all of these off.
+- **One command for you** in Claude Code 2.1.287 or newer, `/loadcap-queue` (`hooks/pane`): a pane beside the chat with what builds, what waits and why, and
+  what agents left running. While it is open, it runs `loadcap status --json` every 3 seconds, or every 15 when there are no jobs, and `loadcap leftovers --json` about once a
+  minute. It changes nothing, and Claude doesn't see it.
 - **It starts loadcap** when it isn't running and a heavy command comes, unless you stopped it with `loadcap shutdown`.
 - **Two skills.** `loadcap` explains to the agent when and how to use `loadcap run`. `setup` runs only when you type it. It
   shows you one of the install lines above, which gets loadcap from GitHub and the Python packages it needs from PyPI, and

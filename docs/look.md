@@ -9,6 +9,7 @@
 | the limits in force | [`loadcap limits`](#what-limits-the-jobs-loadcap-limits) |
 | what takes the disk space | [`loadcap disk`](#what-takes-the-space-loadcap-disk) |
 | who holds a slot, such as a simulator | [`loadcap slots`](run.md#things-only-one-job-may-use---slot) |
+| the queue beside the chat in Claude Code | [`/loadcap-queue`](#beside-the-chat-in-claude-code-loadcap-queue) |
 | what agents left running | [`loadcap leftovers`](#what-agents-left-running-loadcap-leftovers) |
 | one line for a prompt or status bar | [`loadcap status --line`](#one-line-for-a-status-bar-or-prompt-loadcap-status---line) |
 | the queue as JSON | [`loadcap status --json`](#the-queue-for-other-tools-loadcap-status---json) |
@@ -69,6 +70,35 @@ has one of its own (`--max-cpu`, `--max-ram`).
 | `q` | quit |
 
 On Windows, and where the output isn't a terminal, there is only the single look. In an agent's sandbox that blocks 127.0.0.1, use `loadcap status`.
+
+## Beside the chat in Claude Code: `/loadcap-queue`
+
+With [loadcap's plugin](agent-integration.md#install-it) and Claude Code 2.1.287 or newer, on macOS and Linux. It works while Claude is busy, and on a narrow
+terminal the pane sits above the prompt. This is Claude Code 2.1.358 on a small Linux computer, with made-up jobs; the chat is shortened:
+
+```
+❯ Build it.                                       │r: look again  q: close  04:41:28
+                                                  │Runs (1)
+● Building · 13s                                  │cargo build
+  ⎿  $ npm run build (14s · 2 lines)              │  3 cores, 1 GB · ~/w/shop
+     (ctrl+b to run in background)                │Waits (1)
+                                                  │1. npm run build
+· Razzmatazzing… (14s · ↓ 5 tokens)               │  waiting for CPU cores (3 of 4 asked for)
+                                                  │  ~/w/app
+                                                  │Maybe left running (1)
+                                                  │dev server · port 5173 · 1 min · 45 MB · claude
+                                                  │  node node_modules/vite/bin/vite.js
+                                                  │  3343-c1fc · ~/w/app
+❯                                                 │Look first, then end one: loadcap leftovers --stop ID
+```
+
+Close it with a click, or press ctrl+x and Tab, then `q` (`r` looks again).
+
+- **It only shows.** It runs `loadcap status --json` and `loadcap leftovers --json`, and nothing once it is closed. No model is asked, and Claude doesn't see the pane.
+- **Older Claude Code** doesn't know the command. The plugin's hook works there as before.
+- **Set up by `loadcap init`, without the plugin?** Then there is no `/loadcap-queue`. To change over: `loadcap agents uninstall --claude --hooks`, then install the plugin.
+  With both, each build is still queued once and you are asked once, but what the hook says can appear twice.
+- **Why not `/loadcap`?** That is the name of the skill that explains loadcap to Claude.
 
 ## Look back: `loadcap report`
 
