@@ -11,7 +11,8 @@ Bug reports, tests on other hardware, better documentation and small pull reques
 3. [Set up the project](#development-setup). Write the test first and see it fail, then make the change.
    To change only a text, use the pencil button of the file on GitHub: no setup, no test.
 4. Run the tests named in the issue and `.venv/bin/python -m ruff check .`. If it names no test file, look in `tests/unit/` for one about
-   the same part, or add one. GitHub runs all the others on your pull request. The first time they wait until a maintainer has started them.
+   the same part, or add one. Other tests may expect what you have changed: `git grep -n "job_id" -- tests`, with your name in place of `job_id`,
+   finds them. GitHub runs all the others on your pull request. The first time they wait until a maintainer has started them.
 5. If users will notice the change, add a line under `Unreleased` in `CHANGELOG.md` that ends with `Thanks to @your-username (#123).`,
    with the number of your pull request. Or leave it to us.
 6. [Commit, push and open the pull request](#commits-and-pull-requests).
@@ -213,6 +214,15 @@ swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
    git add --all
    git commit -m "Let agents ask about a GPU job"
    ```
+
+   `git show` shows the commit. Some editors and agents change more than you asked for:
+
+   - `old mode 100755`, `new mode 100644`: the file can't be started as a program any more. `chmod +x FILE` repairs it, on Windows
+     `git update-index --chmod=+x FILE`.
+   - The first line of a file has changed, but looks the same: there is an invisible mark in front of it. Save the file as "UTF-8", not as
+     "UTF-8 with BOM".
+
+   After a repair: `git commit -a --amend --no-edit`.
 
 3. [Fork loadcap](https://github.com/Ibrahem-al/loadcap/fork) on GitHub, and send your branch there:
 
