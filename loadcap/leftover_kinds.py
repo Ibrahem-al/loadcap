@@ -25,6 +25,9 @@ SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",),
                    "hugo": ("server", "serve"), "jekyll": ("serve", "server", "s"), "mkdocs": ("serve",), "flask": ("run",),
                    "docusaurus": ("start", "serve"), "vitepress": ("dev", "serve", "preview"),
                    "rails": ("server", "s"), "manage.py": ("runserver",), "fastapi": ("dev", "run"), "php": ("-S",)}
+SERVER_FLAGS = {"--ansi", "--debug", "--help", "--no-ansi", "--no-interaction", "--quiet", "--verbose", "--version",
+                "-h", "-n", "-q", "-v", "-V", "-vv", "-vvv"}
+SERVER_VALUE_OPTIONS = {"artisan": {"--env"}}
 BUILDERS = {"webpack", "rollup", "esbuild", "tailwindcss", "tsup", "parcel", "sass", "rspack", "rsbuild", "tsdown", "rolldown", "vite", "jekyll"}
 TESTS = {"vitest", "jest", "mocha", "ava", "karma", "pytest", "cypress", "rspec"}
 CHECKERS = {"tsc", "vue-tsc", "tsgo", "mypy", "pyright"}
@@ -163,16 +166,32 @@ def kind(argv, exe=""):
         return LANGUAGE
     if low in SERVERS:
         return None if rest[:1] in (["build"], ["help"], ["--version"]) else DEV
-    if low == "artisan":
-        command = next((word for word in rest if not word.startswith("-")), "")
-        if command in SERVER_COMMANDS[low]:
-            return DEV
-    elif low in SERVER_COMMANDS and any(w in SERVER_COMMANDS[low] for w in rest):
+    if low == "php" and rest[:1] == ["-S"]:
+        return DEV
+    if low in SERVER_COMMANDS and server_subcommand(rest, low) in SERVER_COMMANDS[low]:
         return DEV
     if low in TESTS or (low in ("playwright", "@playwright/test") and rest[:1] == ["test"]):
         return TEST_WATCH if watch else TEST
     if low in CHECKERS:
         return TYPES
+    return None
+
+
+def server_subcommand(rest, program):
+    """Return the first positional word, without mistaking an option's value for the command."""
+    valued_options = SERVER_VALUE_OPTIONS.get(program, set())
+    index = 0
+    while index < len(rest):
+        word = rest[index]
+        if not word.startswith("-"):
+            return word
+        option, equals, _ = word.partition("=")
+        if equals or word in SERVER_FLAGS:
+            index += 1
+        elif option in valued_options and index + 1 < len(rest):
+            index += 2
+        else:
+            return None
     return None
 
 
@@ -182,6 +201,7 @@ def runs_dev_script(argv):
     if WINDOWS and argv and program(argv[0]) == "node":         # (npm calls itself `npm run dev` elsewhere, not there)
         name, rest = script(argv)
         argv = [re.sub("-cli$", "", name)] + rest
+    argv = unwrap(argv)
     if len(argv) < 2 or program(argv[0]) not in RUNNERS:
         return False
     rest = argv[2:] if argv[1] in ("run", "run-script") else argv[1:]

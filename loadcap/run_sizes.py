@@ -94,7 +94,8 @@ RUNS = {"uv": ("run",), "poetry": ("run",), "pdm": ("run",), "pipenv": ("run",),
 RUN_OPTIONS = {"npm": ("--prefix", "--workspace", "--package", "-w", "-p"),
                "npm-cli": ("--prefix", "--workspace", "--package", "-w", "-p"),
                "pnpm": ("--filter", "--package", "-F", "-p", "-C"),
-               "bun": ("--filter", "-F")}
+               "yarn": ("--cwd",),
+               "bun": ("--filter", "-F", "--cwd")}
 RUN_FLAGS = {"npm": ("--yes", "-y"), "npm-cli": ("--yes", "-y")}
 # ...or, with one of these first words, the command behind one of these marks: `mise x -- npm test`, `nix develop -c make`
 MARKS = {"mise": (("exec", "x"), ("--",)), "nix": (("develop",), ("-c", "--command")), "coverage": (("run",), ("-m",))}
@@ -163,6 +164,8 @@ def _inside(prog, argv, rest):
                     option = command[0].partition("=")[0]
                     command = command[2 if "=" not in command[0] and option in RUN_OPTIONS.get(prog, ()) else 1:]
                 return command or None
+            if index and word in ("run", "run-script"):
+                return [prog, *rest[index:]]
             if word.startswith("-"):
                 option = word.partition("=")[0]
                 if option in RUN_OPTIONS.get(prog, ()):
