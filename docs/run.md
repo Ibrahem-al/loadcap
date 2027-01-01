@@ -310,6 +310,7 @@ use it without being told. The same name in two projects is the same slot.
 ```console
 $ loadcap slots set simulator --values UDID1,UDID2
 simulator has 2 places: UDID1, UDID2
+Undo: loadcap slots remove simulator
 $ loadcap run --slot simulator -- sh -c 'xcodebuild test -scheme App -destination "id=$LOADCAP_SLOT_SIMULATOR"'
 loadcap run: got simulator=UDID1
 ```
@@ -328,6 +329,7 @@ with the numbers of the cards:
 ```console
 $ loadcap slots set gpu --values 0,1
 gpu has 2 places: 0, 1
+Undo: loadcap slots remove gpu
 $ loadcap run --slot gpu --cpu 4 --ram 16 -- sh -c 'CUDA_VISIBLE_DEVICES=${LOADCAP_SLOT_GPU:?no card number} python train.py'
 loadcap run: got gpu=0
 ```
