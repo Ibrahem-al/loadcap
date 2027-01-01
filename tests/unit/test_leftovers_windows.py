@@ -55,6 +55,7 @@ def rules(monkeypatch):
     monkeypatch.setattr(leftovers.os, "sep", "\\")
     monkeypatch.setattr(process_id, "birth", lambda pid: None)
     monkeypatch.setattr(leftovers, "_hidden_agents", lambda: [])
+    monkeypatch.setattr(leftovers, "_with_window", set, raising=False)
     monkeypatch.setattr(psutil, "pid_exists", lambda pid: pid == 4)
 
 
@@ -148,6 +149,22 @@ def test_an_agent_that_was_started_as_administrator_is_a_sign(rules, monkeypatch
     assert only(Fake(8, MCP, streams={0: "closed pipe", 1: "pipe"})).certain
 
 
+def test_another_agent_that_looks_younger_may_be_the_one(rules):
+    """It was started before the computer set its clock back, the server after that: Git Bash had started it, so its parent has ended."""
+    server = Fake(8, VITE, env={"CODEX_THREAD_ID": "t"})
+    assert only(server).evidence[1] == "started by Codex; no Codex still runs"
+    i = only(server, Fake(40, ["codex.exe"], ppid=4, env={}, age=3600, cwd="D:\\"))
+    assert i.doubts == ["started by Codex, and Codex is open, maybe the same one"]
+
+
+def test_an_editor_that_a_dev_server_opened_makes_it_a_maybe(rules, monkeypatch):
+    """--stop would end it at once, with what isn't saved in it."""
+    procs = [Fake(8, VITE), Fake(12, ["C:\\x\\Code.exe", "main.js"], ppid=8, age=60)]
+    assert only(*procs).certain
+    monkeypatch.setattr(leftovers, "_with_window", lambda: {12, 500})
+    assert only(*procs).doubts == ["it has an open window, which would be closed: %s main.js" % leftovers.system.program_name("Code.exe")]
+
+
 def test_an_mcp_server_is_certain_only_with_a_closed_pipe(rules):
     assert only(Fake(8, MCP, streams={0: "closed pipe", 1: "pipe"})).certain
     assert not find(Fake(8, MCP, streams={0: "pipe", 1: "pipe"}))
@@ -231,10 +248,19 @@ print(p.pid, flush=True)
 sys.stdin.readline()
 os._exit(0)
 """
-SERVER = """
+WINDOW = """
+import ctypes, time
+ctypes.windll.user32.CreateWindowExW(0, "STATIC", "not saved", 0x10CF0000, 0, 0, 200, 100, None, None, None, None)
+time.sleep(120)
+"""
+SERVER = "WINDOW = " + repr(WINDOW) + """
 import socket, subprocess, sys, time
 s = socket.socket(); s.bind(("127.0.0.1", 0)); s.listen()
 if "--child" in sys.argv: subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+if "--window" in sys.argv: subprocess.Popen([sys.executable, "-c", WINDOW])
+for _ in range(300 if "--many" in sys.argv else 0):
+    subprocess.Popen(["ping", "-n", "60", "127.0.0.1"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    time.sleep(0.02)
 if "--read" in sys.argv: sys.stdin.buffer.read()
 time.sleep(120)
 """
@@ -353,6 +379,28 @@ def test_what_it_has_started_since_it_was_listed_ends_too(start):
     child = i.tree.pop()
     assert leftovers.stop([i])[0]["result"] == "ended"
     until(lambda: process_id.is_gone(child.pid, child.birth), "the child's end")
+
+
+@real
+def test_a_real_window_below_it_makes_it_a_maybe_and_a_console_does_not(start):
+    a, b = start("pipe", *vite("--window")), start("window", *vite())
+    a.end()
+    b.end()
+    assert len(listed(a.server, lambda i: any("open window" in d and "would be closed" in d for d in i.doubts)).tree) == 2
+    assert not any("would be closed" in d for d in listed(b.server).doubts)
+
+
+@real
+def test_one_that_keeps_starting_others_leaves_none_behind(start):
+    a = start("pipe", *vite("--many"))
+    a.end()
+    i = listed(a.server, lambda i: len(i.tree) > 3)
+    assert leftovers.stop([i])[0]["result"] == "ended"
+    time.sleep(1)
+    left = [p for p in psutil.process_iter() if leftovers._try(p.ppid) == a.server]
+    for p in left:
+        p.kill()
+    assert not left
 
 
 @real

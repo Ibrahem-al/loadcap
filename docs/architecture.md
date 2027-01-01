@@ -528,9 +528,9 @@ keeps for closed conversations, and what a loadcap job left behind.
 
 - **Whose parent has ended.** Windows keeps the number of the parent after its end and gives numbers out again. A parent counts as ended if nothing has its
   number, or something younger than the child. If that can't be told, the process isn't listed.
-- **Certain** are the end of Claude Code (`CLAUDE_PID`) and a closed pipe. Where a program's output goes is read from its own open files; for a 32-bit program that
-  can't be read, so it stays a "maybe".
-- **One doubt more:** it prints to a console of its own, as after `Start-Process`, which may be an open window. Windows has nothing like `nohup` that one could see afterward.
+- **Certain** are the end of Claude Code (`CLAUDE_PID`), a closed pipe, and for another agent that none of its kind runs, not even a newer one: the clock may have been set
+  back. Where a program's output goes is read from its own open files; for a 32-bit program that can't be read, so it stays a "maybe".
+- **Two doubts more:** a program that would end with it has an open window, such as an editor that a dev server opened. And it prints to a console of its own, as after `Start-Process`, which may be an open window. Windows has nothing like `nohup` that one could see afterward.
 - **Not listed:** what prints to a console in which a shell still waits for you, and what runs as another user or was started as administrator, unless your terminal was too. An agent that runs in this way is a doubt for all the others.
 - **`--stop` ends at once.** A program can't be asked first there. loadcap holds each process while it compares its start time, so that its number can't
   go to another program before it is ended. What the program has started in the meantime ends too.

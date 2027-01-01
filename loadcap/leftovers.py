@@ -262,6 +262,11 @@ def _hidden_agents():
     return [p.pid for p in psutil.process_iter() if kinds.agent([_try(p.name, "")]) and win.is_mine(p.pid) is None] if WINDOWS else []
 
 
+def _with_window():
+    """Windows: the pids of the programs that have a window on the screen."""
+    return win.with_window() if WINDOWS else set()
+
+
 def parent(p, table):
     """The process that started it, if that is in the table. Windows keeps its number when it has ended, and may give that to another
     program: one that is younger than its "child"."""
@@ -409,7 +414,7 @@ class Agents(object):
         self.sessions = " ".join(w for _, p in self.live for w in p.argv)       # (claude --resume <session>)
         self.sessions += " ".join(q.read_env().get("CLAUDE_CODE_SESSION_ID", "") for q in below)
         self.folders = {_real(p.cwd()) for _, p in self.live}
-        self.hidden = _hidden_agents()
+        self.hidden, self.with_window = _hidden_agents(), _with_window()
 
     def in_same_folder(self, folder):
         """Does an agent work in this folder, above or below it? (It may have taken over from the one that ended.)"""
@@ -449,8 +454,10 @@ class Agents(object):
             item.evidence.append("started by %s (process %s), which has ended" % (who, ", ".join(str(p) for p in sorted({p for p, _ in pids}))))
         elif item.kind in kinds.PIPED:      # (its own client is gone, whatever else runs: see _weigh)
             item.evidence.append("started by %s" % who)
-        elif not any(a in names and p.birth <= item.root.birth for a, p in self.live):
-            item.evidence.append("started by %s; no %s from that time still runs" % (who, who))
+        elif not any(a in names and (WINDOWS or p.birth <= item.root.birth) for a, p in self.live):   # (there a birth is the clock's time, which can be set back)
+            item.evidence.append("started by %s; no %s%s still runs" % (who, who, "" if WINDOWS else " from that time"))
+        elif WINDOWS:
+            item.doubts.append("started by %s, and %s is open, maybe the same one" % (who, who))
         else:
             item.doubts.append("started by %s, and one that was running then still is" % who)
         return True
@@ -486,6 +493,9 @@ def _weigh(item, agents, kids, now, min_age):
     others = [_line(p.argv, p.cwd(), 80) for p in _unknown(item.root, main, kids, item.ports)]
     if others:
         doubts.append("this would be ended too: " + ", ".join(others[:3]) + (" and %d more" % (len(others) - 3) if others[3:] else ""))
+    shown = [_line(p.argv, p.cwd(), 80) for p in item.tree if p.pid in agents.with_window]
+    if shown:           # (a dev server can have opened an editor or the browser; it would end at once, with what isn't saved)
+        doubts.append("it has an open window, which would be closed: " + ", ".join(shown[:3]) + (" and %d more" % (len(shown) - 3) if shown[3:] else ""))
     if streams.get(0) != "closed pipe" and agents.in_same_folder(main.cwd()):
         doubts.append("an agent is open in the same folder")
     if streams.get(0) != "closed pipe" and agents.hidden:
