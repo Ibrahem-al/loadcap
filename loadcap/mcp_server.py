@@ -12,6 +12,7 @@ import os
 import re
 import socket
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -119,10 +120,21 @@ def tool_would_fit(args):
     return {"fits_now": res.get("status") == "granted", "status": res.get("status"), "reason": res.get("reason")}
 
 
+def _elapsed_s(start, now):
+    """Whole seconds since a numeric timestamp, or None when unknown; never negative."""
+    if not isinstance(start, (int, float)) or isinstance(start, bool):
+        return None
+    try:
+        return max(0, int(now - start))
+    except (OverflowError, ValueError):
+        return None
+
+
 def tool_list_jobs(_args):
     st = api("GET", "/state")
     sessions = {s["id"]: s.get("name") for s in st.get("sessions") or []}
     waiting = {q.get("job_id"): q for q in st.get("queue") or []}
+    now = time.time()
     jobs = []
     for j in st.get("jobs") or []:
         if j.get("state") == "finished":
@@ -135,6 +147,13 @@ def tool_list_jobs(_args):
         elif j["state"] == "pausing":
             row["state"] = job_words.shown(j, j["state"])
         row["session"] = sessions.get(j.get("session_id"))
+        if row["state"] == "running":
+            starts = [t for t in (j.get("started_at"), j.get("running_since")) if isinstance(t, (int, float)) and not isinstance(t, bool)]
+            row["running_for_s"] = _elapsed_s(max(starts), now) if starts else None
+        elif row["state"] == "waiting":
+            candidates = (queued or {}).get("waiting_since"), (queued or {}).get("created_at"), j.get("created_at")
+            start = next((t for t in candidates if isinstance(t, (int, float)) and not isinstance(t, bool)), None)
+            row["waiting_for_s"] = _elapsed_s(start, now)
         if queued is not None:
             row["waiting_for_resources"] = queued.get("reason")
             if type(queued.get("position")) is int and queued["position"] > 0:
@@ -217,7 +236,11 @@ TOOLS = [
           optional=("gpu", "slots"), read_only=True),
     _tool("list_jobs", "List active jobs",
           "Every job loadcap knows that has not finished: id, label, state, session and why it waits or is paused. "
-          "A stopped job's process is gone; only its entry is left. Waiting jobs also have queue_position when known. Changes nothing.",
+          "A stopped job's process is gone; only its entry is left. Waiting jobs also have queue_position when known. "
+          "Running jobs have running_for_s (whole seconds since started_at or running_since, whichever is later); "
+          "waiting jobs have waiting_for_s (whole seconds since waiting_since, else the queue entry's created_at, "
+          "else the job's created_at). Either duration is null when no timestamp is known, never negative. "
+          "Paused, pausing, stopping and stopped jobs have no duration field. Changes nothing.",
           tool_list_jobs, read_only=True),
     _tool("pause_job", "Pause a job",
           "Pause a job until it is resumed. This interrupts work that someone may be waiting for. A local command "
