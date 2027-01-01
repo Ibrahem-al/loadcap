@@ -43,6 +43,28 @@ def test_running_and_next_jobs_are_not_the_ones_left_out(bar, monkeypatch):
     assert lines[:2] + lines[-2:] == ["running: build", "waiting (1): job 1", "waiting (11): job 11", "and 3 more"]
 
 
+def test_paused_job_reasons_are_words(bar, monkeypatch):
+    from loadcap import run_wait
+
+    jobs = [{"label": "web build", "state": "paused", "position": None, "reason": reason}
+            for reason in ("user", "guard", "heat", "sleep", "other", None)]
+    jobs.append({"label": "queued build", "state": "queued", "position": 1, "reason": "guard"})
+    jobs.append({"label": "running build", "state": "running", "position": None, "reason": "user"})
+    answer = json.dumps({"snapshot_status": "fresh", "jobs": jobs}).encode()
+    monkeypatch.setattr(bar.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=answer))
+    assert bar.names("loadcap") == [
+        "running: running build",
+        "paused: web build \u00b7 by hand",
+        "paused: web build \u00b7 by the memory guard",
+        "paused: web build \u00b7 by the fan limit",
+        "paused: web build \u00b7 for the computer's sleep",
+        "paused: web build \u00b7 other",
+        "paused: web build",
+        "waiting (1): queued build \u00b7 guard",
+    ]
+    assert bar.PAUSED_BY == {reason: words.lstrip() for reason, words in run_wait.PAUSED_BY.items()}
+
+
 def test_a_coordinator_from_before_the_update(bar, monkeypatch):
     answer = SimpleNamespace(request=lambda *a: None, close=lambda: None, getresponse=lambda: SimpleNamespace(status=404))
     monkeypatch.setattr(bar.http.client, "HTTPConnection", lambda *a, **kw: answer)

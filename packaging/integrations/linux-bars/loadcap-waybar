@@ -15,6 +15,8 @@ import time
 from urllib.parse import urlsplit
 
 EVERY_S, NAMES_S, MOST = 5, 30, 12
+# Kept in sync with loadcap/run_wait.py by test_paused_job_reasons_are_words.
+PAUSED_BY = {"user": "by hand", "heat": "by the fan limit", "sleep": "for the computer's sleep", "guard": "by the memory guard"}
 
 
 def numbers(address):
@@ -54,7 +56,8 @@ def names(command):
         more = " \u00b7 %g core%s, %g GB" % (asked["cpu_cores"], "" if asked["cpu_cores"] == 1 else "s", asked["ram_gb"]) if None not in (
             asked.get("cpu_cores"), asked.get("ram_gb")) else ""
         if j["state"] != "running" and j["reason"]:
-            more = " \u00b7 " + short(j["reason"], 80)
+            reason = PAUSED_BY.get(j["reason"], j["reason"]) if j["state"] == "paused" else j["reason"]
+            more = " \u00b7 " + short(reason, 80)
         lines.append("%s: %s%s" % (state, short(j["label"], 60), more))
     return lines[:MOST] + (["and %d more" % (len(lines) - MOST)] if len(lines) > MOST else [])
 
