@@ -54,7 +54,7 @@ jobs:
             file build/sleepwatch build/fanwatch
           }
           if [ "$PART" != "the rest" ]; then
-            ls tests/unit/test_*.py | xargs -n 32 -P 4 python -m pytest -q --collect-only > /dev/null || true
+            python tests/unit/parts.py "${PART##* }" | xargs -n 16 -P 4 python -m pytest -q --collect-only > /dev/null || true
             units 0 tests/unit -n 8 --dist=worksteal --ignore=$liveness --ignore=$memory --part "${PART##* }"
           else
             if [ "$SWIFT" = true ]; then compile > "$RUNNER_TEMP/swift.txt" 2>&1 & swift=$!; fi
@@ -115,7 +115,7 @@ jobs:
         run: |
           case "$PART" in
             "test_windows.py "*) which=(tests/unit/test_windows.py) ;;
-            *) ls tests/unit/test_*.py | xargs -n 32 -P 4 python -m pytest -q --collect-only > /dev/null || true      # (see above)
+            *) python tests/unit/parts.py "${PART##* }" | tr -d '\r' | grep -v /test_windows.py | xargs -n 11 -P 4 python -m pytest -q --collect-only > /dev/null || true      # (see above)
                which=(tests/unit --ignore=tests/unit/test_windows.py -n 6 --dist=worksteal) ;;
           esac
           # A test that hangs is ended after four minutes ("worker crashed", with "Timeout" and where it was above it). The time counts from the

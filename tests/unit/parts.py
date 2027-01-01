@@ -1,6 +1,28 @@
-"""Tests divided among several computers: `pytest --part 2/3 ...` runs the second of three parts (conftest.py; tests.yml uses it).
-And among the workers of pytest-xdist: the longest start first, so that none is left over when the other workers are done."""
+"""Tests divided among several computers: `pytest --part 2/3 ...` runs the second of three parts (conftest.py; tests.yml uses it). Each part has
+whole files, so that a computer need not even read the others; only the tests of the files in BY_TEST are divided one by one.
+`python parts.py 2/3` prints the files of a part.
+And divided among the workers of pytest-xdist: the longest start first, so that none is left over when the other workers are done."""
 import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+# How much work a file is on GitHub's computers, compared with the others (on Windows in seconds, elsewhere in seconds of the processor, which has
+# no time to spare there). It only makes the parts equally long: a file that isn't here counts as OTHER_FILES, and runs all the same.
+FILES = {
+    "test_windows_codex.py": 181, "test_service.py": 44, "test_hook_commands.py": 39, "test_powershell_line.py": 38, "test_learned_sizes.py": 34,
+    "test_dashboard_limits.py": 31, "test_limits.py": 31, "test_check.py": 26, "test_limits_lock.py": 21, "test_max_time.py": 18, "test_windows_hook.py": 16,
+    "test_calculator.py": 14, "test_mcp.py": 14, "test_disk.py": 13, "test_instance.py": 13, "test_paused_in_queue.py": 13, "test_project_file.py": 13,
+    "test_run_retry.py": 13, "test_cli.py": 12, "test_agent_hook.py": 11, "test_run_nested.py": 11, "test_run_ci.py": 10,
+} if os.name == "nt" else {
+    "test_for_tool_makers.py": 46, "test_sandbox_queue.py": 37, "test_gradle_init.py": 27, "test_run_endings.py": 23, "test_agent_hook.py": 17,
+    "test_run_nested.py": 17, "test_service.py": 12, "test_other_agents.py": 10, "test_run_ci.py": 10, "test_sandbox_status.py": 10, "test_shims.py": 10,
+    "test_check.py": 9, "test_hook_commands.py": 9, "test_limits.py": 9, "test_dashboard_limits.py": 8, "test_learned_sizes.py": 8,
+    "test_powershell_line.py": 8, "test_max_wait.py": 7, "test_slots.py": 7, "test_max_time.py": 6, "test_run_guard.py": 6, "test_calculator.py": 5,
+    "test_cli.py": 5, "test_hostile_projects.py": 5, "test_init_asks.py": 5, "test_instance.py": 5, "test_job_limits.py": 5, "test_run_retry.py": 5,
+}
+OTHER_FILES = 2 if os.name == "nt" else 1
+NO_PART = {"test_liveness.py", "test_max_ram.py"}         # (tests.yml runs these two elsewhere)
+BY_TEST = {"test_windows.py", "test_powershell_real.py", "test_git_bash_real.py"}         # (a few long tests, on Windows only)
 
 # How long the longest tests take on GitHub's computers, in seconds. It only makes the parts equally long, and says what starts first:
 # a test that isn't here, or takes longer than it says here, runs all the same.
@@ -36,7 +58,7 @@ LONG = {
     "test_github_with_shell_a_build_that_outlives_its_shell_keeps_the_place_and_is_ended": 7,
 }
 SHORT = 0.2
-# Files whose tests stay together, on one computer and one worker: the first one builds what the others use, and that takes longer than they do.
+# Files whose tests stay together on one worker: the first one builds what the others use, and that takes longer than they do.
 # (Neither Gradle's tests nor those of the code for tool makers run on Windows.)
 TOGETHER = {} if os.name == "nt" else {"test_gradle_init.py": 40, "test_for_tool_makers.py": 60}
 
@@ -72,14 +94,24 @@ def _share_out(pieces, of):
     return places
 
 
+def files(of):
+    """{file: the number of its part (1 to `of`)} for the files that stay whole"""
+    there = sorted(f for f in os.listdir(HERE) if f.startswith("test_") and f.endswith(".py") and f not in BY_TEST)
+    pieces = [(0 if f in NO_PART else FILES.get(f, OTHER_FILES), f) for f in there]
+    places = _share_out(sorted(pieces, key=lambda piece: (-piece[0], piece[1])), of)
+    return {f: n for n, place in enumerate(places, 1) for f in place}
+
+
 def divide(tests, of):
-    """tests: (file, name) of each -> the number of its part (1 to `of`). With the same tests every computer comes to the same answer, so
+    """tests: (file, name) of each -> the number of its part. With the same files and tests every computer comes to the same answer, so
     together they run every test, and none twice."""
-    part = [0] * len(tests)
-    for n, place in enumerate(_share_out(_pieces(tests), of), 1):
+    whole = files(of)
+    part = [whole.get(file, 0) for file, _ in tests]
+    singly = [i for i, n in enumerate(part) if not n]           # (also those of a file that is somewhere else)
+    for n, place in enumerate(_share_out(_pieces([tests[i] for i in singly]), of), 1):
         for numbers in place:
-            for i in numbers:
-                part[i] = n
+            for at in numbers:
+                part[singly[at]] = n
     return part
 
 
@@ -97,3 +129,8 @@ def longest_first(tests, workers):
         del others[:more]
         left = len(tests) - len(order)
     return order + others
+
+
+if __name__ == "__main__":
+    k, n = which(sys.argv[1])
+    print("\n".join(os.path.relpath(os.path.join(HERE, f)).replace(os.sep, "/") for f in sorted(BY_TEST | {f for f, part in files(n).items() if part == k})))

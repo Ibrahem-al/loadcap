@@ -18,15 +18,36 @@ def collected(*args):
 
 
 def test_the_parts_together_are_the_whole():
-    files = ["test_run_all.py", "test_usual_sizes.py", "test_parts.py"]
+    files = ["test_run_all.py", "test_usual_sizes.py", "test_parts.py", "test_job_words.py"]
     code, whole, out = collected(*files)
     assert code == 0 and len(whole) > 10, out
     got = []
     for n in (1, 2):
         code, some, out = collected("--part", "%d/2" % n, *files)
-        assert code == 0 and some and some == [t for t in whole if t in some], out      # (in the same order)
+        assert code == (0 if some else 5) and some == [t for t in whole if t in some], out      # (in the same order)
         got += some
     assert sorted(got) == sorted(whole)
+
+
+def test_each_file_is_in_one_part_or_divided_by_test():
+    here = {f for f in os.listdir(HERE) if f.startswith("test_") and f.endswith(".py")}
+    for of in (1, 2, 3):
+        whole = parts.files(of)
+        assert set(whole) == here - parts.BY_TEST and set(whole.values()) == set(range(1, of + 1))
+        listed = [subprocess.run([sys.executable, "parts.py", "%d/%d" % (k, of)], cwd=HERE, stdout=subprocess.PIPE, text=True, check=True).stdout.split()
+                  for k in range(1, of + 1)]
+        assert sorted(f for some in listed for f in some if f not in parts.BY_TEST) == sorted(whole)
+        assert all(parts.BY_TEST <= set(some) for some in listed)
+        work = [sum(parts.FILES.get(f, parts.OTHER_FILES) for f in some if f not in parts.NO_PART | parts.BY_TEST) for some in listed]
+        assert max(work) - min(work) <= 5, work
+
+
+def test_a_whole_run_of_a_part_reads_no_file_of_another():
+    """(--collect-only of all tests, of which this part has but a few files)"""
+    k, of = 3, 40
+    code, some, out = collected("--part", "%d/%d" % (k, of))
+    assert code in (0, 5), out
+    assert {t.split("::")[0].split("/")[-1] for t in some} <= {f for f, n in parts.files(of).items() if n == k} | parts.BY_TEST, out
 
 
 def test_the_parts_take_equally_long():
@@ -39,13 +60,6 @@ def test_the_parts_take_equally_long():
 
 MANY = [("test_a.py", "test_%d" % n) for n in range(500)] + [("test_b.py", name) for name in sorted(parts.LONG)] \
     + [(file, "test_%d" % n) for file in sorted(parts.TOGETHER) for n in range(9)] + [("test_c.py", "test_%d" % n) for n in range(500)]
-
-
-def test_what_belongs_together_is_in_one_part():
-    of = parts.divide(MANY, 2)
-    assert set(of) == {1, 2}
-    for file in parts.TOGETHER:
-        assert len({part for (f, _), part in zip(MANY, of) if f == file}) == 1
 
 
 @pytest.mark.parametrize("tests, workers", [(MANY, 1), (MANY, 3), (MANY, 8), (MANY[:3], 8), ([], 2)])
@@ -78,4 +92,4 @@ def test_the_long_tests_have_not_been_renamed():
             return set(re.findall(r"^def (test_\w+)", f.read(), re.M))
     assert set(parts.SECONDS) <= there("test_windows.py")
     assert set(parts.LONG) <= set().union(*(there(f) for f in os.listdir(HERE) if f.startswith("test_") and f != "test_windows.py"))
-    assert all(there(file) for file in parts.TOGETHER)
+    assert all(there(file) for file in set(parts.TOGETHER) | set(parts.FILES) | parts.BY_TEST | parts.NO_PART)
