@@ -443,6 +443,58 @@ def test_exit_status_is_1_only_when_something_is_left_to_do(monkeypatch, capsys,
     assert out.startswith("%-6s x            words\n" % state) and ("left to do" in out) == bool(code)
 
 
+@pytest.mark.parametrize("quick", [False, True])
+@pytest.mark.parametrize("has_todo", [False, True])
+def test_json_output_matches_report_and_hides_extra_output(home, monkeypatch, capsys, quick, has_todo):
+    other = os.path.join(os.path.dirname(str(home)), "other", "file")
+    token = home / "relay.token"
+    monkeypatch.setattr(doctor, "installed", lambda: [
+        (OK, "coordinator", "runs at %s and %s" % (token, other)),
+        (NOTE, "login", "does not start at login"),
+    ])
+    agent_state = TODO if has_todo else OK
+    monkeypatch.setattr(check, "agent_lines", lambda up: [(agent_state, "Codex", "agent words")])
+    monkeypatch.setattr(check, "new_sessions", lambda found: "start a new session")
+    monkeypatch.setattr(check, "first_day", lambda say, tried: say("first day hint"))
+
+    called = []
+
+    def queue_line(say):
+        called.append(True)
+        say("Two tiny jobs. The first asks for all cores")
+        return OK, "works"
+    monkeypatch.setattr(check, "queue_line", queue_line)
+
+    options = ["doctor", "--json"] + (["--quick"] if quick else [])
+    rc = cli.cmd_doctor(cli.build_parser().parse_args(options))
+    raw = capsys.readouterr().out
+    doc = json.loads(raw)
+
+    expected = [
+        {"name": "coordinator", "state": "ok", "words": "runs at ~%srelay.token and %s" % (os.sep, other)},
+        {"name": "login", "state": "note", "words": "does not start at login"},
+        {"name": "Codex", "state": "todo" if has_todo else "ok", "words": "agent words"},
+    ]
+    if not quick:
+        expected.append({"name": "queue", "state": "ok", "words": "works"})
+    assert called == ([] if quick else [True])
+    assert rc == (1 if has_todo else 0)
+    assert doc == {
+        "schema": 1,
+        "version": doctor.__version__,
+        "todo": 1 if has_todo else 0,
+        "checks": expected,
+    }
+    assert "Two tiny jobs" not in raw and "start a new session" not in raw and "first day hint" not in raw
+
+    plain_rc = cli.cmd_doctor(cli.build_parser().parse_args(["doctor"] + (["--quick"] if quick else [])))
+    plain = capsys.readouterr().out
+    assert plain_rc == (1 if has_todo else 0)
+    assert ("ok     coordinator  runs at ~%srelay.token and %s" % (os.sep, other)) in plain
+    assert ("Two tiny jobs" in plain) == (not quick)
+    assert "start a new session" in plain and "first day hint" in plain
+
+
 @pytest.mark.parametrize("leases", ["null", "[]", "7"])
 def test_a_queue_that_could_not_be_tried_is_no_all_clear(home, serve, capsys, leases):
     """The coordinator answers, but not with what doctor needs."""
