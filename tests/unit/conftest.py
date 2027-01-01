@@ -264,6 +264,24 @@ def no_job_left_open(monkeypatch):
     assert not [p.args for p in still], "still open: call system.ended(p) when the command is over"
 
 
+@pytest.fixture(autouse=True, scope="session")
+def new_databases_are_copies(tmp_path_factory):
+    """Making a new database takes 70 steps, and these tests open over 3000. So here only the first one is made, and every other new one begins
+    as a copy of its file, which is the same; then DB() goes on as usual. (Each coordinator that a test starts still makes its own.)"""
+    from loadcap import db
+    new, steps, opened = str(tmp_path_factory.mktemp("database") / "new.db"), (db.SCHEMA, db.MIGRATIONS), db.DB.__init__
+    db.DB(new).conn.close()
+
+    def init(self, path, _reader=False):
+        if not _reader and db.SCHEMA is steps[0] and db.MIGRATIONS is steps[1] and os.path.isdir(os.path.dirname(path)) \
+                and not any(os.path.lexists(path + end) for end in ("", "-wal", "-shm", "-journal")):
+            shutil.copyfile(new, path)
+        opened(self, path, _reader)
+    db.DB.__init__ = init
+    yield
+    db.DB.__init__ = opened
+
+
 @pytest.fixture(autouse=True)
 def plain_ram(monkeypatch):
     """A test that says how much RAM is free means exactly that: how this Mac's memory is divided up plays no part."""
