@@ -344,7 +344,7 @@ It takes the place of Codex's own footer, so other items you chose there, such a
 Codex asks once a second. If its model needs none of loadcap's other tools, put `enabled_tools = ["status"]` under `[mcp_servers.loadcap]` in `config.toml`.
 
 In a **shell prompt** the line is from the moment the prompt was drawn; press Enter for a new one. The lines for starship,
-Powerlevel10k and fish leave it out when loadcap is idle or off. Those for the right side (zsh, Powerlevel10k, fish) show only the
+Bash, Powerlevel10k and fish leave it out when loadcap is idle or off. Those for the right side (zsh, Powerlevel10k, fish) show only the
 jobs, without cores and GB: a right side that doesn't fit isn't shown at all, and the whole line is too long for 80 columns.
 
 **zsh** (tried with 5.9), in `~/.zshrc`, at the right of the prompt:
@@ -354,6 +354,25 @@ autoload -Uz add-zsh-hook
 loadcap_prompt() { RPROMPT="${$(loadcap status --line)%% · *}" }
 add-zsh-hook precmd loadcap_prompt
 ```
+
+**Bash** (tried with Git Bash 5.2.37 on Windows), in `~/.bashrc` after you set `PS1`:
+
+```bash
+loadcap_prompt() {
+  local previous=$? line
+  if line=$(loadcap status --line); then
+    case $line in
+      ''|'loadcap idle'|'loadcap off') ;;
+      *) printf '%s | ' "${line%% · *}" ;;
+    esac
+  fi
+  return "$previous"
+}
+PS1='$(loadcap_prompt)'"$PS1"
+```
+
+The single quotes make Bash ask again at each prompt. The job counts appear before your usual prompt, and `$?` still
+gives the exit status of your last command.
 
 **Powerlevel10k** (tried with its version of 9 December 2026) sets the right side itself, so use this instead, at the end of
 `~/.p10k.zsh`:
