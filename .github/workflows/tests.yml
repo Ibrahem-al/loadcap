@@ -95,14 +95,14 @@ jobs:
   windows:
     # test_windows.py measures CPU shares and changes a startup entry, so it has computers for itself and runs one test at a time
     # on each: parts.py divides it by the seconds that its tests took. What can run beside others belongs in another file.
-    # Those keep all cores of a computer busy for four minutes, so there are three for them.
+    # Those keep all cores of a computer busy for four minutes, so there are four for them. (Of Windows there are enough; only Macs are few.)
     name: windows (experimental, py${{ inputs.half == 'first' && '3.13' || '3.9' }}, ${{ matrix.part }})
     runs-on: windows-latest
     timeout-minutes: 7      # (a test that hangs is ended after four minutes, see below)
     strategy:
       fail-fast: false
       matrix:
-        part: [test_windows.py 1/2, test_windows.py 2/2, the rest 1/3, the rest 2/3, the rest 3/3]
+        part: [test_windows.py 1/3, test_windows.py 2/3, test_windows.py 3/3, the rest 1/4, the rest 2/4, the rest 3/4, the rest 4/4]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/python
@@ -123,10 +123,10 @@ jobs:
           # each of their lines has a limit of 120 s of its own, which says which line it was.
           python -m pytest -q -rs --durations=40 -o faulthandler_timeout=240 -o faulthandler_exit_on_timeout=true "${which[@]}" --part "${PART##* }"
       - name: Regression suites that apply to Windows
-        if: matrix.part == 'the rest 2/3'
+        if: matrix.part == 'the rest 2/4'
         run: python tests/run_all.py -v
       - name: The installed command
-        if: matrix.part == 'the rest 1/3'
+        if: matrix.part == 'the rest 1/4'
         shell: cmd
         env:
           LOADCAP_HOME: ${{ runner.temp }}\loadcap home

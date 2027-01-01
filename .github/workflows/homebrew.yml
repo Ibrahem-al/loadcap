@@ -19,11 +19,12 @@ concurrency:
 
 jobs:
   formula:
-    name: formula (${{ matrix.os }})
+    name: formula (${{ matrix.os }}, ${{ matrix.what }})
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, ubuntu-latest]
+        what: [install, style]      # (apart: `brew style` first installs its own programs, which takes as long as half an installation)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
@@ -54,12 +55,16 @@ jobs:
           brew tap-new --no-git local/test
           cp formula/released.rb "$(brew --repository local/test)/Formula/loadcap.rb"
           brew trust local/test
-      - run: brew style local/test
-      - run: cp formula/local.rb "$(brew --repository local/test)/Formula/loadcap.rb"
-      - run: brew install --build-from-source --verbose local/test/loadcap
-      - run: brew test --verbose local/test/loadcap
+      - if: matrix.what == 'style'
+        run: brew style local/test
+      - if: matrix.what == 'install'
+        run: cp formula/local.rb "$(brew --repository local/test)/Formula/loadcap.rb"
+      - if: matrix.what == 'install'
+        run: brew install --build-from-source --verbose local/test/loadcap
+      - if: matrix.what == 'install'
+        run: brew test --verbose local/test/loadcap
       - name: loadcap init writes a service that survives brew upgrade (macOS)
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && matrix.what == 'install'
         run: |
           # init installs the service only for the default port and home; the runner is thrown away afterwards
           loadcap init
