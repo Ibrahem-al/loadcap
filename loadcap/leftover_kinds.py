@@ -28,7 +28,8 @@ SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",),
 SERVER_FLAGS = {"--ansi", "--debug", "--help", "--no-ansi", "--no-interaction", "--quiet", "--verbose", "--version",
                 "-h", "-n", "-q", "-v", "-V", "-vv", "-vvv"}
 SERVER_EXIT_FLAGS = {"--help", "--version", "-h", "-V"}
-SERVER_VALUE_OPTIONS = {"artisan": {"--env"}}
+SERVER_VALUE_OPTIONS = {"artisan": {"--env"}, "react-router": {"--mode"}, "trunk": {"--config"},
+                        "vercel": {"--scope"}}
 BUILDERS = {"webpack", "rollup", "esbuild", "tailwindcss", "tsup", "parcel", "sass", "rspack", "rsbuild", "tsdown", "rolldown", "vite", "jekyll"}
 TESTS = {"vitest", "jest", "mocha", "ava", "karma", "pytest", "cypress", "rspec"}
 CHECKERS = {"tsc", "vue-tsc", "tsgo", "mypy", "pyright"}

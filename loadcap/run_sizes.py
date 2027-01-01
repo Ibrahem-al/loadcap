@@ -91,12 +91,13 @@ WRAPPERS = {"env": (("-u", "-C", "-S"), 0), "nice": (("-n",), 0), "nohup": ((), 
 RUNS = {"uv": ("run",), "poetry": ("run",), "pdm": ("run",), "pipenv": ("run",), "bundle": ("exec",), "rbenv": ("exec",), "direnv": ("exec",),
         "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"), "npm-cli": ("exec", "x"),
         "bun": ("x",)}
-RUN_OPTIONS = {"npm": ("--prefix", "--workspace", "--package", "-w", "-p"),
-               "npm-cli": ("--prefix", "--workspace", "--package", "-w", "-p"),
-               "pnpm": ("--filter", "--package", "-F", "-p", "-C"),
+RUN_OPTIONS = {"npm": ("--prefix", "--workspace", "--package", "-w", "-p", "--loglevel"),
+               "npm-cli": ("--prefix", "--workspace", "--package", "-w", "-p", "--loglevel"),
+               "pnpm": ("--filter", "--package", "-F", "-p", "-C", "--reporter"),
                "yarn": ("--cwd",),
                "bun": ("--filter", "-F", "--cwd")}
-RUN_FLAGS = {"npm": ("--yes", "-y"), "npm-cli": ("--yes", "-y")}
+RUN_FLAGS = {"npm": ("--yes", "-y", "--silent"), "npm-cli": ("--yes", "-y", "--silent"),
+             "pnpm": ("--silent",), "yarn": ("--silent",), "bun": ("--silent",)}
 # ...or, with one of these first words, the command behind one of these marks: `mise x -- npm test`, `nix develop -c make`
 MARKS = {"mise": (("exec", "x"), ("--",)), "nix": (("develop",), ("-c", "--command")), "coverage": (("run",), ("-m",))}
 # `node node_modules/jest/bin/jest.js`, `php vendor/bin/phpstan`: the file is the program (as in agents/hooks/heavy_commands.py)
@@ -171,6 +172,9 @@ def _inside(prog, argv, rest):
             if index and word in ("run", "run-script"):
                 return [prog, *rest[index:]]
             if word.startswith("-"):
+                if word in RUN_FLAGS.get(prog, ()):
+                    index += 1
+                    continue
                 option = word.partition("=")[0]
                 if option in RUN_OPTIONS.get(prog, ()):
                     index += 2 if "=" not in word else 1

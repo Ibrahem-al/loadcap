@@ -730,10 +730,16 @@ def test_unwraps_package_manager_commands_after_global_options(command, want):
 @pytest.mark.parametrize("command, want", [
     ("npm --prefix web run dev", "npm run dev"),
     ("npm --prefix=web run dev", "npm run dev"),
+    ("npm --silent run dev", "npm run dev"),
+    ("npm --loglevel verbose run dev", "npm run dev"),
     ("pnpm --filter web run dev", "pnpm run dev"),
     ("pnpm -F web run dev", "pnpm run dev"),
+    ("pnpm --silent run dev", "pnpm run dev"),
+    ("pnpm --reporter append-only run dev", "pnpm run dev"),
     ("yarn --cwd web run dev", "yarn run dev"),
+    ("yarn --silent run dev", "yarn run dev"),
     ("bun --cwd web run dev", "bun run dev"),
+    ("bun --silent run dev", "bun run dev"),
 ])
 def test_unwraps_package_manager_options_before_run(command, want):
     assert " ".join(run_sizes.unwrap(command.split())) == want
