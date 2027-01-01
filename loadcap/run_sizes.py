@@ -84,11 +84,18 @@ UV = ("--with", "--group", "--extra", "-p", "--python", "--package", "--director
 # Programs that only start the command behind them: (options that take a value, how many plain words come first)
 WRAPPERS = {"env": (("-u", "-C", "-S"), 0), "nice": (("-n",), 0), "nohup": ((), 0),
             "timeout": (("-s", "-k"), 1), "gtimeout": (("-s", "-k"), 1), "caffeinate": (("-t", "-w"), 0),
-            "npx": (("-p", "--package"), 0), "bunx": (("-p", "--package"), 0), "pnpx": ((), 0), "pnx": ((), 0), "corepack": ((), 0),
+            "npx": (("-p", "--package"), 0), "npx-cli": (("-p", "--package"), 0),
+            "bunx": (("-p", "--package"), 0), "pnpx": ((), 0), "pnx": ((), 0), "corepack": ((), 0),
             "dotenv": (("-e", "-v", "-p"), 0), "xcrun": (("--sdk", "--toolchain", "-sdk", "-toolchain"), 0), "arch": ((), 0),
             "time": (("-o", "-f"), 0), "uvx": (UV, 0)}
 RUNS = {"uv": ("run",), "poetry": ("run",), "pdm": ("run",), "pipenv": ("run",), "bundle": ("exec",), "rbenv": ("exec",), "direnv": ("exec",),
-        "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"), "bun": ("x",)}
+        "pnpm": ("exec", "dlx"), "yarn": ("exec", "dlx"), "npm": ("exec", "x"), "npm-cli": ("exec", "x"),
+        "bun": ("x",)}
+RUN_OPTIONS = {"npm": ("--prefix", "--workspace", "--package", "-w", "-p"),
+               "npm-cli": ("--prefix", "--workspace", "--package", "-w", "-p"),
+               "pnpm": ("--filter", "--package", "-F", "-p", "-C"),
+               "bun": ("--filter", "-F")}
+RUN_FLAGS = {"npm": ("--yes", "-y"), "npm-cli": ("--yes", "-y")}
 # ...or, with one of these first words, the command behind one of these marks: `mise x -- npm test`, `nix develop -c make`
 MARKS = {"mise": (("exec", "x"), ("--",)), "nix": (("develop",), ("-c", "--command")), "coverage": (("run",), ("-m",))}
 # `node node_modules/jest/bin/jest.js`, `php vendor/bin/phpstan`: the file is the program (as in agents/hooks/heavy_commands.py)
@@ -142,6 +149,30 @@ def _plain(words, valued):
 
 def _inside(prog, argv, rest):
     """The command that this one only starts, or None. prog, rest: its program and the words behind that."""
+    if prog in RUN_OPTIONS:
+        index = 0
+        while index < len(rest):
+            word = rest[index]
+            if word in RUNS[prog]:
+                command = rest[index + 1:]
+                while command and (command[0] == "--" or command[0] in RUN_FLAGS.get(prog, ()) or
+                                   ASSIGN.match(command[0]) or command[0].partition("=")[0] in RUN_OPTIONS.get(prog, ())):
+                    if command[0] == "--":
+                        command = command[1:]
+                        break
+                    option = command[0].partition("=")[0]
+                    command = command[2 if "=" not in command[0] and option in RUN_OPTIONS.get(prog, ()) else 1:]
+                return command or None
+            if word.startswith("-"):
+                option = word.partition("=")[0]
+                if option in RUN_OPTIONS.get(prog, ()):
+                    index += 2 if "=" not in word else 1
+                    continue
+                if "=" in word:
+                    index += 1
+                    continue
+            break
+        return None
     if prog in WRAPPERS or rest and rest[0] in RUNS.get(prog, ()):
         valued, plain = WRAPPERS.get(prog) or (UV, int(prog == "direnv"))
         rest = rest if prog in WRAPPERS else rest[1:]

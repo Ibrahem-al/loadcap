@@ -345,6 +345,11 @@ def test_the_hook_knows_the_same_servers():
     ("zola serve", "dev server"), ("zola build", None),
     ("quarto preview", "dev server"), ("quarto render", None),
     ("php artisan serve", "dev server"), ("php artisan test", None),
+    ("php artisan test --filter serve", None), ("php -c php.ini artisan serve", "dev server"),
+    ("php -S 127.0.0.1:8000", "dev server"),
+    ("pnpm --filter web exec vercel dev", "dev server"),
+    ("npm --prefix web exec -- quarto preview", "dev server"),
+    ("bun --filter web x react-router dev", "dev server"),
     ("rspack dev", "dev server"), ("rspack serve", "dev server"), ("rspack build", None),
     ("rsbuild dev", "dev server"), ("rsbuild preview", "dev server"), ("rsbuild build", None),
     ("docusaurus start", "dev server"), ("docusaurus serve", "dev server"), ("docusaurus build", None),
@@ -369,6 +374,16 @@ def test_the_hook_knows_the_same_servers():
 ])
 def test_kinds(line, kind):
     assert leftover_kinds.kind(line.split()) == kind
+
+
+@pytest.mark.parametrize("argv", [
+    [r"C:\Program Files\nodejs\node.exe", r"C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js",
+     "exec", "--", "vercel", "dev"],
+    [r"C:\Program Files\nodejs\node.exe", r"C:\Program Files\nodejs\node_modules\npm\bin\npx-cli.js",
+     "-y", "react-router", "dev"],
+])
+def test_node_started_package_manager_commands_are_dev_servers(argv):
+    assert leftover_kinds.kind(argv) == "dev server"
 
 
 @pytest.mark.parametrize("line, who", [

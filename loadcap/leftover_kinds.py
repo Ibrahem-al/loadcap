@@ -118,6 +118,9 @@ def script(argv):
     if name in INTERPRETERS:
         i = 0
         while i < len(rest) and rest[i].startswith("-"):
+            if name == "php" and rest[i] == "-c" and i + 1 < len(rest):
+                i += 2
+                continue
             if rest[i] == "-m" and i + 1 < len(rest):
                 return rest[i + 1], rest[i + 2:]
             if rest[i] in ("-e", "-c", "-p", "--eval", "-S"):
@@ -160,7 +163,11 @@ def kind(argv, exe=""):
         return LANGUAGE
     if low in SERVERS:
         return None if rest[:1] in (["build"], ["help"], ["--version"]) else DEV
-    if low in SERVER_COMMANDS and any(w in SERVER_COMMANDS[low] for w in rest):
+    if low == "artisan":
+        command = next((word for word in rest if not word.startswith("-")), "")
+        if command in SERVER_COMMANDS[low]:
+            return DEV
+    elif low in SERVER_COMMANDS and any(w in SERVER_COMMANDS[low] for w in rest):
         return DEV
     if low in TESTS or (low in ("playwright", "@playwright/test") and rest[:1] == ["test"]):
         return TEST_WATCH if watch else TEST

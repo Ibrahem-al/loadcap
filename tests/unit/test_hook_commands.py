@@ -715,6 +715,19 @@ def test_common_commands(tmp_path, command, want):
 
 
 @pytest.mark.parametrize("command, want", [
+    ("npm exec -y -- vite build", "vite build"),
+    ("npm exec --yes vite build", "vite build"),
+    ("pnpm --filter web exec vercel dev", "vercel dev"),
+    ("npm --prefix web exec -- quarto preview", "quarto preview"),
+    ("bun --filter web x react-router dev", "react-router dev"),
+    ("node /a/node_modules/npm/bin/npm-cli.js exec -- vercel dev", "vercel dev"),
+    ("node /a/node_modules/npm/bin/npx-cli.js -y react-router dev", "react-router dev"),
+])
+def test_unwraps_package_manager_commands_after_global_options(command, want):
+    assert " ".join(run_sizes.unwrap(command.split())) == want
+
+
+@pytest.mark.parametrize("command, want", [
     ('sbt "core / test"', 'sbt test'),
     ('sbt "Test / compile"', 'sbt compile'),
     ('sbt "clean; coverage; test; coverageReport"', 'sbt test'),

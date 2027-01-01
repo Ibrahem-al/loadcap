@@ -174,6 +174,12 @@ def test_an_mcp_server_is_certain_only_with_a_closed_pipe(rules):
 # -------------------------------------------------------------------------------------------------- command lines
 @pytest.mark.parametrize("argv, kind", [
     (VITE, kinds.DEV), (NPM, kinds.DEV), (MCP, kinds.MCP), ([NODE, "C:\\x\\pnpm\\bin\\pnpm.cjs", "dev"], kinds.DEV),
+    (["php", "artisan", "test", "--filter", "serve"], None), (["php", "-c", "php.ini", "artisan", "serve"], kinds.DEV),
+    (["php", "-S", "127.0.0.1:8000"], kinds.DEV), (["pnpm", "--filter", "web", "exec", "vercel", "dev"], kinds.DEV),
+    (["npm", "--prefix", "web", "exec", "--", "quarto", "preview"], kinds.DEV),
+    (["bun", "--filter", "web", "x", "react-router", "dev"], kinds.DEV),
+    ([NODE, "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js", "exec", "--", "vercel", "dev"], kinds.DEV),
+    ([NODE, "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npx-cli.js", "-y", "react-router", "dev"], kinds.DEV),
     (["C:\\Python313\\python.exe", "-m", "http.server"], kinds.DEV), (["C:\\v\\Scripts\\python.exe", "C:\\v\\Scripts\\uvicorn.exe", "a:b"], kinds.DEV),
     ([W + "\\node_modules\\@esbuild\\win32-x64\\esbuild.exe", "--service=0.25.0", "--ping"], kinds.HELPER),
     (["C:\\p\\chrome-headless-shell.exe", "--remote-debugging-pipe"], kinds.BROWSER), (["C:\\p\\chrome.exe"], None),
