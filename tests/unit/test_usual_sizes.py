@@ -181,8 +181,8 @@ def test_what_was_learned_or_estimated_counts_more():
 
 def test_the_line_says_where_a_size_comes_from():
     line = lambda *cmd: run_sizes.choose(None, None, None, usual=usual(cmd)).line({})  # noqa: E731
-    assert line("cargo", "build") == "loadcap run: leasing 6 cores and 8 GB (usual for cargo build)"
-    assert line("make", "-j8") == "loadcap run: leasing 8 cores and 4 GB (8 workers in the command; usual for make)"
+    assert line("cargo", "build") == "loadcap run: asks the queue for 6 cores and 8 GB (usual for cargo build)"
+    assert line("make", "-j8") == "loadcap run: asks the queue for 8 cores and 4 GB (8 workers in the command; usual for make)"
 
 
 def test_the_agents_hook_asks_for_the_same(monkeypatch, tmp_path):

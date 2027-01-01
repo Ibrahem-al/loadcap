@@ -19,7 +19,7 @@ CANCELLED = "the job was cancelled or stopped before its command had started; th
 ENDED = "the job was ended while it waited; the command was not run. " + run_endings.ASK_FIRST
 
 
-# (loading the rules for credentials takes longer than all else here, and most commands have nothing that they could match)
+# (loading the rules for credentials takes a millisecond, and most commands have nothing that they could match)
 MAY_HOLD_ONE = re.compile(r"(?i)token|secret|pass|key|auth|credential|cookie|bearer|://|\s-u[\s=]|-user|\b(?:sk|pk|hf)[-_]|AKIA|AIza|eyJ|"
                          r"(?=[\w-]*\d)[\w-]{15,}")
 
@@ -28,8 +28,8 @@ def shown(cmd):
     """The label of a job without --label: its command, without the credentials that can be told by their shape. Other agents read
     it in `loadcap status`, and people paste that into bug reports."""
     if MAY_HOLD_ONE.search(" ".join(cmd)):
-        from . import leftovers
-        cmd = [leftovers.without_credentials(cmd)]
+        from . import credentials
+        cmd = [credentials.without_credentials(cmd)]
     return " ".join(cmd)[:120]
 
 
@@ -64,6 +64,7 @@ class Run(object):
         self.early = None               # a list while the command is being started: the signals that arrive meanwhile
         self.passed_on = False          # a signal to this process that could have ended the command
         self.leaves = None              # when a signal ended the waiting
+        self.asks, self.held = False, None      # POST /jobs has no answer yet; the signal that waits for that
         self.ignored = False            # is Ctrl-C ignored here, and so by the command too?
         self.its_end = {}               # of a job whose command never started
         self.tidy = None
@@ -228,10 +229,23 @@ class Run(object):
         elif self.early is not None:
             self.early.append(signum)           # (quitting now would leave the command running without its lease)
         elif self.leaves is None or time.monotonic() - self.leaves > AGAIN_S:
-            self.leaves = time.monotonic()
-            if signum == signal.SIGINT:
-                raise KeyboardInterrupt
-            raise SystemExit(128 + signum)      # (clean_up takes the job and the lease out of the queue)
+            if self.leaves is None and self.asks and not self.ask.failing:
+                self.leaves, self.held = time.monotonic(), signum
+            else:
+                self.leave(signum)
+
+    def leave(self, signum):
+        self.leaves = time.monotonic()
+        if signum == signal.SIGINT:
+            raise KeyboardInterrupt
+        raise SystemExit(128 + signum)      # (clean_up takes the job and the lease out of the queue)
+
+    def leave_now(self):
+        """A signal came while the job was asked for: without the answer clean_up would not know which job that is, and it would be
+        listed as running for the seconds until the coordinator sees that this process is gone."""
+        signum, self.held = self.held, None
+        if signum is not None:
+            self.leave(signum)
 
     def register(self, most):
         """The job, with what is known of the command. -> the coordinator's answer"""
@@ -244,7 +258,13 @@ class Run(object):
         # (a test or a linter: its last runs may have taken seconds. Whoever says what it needs wants that place)
         if self.known and self.known[3:] and not (args.cpu or args.ram or args.gpu) and self.about:
             self.about["unless_short"] = True
-        job = self.open_job()
+        try:
+            job = self.open_job()
+        except urllib.error.HTTPError as e:
+            if e.code != 404 or not self.own or args.tab:
+                raise
+            self.open_session()     # (it was started again in between, and had this one only in memory: a full disk)
+            job = self.open_job()
         if job.get("state") == "finished":      # (the first answer got lost, and somebody cancelled the job meanwhile)
             run_max_wait.say(CANCELLED)
             raise NotRun()
@@ -253,6 +273,15 @@ class Run(object):
         return job
 
     def open_job(self):
+        # (in an agent's sandbox the coordinator sees the end of this process at once)
+        self.asks = self.box is None
+        try:
+            return self.ask_for_job()
+        finally:
+            self.asks = False
+            self.leave_now()
+
+    def ask_for_job(self):
         r = self.ask("POST", "/jobs", {
             **self.about,
             "session_id": self.sid,
@@ -267,7 +296,7 @@ class Run(object):
             "max_cpu": self.cpu.cores,
             "max_ram": self.memory.gb,
             "limits_dir": run_limits.my_folder(),
-        })
+        }, already=self.leave_now)      # (no answer: the coordinator is away, and nobody waits for that)
         self.jid, self.elsewhere = r["job_id"], bool(r.get("elsewhere"))
         self.cpu.registered(r)
         return r
@@ -293,7 +322,13 @@ class Run(object):
             if init_asks.person_reads():        # (somebody who tries two at once would think that the queue is broken)
                 self.note("loadcap run: not queued, its last runs took under 10 s")
             return {"status": "granted"}
-        lease = self.not_refused(self.open_lease())
+        try:
+            lease = self.open_lease()
+        except urllib.error.HTTPError as e:
+            lease = self.open_lease_again() if e.code == 404 else None      # (as in register)
+            if lease is None:
+                raise
+        self.not_refused(lease)
         self.note(sizes.line(lease))
         self.note(run_max_wait.back(lease))
         if self.watches:
@@ -399,14 +434,14 @@ class Run(object):
         return self.not_refused(lease)
 
     def start(self, lease):
-        cpu, memory = self.cpu, self.memory
+        cpu, memory, slots = self.cpu, self.memory, slots_cmd.taken(lease.get("slots"), self.limit.slots)
         for line in (run_wait.alone(lease), lease.get("cut") and "loadcap run: %s" % run_wait.plain(lease["cut"], 300), self.workers.line(),
-                     slots_cmd.line(lease.get("slots")),
+                     slots_cmd.line(slots),
                      run_sizes.not_held(self.cmd, [o for o, v in (("--max-cpu", cpu.cores), ("--max-ram", memory.gb)) if v])):
             self.note(line)
         env = dict(os.environ, LOADCAP_SESSION_ID=self.sid, LOADCAP_JOB_ID=self.jid, LOADCAP_URL=service.url(),
                    LOADCAP_RUN=run_nested.around_command(self.own))
-        env = self.workers.apply(slots_cmd.environ(env, lease.get("slots")))
+        env = self.workers.apply(slots_cmd.environ(env, slots))
         # MSBuild's server (.NET 11) and workers would build for other jobs too: Pause, Stop and limits then miss a build, or hit another's
         env.setdefault("MSBUILDDISABLENODEREUSE", "1")
         self.usage = run_sizes.Usage()
@@ -485,6 +520,8 @@ class Run(object):
             self.lid = self.own = None
             if code == 128 + signal.SIGTERM and not self.passed_on and self.box is None and service.wait_healthy(RESTART_S):
                 answer = run_retry.job_now(self.api, self.jid)      # (it restarts: did its memory guard end the command just before?)
+        elif self.own and self.box is None and answer.get("state") == "finished":
+            self.lid = None         # (given back with that already, and the end of our session gives back what it may still have: a request less)
         why = run_endings.by_loadcap(answer, code)
         if why:
             print(why, file=sys.stderr, flush=True)

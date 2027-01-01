@@ -2,6 +2,7 @@
 import json
 import re
 import statistics
+import struct
 from pathlib import Path
 
 import pytest
@@ -49,6 +50,33 @@ def test_the_last_picture_and_the_page_have_the_numbers_of_all_rounds():
     for project, part in (("vscode", "without"), ("vscode", "with"), ("vscode", "again"), ("excalidraw", "with"), ("excalidraw", "again")):
         t = took(parts(project, part))
         assert "%.0f s (%.0f to %.0f)" % (statistics.median(t), min(t), max(t)) in PAGE
+
+
+def test_readme_and_website_say_only_what_was_recorded():
+    without, again = FILM["scenes"]
+    rounds = parts("vscode", "without")
+    assert len(rounds) == 9 and all([e[0] for e in r].count(False) == 2 and len(r) == 4 for r in rounds)
+    alts = []
+    for page, path in (("README.md", "site/assets/"), ("site/index.html", "/loadcap/assets/")):
+        text = (ROOT / page).read_text(encoding="utf-8")
+        assert "two of the four checks were killed in each of nine rounds; with loadcap all finished. A script played the model." in text
+        assert "docs/worktrees.md#the-short-film" in text
+        alts += re.findall(r'src="%sclip-light\.(?:gif|png)"[^>]* alt="(.*?)"' % path, text)
+    assert len(alts) == 2 and alts[0] == alts[1]
+    ends = sorted(round(e[1]) for e in without["ended"] if not e[0])
+    for words in ("after %d seconds and another after %d," % tuple(ends), "done after %.0f" % max(e[1] for e in without["ended"]),
+                  "at most %.1f GB" % max(m[1] for m in again["memory"]), "done after %.0f seconds" % max(e[1] for e in again["ended"])):
+        assert words in alts[0]
+
+
+def test_first_pictures_have_a_still_for_reduced_motion_and_room_kept_for_them():
+    readme, page = [(ROOT / p).read_text(encoding="utf-8") for p in ("README.md", "site/index.html")]
+    first = re.search(r"<picture>.*?</picture>", readme, re.S).group(0)
+    wanted = re.findall(r'(?:media="(.*?)" srcset|src)="site/assets/(clip-.*?)"', first)
+    assert wanted == [("(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)", "clip-dark.png"),
+                      ("(prefers-reduced-motion: reduce)", "clip-light.png"), ("(prefers-color-scheme: dark)", "clip-dark.gif"), ("", "clip-light.gif")]
+    size = struct.unpack(">II", (ROOT / "site" / "assets" / "clip-light.png").read_bytes()[16:24])
+    assert 'id="film" src="/loadcap/assets/clip-light.png" width="%d" height="%d"' % size in page
 
 
 def test_nothing_of_a_private_computer_is_in_it():

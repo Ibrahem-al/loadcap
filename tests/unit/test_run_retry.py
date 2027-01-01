@@ -240,6 +240,20 @@ def test_a_coordinator_that_comes_back_with_an_empty_database(world, run):
     assert [j["end_reason"] for j in world.mine()] == ["failed"]
 
 
+@pytest.mark.parametrize("path", ["/jobs", "/leases"])
+def test_a_coordinator_that_has_forgotten_the_session_before_the_wait(world, run, path):
+    """It had it only in memory (a full disk, a locked database), and was started again before the next request."""
+    def fail(method, p):
+        if (method, p) == ("POST", path):
+            world.fail = None
+            world.new_core("b")
+            world.free()
+    world.fail = fail
+    assert run()[:2] == (5, 1)
+    assert [j["end_reason"] for j in world.mine()] == ["failed"]
+    assert [s["status"] for s in world.core.db.q("SELECT * FROM sessions WHERE name<>'other'")] == ["ended"]
+
+
 def test_a_refusal_is_still_a_refusal(world, run):
     def lower_the_cap():
         world.core.update_settings({"max_cpu_cores": 1})
@@ -250,19 +264,37 @@ def test_a_refusal_is_still_a_refusal(world, run):
     assert [(j["state"], j["end_reason"]) for j in world.mine()] == [("finished", "refused")]
 
 
-@pytest.mark.parametrize("sig, code", [(signal.SIGTERM, 143), (system.SIGHUP, 128 + system.SIGHUP)])
-def test_a_signal_during_the_request_for_the_lease_leaves_nothing_behind(world, run, sig, code):
-    real = world.core.request_lease
+@pytest.mark.parametrize("asked", ["create_job", "request_lease"])
+@pytest.mark.parametrize("sig, code", [(signal.SIGTERM, 143), (system.SIGHUP, 128 + system.SIGHUP), (signal.SIGINT, None)])
+def test_a_signal_during_a_request_leaves_nothing_behind(world, run, asked, sig, code):
+    real = getattr(world.core, asked)
 
     def request(body):
         r = real(body)
-        os.kill(os.getpid(), sig)       # the lease is in the queue, and its answer never arrives
+        os.kill(os.getpid(), sig)       # the job or the lease is there, and its answer never arrives
         return r
-    world.core.request_lease = request
+    setattr(world.core, asked, request)
     rc, ran, _err = run()
-    assert (rc.code, ran) == (code, 0)
+    assert (getattr(rc, "code", None), ran, isinstance(rc, KeyboardInterrupt)) == (code, 0, sig == signal.SIGINT)
     assert [(j["state"], j["end_reason"]) for j in world.mine()] == [("finished", "cancelled")]
     assert not [l for l in world.mine("leases") if l["status"] in ("granted", "queued")]
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_a_signal_does_not_wait_for_a_coordinator_that_is_away(world, run, again):
+    """The first request for the job gets no answer. Nobody waits a minute for the second one, and a second Ctrl-C not even for the first."""
+    def fail(method, path):
+        if (method, path) != ("POST", "/jobs"):
+            return None
+        os.kill(os.getpid(), signal.SIGINT)
+        if again:
+            world.t += 2
+            os.kill(os.getpid(), signal.SIGINT)
+        world.down()
+        return TimeoutError("timed out")
+    world.fail = fail
+    rc, ran, _err = run()
+    assert isinstance(rc, KeyboardInterrupt) and ran == 0 and world.t <= 2 and world.log.count(("POST", "/jobs")) == 1
 
 
 @pytest.mark.parametrize("how", ["cancel", "end_session"])
@@ -335,7 +367,7 @@ def test_a_command_that_is_not_installed_does_not_wait_for_its_turn(world, capfd
     world.at = [(50, world.free)]
     assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", "golangci-lint-is-missing", "run"])) == 127
     err = capfd.readouterr().err
-    assert "command not found: golangci-lint-is-missing" in err and "leasing" not in err and "queued" not in err
+    assert "command not found: golangci-lint-is-missing" in err and "asks the queue" not in err and "queued" not in err
     assert ("POST", "/leases") not in world.log and world.t < 50
 
 

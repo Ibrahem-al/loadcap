@@ -28,18 +28,23 @@ for (const box of document.querySelectorAll('.code')) {
   box.append(b);
 }
 
-// The picture on the landing page plays once when it comes into view: all at once, then taking turns.
-const all = document.getElementById('way-all');
-const turns = document.getElementById('way-turns');
-if (all && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  let timer;
+// The film on the landing page is a still until the page has loaded and it comes into view.
+// It starts by itself only if motion is welcome and data isn't scarce; the controls are there either way.
+const still = document.getElementById('film');
+if (still && 'IntersectionObserver' in window) {
   const seen = new IntersectionObserver((entries) => {
     if (!entries.some((e) => e.isIntersecting)) return;
     seen.disconnect();
-    all.checked = true;
-    timer = setTimeout(() => { turns.checked = true; }, 3000);
-  }, { threshold: 0.6 });
-  seen.observe(document.querySelector('.area'));
-  // whoever chooses for themselves is left alone
-  for (const way of [all, turns]) way.addEventListener('change', () => { seen.disconnect(); clearTimeout(timer); });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+    const film = document.createElement('video');
+    for (const name of ['class', 'width', 'height']) film.setAttribute(name, still.getAttribute(name));
+    film.setAttribute('aria-label', still.alt);
+    film.muted = film.loop = film.playsInline = film.controls = true;
+    film.preload = calm ? 'none' : 'auto';
+    film.autoplay = !calm;
+    film.poster = still.currentSrc;
+    film.src = still.currentSrc.replace('.png', '.mp4');
+    still.parentElement.replaceWith(film);
+  });
+  addEventListener('load', () => seen.observe(still));
 }

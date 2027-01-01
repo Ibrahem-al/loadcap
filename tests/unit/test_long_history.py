@@ -68,6 +68,18 @@ def test_the_state_has_the_newest_ended_sessions_and_those_of_what_it_lists(core
     assert ids[0] not in [s["id"] for s in core.build_state()["sessions"]], "a day later it is left out, as before"
 
 
+def test_the_sessions_of_a_busy_day_are_asked_for_in_the_same_words(core, monkeypatch):
+    """Python keeps the last 128 different questions ready, and one with hundreds of ids takes 80 KB."""
+    monkeypatch.setattr(snapshot, "MOST_ENDED", 0)
+    ids = [core.register_session({"name": "s%d" % i})["session_id"] for i in range(501)]
+    core.db.x("UPDATE sessions SET status='ended', ended_at=?", (time.time(),))
+    texts, q = set(), core.db.q
+    monkeypatch.setattr(core.db, "q", lambda sql, args=(): texts.add(sql) or q(sql, args))
+    for n in (1, 2, 499, 500, 501):
+        assert sorted(s["id"] for s in core.recent_sessions(core.db, ids[:n])) == sorted(ids[:n])
+    assert len(texts) == 2
+
+
 def test_the_short_report_counts_what_the_long_one_does(core):
     sid, t = core.register_session({"name": "s"})["session_id"], time.time()
     for i, fields in enumerate((

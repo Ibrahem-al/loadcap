@@ -186,7 +186,7 @@ loadcap status</code></pre></div>
 <li><strong>Try the way out:</strong> queue two runs of a minute, log out, come back and look. On some servers <a href="https://www.freedesktop.org/software/systemd/man/latest/logind.conf.html"><code>KillUserProcesses=yes</code></a> ends everything at logout.</li>
 <li><strong>“Killed” without a CUDA message</strong> means that main memory ran out, not the card’s. <a href="/loadcap/exit-code-137-killed/">How to tell</a>.</li>
 </ul>
-<p class="meta">Tried on 31 December 2026 on GitHub’s Ubuntu 24.04 computers, which have no graphics card: Task Spooler 1.0.1, Pueue 4.0.5, GPU Task Spooler 1522ab0 with a stand-in for NVIDIA’s library, simple_gpu_scheduler from PyPI, Slurm 23.11.4 and loadcap 0.7.1 with later changes from its main branch. The runs only slept for some seconds. We haven’t tried a real training, a real card, AMD’s cards or a restart of the whole computer. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/gpu-queues">The scripts and what they printed</a>. AI helped run the tests and write this guide.</p>
+<p class="meta">Tried on 31 December 2026 on GitHub’s Ubuntu 24.04 computers, which have no graphics card: Task Spooler 1.0.1, Pueue 4.0.5, GPU Task Spooler 1522ab0 with a stand-in for NVIDIA’s library, simple_gpu_scheduler from PyPI, Slurm 23.11.4 and loadcap as it was shortly before 0.8.0. The runs only slept for some seconds. We haven’t tried a real training, a real card, AMD’s cards or a restart of the whole computer. <a href="https://github.com/Ibrahem-al/loadcap/tree/main/bench/gpu-queues">The scripts and what they printed</a>. AI helped run the tests and write this guide.</p>
 </div>
 </div>
 </article></main>

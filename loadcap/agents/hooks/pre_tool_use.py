@@ -21,7 +21,7 @@ A project's .loadcap.json can list more commands to queue, and some to leave alo
 What it says, it says to the person and not to the model (systemMessage), and seldom: as a plugin that loadcap is not
 installed (once per session, see hint()), that it wasn't running (the same, see not_running()), and that one of the user's
 rules or the app keeps a command out of the queue (once per project, see kept_out() and LEFT_ALONE). Each time, but only while the queue is busy: what
-the command waits for (see waits_for()). LOADCAP_HOOK=quiet: nothing.
+the command waits for (see waits_for()), and with the first of these lines, once, where to see it earlier (see earlier()). LOADCAP_HOOK=quiet: nothing.
 """
 import sys
 
@@ -47,7 +47,7 @@ import re  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))      # (other programs load this file from elsewhere)
 from heavy_commands import _composer_script, _package_scripts, _timed, _waits_for_somebody, heavy, unwrap  # noqa: E402
 from heavy_programs import ALL, HEAVY, MAY_BE_SHORT, _endless, _half, never  # noqa: E402
-from permission_rules import RULES, _project_dirs, _repository, allows_only, behind_loadcap, misses, rules_for, session_in  # noqa: E402
+from permission_rules import RULES, _project_dirs, _repository, allows_only, behind_loadcap, may_mean, misses, rules_for, session_in, with_home  # noqa: E402
 from shell_line import ASSIGN, UNREADABLE, Unsure, parse  # noqa: E402
 import permission_rules  # noqa: E402
 import started_by  # noqa: E402
@@ -398,14 +398,19 @@ def _insertion(cmd, line, cwd, path_changed, agent, kept, added=()):
         return None                         # an alias, a shell function or a typo: loadcap could not run it
     # (...and `time CI=1 npx next build`, `CI=1 npx next build`)
     forms += [[w.text for w in words], [w.text for w in words[first:]]]
+    if agent == "claude":                   # (`$HOME/.cargo/bin/cargo build`: a rule can name the program by its full path)
+        forms += [[with_home(w) for w in f] for f in forms if any("$HOME" in w for w in f)]
     # (`cargo` is /opt/homebrew/bin/cargo too. In Claude Code `gradlew` is also ./gradlew)
     forms += [[os.path.basename(f[0])] + f[1:] for f in forms if f and not ASSIGN.match(f[0]) and "/" in f[0][:None if agent == "claude" else 1]]
     # (`cargo test "a b"` also as Claude Code compares it, without the quotes, and as the others do, with them)
     texts = [line[words[-len(f)].start:end] for f in forms if f and f == [w.text for w in words[-len(f):]] for end in (words[-1].end, cmd.end)]
-    rules = list(rules_for(agent, cwd, *forms + [" ".join(f).split() for f in forms], texts=texts + [line[cmd.start:cmd.end]]))
+    forms += [" ".join(f).split() for f in forms]           # (without empty words, as in `cargo build "" --release`)
+    rules = list(rules_for(agent, cwd, *forms, texts=texts + [line[cmd.start:cmd.end]]))
+    every = list(RULES[agent](cwd or "/"))
+    rules += [r for r in every if r.kind != "allow" and may_mean(r, words)]
     if agent == "claude":                   # (`xcodebuild -scheme "My *` cuts a word, so only the text itself shows that it fits)
         new = "\0 run -- " + line[words[k].start:cmd.end]           # (whatever loadcap is called here, only a `*` at the start fits it)
-        rules += [r for r in RULES[agent](cwd or "/") if r.line and any(misses(r, t, new) for t in texts)]
+        rules += [r for r in every if r.line and any(misses(r, t, new) for t in texts)]
     if rules:
         kept += rules
         return None
@@ -586,6 +591,25 @@ def waits_for(agent, hit, cwd=None):
         return None
 
 
+def earlier(agent):
+    """Once, below the first line of waits_for(): where a person sees it while the command waits. Claude Code (2.1.358) shows what a hook says
+    only when the command has ended, so that a wait looks like a slow build. Nothing is changed for them. Only in a terminal: its
+    window in an editor or app has no such status line."""
+    if agent != "claude" or os.environ.get("CLAUDE_CODE_ENTRYPOINT") != "cli":
+        return None
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    try:
+        with open(os.path.join(base, "settings.json"), encoding="utf-8") as f:
+            if "loadcap" in json.dumps(json.load(f).get("statusLine") or ""):
+                return None
+    except (OSError, ValueError, AttributeError):
+        pass                                # (no settings, so no status line)
+    if not first_time("status-line"):
+        return None
+    return "Claude Code shows this only when the command has ended. To see the queue while a command waits, put it into the status line: " \
+           "https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#claude-code (This is said once.)"
+
+
 def not_running(agent, event, why):
     """One line, once per session: the queue isn't there. After a restart of the computer nobody would notice."""
     if not may_talk(agent) or not first_time("session", str(event.get("session_id") or "")):
@@ -632,29 +656,40 @@ def answer(agent, event):
         return None
     if event.get("tool_target_is_remote") or event.get("review_only"):
         return None                         # (Codex) runs on another machine, or is only being reviewed
-    alone = nobody_to_ask(event.get("permission_mode")) if agent == "claude" else None
-    if alone == "nobody":
-        return None
-    permission_rules._more[:] = [started_by.settings] if agent == "claude" else []
+
+    def alone():        # (in an app it reads the programs above this one. Most commands are light, and stay as they are without that)
+        return nobody_to_ask(event.get("permission_mode")) if agent == "claude" else None
+
+    def settings():     # (nothing is started for a command that stays as it is)
+        who = alone()
+        return None if who == "nobody" else coordinator_settings() if who else settings_started()
+    permission_rules._more[:] = [started_by.settings, lambda: permission_rules.skill_denies(event.get("transcript_path"))] if agent == "claude" else []
     import time
     kept, sizes, cwd, began = [], [], event.get("cwd") or None, time.time()
     try:
         if WINDOWS and not (agent == "claude" and event["tool_name"] == "Bash"):
+            if alone() == "nobody":
+                return None
             import powershell_line
             new = powershell_line.rewrite(tool_input["command"], cwd, sys.modules[__name__], agent, sizes=sizes)
         else:
-            # (alone: nothing is started for a command that stays as it is)
-            new = rewrite(tool_input["command"], cwd, agent, settings=coordinator_settings if alone else None, kept=kept, sizes=sizes)
+            new = rewrite(tool_input["command"], cwd, agent, settings=settings, kept=kept, sizes=sizes)
     except NotInstalled:
-        return hint(agent, event)
+        return None if alone() == "nobody" else hint(agent, event)
     except NotRunning as e:
         return not_running(agent, event, str(e))
-    if alone and new:
-        told = may_talk(agent) and first_time(alone, _repository(cwd or "/"))
-        return {"systemMessage": LEFT_ALONE[alone]} if told else None
+    if not new and not kept:
+        return None                         # (the usual case)
+    who = alone()
+    if who == "nobody":
+        return None
+    if who and new:
+        told = may_talk(agent) and first_time(who, _repository(cwd or "/"))
+        return {"systemMessage": LEFT_ALONE[who]} if told else None
     says = [kept_out(agent, cwd, kept)]
     if new and time.time() - began < 1.5:           # (else it is too busy to be asked again: respond() has 5 seconds)
-        says += [waits_for(agent, hit, cwd) for hit in sizes[:1]]
+        waits = [waits_for(agent, hit, cwd) for hit in sizes[:1]]
+        says += waits + ([earlier(agent)] if any(waits) else [])
     says = {"systemMessage": "\n".join(s for s in says if s)} if any(says) else {}
     if not new:
         return says or None

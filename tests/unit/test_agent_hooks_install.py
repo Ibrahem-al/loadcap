@@ -87,6 +87,19 @@ def test_an_old_hook_is_updated_in_place(home, monkeypatch):
     assert p.read_text() == '{"a": 1}'
 
 
+def test_codex_shows_the_hook_by_its_title_and_an_old_one_stays_trusted(home):
+    """Codex asks for trust by this title. It is part of what is trusted: a hook from before it had one must not change."""
+    assert agent_hooks.install("codex", **quiet) == "added"
+    p = home / ".codex" / "hooks.json"
+    doc = json.loads(p.read_text())
+    ours = doc["hooks"]["PreToolUse"][0]["hooks"][0]
+    assert ours.pop("statusMessage") == agent_hooks.TITLE and "loadcap" in agent_hooks.TITLE
+    p.write_text(json.dumps(doc))
+    assert agent_hooks.install("codex", **quiet) == "unchanged" and json.loads(p.read_text()) == doc
+    agent_hooks.install("claude", **quiet)          # (it would show the title at each command)
+    assert "statusMessage" not in (home / ".claude" / "settings.json").read_text()
+
+
 def test_an_update_also_renews_what_the_hook_runs_for(home):
     """0.5.0 wrote "Bash" for Claude Code. What somebody has changed stays."""
     p = home / ".claude" / "settings.json"
@@ -317,6 +330,7 @@ def test_plugin_files_agree_with_the_package():
         assert cmd == '/bin/sh "${CLAUDE_PLUGIN_ROOT}/hooks/run.sh" pre_tool_use.py %s 2>/dev/null || exit 0' % agent
     # (the line above is for sh; in PowerShell it would be an error at every command of the agent)
     assert load("loadcap", "agents", "hooks", "codex.json")["hooks"]["PreToolUse"][0]["hooks"][0]["commandWindows"] == "exit 0"
+    assert load("loadcap", "agents", "hooks", "codex.json")["hooks"]["PreToolUse"][0]["hooks"][0]["statusMessage"] == agent_hooks.TITLE
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the plugin's line is for sh")
@@ -362,11 +376,14 @@ def test_the_plugins_hook_in_a_folder_of_a_project_and_in_the_home_folder(tmp_pa
     (home / "w" / "project" / "web").mkdir()
     (tmp_path / "t").mkdir()
 
-    def started(cwd):
+    def started(cwd, first=inside):
         return subprocess.run(["/bin/sh", str(tmp_path / "run.sh"), "pre_tool_use.py", "claude"], cwd=str(cwd), stdin=subprocess.DEVNULL,
-                              stdout=subprocess.PIPE, env={"HOME": str(home), "PATH": "%s:%s" % (inside, outside), "TMPDIR": str(tmp_path / "t")},
+                              stdout=subprocess.PIPE, env={"HOME": str(home), "PATH": "%s:%s" % (first, outside), "TMPDIR": str(tmp_path / "t")},
                               universal_newlines=True).stdout.strip()
     assert started(home / "w" / "project" / "web") == started(home / "w" / "project") == "miniconda3"
+    shouted = home / "W" / "PROJECT"        # (macOS: the same folder)
+    if shouted.exists():
+        assert started(shouted) == started(shouted / "WEB") == started(home / "w" / "project", shouted / ".venv" / "bin") == "miniconda3"
     (home / ".git").mkdir()                 # (dotfiles)
     assert started(home / "w" / "project" / "web") == "miniconda3" and started(home) == "miniconda3"
 

@@ -7,7 +7,7 @@
 A trial has a loadcap home, a coordinator on a free port (--port) and `loadcap run` commands of its own, whose jobs sleep. For
 --ticks half-seconds it draws from TROUBLE: the coordinator is killed, stopped, frozen, or dies between two writes; the disk is full; the clock
 is set; `loadcap run` gets SIGKILL, SIGTERM or Ctrl-C, also at the points in chaos_site/chaos_run.py; jobs are paused, resumed, stopped and
-cancelled. Then all trouble ends, and `check` compares what the jobs themselves left (a file at their start and at their end) with
+cancelled; another program locks the database. Then all trouble ends, and `check` compares what the jobs themselves left (a file at their start and at their end) with
 the exit codes, the history and the queue. tests/unit/liveness_sim.py does the like on a simulated machine, thousands of times faster.
 
 The full disk and the clock are stand-ins (chaos_site/sitecustomize.py). With --disk FOLDER the loadcap home lies in that folder, which must be a
@@ -62,6 +62,13 @@ else:
 open(os.path.join(d, n + ".end"), "w").close()
 sys.exit(int(code))
 """
+# A program that may only read the files keeps them locked (a command in an agent's sandbox can)
+LOCK = """import fcntl, sys, time
+fds = [open(p, "rb") for p in sys.argv[1:]]
+for f in fds:
+    fcntl.lockf(f, fcntl.LOCK_SH)
+time.sleep(300)
+"""
 POINTS = ("job-before", "job-after", "lease-before", "lease-after", "claim-before", "claim-after", "start-before", "started", "noted",
           "guarded", "told-before", "told-after", "end-before", "end-between", "end-after", "tidy-after")
 # After these the command goes on, or had ended already. ("started" and "noted": less than a millisecond, before the small process that ends it has
@@ -103,6 +110,7 @@ class Trial(object):
         self.url = "http://127.0.0.1:%d" % port
         self.t0, self.room_at, self.clients, self.off, self.frozen_until, self.down_until, self.full_until = time.time(), 0, [], 0, 0, 0, 0
         self.version, self.forgot, self.away, self.wrong, self.server = -1, [], [], [], None
+        self.locker, self.locked_until = None, 0
         self.counts, self.log_from = collections.Counter(), 0
         self.upgrade()
 
@@ -160,7 +168,7 @@ class Trial(object):
 
     def in_memory(self):
         """May it have changes that are not in the file yet? (It tries every 6 seconds whether there is room again, once it is no longer frozen.)"""
-        return self.full_until or time.time() < self.room_at + 40
+        return self.full_until or self.locker or time.time() < self.room_at + 40
 
     def end_it(self, sig, down):
         p = self.coordinator()
@@ -283,6 +291,20 @@ class Trial(object):
         self.full_until = time.time() + self.rng.choice((3, 15, 40))
         return "for %d s" % (self.full_until - time.time())
 
+    def t_lock(self):
+        if WINDOWS or self.locker:
+            return False
+        db = os.path.join(self.home, "state.db")
+        files = [f for f in self.rng.choice(((db + "-shm",), (db, db + "-shm", db + "-wal", db + ".in-use"))) if os.path.exists(f)]
+        self.locker = subprocess.Popen([sys.executable, "-c", LOCK] + files)
+        self.locked_until = time.time() + self.rng.choice((3, 15, 40))
+        return "%s for %d s" % (", ".join(map(os.path.basename, files)), self.locked_until - time.time())
+
+    def unlock(self):
+        self.locker.kill()
+        self.locker.wait()
+        self.locker, self.room_at = None, time.time()
+
     def fill(self):
         """Every last block of the disk that the home is on."""
         with open(self.ballast, "wb", 0) as f:
@@ -332,7 +354,7 @@ class Trial(object):
     def t_all(self):
         return bool(self.api("POST", self.rng.choice(("/pause-all", "/resume-all")), {}))
 
-    TROUBLE = (("kill", 5), ("kill_for_long", 1), ("die_between", 6), ("stop", 3), ("freeze", 3), ("clock", 3), ("full", 2), ("signal", 14),
+    TROUBLE = (("kill", 5), ("kill_for_long", 1), ("die_between", 6), ("stop", 3), ("freeze", 3), ("clock", 3), ("full", 2), ("lock", 3), ("signal", 14),
                ("pause", 14), ("resume", 18), ("stop_job", 5), ("cancel", 5), ("all", 2))
 
     def calm(self, all_of_it=False):
@@ -342,6 +364,9 @@ class Trial(object):
             os.unlink(self.ballast or os.path.join(self.top, "full"))
             self.full_until, self.room_at = 0, time.time()
             self.log("room on the disk")
+        if self.locker and (all_of_it or now > self.locked_until):
+            self.unlock()
+            self.log("the database is free again")
         if self.frozen_until and (all_of_it or now > self.frozen_until):
             p = self.coordinator()
             if p:
@@ -535,6 +560,8 @@ class Trial(object):
 
     def clear_up(self):
         """Ends only what belongs to this trial: the coordinator that works in its home, its `loadcap run` commands and its jobs."""
+        if self.locker:
+            self.unlock()
         p = self.coordinator()
         if p is not None:
             p.resume()

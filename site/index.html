@@ -45,7 +45,7 @@
   "codeRepository": "https://github.com/Ibrahem-al/loadcap",
   "programmingLanguage": "Python",
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
-  "version": "0.7.1"
+  "version": "0.8.0"
 }
 </script>
 </head>
@@ -66,41 +66,26 @@
   <div class="pitch">
     <div>
       <p class="lede">A free local queue for the builds and tests that Codex, Claude Code and other coding agents start. With <code>loadcap run --</code> in front, a command starts once it fits beside the others. Until then it waits and tells you why.</p>
+      <p>One agent is enough for <code>loadcap leftovers</code>: it lists the dev servers, test watchers and headless browsers that agents left running, on macOS and Linux. Most are marked “maybe”: you decide. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#when-they-stay">When that happens</a>.</p>
       <div class="get">
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-        <p>With Homebrew. Without it, or on Windows: <a href="#install">one line does it</a>.</p>
+        <p>With Homebrew. Without it, or on Windows: <a href="#install">one line does it</a>. Not sure that you need it? <a href="#need">Look at your last week</a>.</p>
       </div>
       <div class="actions">
         <a class="btn primary" href="#install">Try it</a>
         <a class="btn" href="https://github.com/Ibrahem-al/loadcap">View on GitHub</a>
       </div>
     </div>
-    <figure class="load">
-      <fieldset class="ways">
-        <legend class="unseen">Five jobs, two ways</legend>
-        <input class="unseen" type="radio" name="way" id="way-all" autocomplete="off"><label for="way-all">All at once</label>
-        <input class="unseen" type="radio" name="way" id="way-turns" autocomplete="off" checked><label for="way-turns">Through loadcap</label>
-      </fieldset>
-      <div class="area" role="img" aria-label="Five builds started at once go over the memory limit; the same five taking turns stay under it.">
-        <div class="room"></div>
-        <div class="jobs">
-          <div class="job" style="--x:0;--w:4;--y:0;--h:6;--cy:0"><b>cargo test</b> <span>6 GB</span></div>
-          <div class="job" style="--x:0;--w:3;--y:6;--h:5;--cy:6"><b>next build</b> <span>5 GB</span></div>
-          <div class="job over" style="--x:3;--w:3;--y:8;--h:4;--cy:11"><b>playwright</b> <span>4 GB</span></div>
-          <div class="job over" style="--x:4;--w:3;--y:0;--h:4;--cy:15"><b>pytest</b> <span>4 GB</span></div>
-          <div class="job over" style="--x:4;--w:3;--y:4;--h:3;--cy:19"><b>vite build</b> <span>3 GB</span></div>
-          <div class="job wait" style="--x:0;--w:3;--y:19.6;--h:2.2">playwright waits</div>
-          <div class="job wait" style="--x:0;--w:4;--y:16.9;--h:2.2">pytest waits</div>
-          <div class="job wait" style="--x:0;--w:4;--y:14.2;--h:2.2">vite build waits</div>
-          <div class="toomuch">10 GB<br>too much</div>
-        </div>
-        <div class="limit"><span>12 GB free</span></div>
-      </div>
-      <figcaption>An example, not a measurement: five jobs, drawn by the memory they need and the time they take. Waiting has a price: jobs that would have fit side by side finish later.</figcaption>
+    <figure class="shown">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/clip-dark.png">
+        <img class="film clip" id="film" src="/loadcap/assets/clip-light.png" width="780" height="1120" alt="Two Codex and two Claude Code on one Linux computer with 16 GB, each asked to check the types of VS Code. Without loadcap all four checks run at once and the memory fills up: one is killed after 57 seconds and another after 137, the others are done after 198. With loadcap, in its second round, they take turns: at most 8.9 GB are in use, and all are done after 124 seconds. All rounds: 18 of 36 checks killed without loadcap, 0 of 36 with it. Four builds of Excalidraw on a Mac with 7 GB: 7 minutes or more without loadcap, in 3 of 5 rounds over 10; with it under 5. Jobs that fit side by side don’t need it.">
+      </picture>
+      <figcaption>Four agents type-check VS Code at once on Linux with 16 GB: two of the four checks were killed in each of nine rounds; with loadcap all finished. A script played the model. Waiting has a price: jobs that would have fit side by side finish later. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/worktrees.md#the-short-film">What the film shows, and all rounds</a>.</figcaption>
     </figure>
   </div>
   <dl class="facts">
-        <div><dt>Version</dt><dd>0.7.1, early</dd></div>
+        <div><dt>Version</dt><dd>0.8.0, early</dd></div>
         <div><dt>Runs on</dt><dd>macOS and Linux; experimental on Windows</dd></div>
         <div><dt>Needs</dt><dd>Python 3.9 or newer, no root</dd></div>
         <div><dt>Privacy</dt><dd>No account, no telemetry</dd></div>
@@ -116,7 +101,7 @@
     </div>
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="/loadcap/assets/readme-demo-dark.svg">
-      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="678" loading="lazy" alt="Two agents run pytest. The third agent’s npm run build waits, because only 1 of the agents’ 9 cores is free. It starts by itself after 5 seconds, when agent 1 is done.">
+      <img class="film" src="/loadcap/assets/readme-demo-light.svg" width="830" height="678" loading="lazy" alt="Two agents run pytest. The third agent’s npm run build waits, because only 1 of the agents’ 9 cores is free. It starts by itself after 4 seconds, when agent 1 is done.">
     </picture>
 </div></section>
 
@@ -148,6 +133,18 @@
     </figure>
 </div></section>
 
+<section class="sec" id="need" aria-labelledby="need-h"><div class="wrap split">
+    <div class="intro">
+      <h2 id="need-h">Do you need it?</h2>
+      <p>Claude Code and Codex keep logs of their sessions on your computer. <code>loadcap overlaps</code> reads those of the last week and says how often their builds and tests ran at the same time, and whether they had room. If they had, it says so: then loadcap would change little.</p>
+    </div>
+    <div>
+<div class="code"><pre tabindex="0"><code>uvx --from git+https://github.com/Ibrahem-al/loadcap \
+  loadcap overlaps</code></pre></div>
+      <p>On macOS or Linux, with <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>. Your prompts are in those logs too: it takes only the commands, their folders and times, changes none of your files and sends nothing. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/look.md#before-you-use-it-loadcap-overlaps">What it reads, and what it can’t know</a>.</p>
+    </div>
+</div></section>
+
 <section class="sec" id="install" aria-labelledby="inst-h"><div class="wrap">
     <div class="intro">
       <h2 id="inst-h">Install</h2>
@@ -169,6 +166,7 @@
 <div class="code"><pre tabindex="0"><code>uvx --from git+https://github.com/Ibrahem-al/loadcap \
   sh -c 'loadcap start &amp;&amp; loadcap doctor; loadcap shutdown'</code></pre></div>
         <p>To keep it, run <code>loadcap init</code>: it starts loadcap at every login. <a href="https://github.com/Ibrahem-al/loadcap#other-installs-and-upgrades">Upgrade</a> or <a href="https://github.com/Ibrahem-al/loadcap#uninstall">uninstall</a>.</p>
+        <p>What you will notice: a build that doesn’t fit waits and says for what. With two agents on a big computer that may never happen; <code>loadcap init</code> says how many builds fit on yours.</p>
       </div>
     </li>
     <li class="step">

@@ -466,12 +466,12 @@ export function DetailProvider({ children }) {
   return <DetailCtx.Provider value={value}>{children}{sel && <Boundary label="Job details"><DetailPanel sel={sel} close={value.close} opener={opener} /></Boundary>}</DetailCtx.Provider>;
 }
 // Click anywhere on a card/row (not on its own buttons or links) opens the details.
-function openProps(open, sel) {
+export function openProps(open, sel) {
   return {
     onClick: (e) => { if (!e.target.closest('button, a, select, input, textarea, label')) open(sel, e.currentTarget.querySelector('.job-open')); },
   };
 }
-function OpenBtn({ sel, children }) {
+export function OpenBtn({ sel, children }) {
   const { open } = useDetail();
   return <button type="button" className="job-open" data-job={sel.job} onClick={(e) => open(sel, e.currentTarget)} aria-haspopup="dialog"><Words>{children}</Words></button>;
 }
@@ -648,8 +648,9 @@ export function DetailPanel({ sel, close, opener }) {
 // ---------------------------------------------------------------- Running now
 function JobCard({ j, lease }) {
   const ctx = useApp();
-  const { now, controls } = ctx;
+  const { now, controls, state } = ctx;
   const { open } = useDetail();
+  const cloud = hasCloud(state);
   noteProgress(j);
   const d = describe(ctx, j);
   const p = progressOf(j);
@@ -673,8 +674,8 @@ function JobCard({ j, lease }) {
     <li className={`job-card is-${txt(j.state) || 'unknown'} ${isNum(p) ? '' : 'is-plain'}`} {...openProps(open, sel)}>
       <div className="job-title"><OpenBtn sel={sel}>{d.label}</OpenBtn></div>
       {/* title + pills: the state and its modifiers on one row; the machine is on the "On:" line (desktop) or beside the pill (phone) */}
-      <div className="job-state"><Pill tone={jobTone(j)}>{jobStateText(j)}</Pill><span className="job-where-p"><WhereChip backend={j.backend} plain /></span><JobFlags job={j} className="jf-inline" /></div>
-      <WhatLine d={d} clamp={1} where={j.backend} />
+      <div className="job-state"><Pill tone={jobTone(j)}>{jobStateText(j)}</Pill>{cloud && <span className="job-where-p"><WhereChip backend={j.backend} plain /></span>}<JobFlags job={j} className="jf-inline" /></div>
+      <WhatLine d={d} clamp={1} where={cloud ? j.backend : null} />
       {isNum(p) && (
         <div className="job-progress">
           {/* on a phone the % sits at the right end of the bar line, as on every other phone job card */}
@@ -888,16 +889,18 @@ function Lane({ b, board, strip = false }) {
 }
 
 // Colab and Kaggle have a place in Now only for somebody who uses them (Computers always lists them)
-const inUse = (state, b) => b === 'mac' || !!obj(state.cloud)[b] || [state.jobs, state.leases, state.queue].some((list) => arr(list).some((x) => x && x.backend === b));
+function inUse(state, b) { return b === 'mac' || !!obj(state.cloud)[b] || [state.jobs, state.leases, state.queue].some((list) => arr(list).some((x) => x && x.backend === b)); }
+// Without a cloud every job is on this computer, so nobody has to be told where it runs
+export const hasCloud = (state) => LANES.some((b) => b !== 'mac' && inUse(state, b));
 // ...and Results and Computers a place in the menu only for somebody who trains models or uses a cloud
-export const hasTraining = (state) => LANES.some((b) => b !== 'mac' && inUse(state, b)) || arr(state.jobs).some((j) => j && hasSteps(j)) || arr(state.panels).length > 0 || arr(state.versions).length > 0;
+export const hasTraining = (state) => hasCloud(state) || arr(state.jobs).some((j) => j && hasSteps(j)) || arr(state.panels).length > 0 || arr(state.versions).length > 0;
 export function RunningNow({ board }) {
   const { state } = useApp();
   const total = LANES.reduce((n, b) => n + (board.running[b] || []).length, 0);
   const busy = LANES.filter((b) => (board.running[b] || []).length);
   const idle = LANES.filter((b) => !(board.running[b] || []).length && inUse(state, b));
   return (
-    <Card id="sec-now" title="Running now" className="board-card flat-phone" sub={total ? `${plural(total, 'job')} running. ${TOUCH ? 'Tap' : 'Click'} a job for details.` : 'Nothing is running right now.'}>
+    <Card id="sec-now" title="Running now" className="board-card flat-phone" sub={total ? `${busy.length > 1 ? `${plural(total, 'job')} running. ` : ''}${TOUCH ? 'Tap' : 'Click'} a job for details.` : 'Nothing is running right now.'}>
       {busy.length > 0 && (
         <div className={`lanes lanes-n${busy.length}`}>
           {busy.map((b) => <Boundary key={b} label={`${laneName(b)} lane`}><Lane b={b} board={board} /></Boundary>)}
@@ -984,7 +987,7 @@ function QueueRow({ row, idx, group }) {
       <div className="q-meta jrow-meta">
         {/* "● session · tab", then the session's task clamped to 2 lines with "more" / "less" */}
         <WhatLine d={d} />
-        <span className={`q-prio ${row.priority === 1 ? 'is-p1' : ''}`}>{priorityText(row.priority)}</span>
+        {row.priority !== 2 && <span className={`q-prio ${row.priority === 1 ? 'is-p1' : ''}`}>{priorityText(row.priority)}</span>}
         {wants && <span className="q-wants">asks for <Seps>{leaseParts(row.lease)}</Seps></span>}
         {row.since != null && <span className="q-wait">waiting {duration(ageSec(row.since, now))}</span>}
         {/* (each computer's queue stands under its name) */}
@@ -1078,7 +1081,7 @@ export function QueueBoard({ board }) {
           {groups.map((b) => (
             <Boundary key={b} label={`${laneName(b)} queue`}>
               <section className="q-group" aria-label={`${laneName(b)} queue`}>
-                <h3 className="q-group-title">{laneName(b)} <span className="muted">· {counts(board.queue[b])}</span></h3>
+                {(groups.length > 1 || board.other.length > 0 || heldN > 0 || hasCloud(state)) && <h3 className="q-group-title">{laneName(b)} <span className="muted">· {counts(board.queue[b])}</span></h3>}
                 {list(b, board.queue[b])}
               </section>
             </Boundary>
@@ -1225,7 +1228,13 @@ function attentionText(a, controls, now) {
 }
 const ATTN = { hold: 'Held', confirm: 'Confirm it stopped', detached: 'Detached', unconfirmed: 'Stop not confirmed', relaunch: 'Needs relaunch', blocks: 'Paused · others wait', never: "Can't start" };
 
-// the first block of Now. Each item with its actions inline; one quiet line when nothing needs the user.
+// the first block of Now. Each item with its actions inline. When nothing needs the user it is one line, which says in a sentence what goes on.
+function nowWords({ running, queued }) {
+  if (!running && !queued) return 'Nothing is running or waiting.';
+  const run = running ? `${plural(running, 'job')} ${running === 1 ? 'is' : 'are'} running` : 'Nothing is running';
+  if (!queued) return `${run}, nothing waits.`;
+  return `${run}. ${running ? queued : plural(queued, 'job')} ${queued === 1 ? 'waits, and starts by itself when it is its' : 'wait, and start by themselves when it is their'} turn.`;
+}
 export function AttentionList({ board }) {
   const { controls, now, state } = useApp();
   // "Needs you" everywhere; the read-only views (public site, public preview) say "Needs the owner"
@@ -1238,8 +1247,8 @@ export function AttentionList({ board }) {
     const rests = board.paused.filter((j) => txt(j.reason) !== 'heat' && !(txt(j.reason) === 'sleep' && !macAwake(state))).length;
     return (
       <section className="attn-quiet" id="sec-attention" aria-label={`Needs ${who}`}>
-        <span className="attn-ok" aria-hidden="true">✓</span>{!rests ? `Nothing needs ${who}. Every job can carry on by itself.`
-          : `Nothing needs ${who} now. ${plural(rests, 'job')} ${rests === 1 ? 'stays' : 'stay'} paused until ${controls ? 'you resume' : 'the owner resumes'} ${rests === 1 ? 'it' : 'them'}.`}
+        <span className="attn-ok" aria-hidden="true">✓</span><p className="attn-now"><b>{nowWords(bucketCounts(board))}</b>{' '}{!rests ? `Nothing needs ${who}.`
+          : `Nothing needs ${who} now. ${plural(rests, 'job')} ${rests === 1 ? 'stays' : 'stay'} paused until ${controls ? 'you resume' : 'the owner resumes'} ${rests === 1 ? 'it' : 'them'}.`}</p>
       </section>
     );
   }
@@ -1275,7 +1284,7 @@ export const wasRelaunched = (set, j) => set.has(j.id) || set.has(`label:${txt(j
 // ---------------------------------------------------------------- History
 const PAGE = 20;
 const FIRST = 10;         // History opens with the newest 10; "Show more" goes to 20, then pages by 20
-function endingOf(j, relaunched) {
+export function endingOf(j, relaunched) {
   const e = txt(j.end_reason);
   if (e === 'cancelled') return ['neutral', 'Cancelled'];
   if (e === 'stopped') return ['neutral', 'Stopped'];   // a stopped run is never "Done"/"Completed"
@@ -1336,8 +1345,8 @@ function endingTitle(j, relaunched) {
 }
 
 // when a finished job ended (a public snapshot has only its last change)
-function endedAt(j) { return isNum(j.ended_at) ? j.ended_at : j.updated_at; }
-const ranText = (s) => (s < 1 ? 'under 1 s' : duration(s));
+export function endedAt(j) { return isNum(j.ended_at) ? j.ended_at : j.updated_at; }
+export const ranText = (s) => (s < 1 ? 'under 1 s' : duration(s));
 // How long a finished job ran: [time, note under it, title]. Its compute time (training client), or how long the command of
 // a `loadcap run` ran without its time in the queue; only a job of another kind falls back to start to end.
 function ranFor(j) {
@@ -1396,13 +1405,14 @@ export function History({ board }) {
   // relaunch events and metric series, indexed once for the whole list
   const relaunched = useMemo(() => relaunchedSet(state.events), [state.events]);
   const page = list.slice(0, shown);
+  const cloud = hasCloud(state), steps = cloud || list.some(stepText);        // (a column that would be empty is left out)
   const next = Math.min(noMore ? list.length : total, shown < PAGE ? PAGE : shown + (shown < 5 * PAGE ? PAGE : 5 * PAGE));
   return (
-    <Card id="sec-history" title="History" className="board-card history-card flat-phone" sub={list.length ? <>Finished, cancelled and failed jobs, newest first ({plural(total, 'job')}). The coordinator keeps the last 7 days here.</> : null}>
+    <Card id="sec-history" title="History" className={`board-card history-card flat-phone ${steps ? '' : 'is-plain'}`} sub={list.length ? <>Finished, cancelled and failed jobs, newest first ({plural(total, 'job')}). The coordinator keeps the last 7 days here.</> : null}>
       {!list.length ? <Empty>No finished jobs in the last 7 days.</Empty> : (
         <>
           <div className="h-cols" aria-hidden="true">
-            <span>Job</span><span>Ending</span><span>Machine</span><span>When</span><span>Ran (excl. pauses)</span><span>Steps</span><span>Result</span>
+            <span>Job</span><span>Ending</span>{steps && <span>Machine</span>}<span>When</span><span>Ran (excl. pauses)</span>{steps && <span>Steps</span>}<span>Result</span>
           </div>
           <ul className="h-list">
             {page.map((j) => {
@@ -1421,7 +1431,7 @@ export function History({ board }) {
                   <Pill tone={tone}>{label}</Pill>
                   {/* the phone card's first line is title, ending pill and when; the meta's "ended" is read there by screen readers */}
                   {isNum(end) && <span className="h-when-top" aria-hidden="true">{ago(end, now)}</span>}
-                  <WhereChip backend={j.backend} plain />
+                  {steps && <WhereChip backend={j.backend} plain />}
                   <WhatLine d={d} />
                   <div className="c-meta h-meta">
                     {/* started / ended stacked in one cell (2 px apart), whatever the Job cell's height */}
@@ -1438,7 +1448,7 @@ export function History({ board }) {
                   {/* the phone card's one muted meta line, "·" separated: machine · started · ran · steps */}
                   {/* read by screen readers too (the separate cells it stands for are hidden on a phone) */}
                   <p className="h-pmeta"><span className="seps"><Seps>
-                    <WhereChip backend={j.backend} plain />
+                    {cloud && <WhereChip backend={j.backend} plain />}
                     {isNum(start) && !never ? `started ${ago(start, now)}` : null}
                     {ran ? `${/^\d|^under/.test(ran[0]) ? `ran ${ran[0]}` : ran[0]}${ran[1] ? ` (${ran[1]})` : ''}` : null}
                     {stepText(j)}

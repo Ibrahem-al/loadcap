@@ -8,9 +8,10 @@ import urllib.error
 
 import pytest
 
-from loadcap import process_id, run_endings, run_nested, run_retry, run_wait, run_workers, service
+from loadcap import process_id, run_endings, run_nested, run_wait, run_workers, service
 from loadcap.core.config import ENDED_UNSEEN
 from made_up import ask as run_asks, coordinator, lease
+from real_runs import gone, until
 from test_paused_in_queue import WAITER, core  # noqa: F401 (core is a fixture)
 from test_run_retry import http_error, run, runs, world  # noqa: F401 (fixtures)
 from test_sandbox_queue import world as boxes  # noqa: F401
@@ -374,10 +375,26 @@ def test_paused_in_a_sandbox_its_slot_goes_to_another_and_it_waits_again(boxes):
     assert boxes.core.claim(jid)["claimed"] is False
 
 
-def test_the_whole_of_it_in_a_sandbox(boxes):
-    p = boxes.run("--cpu", "1", "--ram", "0.1", "--slot", "sim", "--", "true")
-    boxes.until(lambda: p.poll() is not None, "it runs")
-    assert p.returncode == 0 and boxes.jobs()[0]["claimed"] is False and run_retry.last_look      # (claimed, and over)
+@pytest.mark.parametrize("heard", [True, False])
+def test_the_whole_of_it_in_a_sandbox(boxes, tmp_path, heard):
+    """heard: the coordinator hears of the command while that runs. Otherwise it is over before. Then nobody will ever say that it runs, so
+    the claim is taken back: it would hold the slot."""
+    ran, go = tmp_path / "ran", tmp_path / "go"
+    p = boxes.run("--cpu", "1", "--ram", "0.1", "--slot", "sim", "--", "sh", "-c",
+                  "echo $$ >'%s'; until [ -e '%s' ]; do sleep 0.02; done" % (ran, go))
+    if not heard:
+        go.touch()
+    boxes.until(lambda: boxes.jobs() and boxes.jobs()[0]["pid" if heard else "claimed"], "it may start, or runs")
+    if heard:
+        assert boxes.jobs()[0]["claimed"] is True and second(boxes) == "queued"
+        go.touch()
+    else:       # (nobody listens to it until the command is over)
+        until(lambda: ran.exists() and ran.read_text().endswith("\n") and gone(int(ran.read_text())), "the end of the command")
+        assert boxes.jobs()[0]["pid"] is None
+    boxes.until(lambda: p.poll() is not None and boxes.jobs()[0]["state"] == "finished", "it is over")
+    assert p.returncode == 0 and (boxes.jobs()[0]["pid"] is not None, boxes.jobs()[0]["claimed"]) == (heard, heard)
+    assert boxes.core.db.one("SELECT status FROM leases WHERE job_id=?", (boxes.jobs()[0]["id"],))["status"] == "released"
+    assert second(boxes) == ("queued" if heard else "granted")      # (heard: behind the one that has it now)
 
 
 def test_a_pause_with_a_quiet_session_while_the_command_starts(core, started):

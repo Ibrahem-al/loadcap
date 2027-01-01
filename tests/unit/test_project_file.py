@@ -223,7 +223,7 @@ def choose(cmd, cpu=None, ram=None, learned=None):
 def test_the_order_is_command_line_project_learned(repo):
     known = {"cpu_cores": 3.0, "ram_gb": 5.0, "runs": 2}
     s = choose("npm run build", learned=known)
-    assert s.line({}) == "loadcap run: leasing 4 cores and 6 GB (from .loadcap.json)"
+    assert s.line({}) == "loadcap run: asks the queue for 4 cores and 6 GB (from .loadcap.json)"
     assert s.guessed == ["cpu_cores", "ram_gb"]         # so the coordinator cuts them and never refuses them
     assert (choose("npm run build", cpu=1.0).cpu, choose("npm run build", cpu=1.0).ram) == (1.0, 6.0)
     part = choose("pytest tests/unit", learned=known)   # (what the file doesn't say comes from the next source)

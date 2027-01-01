@@ -420,3 +420,15 @@ def test_an_inner_run_in_a_sandbox_knows_the_slots_around_it(boxes):
     p = boxes.run("--cpu", "1", "--ram", "0.1", "--slot", "x", "--", "sh", "-c", inner)
     boxes.until(lambda: p.poll() is not None, "it runs")
     assert "inner" in p.communicate()[0]
+
+
+def test_a_false_coordinator_names_no_other_slots_and_no_control_characters():
+    """While loadcap is off, a program of another user can answer on its port."""
+    given = {"sim": "\x1b]0;x\x07", "path": "/tmp/x", "port-3000": "3000", "db": None}
+    assert slots_cmd.taken(given, ["sim", "port-3000", "db"]) == {"sim": None, "port-3000": "3000", "db": None}
+    assert slots_cmd.taken(None, ["sim"]) == slots_cmd.taken("text", []) == {}
+    import io
+    import urllib.error
+    from loadcap import run_retry
+    error = urllib.error.HTTPError("", 400, "", {}, io.BytesIO(b'{"error": "no\\u001b[2J\\nmore"}'))
+    assert run_retry.http_error_text(error) == "no [2J\nmore"

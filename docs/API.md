@@ -308,6 +308,7 @@ The main fields of `GET /state`. There are more, for loadcap itself. "Local" one
 ```
 server: {version, started_at, uptime_s, pid, rss_mb, mac_awake, last_wake_at, relay_quarantined, public: false,
          disk_full: the folder it can't write to, or null,
+         database_locked: its database, while another program has locked it, or null,
          unsupported: {feature: why this system can't do it},
          relaunch: {allowed, source}, publish: {last_at, last_ok, last_error, site_url, configured}}
 mac:    {cpu_pct, cores, gpu_pct, ram_total_gb, ram_available_gb, ram_used_pct, pressure: normal|warn|critical,

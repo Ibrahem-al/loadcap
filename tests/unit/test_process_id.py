@@ -144,7 +144,8 @@ def test_the_number_of_a_process_in_a_container_is_no_process_here():
 def test_whose_number_it_is():
     p = subprocess.Popen(["sleep", "0"])
     p.wait()
-    assert [system.is_anothers(n) for n in (1, os.getpid(), p.pid, 2 ** 70)] == [True, False, False, False]
+    first = psutil.Process(1).uids().real != os.getuid()        # (in a container the first process can be ours)
+    assert [system.is_anothers(n) for n in (1, os.getpid(), p.pid, 2 ** 70)] == [first, False, False, False]
 
 
 def test_a_process_that_is_hidden_from_here_has_not_ended(monkeypatch):

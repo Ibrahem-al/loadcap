@@ -80,6 +80,14 @@ def disk_tip(reason):
     return ways[0] if ways == [ASK_LESS] else ", ".join(ways) + ", or run it on a larger volume"
 
 
+def locked(path, by=None):
+    """by: who has locked the file, service.locked_by()"""
+    if by:
+        return "%s has locked %s, so loadcap goes on in memory. End that program, or what changes now is lost when loadcap stops" % (by, plain(path, 300))
+    return ("another program has locked %s, or had until a moment ago, so loadcap goes on in memory. It tries the file again every few seconds; "
+            "until then, what changes is lost when loadcap stops" % plain(path, 300))
+
+
 def disk_full(st):
     """What to say when the coordinator can't write to its folder, from GET /state; None: it can."""
     folder = (st.get("server") or {}).get("disk_full")

@@ -51,7 +51,7 @@ coordinator can't be reached or started, your commands run as usual.
 - **One hint** from the same hook while loadcap is not installed: when a heavy command runs, it tells you how to install it.
   You see it once per session and three times in all, and it isn't sent to the model. For each hint the hook puts an empty file in the
   plugin's own data folder.
-- **Four more lines**: while the queue is busy, what a command waits for; once per project, that a permission rule of yours keeps a build out of the queue, or that the hook
+- **Five more lines**: while the queue is busy, what a command waits for; once, how to see that in the status line while it waits; once per project, that a permission rule of yours keeps a build out of the queue, or that the hook
   can't tell whether you answer Claude Code's questions in this app; once per session, that loadcap
   wasn't running. `LOADCAP_HOOK=quiet` turns all of these off.
 - **It starts loadcap** when it isn't running and a heavy command comes, unless you stopped it with `loadcap shutdown`.
@@ -73,8 +73,8 @@ telemetry. loadcap keeps its list of jobs, with their command lines and folders,
 
 ## Turn it off, get help
 
-- For one command: `LOADCAP_HOOK=off cargo build`. For a session, hint included: start the agent with `LOADCAP_HOOK=off`. For
-  good: `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap` in a shell. loadcap itself stays installed.
+- For one command: `LOADCAP_HOOK=off cargo build`. For a session, hint included: start the agent with `LOADCAP_HOOK=off`, Codex
+  with `LOADCAP_HOOK=off codex --no-daemon`. For good: `codex plugin remove loadcap@loadcap` or `claude plugin uninstall loadcap@loadcap` in a shell. loadcap itself stays installed.
 - A build doesn't wait? Run `loadcap status`. After `loadcap shutdown` the hook does nothing, until
   `loadcap start`.
 - [What the hook recognises and what it leaves alone](https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md)

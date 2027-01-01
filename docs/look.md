@@ -5,6 +5,7 @@
 | the jobs, their ids and what they wait for | [`loadcap status`](#the-queue-now-loadcap-status) |
 | the same live, with keys to pause and stop them | [`loadcap top`](#watch-the-queue-loadcap-top) |
 | the last days: did the queue help, long waits, wrong sizes, bad endings | [`loadcap report`](#look-back-loadcap-report) |
+| whether your agents' builds ran at the same time, before you use loadcap | [`loadcap overlaps`](#before-you-use-it-loadcap-overlaps) |
 | the limits in force | [`loadcap limits`](#what-limits-the-jobs-loadcap-limits) |
 | what takes the disk space | [`loadcap disk`](#what-takes-the-space-loadcap-disk) |
 | who holds a slot, such as a simulator | [`loadcap slots`](run.md#things-only-one-job-may-use---slot) |
@@ -122,6 +123,55 @@ loadcap, a queue for builds and tests: the last 7 days on a computer with 10 cor
 After some days of use, the report ends once with a link to [tell us what you run through loadcap](https://github.com/Ibrahem-al/loadcap/discussions/103).
 It is only a line of text at a terminal: nothing is sent, and agents, pipes and `--json` don't get it.
 
+## Before you use it: `loadcap overlaps`
+
+Do your agents get in each other's way at all? Claude Code and Codex keep logs of their sessions. This reads those of the last 7 days
+(`--days 30`: at most 60, as far as the agent has kept them) and needs neither a running loadcap nor any setup. An example with made-up logs, for a computer with 8 cores and 6 GB:
+
+```console
+$ loadcap overlaps
+Read on this computer: 1 log of Claude Code and 1 log of Codex, written in the last 7 days. Nothing was changed or sent.
+
+In short: 4 heavy commands wanted more at the same time than this computer has free, for 1m05s. Not all calls could be judged.
+
+5 calls of 10 s or more ran heavy commands (builds, tests and the like), 3m41s in all.
+4 of them ran while another one did, for 1m05s in all; at most 2 at once.
+
+The fullest moment, Wed 30 Dec, 14:36:
+  npm run build in shop (Claude Code)
+  npm run build in shop-login (Codex)
+  Usual for these: 8 cores and 8 GB together. This computer has 8 cores and 6 GB,
+  of which loadcap keeps 1.5 GB free.
+
+For 1m05s, 4 calls together wanted more than that leaves, by these sizes. Whether anything was slowed or
+killed is not in the logs, and the sizes are only the usual ones.
+loadcap's hook would have queued 4 of them and left 1 alone, so without a wait: it doesn't change lines
+with a heredoc, a loop, a script or a time limit, for example, and it keeps to your permission rules.
+Of those in the queue alone, some wanted too much together for 28s. There loadcap lets some wait for their turn.
+
+1 call of 10 s or more can't be judged. A build or test may have run there, but perhaps a command before it failed,
+or a program that loadcap doesn't know stood in front of it, or its folder is gone. Not in these numbers.
+1 more call ran a script, such as `bash ci.sh`. The log doesn't say what that started, and loadcap's hook doesn't look into
+scripts either.
+```
+
+If nothing ran at the same time, or all of it had room, it says that loadcap would have changed little or nothing. If it could not judge some of the calls, it says
+how many, and doesn't call that a no.
+
+- **What it reads:** `~/.claude/projects` and `~/.codex/sessions` (or below `CLAUDE_CONFIG_DIR` and `CODEX_HOME`), with your prompts in them. It takes only
+  the shell commands and their times, and prints kinds of commands and folder names, never a command line. For each heavy command it also looks at the project's files, such as
+  `package.json`, and at your agents' permission rules, as the hook does. It writes nothing and uses no network.
+- **What it counts:** the commands that [the hook calls heavy](agent-integration.md#what-counts-as-heavy), from 10 seconds on, one for each call. Also those in lines with a
+  heredoc, a loop, a function or `bash -c`, and those of subagents and in the background. The time is that of the whole call.
+- **What it doesn't count, and tells you:** a build that may not have run (`[ -d dist ] || npm run build`, or `npm ci && npm run build` when the call failed), one behind a program that loadcap
+  doesn't know, one whose end isn't in the log (`npm run build &`), and calls of scripts such as `./ci.sh`. A program that isn't on the hook's list isn't noticed at all.
+- **What loadcap would have done with them:** the hook changes only [lines that it can read with certainty](agent-integration.md#what-it-leaves-alone). This command reads more, as it changes
+  nothing. So it says how many the hook would have queued, with your permission rules of today. The others would not have waited, unless `loadcap run --` stands in front of them.
+- **What it can't know:** how much they really used, whether anything got slow, and what other agents and programs did.
+- **Older logs of Claude Code** (2.1.325, for example), and those of its subagents (2.1.358 too), don't say when a command began. If you were asked for permission first, that time counts too, and it says for how many.
+- **If loadcap queues your agents' commands already**, a wait looks like a running command here. [`loadcap report`](#look-back-loadcap-report) knows better.
+- Tried with Claude Code 2.1.358 and 2.1.325 and Codex 0.180.0, on macOS. On Windows, commands in PowerShell are missing.
+
 ## What limits the jobs: `loadcap limits`
 
 After `loadcap limits 50%`, with one job running and one waiting:
@@ -202,6 +252,19 @@ Maybe left over: look first, then end one with loadcap leftovers --stop ID
 There a long command is cut; `loadcap leftovers --json` shows all of it, but only before you end it.
 [How it decides, and where it can be wrong](architecture.md#leftovers)
 
+<a id="when-they-stay"></a>**When they stay.** Tried on 31 December 2026 on a Mac: each agent started dev servers, a Vitest watcher and a headless browser, then it was ended.
+
+| Agent | Left after `/exit` or Ctrl+C | Left after its terminal was closed | Left after `kill -9` |
+|---|---|---|---|
+| Claude Code 2.1.358 | what it had started with `&`, after "Exit and stop tasks" | the same | everything |
+| Codex CLI 0.180.0 (with `--no-daemon`) | nothing | what ran in its background terminals | the same |
+| OpenCode 1.19.6 and 2.7.0 | everything, it was all started with `&` | the same | the same |
+
+A stand-in for the model chose the commands, so this says what can stay, not how often. `leftovers` listed every server, watcher and browser of these with the right agent, mostly as "maybe":
+a server whose output goes to a file may be meant to stay. The two MCP servers of each agent ended with it, except with OpenCode 2.7.0: its background service
+runs on after its window has closed, and they with it. `leftovers` doesn't list MCP servers that an agent or such a service still holds.
+Not tried: Ctrl+C with OpenCode 2.7.0.
+
 ## One line for a status bar or prompt: `loadcap status --line`
 
 ```console
@@ -215,14 +278,22 @@ repository you are in waits, whichever agent or worktree it belongs to.
 It never starts loadcap, waits at most half a second and always exits with 0. Without jobs it says `loadcap idle`, otherwise `loadcap off`,
 `loadcap doesn't answer` (also in a sandbox that blocks 127.0.0.1) or `loadcap needs a restart`.
 
-**Claude Code** (tried with 2.1.358), in `~/.claude/settings.json`, with the path that `command -v loadcap` prints:
+<a id="claude-code"></a>**Claude Code** (tried with 2.1.358) shows a command that waits like one that is slow: what `loadcap run` prints is
+folded away, and what [the hook says](agent-integration.md#what-a-command-waits-for) comes when the command has ended. The status line shows the queue
+while it waits, and `loadcap idle` otherwise. On macOS and Linux a yes in `loadcap init` adds it, if you have no status line yet; so does this, at any time (after a change of the installer, `loadcap init` corrects the path in it):
+
+```bash
+loadcap agents install --claude --status-line
+```
+
+`loadcap agents uninstall --claude --status-line` removes only that. By hand, in `~/.claude/settings.json`, with the path that `command -v loadcap` prints:
 
 ```json
 "statusLine": {"type": "command", "command": "/full/path/to/loadcap status --line", "refreshInterval": 5}
 ```
 
 If you already have a status line, put `; echo; /full/path/to/loadcap status --line` behind its command: loadcap gets a row of its own. On Windows, write
-the path with `/` instead of `\`.
+the path with `/` instead of `\`. loadcap never changes a status line of your own.
 
 <a id="codex-cli"></a>**Codex CLI** (tried with 0.180.0) takes its footer from an MCP server, not from a command. Add [loadcap's](agent-integration.md#mcp-server):
 
@@ -357,7 +428,7 @@ One JSON object, here with one of its three jobs and the last one that ended. Yo
 - **In an agent's sandbox** that blocks 127.0.0.1 the answer comes from a [small file](agent-integration.md#codex-and-its-sandbox).
   `id` is `null` there, `cwd`, `asked`, `used`, the limits and `ended` are missing, and `not_shown` counts jobs, such as private ones,
   that are left out of `jobs` and `counts`. After a minute without news the answer is `"stale"`.
-- `cwd` and `ended` came after loadcap 0.7.1. New fields can come. `schema` changes only when an old field changes its meaning.
+- `cwd` and `ended` are there since loadcap 0.8.0. New fields can come. `schema` changes only when an old field changes its meaning.
 - **A label can contain part of a command.** Think about that before you send it to another machine.
 
 For the whole state there is [`GET /state`](API.md).

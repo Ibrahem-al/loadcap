@@ -192,6 +192,8 @@ Resume asks the job's agent session to start it again, and `loadcap status` says
 | `LOADCAP_PEER_PIDS_CMD` | unset | A command that prints the process groups which another throttling tool controls, one id per line. loadcap leaves those alone, and stops no job for moments while the command gives no answer. |
 | `LOADCAP_NO_SLEEPWATCH` | off | `1`: don't prepare jobs for sleep. |
 
+Codex often doesn't see a variable that you set in one terminal: [what to do](codex.md#variables).
+
 ### Another port
 
 Change the port and the folder together, for example when another program has port 7777:
@@ -208,7 +210,8 @@ setx LOADCAP_HOME "$HOME\.loadcap-7778"
 ```
 
 `~/.loadcap` belongs to the coordinator on port 7777. Any other data folder is kept for one coordinator at a time too.
-On macOS and Linux put the line in your shell profile (`~/.zshrc`, `~/.bashrc`), so that your agents and their hooks get it too. Then run `loadcap agents install` again with the
+On macOS and Linux put the line in your shell profile (`~/.zshrc`, `~/.bashrc`), so that your agents and their hooks get it too
+(Codex only after [a restart of its server](codex.md#variables)). Then run `loadcap agents install` again with the
 same options as before: the rules name the port. Nothing starts at login; `loadcap run` starts loadcap when it is needed.
 
 Such a loadcap **counts as a test instance**, as does any with `LOADCAP_HOME` or `LOADCAP_DB`: no preparing for sleep, no fan readings, no relay token, no Kaggle, no

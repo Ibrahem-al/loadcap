@@ -1,4 +1,4 @@
-"""The picture at the top of the README: drawn from its recording, and nothing GitHub would refuse to show."""
+"""The picture with three agents (docs/worktrees.md, website): drawn from its recording, and nothing GitHub would refuse to show."""
 import html
 import importlib.util
 import json
@@ -58,11 +58,12 @@ def test_the_website_leaves_the_right_room_for_it():
     assert 'src="/loadcap/assets/readme-demo-light.svg" ' + size in page
 
 
-def test_both_pictures_link_to_the_recorded_commands_and_wait_message():
+def test_the_docs_show_it_and_readme_and_website_link_to_the_recorded_commands_and_wait_message():
     target = "docs/worktrees.md#the-build-in-the-demo"
     for page in (ROOT / "README.md", ROOT / "site" / "index.html"):
         assert target in page.read_text(encoding="utf-8")
     text = (ROOT / "docs" / "worktrees.md").read_text(encoding="utf-8")
+    assert 'src="../site/assets/readme-demo-light.svg"' in text and 'srcset="../site/assets/readme-demo-dark.svg"' in text
     for pane in [REC["you"]] + REC["panes"]:
         assert pane["command"] in text
         if pane.get("queued") is not None:

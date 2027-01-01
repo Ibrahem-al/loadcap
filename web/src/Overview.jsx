@@ -14,7 +14,7 @@ function failEnded(why, when) {
   return <>{k > 0 ? why.slice(0, k + 1) : ''}<span className="nw">{k > 0 ? why.slice(k + 1) : why} · ended {when}</span></>;
 }
 import { SOURCE_KEY } from './charts.jsx';
-import { AttentionList, barTone, buildBoard, DetailProvider, endingText, etaText, hasSteps, hasTraining, History, jobBucket, JobFlags, jobMetrics, LANES, LeaseMeters, metricLine, ownerWords, PausedPill, sessionHue, PausedList, resumeHow, ResumeLine, plainQueueReason, QueueBoard, relaunchedSet, RunningNow, runningSince, SessionTag, useDetail, wasRelaunched } from './Board.jsx';
+import { AttentionList, barTone, buildBoard, DetailProvider, endingText, etaText, endedAt, hasSteps, hasTraining, History, jobBucket, JobFlags, jobMetrics, LANES, LeaseMeters, metricLine, ownerWords, PausedPill, sessionHue, PausedList, resumeHow, ResumeLine, plainQueueReason, QueueBoard, relaunchedSet, RunningNow, runningSince, SessionTag, useDetail, wasRelaunched } from './Board.jsx';
 import { goTo, viewHref, takePendingAnchor, takePendingHow, scrollToAnchor, VIEWS } from './nav.js';
 
 const BACKEND = { mac: 'Computer', colab: 'Colab', kaggle: 'Kaggle' };
@@ -453,9 +453,9 @@ export function JobsTable({ jobs, showSession = true, showTab = true, compact = 
                   : compact && phone ? null   /* on the phone card these controls sit on the card's action line */
                     : <controls.JobControls job={j} grid onDetails={(el) => openDetail({ job: j.id }, el)} />}</td>}
                 <td className="cell-progress">
-                  {/* (a command that failed or never ran did not get to 100%) */}
-                  <Progress value={fin && !hasSteps(j) && j.end_reason !== 'done' ? null : j.progress ?? (j.total_steps ? j.step / j.total_steps : null)}
-                    tone={b.key === 'attention' || b.key === 'needs' ? 'needs' : barTone(j)} />
+                  {/* (a command has no steps, so nothing is known of its progress: when it ended says more) */}
+                  {fin && !hasSteps(j) ? <span className="muted small progress-none">ended {ago(endedAt(j), now)}</span> : <Progress value={j.progress ?? (j.total_steps ? j.step / j.total_steps : null)}
+                    tone={b.key === 'attention' || b.key === 'needs' ? 'needs' : barTone(j)} />}
                   <div className="small muted step-line">
                     <span className="seps"><Seps>
                       {!hasSteps(j) ? (since ? `running ${duration(ageSec(since, now))}` : null) : `${j.step != null ? `step ${num(j.step)}` : 'no steps yet'}${j.total_steps ? ` of ${num(j.total_steps)}` : ''}`}
@@ -566,7 +566,8 @@ export function VersionsTable({ versions }) {
 }
 
 function HowToRead({ id, onClose }) {
-  const { controls } = useApp();
+  const { controls, state } = useApp();
+  const training = hasTraining(state);
   return (
     <section className="howto" id={id} aria-label="How to read this page">
       {/* the full guide, opened from the help popover's "Read the full guide" (or a phone sheet); it closes here */}
@@ -578,12 +579,13 @@ function HowToRead({ id, onClose }) {
       </p>
       {/* the short reading notes of the help popover live here (the only reading guide) */}
       <p><b>Now</b> shows what needs {controls ? 'you' : 'the owner'} first, then what runs, waits and is paused. {TOUCH_WORD} a job for every detail.</p>
-      <p>Solid lines and bars are <b>ours</b> (run here); dashed violet ones are <b>published research</b>; your own inputs are grey.</p>
-      <ul className="legend legend-key">
+      <p><b>Asked for</b> is what a job wants to have, <b>uses</b> what it takes at the moment. When everything is asked for, the next job waits.</p>
+      {training && <p>Solid lines and bars are <b>ours</b> (run here); dashed violet ones are <b>published research</b>; your own inputs are grey.</p>}
+      {training && <ul className="legend legend-key">
         <li><span className="key key-agent" />{SOURCE_KEY.agent} · your agents' work</li>
         <li><span className="key key-research" />{SOURCE_KEY.research} (not re-run here)</li>
         <li><span className="key key-user" />{SOURCE_KEY.user}</li>
-      </ul>
+      </ul>}
       {/* rows carry a tag only when they don't come from the agent */}
       <p className="legend-tags">
         Rows without a tag come from your agents. Tags mark the rest: <span className="src src-user">You</span> your own input,{' '}
@@ -639,18 +641,6 @@ function ViewBar({ items, current, howOpen, onHow, sheet }) {
   );
 }
 
-// before the first job, on the owner's own page: how a job gets here
-export function FirstJob() {
-  return (
-    <Card id="sec-first" title="No jobs yet" sub="A command shows up here when it is started through loadcap.">
-      <p>Put <code>loadcap run --</code> before a build or test, for example <code>loadcap run -- npm test</code>. To see one
-        job wait for another, run <code>loadcap doctor</code> in a terminal.</p>
-      <p className="muted">Coding agents can do it by themselves: <code>loadcap agents install --codex</code> or <code>--claude</code>,
-        then start a new session.</p>
-    </Card>
-  );
-}
-
 export default function Overview({ view: viewProp }) {
   const { state, controls } = useApp();
   const [howOpen, setHowOpen] = useState(false);
@@ -664,10 +654,13 @@ export default function Overview({ view: viewProp }) {
   const leftOut = state.jobs_left_out || 0;
   const versions = arr(state.versions);
   const events = arr(state.events);
+  const idle = !running && !Object.values(board.held).some((l) => l.length);
   const live = running + board.waiting + board.paused.length + board.stopped.length + board.attention.length;
   // a view that holds a Needs-you item (Now and All jobs while any job needs you) gets the amber-outlined chip
   const attn = board.attention.length > 0 ? 'watch' : null;
   const training = hasTraining(state);
+  // nothing yet but the test jobs of `loadcap doctor`
+  const first = !import.meta.env.VITE_PUBLIC && controls && !live && !leftOut && jobs.every(controls.ofDoctor);
   const items = [
     { id: 'now', label: 'Now', count: live, tone: attn },
     { id: 'history', label: 'History', count: board.history.length + leftOut },
@@ -692,11 +685,11 @@ export default function Overview({ view: viewProp }) {
 
   // after a view switch: a pending anchor (from the header counts) is scrolled to; otherwise, if the page was
   // scrolled past the view bar, the new view starts right under it
-  const first = useRef(true);
+  const opened = useRef(true);
   useEffect(() => {
     const anchor = takePendingAnchor();
-    if (anchor) { scrollToAnchor(anchor); first.current = false; return; }
-    if (first.current) { first.current = false; return; }
+    if (anchor) { scrollToAnchor(anchor); opened.current = false; return; }
+    if (opened.current) { opened.current = false; return; }
     const el = rootRef.current;
     if (!el) return;
     const topH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 0;
@@ -709,14 +702,16 @@ export default function Overview({ view: viewProp }) {
     <div className={`overview view-${view}`} ref={rootRef}>
       <Boundary label="Views"><ViewBar items={items} current={view} howOpen={howOpen} onHow={(force) => { if (force) openHow(); else setHowOpen((v) => !v); }} sheet={!!controls} /></Boundary>
       {howOpen && <Boundary label="How to read this page"><HowToRead id="howto" onClose={() => setHowOpen(false)} /></Boundary>}
-      {/* attention first: Needs you, then the Unusual flags, Running now, Queue, Paused, Limits */}
+      {/* attention first: Needs you, then the Unusual flags, Running now, Queue, Paused, Today, Limits. A list with nothing in it is
+          left out: the line at the top says that nothing runs, waits or is paused. */}
       {view === 'now' && <>
-        {!import.meta.env.VITE_PUBLIC && controls && !jobs.length && !live && <Boundary label="First job"><FirstJob /></Boundary>}
-        <Boundary label="Needs you"><AttentionList board={board} /></Boundary>
+        {first && <Boundary label="First job"><controls.FirstJob /></Boundary>}
+        {(!first || controls.waitNotes(state).length > 0) && <Boundary label="Needs you"><AttentionList board={board} /></Boundary>}
         <Boundary label="Flags"><Flags /></Boundary>
-        <Boundary label="Running now"><RunningNow board={board} /></Boundary>
-        <Boundary label="Queue"><QueueBoard board={board} /></Boundary>
-        <Boundary label="Paused"><PausedList board={board} /></Boundary>
+        {(!idle || training) && <Boundary label="Running now"><RunningNow board={board} /></Boundary>}
+        {(board.waiting > 0 || board.heldN > 0) && <Boundary label="Queue"><QueueBoard board={board} /></Boundary>}
+        {board.paused.length + board.stopped.length > 0 && <Boundary label="Paused"><PausedList board={board} /></Boundary>}
+        {!import.meta.env.VITE_PUBLIC && controls && !first && <Boundary label="Today"><controls.Today /></Boundary>}
         {/* after the jobs: how full it is stands in one line above the running ones, with a link to this card */}
         {!import.meta.env.VITE_PUBLIC && controls && <Boundary label="Limits"><controls.LimitsCard /></Boundary>}
       </>}

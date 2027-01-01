@@ -23,6 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "agents", "hooks", "pre_tool_use.py")
 MARKER = "loadcap:hook:"
 AGENTS = ("codex", "claude")
+# What Codex calls the hook where it asks for trust ("Unnamed hook" without it), and shows if it takes longer than 0.3 s. Up to 0.7.1 there
+# was none. A hook without it stays as it is (is_current()): a changed one has to be trusted again.
+TITLE = "loadcap: queue for heavy commands"
 # Windows: -I keeps the current folder off the import path. A missing script must not be exit code 2 there either: that blocks
 _START = "import sys, os; p = sys.argv.pop(1); sys.path.insert(0, os.path.dirname(p)); " \
          "os.path.isfile(p) and __import__('pre_tool_use').main(sys.argv)"
@@ -68,11 +71,12 @@ def tools(name):
 
 
 def handler(name, depth):
+    title = {"statusMessage": TITLE} if name == "codex" else {}
     if not system.WINDOWS:
-        return {"type": "command", "command": hook_command(name, depth), "timeout": 10}
+        return dict({"type": "command", "command": hook_command(name, depth), "timeout": 10}, **title)
     args = ["-I", "-S", "-c", _START, SCRIPT, name, MARKER + str(depth)]
     if name == "codex":         # (three programs start one after the other, on a machine that may be busy)
-        return {"type": "command", "command": windows_line([sys.executable] + args), "timeout": 30}
+        return dict({"type": "command", "command": windows_line([sys.executable] + args), "timeout": 30}, **title)
     return {"type": "command", "command": sys.executable, "args": args, "timeout": 10, "onFailure": "continue"}
 
 

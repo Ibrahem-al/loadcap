@@ -194,7 +194,7 @@ swiftc -O -o build/fanwatch loadcap/helpers/fanwatch.swift
 - `ruff check .` must pass (line length 130). Match the code around yours; comments say why.
 - **Signals** from the coordinator go through `_signal_job` (`loadcap/core/guard.py`) or `_throttle_signal` (`loadcap/core/throttle.py`). Don't
   add a third place. Commands that are processes of their own have theirs: `loadcap/leftovers.py`, `loadcap/job_memory.py` and `loadcap/run_guard.py`.
-- **What may leave the computer** goes through the public snapshot's allowlist and the scrubber (`loadcap/core/snapshot.py`, `loadcap/core/scrub.py`).
+- **What may leave the computer** goes through the public snapshot's allowlist and the scrubber (`loadcap/core/snapshot.py`, `loadcap/core/scrub.py`, `loadcap/credentials.py`).
 
 ## Commits and pull requests
 

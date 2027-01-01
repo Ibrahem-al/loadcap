@@ -81,7 +81,7 @@ class Server(object):
         self.new = {}                   # the same under "new", for what all of them together may add to the database
         self.unwritten = set()          # numbers whose last answer could not be written (a full disk): again every POLL_S
         self.flooded = False
-        self.unseen = set()             # numbers of clients whose process isn't to be seen from here (Linux: another container)
+        self.unseen = {}                # number of a client whose process isn't to be seen from here -> why (Linux; sq.NOT_SEEN)
         self.said = None
         self.opened = 0                 # how often the folder was opened, which empties it
 
@@ -242,7 +242,7 @@ class Server(object):
         def word(i, pid=None):
             lock = sq.getlk(self.fd, base + i * sq.INDEX, sq.INDEX) if self._go() else None
             if lock is not None and lock[2] == 0 and sys.platform.startswith("linux"):
-                self.unseen.add(n)
+                self.unseen[n] = "container"
             if lock is None or lock[1] != 1 or lock[2] <= 1 or (pid is not None and lock[2] != pid):
                 return None, None
             return (lock[0] - base - i * sq.INDEX) >> 1, lock[2]
@@ -260,7 +260,7 @@ class Server(object):
         if zlib.crc32(raw) >> 10 != head & 0x3fffff:
             return None
         started = process_id.birth(pid)
-        if started is None or not self._has_box(pid) or word(0, pid)[0] != head:   # still the holder: the birth is its own
+        if started is None or not self._has_box(n, pid) or word(0, pid)[0] != head:   # still the holder: the birth is its own
             return None
         try:
             msg = json.loads(raw.decode("utf-8"))
@@ -268,7 +268,7 @@ class Server(object):
             return None
         return (pid, started, msg) if sq.valid(msg) and msg["q"] == seq else None
 
-    def _has_box(self, pid):
+    def _has_box(self, n, pid):
         """Linux: does it have the file open? A lock can outlive the process it names there (one that shared its open
         files with another, clone(CLONE_FILES)), and the pid can be another program's by now."""
         if not sys.platform.startswith("linux"):
@@ -284,6 +284,11 @@ class Server(object):
                     if (st.st_dev, st.st_ino) == (me.st_dev, me.st_ino):
                         return True
         except OSError:
+            pass
+        try:            # (the kernel shows them only to a process of the same user and group)
+            if psutil.Process(pid).gids().effective != os.getegid():
+                self.unseen[n] = "group"
+        except psutil.Error:
             pass
         return False
 
@@ -323,8 +328,8 @@ class Server(object):
         if poll:
             self.polled = time.monotonic()
             if self.unseen:
-                self.put(sq.UNSEEN, sorted(self.unseen))
-                self.unseen = set()
+                self.put(sq.UNSEEN, sorted(self.unseen.items()))
+                self.unseen = {}
         waits = self._waits() if poll and any(c.get("status") == "queued" for c in self.clients.values()) else None
         for n, c in list(self.clients.items()):
             if c.get("how") and not c.get("over") and not self._runs(n, c):

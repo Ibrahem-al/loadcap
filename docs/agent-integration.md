@@ -32,7 +32,7 @@ On Windows the hook is [experimental](#on-windows).
 
 ```console
 $ loadcap doctor
-ok     coordinator  loadcap runs in the background (version 0.7.1, http://127.0.0.1:7777)
+ok     coordinator  loadcap runs in the background (version 0.8.0, http://127.0.0.1:7777)
 TO DO  Codex        the hook works, but Codex skips it until you trust it: start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap (in the desktop app: Settings > Hooks), then run `loadcap doctor` again
 ok     Claude Code  ready: its instructions have loadcap's rules, and the hook that queues heavy commands works
 ok     queue        works: the second job waited 2 s, until the first had ended
@@ -61,7 +61,7 @@ The new part is always `loadcap run -- `, or `loadcap run -q -- ` where the line
 The line still has sizes and a label in it until you restart loadcap after an upgrade from 0.5.1 or older, and where a rule of yours for `loadcap run` fits only that.
 
 The hook never blocks and never approves a command. If something goes wrong in it, the command runs as the agent wrote it.
-To switch it off, for one command or in the agent's environment: `LOADCAP_HOOK=off`.
+To switch it off, for one command or in the agent's environment: `LOADCAP_HOOK=off`. ([In Codex](codex.md#variables) a variable from your terminal often doesn't arrive.)
 
 ### What counts as heavy
 
@@ -111,8 +111,8 @@ All programs and their rules are in [`heavy_programs.py`](../loadcap/agents/hook
 ### A rule that keeps a command out
 
 A command that one of your permission rules names is not queued: behind `loadcap run` a deny rule would no longer match it, and an allow rule
-no longer apply. **"Yes, and don't ask again" in Claude Code writes such a rule,** and from then on that build doesn't wait. The hook tells you once
-per project. `loadcap doctor`, run in the project, says what to write instead:
+no longer apply. **"Yes, and don't ask again" in Claude Code writes such a rule** when the hook isn't there yet, and that build then doesn't wait. The hook
+tells you once per project. `loadcap doctor`, run in the project, says what to write instead:
 
 ```
 note   Claude Code  your rule Bash(npm run build:*) (~/proj/.claude/settings.json) keeps that command out of the queue. To queue it, replace the rule with Bash(/opt/homebrew/bin/loadcap run -- npm run build *), and with Bash(/opt/homebrew/bin/loadcap run -q -- npm run build *) where the line has a pipe or a `>`
@@ -120,14 +120,26 @@ note   Claude Code  your rule Bash(npm run build:*) (~/proj/.claude/settings.jso
 
 Leave an "ask" rule as it is. One for the line with `loadcap run` wouldn't ask when the agent adds an option such as `--ram`, nor while loadcap is off.
 
-A rule for Codex is possible too: `loadcap doctor` prints its pattern. When Claude Code offers "Yes, and don't ask again" for a line with `loadcap run`,
-read the rule first. It has to go on after the `--` with your command.
+A rule for Codex is possible too: `loadcap doctor` prints its pattern.
+
+**With the hook, Claude Code asks about `/path/to/loadcap run -- npm run build`, and "don't ask again" there is for `/path/to/loadcap run *`: every
+command** (seen with 2.1.358). Choose "Yes", and to be asked no more, add the narrow rule yourself, with the path from the question, in the project's
+`.claude/settings.local.json`:
+
+```json
+{"permissions": {"allow": ["Bash(/path/to/loadcap run -- npm run build *)"]}}
+```
+
+**In doubt a deny or ask rule counts.** The hook leaves a command alone when all words of such a rule are in it, in any order, or when a variable in it could have the words
+that are missing: `Bash(cargo build --release:*)` also keeps `cargo --release build` and `cargo build $MODE` out, whatever the value is. A rule for another command of the same
+program costs nothing: with `Bash(npm publish:*)` and `Bash(make install:*)`, `npm run build` and `make -j$(nproc)` wait in the queue as before.
 
 In a Git worktree, the rules in `.claude/settings.local.json` of the main checkout count too, where Claude Code saves them. A command that one of your
 allow rules would fit only behind `loadcap run`, such as `Bash(/opt/homebrew/bin/*)` or `Bash(* run *)`, isn't queued either: Claude Code goes on asking
 about it. To have it queued, make that rule narrower.
 
-Rules of an administrator count too when they are in a file; the hook doesn't see those of a device management profile. A rule for Codex whose
+Rules of an administrator count too when they are in a file or, on a Mac, in a device management profile (read, not tried). The hook doesn't see those in the Windows registry. When a
+program gives Claude Code the administrator's rules (`policyHelper`), no command is queued. A rule for Codex whose
 pattern only running the file would tell, such as one made in a loop, counts for every command.
 
 **Never allow a rule with a `*` before the `--`, nor `Bash(loadcap run *)`, nor `["loadcap", "run"]` in Codex: any other command can stand in its
@@ -142,13 +154,18 @@ With `loadcap init`, loadcap is there again after you log in. Without it the hoo
 
 ### What a command waits for
 
-While the queue is busy, you see a line like this when a command is queued. The model doesn't get it. `codex exec` doesn't show it.
+While the queue is busy, you see a line like this when a command is queued. The model doesn't get it. Claude Code (2.1.358) shows it only
+when the command has ended: to see the queue while it waits, [put it into the status line](look.md#claude-code). The first such line there says
+that too, once. Codex (0.180.0) shows it at once in its terminal, `codex exec` not at all.
 
 ```
 loadcap: this command may wait for its turn: 'next build' has run for 3 min, and 1 job is ahead in the queue.
 ```
 
-`LOADCAP_HOOK=quiet` in the agent's environment turns off all messages of the hook.
+It is missing when two agents start a command within the same second or so: the hook asks before the other command has its place. The model reads
+in the command's output what it waited for and how long, except where the line has a pipe or a `>`.
+
+`LOADCAP_HOOK=quiet` in the agent's environment turns off all messages of the hook ([in Codex](codex.md#variables)).
 
 ### Permission prompts, timeouts
 
@@ -156,10 +173,11 @@ loadcap: this command may wait for its turn: 'next build' has run for 3 min, and
 - **`claude -p` and `dontAsk` mode:** nobody can answer a prompt, so the hook queues only with `bypassPermissions`.
 - **An app that shows you Claude Code's prompts in its own window:** the hook knows [several of them](works-with.md#apps-that-run-several-agents). In another one it leaves
   commands alone and tells you so once per project: set `LOADCAP_HOOK=on` in the environment that the app gives Claude Code (no help in `dontAsk` mode).
-- **Rules given as options** (`--allowedTools`, `--disallowedTools`, `--settings`) count like those in the settings files. **Where an app
+- **Rules given as options** (`--allowedTools`, `--disallowedTools`, `--settings`, `--managed-settings`) count like those in the settings files. **Where an app
   hands them over in another way, the hook can't see them: a command that you forbid only there can run in its changed form.** Put the rule into the settings, or don't use the hook.
+- **What a skill forbids** while it runs (`disallowed-tools`) counts too, but the hook can't see it when the skill has `context: fork`. For that, too, the rule belongs into the settings.
 - **Time limits:** waiting counts towards the agent's own limit for a command. `export LOADCAP_MAX_WAIT=90` before you start the agent makes a
-  command [give up in time and keep its place](run.md#giving-up-after-a-while---max-wait). Codex and Claude Code normally don't need it.
+  command [give up in time and keep its place](run.md#giving-up-after-a-while---max-wait). Codex and Claude Code normally don't need it. In Codex it [goes into `config.toml`](codex.md#variables).
 
 ## The rules block
 
@@ -187,12 +205,13 @@ For a project of several people, three lines and a Makefile target may be enough
 | `--cursor DIR` | `DIR/.cursor/rules/loadcap.mdc` |
 | `--all` | the first three |
 | `--hooks` | also `~/.codex/hooks.json` and `~/.claude/settings.json`, for the agents named |
+| `--status-line` | with `--claude`: `~/.claude/settings.json`, only if it has no [status line](look.md#claude-code) yet. Not on Windows |
 
 - **Your own text stays.** A file that is there is copied first, to `<file>.loadcap-backup-<time>` next to it, and every change is printed.
 - **Links:** a Cursor rule that is a link, or a `.cursor` folder that links to a place outside the project, is left as it is.
-- **Undo:** `loadcap agents uninstall --codex --claude` removes rules, skill and hook, and the copies that are the same as your file again. With `--hooks` it removes only the hook.
+- **Undo:** `loadcap agents uninstall --codex --claude` removes rules, skill, hook and status line, and the copies that are the same as your file again. With `--hooks` it removes only the hook, with `--status-line` only that line.
 - **Other folders:** `CODEX_HOME`, `CLAUDE_CONFIG_DIR` and `GEMINI_CLI_HOME` count. For a second account run the command again with its variable set.
-- **`loadcap init`** offers the same in a terminal for the agents it finds. Enter means no. With an unknown name behind `--agents` it exits with
+- **`loadcap init`** offers the same, with hook and status line, in a terminal for the agents it finds. Enter means no. With an unknown name behind `--agents` it exits with
   status 2 before it installs the service or changes agent files.
 
 <a id="install-it"></a>

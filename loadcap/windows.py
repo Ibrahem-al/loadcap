@@ -59,7 +59,8 @@ UNSUPPORTED = {
     "leftovers": "`loadcap leftovers` is not supported on Windows yet",
     "strict": "guard_mode strict does not work on Windows: its page file is always in use, so nothing would ever start",
     "save": "Windows has no signal that asks a program to save and stop",
-    "hook_command": "`loadcap hook` is not supported on Windows yet",
+    "hook_command": "`loadcap hook` is not supported on Windows yet. For Cursor there are rules, in each project: loadcap agents install --cursor . "
+                    "For another agent, copy what `loadcap agents show` prints into its rules file",
     "shims": "`loadcap shims` is not supported on Windows: use the hook (`loadcap agents install --hooks`) or `loadcap run` there",
 }
 SIGHUP = signal.SIGBREAK                    # (Ctrl-Break; closing the window ends this process, and the job with it)

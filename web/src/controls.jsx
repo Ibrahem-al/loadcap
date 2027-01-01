@@ -9,8 +9,10 @@ import { openHowTo } from './nav.js';
 import { jobMarks, JobNotes, JobUse, LimitsLine, LimitsSettings, LimitsTable, LimitJob, LiveKind, liveTarget, useRows } from './limits.jsx';
 import { canLimitRam, canStartAgain, capsNow, FIRST_KIND, holdersOf, isCommand, keepsWords, limitRows, LIVE, liveWords, pausedWords, slowedWords, stoppedWords, useWords, waitNotes } from './limits.js';
 import { PAGE_MAX, readOlder, sentUntil } from './older.js';
+import { FirstJob, Today } from './today.jsx';
+import { ofDoctor } from './today.js';
 
-export { jobMarks, JobNotes, JobUse, LimitsLine, keepsWords, waitNotes, pausedWords, stoppedWords, useRows, useWords };
+export { FirstJob, jobMarks, JobNotes, ofDoctor, Today, JobUse, LimitsLine, keepsWords, waitNotes, pausedWords, stoppedWords, useRows, useWords };
 
 // Why a job rests: what it keeps and who waits for it, or that its process has ended. null: any other job
 export function restWords(j, state, now) {

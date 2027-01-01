@@ -26,7 +26,7 @@ only its code for hooks): a heavy command waits, a light one doesn't, your deny 
 
 - **Where loadcap is missing or switched off,** commands run without the queue.
 - **Your permission rules still count.** A hook doesn't queue a command that one of your rules names: behind `loadcap run` a "deny" would no longer match, and
-  an "allow" would ask again. It can't see what you allowed only for this session, or rules of a device management profile. **If one of those denies a
+  an "allow" would ask again. It can't see what you allowed only for this session, or an administrator's rules in the Windows registry. **If one of those denies a
   heavy command, don't use the hook.**
 - **An agent that writes `loadcap run` itself** can get past a deny rule for `cargo publish`. Add a second deny rule, in Claude Code
   `Bash(*loadcap run *cargo publish*)`.
@@ -57,6 +57,9 @@ loadcap's, and you add its entry to yours.
 Then start a new session, let the agent run a heavy command *without* `loadcap run`, such as `cargo build`, and look for it in `loadcap status` meanwhile.
 (`loadcap doctor` tries only the hooks of Codex, Claude Code and Gemini CLI.)
 
+**After an upgrade of loadcap** run `loadcap doctor`, in your project if you saved a hook there. It names each file that an older loadcap wrote, with the line that
+renews it. loadcap doesn't change a file that you changed or that has other hooks too: then `loadcap doctor` says which part to replace.
+
 A `loadcap` that is installed only in the project's `.venv` is not used: [install it](../README.md#install) outside the project.
 
 ### Add the rules
@@ -82,8 +85,9 @@ For an app, put `export PATH="$HOME/.loadcap/shims:$PATH"` at the end of `~/.zsh
 
 ### Windows
 
-`loadcap hook` is refused there, and there are no shims. The rules work, and Codex and Claude Code have an
-[experimental hook](agent-integration.md#on-windows). Nothing on this page was tried on Windows.
+`loadcap hook` is refused there, and there are no shims. Codex and Claude Code have an [experimental hook](agent-integration.md#on-windows).
+The others have only the rules: for Cursor `loadcap agents install --cursor .` in each project,
+for the rest copy what `loadcap agents show` prints into the agent's file, named below. Nothing on this page was tried on Windows.
 
 ## Agents with a hook
 
@@ -154,7 +158,7 @@ loadcap hook crush --write
 
 - **Your lists count:** the hook leaves a command alone that `permissions safe` or `permissions block` names, in `crushrc`, a plugin or `crush.json`. It doesn't see
   lists in other files that your `crushrc` loads. A `$variable` in such a line switches the queue off.
-- **Crush asks as before,** but about the queued command. What Crush itself calls dangerous, such as `cargo install` or `env PATH=... cargo build`, stays as it is and isn't queued.
+- **Crush asks as before,** but about the queued command. What Crush itself calls dangerous, such as `cargo install` or `env PATH=... cargo build`, stays as it is and isn't queued, nor is a `go` command with a `$variable`.
 - **Waiting** is no problem on the screen: after a minute a command goes on in the background (read). But `crush run` doesn't wait for background commands: the build may never run.
 - **After an update of Crush** [check it](#set-up-a-hook-and-check-it) again: Crush calls its hooks preliminary.
 

@@ -5,35 +5,46 @@
 <sub>In short: [简体中文](https://ibrahem-al.github.io/loadcap/zh/) · [日本語](https://ibrahem-al.github.io/loadcap/ja/) · [한국어](https://ibrahem-al.github.io/loadcap/ko/) · [Español](https://ibrahem-al.github.io/loadcap/es/) · [Português (Brasil)](https://ibrahem-al.github.io/loadcap/pt-br/) · [Deutsch](https://ibrahem-al.github.io/loadcap/de/) · [Français](https://ibrahem-al.github.io/loadcap/fr/)<br>
 The original is [Ibrahem-al/loadcap](https://github.com/Ibrahem-al/loadcap). A fork can be older.</sub>
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="site/assets/clip-dark.png">
+  <source media="(prefers-reduced-motion: reduce)" srcset="site/assets/clip-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/clip-dark.gif">
+  <img src="site/assets/clip-light.gif" width="390" alt="Two Codex and two Claude Code on one Linux computer with 16 GB, each asked to check the types of VS Code. Without loadcap all four checks run at once and the memory fills up: one is killed after 57 seconds and another after 137, the others are done after 198. With loadcap, in its second round, they take turns: at most 8.9 GB are in use, and all are done after 124 seconds. All rounds: 18 of 36 checks killed without loadcap, 0 of 36 with it. Four builds of Excalidraw on a Mac with 7 GB: 7 minutes or more without loadcap, in 3 of 5 rounds over 10; with it under 5. Jobs that fit side by side don’t need it.">
+</picture>
+
+Four agents type-check VS Code at once on Linux with 16 GB: two of the four checks were killed in each of nine rounds; with loadcap all finished. A script played the model. [What the film shows, and all rounds](docs/worktrees.md#the-short-film)
+
 Claude Code in one terminal, Codex in another, each in a Git worktree of its own: when they build and test at the same time,
 the computer can slow to a crawl or run out of memory. Put `loadcap run --` in front of each command: it starts when
 [its cores and memory](docs/run.md#sizes) fit, and waits otherwise. Agents can [do this by themselves](#how-agents-use-it).
 With [`loadcap limits 50%`](docs/control.md), it shares out only half of your cores and memory.
 
-**See a job wait, without installing anything.** On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/).
-It takes a few seconds, changes no agent's files and stops loadcap again; a small folder, `~/.loadcap`, stays.
+**One agent is enough for this:** loadcap also lists the dev servers, test watchers and headless browsers that agents left running, with their ports and
+memory ([when that happens](docs/look.md#when-they-stay)). `loadcap leftovers` only lists and needs no setup. Most entries say "maybe",
+because you may still want that server: look before you end one. If there is nothing, it says so.
+On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/), before you install anything: `uvx --from git+https://github.com/Ibrahem-al/loadcap loadcap leftovers`
+
+**Do you need it? Look at your last week.** This reads the logs that Claude Code and Codex keep on your computer and says
+[how often their builds and tests ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps). If you don't need loadcap, it says so, and also what it can't tell. Your prompts are
+in those logs too: it takes only the commands, their folders and times, changes none of your files and sends nothing. On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/):
 
 ```bash
 uvx --from git+https://github.com/Ibrahem-al/loadcap \
-  sh -c 'loadcap start && loadcap doctor; loadcap shutdown'
+  loadcap overlaps
 ```
 
-**Keep it:** `brew install ibrahem-al/tap/loadcap`, then `loadcap init`, which asks before it sets up your agents.
-[Without Homebrew, Linux, Windows](#install) · [Do you need it?](#compared-with) · [Remove it](#uninstall)
+**Install it:** `brew install ibrahem-al/tap/loadcap`, then `loadcap init`, which asks before it sets up your agents.
+[Without Homebrew, Linux, Windows](#install) · [See a job wait first](#quickstart) · [A loop or a lock file instead?](#compared-with) · [Remove it](#uninstall)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="site/assets/readme-demo-dark.svg">
-  <img src="site/assets/readme-demo-light.svg" width="640" alt="Three agents on one computer with 18 cores. loadcap limits 50% gives the agents 9 of them. Two test runs hold 4 each, so the third agent’s build waits 5 seconds and starts as soon as the first tests finish. The other 9 cores are kept for you.">
-</picture>
-<br><sub>Real output in real time. A script types the commands on an 18-core Mac. <a href="docs/worktrees.md#the-build-in-the-demo">Read the commands and queue message</a>.</sub>
-
-On a Linux machine with 16 GB of RAM, the kernel killed 20 of 88 jobs started all at once, and none of 88 through
-loadcap. Jobs that would have fit anyway finish later with it. [All results](docs/benchmark.md)
+**What you will notice:** builds that fit start at once, as before; one that doesn't waits and says for what. (Claude Code shows that only
+when the build has ended, [its status line](docs/look.md#claude-code) at once; `loadcap init` adds that line if you have none.) On a big computer that may never happen: `loadcap init` says
+how many builds fit on yours. **No agents, but one build slows everything down?** `loadcap run --max-cpu 4 -- make -j8` [holds it to about 4 cores](docs/run.md#a-cpu-limit).
 
 [![CI](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml/badge.svg)](https://github.com/Ibrahem-al/loadcap/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**Status:** first released in December 2026, one maintainer, [experimental on Windows](docs/faq.md#does-it-run-on-windows).
+**Status:** young. First released in December 2026, one maintainer, [experimental on Windows](docs/faq.md#does-it-run-on-windows).
+[Who makes it, who uses it so far, and what AI wrote](docs/faq.md#who-makes-it-and-is-it-written-by-ai)
 
 ## Install
 
@@ -54,7 +65,7 @@ Open a new terminal afterwards: the old one doesn't find `loadcap` yet.
 
 **With [pipx](https://pipx.pypa.io/stable/how-to/install-pipx.html), Git and Python 3.9 or newer:** `pipx install git+https://github.com/Ibrahem-al/loadcap`
 
-This page describes 0.7.1 (`loadcap --version` shows yours).
+This page describes 0.8.0 (`loadcap --version` shows yours).
 [Windows, also in one line (experimental)](docs/faq.md#does-it-run-on-windows) · [uv and upgrades](#other-installs-and-upgrades) · [Linux servers, WSL](docs/faq.md#does-it-run-on-linux) · [containers](docs/containers.md) · [`loadcap: command not found`](docs/faq.md#loadcap-command-not-found) · [Uninstall](#uninstall)
 
 ## Quickstart
@@ -74,6 +85,13 @@ loadcap doctor
 ok     queue        works: the second job waited 2 s, until the first had ended
 ```
 
+With uv, this shows the same before you install anything. It stops loadcap again; a small folder, `~/.loadcap`, stays:
+
+```bash
+uvx --from git+https://github.com/Ibrahem-al/loadcap \
+  sh -c 'loadcap start && loadcap doctor; loadcap shutdown'
+```
+
 Tried it? [One sentence](https://github.com/Ibrahem-al/loadcap/discussions/103) about your computer and your agents helps us,
 also when loadcap didn't help you.
 
@@ -83,10 +101,10 @@ also when loadcap didn't help you.
 loadcap run -- npm run build
 ```
 
-It says how much room it takes, such as `4 cores and 4 GB (usual for npm run build)`. Builds that fit run side by side, so on a big
-computer none may have to wait. To see your own take turns: `loadcap limits --jobs 1` first, and `loadcap limits --jobs off` afterwards.
+It says how much room it wants: `asks the queue for 4 cores and 4 GB (usual for npm run build)`. Builds that fit run side by side, so on a
+big computer none may have to wait. To see your own take turns: `loadcap limits --jobs 1` first, and `loadcap limits --jobs off` afterwards.
 Take a build of more than 10 seconds: [quick tests don't wait](docs/agent-integration.md#what-counts-as-heavy).
-One that waits says for what. You get its output and [exit code](docs/run.md#how-a-run-can-end).
+One that waits [says for what](docs/worktrees.md#the-build-in-the-demo). You get its output and [exit code](docs/run.md#how-a-run-can-end).
 `loadcap status` shows what runs and waits. `loadcap shutdown` ends the trial.
 [If it does not start](docs/faq.md#it-does-not-start-or-loadcap-run-says-coordinator-unavailable)
 
@@ -112,6 +130,8 @@ Undo: `loadcap agents uninstall --codex --claude`.
 
 - **A command you always allow is not queued.** With `Bash(npm run build:*)` in Claude Code's permissions, the hook leaves that build
   alone. `loadcap doctor` names such rules and [what to write instead](docs/agent-integration.md#a-rule-that-keeps-a-command-out).
+- **Claude Code asks about `loadcap run -- npm run build`?** Its "don't ask again" would allow `loadcap run *`, so every command. Answer
+  "Yes", and [allow only that build](docs/agent-integration.md#a-rule-that-keeps-a-command-out).
 - **The hook skips what it can't read with certainty**, such as loops and scripts.
   [What it queues](docs/agent-integration.md#what-counts-as-heavy)
 - **A long wait** is normally no problem for Codex and Claude Code. For an agent that ends slow commands, `export LOADCAP_MAX_WAIT=90`
@@ -121,7 +141,7 @@ Undo: `loadcap agents uninstall --codex --claude`.
 |---|---|
 | Codex, Claude Code | the line above, or [a plugin](docs/agent-integration.md#install-it). [More on Codex](docs/codex.md) |
 | <a id="gemini-cli"></a>Gemini CLI | `gemini extensions install https://github.com/Ibrahem-al/loadcap` ([details](docs/agent-integration.md#gemini-clis-extension)) |
-| <a id="cursor-copilot-opencode-and-other-agents"></a>Cursor, Copilot CLI, opencode, Cline, Antigravity, Crush, Kilo Code, Pi, Qwen Code | `loadcap hook cursor --write`, with [the name of your agent](docs/works-with.md#set-up-a-hook-and-check-it); macOS and Linux |
+| <a id="cursor-copilot-opencode-and-other-agents"></a>Cursor, Copilot CLI, opencode, Cline, Antigravity, Crush, Kilo Code, Pi, Qwen Code | `loadcap hook cursor --write`, with [the name of your agent](docs/works-with.md#set-up-a-hook-and-check-it), on macOS and Linux. On Windows [only the rules](docs/works-with.md#windows) |
 | Others, and apps that run several | [Works with](docs/works-with.md) |
 | <a id="an-mcp-server"></a>Any agent with MCP | [`loadcap mcp`](docs/agent-integration.md#mcp-server) lets it ask how busy the machine is |
 
@@ -153,14 +173,15 @@ from earlier runs if it can. Give `--ram` for anything big.
 | `loadcap pause ID`, `resume ID` | freezes a job, and lets it go on |
 | `loadcap stop ID`, `cancel ID` | ends a job; `cancel` also takes it off the list |
 | `loadcap priority ID 1` | puts a waiting job in front (3 is last) |
+| `loadcap overlaps` | says from your agents' own logs [how often their builds ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps), also before you use loadcap |
 | `loadcap report` | [looks back](docs/look.md#look-back-loadcap-report): did the queue help, long waits, wrong sizes, bad ends |
 | `loadcap disk` | shows [what takes the space](docs/look.md#what-takes-the-space-loadcap-disk); deletes nothing |
 | <a id="what-agents-left-running"></a>`loadcap leftovers` | lists dev servers, browsers and tests that [agents left running](docs/look.md#what-agents-left-running-loadcap-leftovers); `--stop` ends those that certainly are, after a question (macOS and Linux) |
 
 The dashboard can pause, stop and cancel jobs too, and set limits. `loadcap start` prints its address.
 
-![The loadcap dashboard: a waiting job with the reason why it waits, and the table of limits](docs/assets/dashboard.png)
-<sub>Three demo jobs under a limit of 8 cores: two run (not in the picture), one waits.</sub>
+![The loadcap dashboard: two jobs run, and one waits, with the reason why it waits](docs/assets/dashboard.png)
+<sub>Three demo jobs under a limit of 8 cores: two run, one waits.</sub>
 
 <a id="how-it-works-and-the-safety-model"></a>
 
@@ -182,7 +203,8 @@ The coordinator, a Python program (about 70 MB in memory), keeps the queue. It l
 ## Benchmark
 
 It can help when jobs need more memory than there is. On Linux (4 cores, 16 GB of RAM, 3 GB of swap), the kernel killed 20 of 88 jobs
-started all at once, none of the 88 through loadcap (0.6.1; four runs each). Two synthetic workloads took about as long either way, and in three of
+started all at once, none of the 88 through loadcap (0.6.1; four runs each). 40 of the 88 are real builds and type-checks, and 12 of
+those were killed. The other 48 are synthetic (8 killed): they took about as long either way, and in three of
 their eight runs all at once was done sooner. The real ones:
 
 | Median time until every job had succeeded, restarts included | All at once | Through `loadcap run`, sizes declared |
@@ -267,6 +289,10 @@ On Windows, first wait until `loadcap status` shows no job, then run `loadcap sh
 [Tell us what gets in your way](https://github.com/Ibrahem-al/loadcap/issues/new/choose), or make
 [your first pull request](CONTRIBUTING.md#your-first-pull-request). Thanks to
 [everyone who has](https://github.com/Ibrahem-al/loadcap/graphs/contributors).
+
+How it is looked after: [how a release is made](docs/releasing.md) · [changelog](CHANGELOG.md) ·
+[security advisories](https://github.com/Ibrahem-al/loadcap/security/advisories) · [what the security checks cover](docs/SECURITY_REVIEW.md)
+
 [Code of Conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability in private](SECURITY.md)
 
 ## License

@@ -43,9 +43,10 @@ Leave out `--hooks` for the rules alone. If you prefer Codex plugins, there is [
 
 ## Trust the hook
 
-**Codex skips the hook until you trust it,** and `codex exec` doesn't say so. Start `codex`, choose "Review hooks", open `PreToolUse` and press `t` on the hook whose command names loadcap
-(Codex calls it "Unnamed hook"; `t` one screen earlier trusts all hooks that wait), or open `/hooks`. In the desktop app it is under
-**Settings > Hooks**. Codex asks again after an update that changes the hook, and for the plugin after each one.
+**Codex skips the hook until you trust it,** and `codex exec` doesn't say so. Start `codex`. If it says "1 hook is new or changed", that is the one you have just added: choose
+"Trust all and continue". If more are waiting, choose "Review hooks", open `PreToolUse` and press `t` on `loadcap: queue for heavy commands` (up to 0.7.1 it is an
+"Unnamed hook" whose command names loadcap; `t` one screen earlier trusts all that wait). Later you find it under `/hooks`. In the desktop app: "Review hooks" where you type, or
+**Settings > Hooks** (read in [Codex's documentation](https://learn.chatgpt.com/docs/hooks), not tried). Codex asks again after an update that changes the hook, and for the plugin after each one.
 
 <a id="check-the-setup"></a>`loadcap doctor`, in a terminal, shows `TO DO  Codex` until that is done.
 
@@ -63,7 +64,16 @@ loadcap run: queued, number 1 in the queue (waiting for CPU cores (18 of 18 aske
 loadcap run: starting now, after 4 min in the queue
 ```
 
-Until the second line the command hasn't started. Codex waits. To let it do something else after 90 seconds:
+Until the second line the command hasn't started. Codex waits. In its terminal you see a line at once, `codex exec` shows only the two above when the command has ended:
+
+```text
+↳ Hook · loadcap: this command may wait for its turn: 'npm run build' in shop has run for 3 min.
+```
+
+**Esc doesn't end a command that waits, nor does closing Codex:** it stays in the queue, and runs when its turn comes. Type `/stop` in Codex, or `loadcap cancel ID` in a
+terminal (`loadcap status` shows the ID). Only `codex --no-daemon` takes its commands along when you quit.
+
+To let Codex do something else after 90 seconds:
 
 ```bash
 loadcap run --max-wait 90 -- make -j4 test
@@ -76,9 +86,43 @@ On Windows Codex sees 1 instead, as for every failure in PowerShell; the message
 stops a command after [10 seconds](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/exec.rs), waiting included, unless it asks for a longer
 timeout. No `--max-wait` fits into 10 seconds: let Codex ask for a longer one, and give `--max-wait` about 30 seconds less than that.
 
+<a id="variables"></a>
+
+## Variables such as `LOADCAP_HOOK`
+
+Codex in a terminal now has a background server (seen in 0.180.0). All windows use the variables of the shell **in which that server was started**, and it goes on after you
+close them. While it runs, `LOADCAP_HOOK=off codex` changes nothing. If that line is what starts it, the hook is off in all later windows too, and `loadcap doctor` doesn't notice.
+
+- **One session without the hook:** `LOADCAP_HOOK=off codex --no-daemon`. If you have the rules in `AGENTS.md`, Codex can still write `loadcap run` itself: tell it not to.
+- **One command without the queue:** ask Codex to write `LOADCAP_HOOK=off` in front of it, and no `loadcap run`.
+- **`LOADCAP_MAX_WAIT` for all sessions,** in `~/.codex/config.toml`:
+
+  ```toml
+  [shell_environment_policy.set]
+  LOADCAP_MAX_WAIT = "90"
+  ```
+
+  That reaches the commands, but not the hook, so it doesn't work for `LOADCAP_HOOK`.
+- **After a change in your shell profile, or when the hook is off by mistake:** `codex app-server daemon restart`, in a new terminal and when no Codex session is working.
+
+`codex exec` has no such server: it takes the variables of its own shell.
+
+## In a script: `codex exec`
+
+`codex exec` uses the same hook, rules and queue, also several at once and in different worktrees. Three things to know:
+
+- **Trust the hook once in `codex` before.** Untrusted, it is skipped without a word. `loadcap doctor` ends with exit code 1 until then.
+- **Write `</dev/null` behind it** where the script's input stays open. Codex otherwise says "Close stdin to start the turn" and waits for ever.
+- **A time limit around it,** such as `timeout 600 codex exec ...`, counts the waiting too.
+
+```bash
+codex exec "Build the web app and run its tests" </dev/null
+```
+
 ## Why did a command skip the queue?
 
 - **The hook isn't trusted,** or the session is older than the hook. See above.
+- **Codex's background server was started with `LOADCAP_HOOK=off`.** That counts for every window: [restart it](#variables).
 - **loadcap wasn't running.** `loadcap run` then says `coordinator unavailable`. Run `loadcap init` in a terminal.
 - **You chose "always allow".** The hook leaves commands alone that a [Codex rule](https://learn.chatgpt.com/docs/agent-configuration/rules) names.
   `loadcap doctor` names the rule and [says what to do](agent-integration.md#a-rule-that-keeps-a-command-out).

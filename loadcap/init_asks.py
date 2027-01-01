@@ -7,7 +7,7 @@ import re
 import select
 import sys
 
-from . import agent_hooks, agents, run_max_wait, system
+from . import agent_hooks, agents, claude_line, run_max_wait, system
 from .check import NAMES, _config, _read, plugin
 from .leftover_kinds import MARKERS
 
@@ -60,13 +60,18 @@ def files(name):
     return out
 
 
+def shows_line(names):
+    """Does a yes also put the queue into Claude Code's status line? Only where there is none."""
+    return "claude" in names and claude_line.can_add()
+
+
 def _short(path):
     home = os.path.expanduser("~")
     return "~" + path[len(home):] if path.startswith(home + os.sep) else path
 
 
 # What agents.install and agent_hooks.install say about the files that the question has just named
-SAID = re.compile(r"\w+: (?:added|updated|installed) the loadcap (?:rules block|skill|hook) |Agents read these files when |To undo it: ")
+SAID = re.compile(r"\w+: (?:added|updated|installed) the loadcap (?:rules block|skill|hook) |claude: added the queue to the status line |Agents read these files when |To undo it: ")
 
 
 def after_yes(line):
@@ -134,6 +139,8 @@ def ask(say=print):
     for n in names:
         for path, what in files(n):
             say("  %-6s %s" % (what, _short(path)))
+    if shows_line(names):
+        say("  line   %s: the queue below Claude Code's prompt, such as \"loadcap 1 running, 1 waiting\"" % _short(agent_hooks.hook_path("claude")))
     say("To undo it: loadcap agents uninstall %s" % " ".join("--" + n for n in names))
     sys.stdout.flush()
     if _typed():            # (while the list was printed: not an answer to it)

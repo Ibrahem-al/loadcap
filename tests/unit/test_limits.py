@@ -397,7 +397,7 @@ def test_the_table(core, limits):
     out = limits()
     assert "all this machine has" in line(out, "CPU cores") and "60 GB" in line(out, "Memory  ")
     # (what nobody has set stands only in the long table)
-    more = ("Disk kept free", "GPU jobs", "Live CPU target", "Fan speed", "Rules by situation", "Memory of each run")
+    more = ("Disk kept free", "GPU jobs", "Live CPU target", "Fan speed", "Rules by situation", "Memory of each run", "Time of each run")
     assert not [w for w in more if w in out] and "loadcap limits --all" in out and not [w for w in more if w not in limits("--all")]
     assert "set by you" in line(out, "Memory kept free") and limits("--keep-ram", "auto") and "Memory kept free" not in limits()
     limits("--keep-ram", "4")
@@ -900,6 +900,18 @@ def test_a_change_that_was_not_taken_is_an_error(core, limits, monkeypatch, caps
     for words in (["--cpu", "3"], ["when", "battery", "--cpu", "3"]):
         args = cli.build_parser().parse_args(["limits"] + words)
         assert args.fn(args) == 1 and "didn't take this change" in capsys.readouterr().err
+
+
+def test_a_setting_that_the_running_coordinator_does_not_know_yet(core, limits, monkeypatch, capsys):
+    """After an upgrade, before the restart: 0.7.1 takes the change without a word and has no such setting."""
+    def older(method, path, *a):
+        st = cli_api(method, path, *a) if method == "GET" else {}
+        st.get("settings", {}).pop("start_below_pct", None)
+        return st
+    cli_api = cli.api
+    monkeypatch.setattr(cli, "api", older)
+    args = cli.build_parser().parse_args(["limits", "--start-below", "70"])
+    assert args.fn(args) == 1 and limits_cmd.OLDER in capsys.readouterr().err
 
 
 def test_two_add_to_the_same_rule_at_once(core, limits, monkeypatch):

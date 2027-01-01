@@ -95,9 +95,11 @@
 <h2 id="install">Installieren</h2>
 <p>macOS, mit Homebrew:</p>
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-<p>Linux und Windows, mit pipx und Python 3.9 oder neuer (unter Windows noch experimentell):</p>
+<p>Homebrew fragt nach, ob du der Formula vertraust, und manchmal auch, ob es sie installieren soll.</p>
+<p>Linux und Windows, mit pipx, Git und Python 3.9 oder neuer:</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
-<p>Kein Homebrew, kein pipx, kein Python? Unter macOS und Linux reicht diese Zeile: Sie holt <a href="https://docs.astral.sh/uv/">uv</a> von der offiziellen Website und installiert damit loadcap, bei Bedarf auch Python. <code>loadcap init</code> startet loadcap dann sofort und bei jeder Anmeldung und fragt nach, bevor es deine Agents einrichtet:</p>
+<p>Unter Windows ist loadcap noch experimentell. Dort reicht auch <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">eine Zeile in PowerShell (Englisch)</a>, selbst wenn Python noch fehlt.</p>
+<p>Kein Homebrew, kein pipx, kein Python? Unter macOS und Linux reicht diese Zeile: Sie holt <a href="https://docs.astral.sh/uv/">uv</a> von der offiziellen Website und installiert damit loadcap, bei Bedarf auch Python. <code>loadcap init</code> startet loadcap dann sofort und bei jeder Anmeldung und fragt nach, bevor es deine Agenten einrichtet:</p>
 <div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
   ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
   ~/.local/bin/loadcap init</code></pre></div>
@@ -106,47 +108,51 @@
 <div class="code"><pre tabindex="0"><code>loadcap start
 loadcap doctor</code></pre></div>
 <p><code>loadcap doctor</code> startet zwei kurze Jobs und prüft, ob der zweite auf den ersten wartet. Mit <code>loadcap shutdown</code> beendest du loadcap wieder.</p>
+<p><strong>Was du danach merkst:</strong> Builds, für die Platz ist, starten sofort, so wie bisher. Ist für einen kein Platz, wartet er und sagt, worauf. Mit zwei Agenten auf einem großen Rechner kommt das vielleicht nie vor. Wie viele Builds gleichzeitig auf deinen Rechner passen, sagt dir <code>loadcap init</code>.</p>
 
 <h2 id="first">Der erste Befehl</h2>
 <p>Setze loadcap einfach vor deinen üblichen Build:</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
-<p><code>--cpu</code> ist die geschätzte Zahl der Kerne, <code>--ram</code> der geschätzte höchste Speicherverbrauch in GB. Lässt du sie weg, nimmt loadcap die Werte früherer Läufe, sonst die übliche Größe eines bekannten Befehls, sonst 2 Kerne und 2 GB.</p>
+<p><code class="flag">--cpu</code> ist die geschätzte Zahl der Kerne, <code class="flag">--ram</code> der geschätzte höchste Speicherverbrauch in GB. Lässt du sie weg, nimmt loadcap die Werte früherer Läufe, sonst die übliche Größe eines bekannten Befehls, sonst 2 Kerne und 2 GB.</p>
 <p>Ist nicht genug frei, wartet der Befehl mit einer Meldung wie dieser und startet dann von selbst. Beim Start steht auch da, wie lange er gewartet hat. Dies ist die echte Ausgabe auf einem Mac mit 18 Kernen, auf dem ein anderer Job 16 davon reserviert hat (hier zur besseren Lesbarkeit umbrochen):</p>
 <pre tabindex="0"><code>loadcap run: queued, number 1 in the queue
   (waiting for CPU cores (16 of 18 asked for));
   needs 4 cores and 6 GB,
   free for jobs: 2 cores and 19.4 GB;
   held by 'api tests' (running 5 s)</code></pre>
-<p><code>loadcap status</code> in einem anderen Terminal zeigt, was läuft und was wartet. Den Exit-Code deines Befehls gibt loadcap unverändert zurück.</p>
-<p>Nach <code>loadcap limits 50%</code> können alle Jobs zusammen höchstens die Hälfte der Kerne und des Speichers reservieren. Nutzen sie mehr als die Hälfte der CPU, werden sie gebremst. Der Befehl zeigt auch, wie du das rückgängig machst.</p>
+<p><code>loadcap status</code> in einem anderen Terminal zeigt, was läuft und was wartet. Mit <code>loadcap pause</code>, <code>resume</code> und <code>stop</code> und der ID aus dieser Liste hältst du einen Job an, lässt ihn weiterlaufen oder beendest ihn. Den Exit-Code deines Befehls gibt loadcap unverändert zurück. Verlangst du mehr, als der Rechner hat oder deine Grenzen erlauben, startet der Befehl gar nicht erst.</p>
+<p>Nach <code>loadcap limits 50%</code> können alle Jobs zusammen höchstens die Hälfte der Kerne und des Speichers reservieren. Nutzen sie mehr als die Hälfte der CPU, werden sie gebremst. Der Befehl zeigt auch, wie du das rückgängig machst. <code>loadcap limits when active 50%</code> begrenzt die Jobs nur, solange du selbst am Rechner arbeitest.</p>
 
 <h2 id="agents">Deine Agenten einrichten</h2>
-<p>Führe nur die Zeile für deinen Agenten aus und beginne danach eine neue Sitzung:</p>
+<p>Hast du bei <code>loadcap init</code> schon zugestimmt, sind Codex und Claude Code eingerichtet, und du brauchst nur noch eine neue Sitzung. Sonst führe nur die Zeile für deinen Agenten aus und beginne danach eine neue Sitzung:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex
 loadcap agents install --claude</code></pre></div>
 <p>Das ergänzt <code>~/.codex/AGENTS.md</code> oder <code>~/.claude/CLAUDE.md</code> um die Regel, schwere Befehle über <code>loadcap run</code> zu starten. Vorhandene Dateien werden vorher gesichert. <code>loadcap agents uninstall --all</code> nimmt alles wieder heraus, was loadcap eingetragen hat; deine eigenen Anweisungen bleiben stehen.</p>
-<p>Für den Fall, dass ein Agent die Regel vergisst, gibt es einen Hook. Er setzt <code>loadcap run</code> automatisch vor Befehle wie <code>cargo test</code> oder <code>next build</code> (unter Windows experimentell). Lass <code>--codex</code> oder <code>--claude</code> weg, wenn du den Agenten nicht nutzt:</p>
+<p>Für den Fall, dass ein Agent die Regel vergisst, gibt es einen Hook. Er setzt <code>loadcap run</code> automatisch vor Befehle wie <code>cargo test</code> oder <code>next build</code> (unter Windows experimentell). Lass <code class="flag">--codex</code> oder <code class="flag">--claude</code> weg, wenn du den Agenten nicht nutzt:</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks
 loadcap init</code></pre></div>
-<p><code>loadcap init</code> sorgt dafür, dass loadcap bei jeder Anmeldung startet; <code>loadcap uninstall</code> macht das rückgängig. Läuft loadcap nicht, startet der Hook es beim ersten schweren Befehl, aber nicht nach <code>loadcap shutdown</code>. In der Sandbox von Codex kann <code>loadcap run</code> es nicht starten: Läuft loadcap nicht schon, wird der Befehl ohne Warteschlange ausgeführt. Codex fragt beim nächsten Start nach den Hooks: Wähle „Review hooks“, öffne <code>PreToolUse</code> und drücke <code>t</code> auf dem Hook, dessen Befehl loadcap nennt. Nur mit Enter bleibt er ausgeschaltet. Einzelheiten stehen in der <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">Anleitung für Agenten (Englisch)</a>.</p>
+<p><code>loadcap init</code> sorgt dafür, dass loadcap bei jeder Anmeldung startet; <code>loadcap uninstall</code> macht das rückgängig. Läuft loadcap nicht, startet der Hook es beim ersten schweren Befehl, aber nicht nach <code>loadcap shutdown</code>. In der Sandbox von Codex kann <code>loadcap run</code> es nicht starten: Läuft loadcap nicht schon, wird der Befehl ohne Warteschlange ausgeführt.</p>
+<p>Codex fragt beim nächsten Start nach den Hooks: Wähle „Review hooks“, öffne <code>PreToolUse</code> und drücke <code>t</code> auf dem Hook, dessen Befehl loadcap nennt. Drückst du nur Enter, bleibt er ausgeschaltet. Nachholen kannst du das in Codex mit <code>/hooks</code>. Ob Warteschlange und Hook funktionieren, prüft <code>loadcap doctor</code>. Einzelheiten stehen in der <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">Anleitung für Agenten (Englisch)</a>. Für Codex und Claude Code gibt es den Hook auch <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it" hreflang="en">als Plugin</a>.</p>
+<p>Du arbeitest mit Gemini CLI, Cursor, Copilot CLI, opencode, Cline oder einem anderen Agenten? <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/works-with.md" hreflang="en">So richtest du ihn ein (Englisch)</a>. Über den <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server" hreflang="en">MCP-Server</a> kann ein Agent außerdem abfragen, wie ausgelastet der Rechner gerade ist.</p>
 
 <h2 id="limits">Was loadcap nicht kann</h2>
 <ul>
-<li><strong><code>--cpu</code> und <code>--ram</code> sind Schätzungen, keine Obergrenzen.</strong> Ein Befehl kann mehr verbrauchen, und der Rechner kann trotzdem auslagern (swappen). Mit <code>--max-ram 8</code> beendet loadcap den Befehl, sobald es mehr als 8 GB misst.</li>
+<li><strong><code class="flag">--cpu</code> und <code class="flag">--ram</code> sind Schätzungen, keine Obergrenzen.</strong> Ein Befehl kann mehr verbrauchen, und der Rechner kann trotzdem auslagern (swappen). Mit <code class="flag">--max-ram 8</code> beendet loadcap den Befehl, sobald es mehr als 8 GB misst. Mit <code class="flag">--max-cpu 4</code> bremst es ihn auf etwa 4 Kerne.</li>
 <li><strong>Befehle, die nicht über loadcap laufen, warten nicht.</strong> Die Regeln sind nur Anweisungen. Der Hook erkennt nur bestimmte Arten von Befehlen und lässt solche in Ruhe, die du in den Berechtigungen des Agenten einzeln aufgeführt hast.</li>
+<li><strong>Andere Programme lässt loadcap in Ruhe.</strong> Es gibt zwei Ausnahmen: <code>loadcap leftovers --stop</code> beendet nach einer Rückfrage, was Agenten zurückgelassen haben. Und solange <code>loadcap cap 40</code> oder eine Lüftergrenze die Jobs auf einem Mac bremst, laufen rechenintensive Befehle bekannter Agenten <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-loadcap-throttle-applications-it-did-not-launch" hreflang="en">mit Hintergrundpriorität (Englisch)</a>.</li>
 <li><strong>Wird der Speicher knapp, kann loadcap einen laufenden Job beenden.</strong> Zuerst trifft es Jobs, die weit mehr verbrauchen als angegeben, dann die mit der niedrigsten Priorität. Einen beendeten Befehl musst du neu starten.</li>
-<li><strong>Ein Build wird dadurch nicht schneller.</strong> Es können weniger Builds an zu wenig Speicher scheitern. Warten aber Jobs, die auch gleichzeitig gepasst hätten, dauert es insgesamt länger. Die <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">Messergebnisse (Englisch)</a> zeigen auch solche Fälle.</li>
+<li><strong>Ein Build wird dadurch nicht schneller.</strong> Es können weniger Builds an zu wenig Speicher scheitern. Warten aber Jobs, die auch gleichzeitig gepasst hätten, dauert es insgesamt länger. Auf einem Linux-Rechner mit 16 GB haben wir Jobs gestartet, die zusammen mehr Speicher brauchten: Alle auf einmal gestartet, wurden 20 von 88 vom System beendet, mit loadcap keiner von 88. Die <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">Messergebnisse (Englisch)</a> zeigen auch Fälle, in denen es mit loadcap länger dauerte.</li>
 <li><strong>Den Speicherverbrauch der Agenten selbst senkt loadcap nicht.</strong> Wenn die Prozesse <code>claude</code> oder <code>codex</code> groß werden, hilft dir diese Seite: <a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">Ursache finden und beheben (Englisch)</a>.</li>
 <li><strong>Die Wartezeit zählt zum Zeitlimit des Agenten.</strong> Wartet ein Befehl lange, kann der Agent ihn abbrechen, bevor er überhaupt begonnen hat. Bei Codex und Claude Code ist das normalerweise kein Problem.</li>
-<li><strong>Unter Windows fehlt noch einiges.</strong> Der Hook versteht nur einfache PowerShell-Befehle, und in einer Sandbox, die Verbindungen zu <code>127.0.0.1</code> verbietet, gibt es keine Warteschlange. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">Stand unter Windows (Englisch)</a></li>
+<li><strong>Unter Windows fehlt noch einiges.</strong> Der Hook versteht nur einfache PowerShell-Befehle, und in einer Sandbox, die Verbindungen zu <code>127.0.0.1</code> verbietet, gibt es keine Warteschlange. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">Stand unter Windows (Englisch)</a>. Unter Linux fehlt die <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-linux" hreflang="en">Hintergrundpriorität (Englisch)</a>.</li>
 </ul>
 <p>loadcap ist erst im Dezember 2026 erschienen und wird von einer Person betreut.</p>
 
 <section class="with">
 <h2 id="more">Mehr dazu</h2>
-<p>Die Ausgaben des Programms und die Dokumentation sind auf Englisch. Alles zur Bedienung steht in der <a href="https://github.com/Ibrahem-al/loadcap#readme" hreflang="en">README</a>, Hilfe bei Problemen in der <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ</a>, und die <a href="/loadcap/#guides" hreflang="en">Anleitungen</a> helfen auch ohne loadcap.</p>
+<p>Die Ausgaben des Programms und die Dokumentation sind auf Englisch. Alles zur Bedienung steht in der <a href="https://github.com/Ibrahem-al/loadcap#readme" hreflang="en">README</a>, Hilfe bei Problemen in der <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ</a>, und die <a href="/loadcap/#guides" hreflang="en">Anleitungen</a> helfen auch ohne loadcap. So kannst du loadcap <a href="https://github.com/Ibrahem-al/loadcap#other-installs-and-upgrades" hreflang="en">aktualisieren</a> oder <a href="https://github.com/Ibrahem-al/loadcap#uninstall" hreflang="en">entfernen</a>.</p>
 </section>
-<p class="meta">Stand: loadcap 0.7.1. Diese Seite hat Claude Code geschrieben. Von jemandem mit Deutsch als Muttersprache wurde sie noch nicht geprüft. Klingt etwas falsch oder holprig? Sag es uns in einem <a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>.</p>
+<p class="meta">Stand: loadcap 0.8.0. Diese Seite hat Claude Code geschrieben. Von jemandem mit Deutsch als Muttersprache wurde sie noch nicht geprüft. Klingt etwas falsch oder holprig? Sag es uns in einem <a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>.</p>
 </div>
 </div>
 </article></main>

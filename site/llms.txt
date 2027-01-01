@@ -7,6 +7,7 @@ A request reserves room in the queue; it is not a limit on what the command uses
 ## loadcap
 
 - [README](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/README.md): install, first steps, commands
+- [Is it of use here?](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/look.md): `loadcap overlaps` reads the logs of Claude Code and Codex on the computer and says how often their builds ran at the same time; it changes and sends nothing
 - [Agents](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/agent-integration.md): rules and hooks for Codex, Claude Code and others
 - [FAQ](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/faq.md): problems, Linux, Windows
 - [For tool makers](https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/docs/for-tool-makers.md): offer loadcap in a tool that starts agents or builds, with code

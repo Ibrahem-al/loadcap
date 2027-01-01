@@ -3,6 +3,7 @@ import json
 import os
 import sqlite3
 import subprocess
+import sys
 import threading
 
 import pytest
@@ -213,17 +214,136 @@ def test_an_old_cursor_rule_of_the_project_here_is_named(home, tmp_path, monkeyp
     assert doctor.check_cursor() is None
 
 
-@pytest.mark.skipif(system.WINDOWS, reason="no `loadcap hook` there")
-def test_a_cursor_hook_that_blocks_every_command_is_named(home):
-    assert doctor.check_cursor_hook() is None
-    file = home / ".cursor" / "hooks.json"
-    file.parent.mkdir()
-    text = shims.other_agents().text("cursor")
-    file.write_text(text)
-    assert doctor.check_cursor_hook() is None
-    file.write_text(text.replace("\\u002a", "*"))
-    state, words = doctor.check_cursor_hook()
-    assert state == TODO and str(file) in words and "loadcap hook cursor --write" in words
+HOOK_HOMES = ("CLINE_DIR", "COPILOT_HOME", "CRUSH_GLOBAL_CONFIG", "KILO_CONFIG_DIR", "OPENCODE_CONFIG_DIR", "PI_CODING_AGENT_DIR", "QWEN_HOME",
+              "XDG_CONFIG_HOME")
+no_hook_command = pytest.mark.skipif(system.WINDOWS, reason="no `loadcap hook` there")
+
+
+@pytest.fixture
+def project(home, tmp_path, monkeypatch):
+    """A folder in a repository, where the test is."""
+    for k in HOOK_HOMES:
+        monkeypatch.delenv(k, raising=False)
+    root = tmp_path / "a project"
+    (root / ".git").mkdir(parents=True)
+    (root / "src").mkdir()
+    monkeypatch.chdir(root / "src")
+    return root
+
+
+def save(path, text):
+    os.makedirs(os.path.dirname(str(path)), exist_ok=True)
+    with open(str(path), "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+@no_hook_command
+@pytest.mark.parametrize("agent", sorted(check.OTHERS))
+def test_the_hook_file_of_an_older_loadcap_is_named_with_the_line_that_renews_it(project, agent, capsys):
+    other = shims.other_agents()
+    path, new, old = other.place(agent), other.text(agent), other.text(agent, older=True)
+    assert check.hook_file(agent) == []
+    save(path, old)
+    (state, name, words), = [ln for ln in check.agent_lines() if ln[1] == check.OTHERS[agent] and "older loadcap" in ln[2]]
+    assert (state, words) == (TODO, "the hook in %s is from an older loadcap: loadcap hook %s --write" % (path, agent))
+    with pytest.raises(SystemExit) as e:
+        cli.main(["hook", agent, "--write"])
+    assert e.value.code == 0 and "renewed" in capsys.readouterr().out and check.hook_file(agent) == []
+    for text in (new, new + "\n// mine\n", "mine", ""):      # (what somebody has changed, or wrote)
+        save(path, text)
+        assert check.hook_file(agent) == []
+    save(path, old + "\n// mine\n")                          # (--write leaves this one alone, so it says what to replace)
+    (state, _, words), = check.hook_file(agent)
+    assert state == TODO and path in words and words.endswith("with the one that `loadcap hook %s --file` prints" % agent)
+    assert other.write(agent) == 1 and "from an older loadcap" in capsys.readouterr().err and other.remove() == []
+    os.unlink(path)
+    for place in other.IN_PROJECT[agent]:
+        file, here = project / place, os.path.join("..", *place.split("/"))
+        save(file, old)
+        assert check.hook_file(agent) == [(NOTE, check.OTHERS[agent], "the hook in %s is from an older loadcap: loadcap hook %s --file > %s" % (here, agent, here))]
+        with open(here, "w", encoding="utf-8") as f:
+            assert subprocess.run([sys.executable, "-m", "loadcap", "hook", agent, "--file"], stdout=f,
+                                  env=dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(cli.__file__)))).returncode == 0
+        assert check.hook_file(agent) == [] and file.read_text(encoding="utf-8") == new
+
+
+@no_hook_command
+@pytest.mark.parametrize("agent", ["antigravity", "copilot", "cursor"])
+def test_an_old_line_beside_hooks_of_the_users_is_named_until_it_is_replaced(project, agent, capsys):
+    """Several programs share such a file. --write never touches it, so without this nobody would hear that the repair of 0.8.0 is missing."""
+    other = shims.other_agents()
+    path, new, old = other.place(agent), other.text(agent), other.text(agent, older=True)
+
+    def line(text):
+        found, = [ln for ln in text.splitlines() if "hook " + agent in ln]
+        return found
+    mixed = old.replace("{", '{\n  "mine": [{"command": "./mine.sh"}],', 1)
+    save(path, mixed)
+    (state, name, words), = check.hook_file(agent)
+    assert (state, name) == (TODO, check.OTHERS[agent]) and "replace only that part" in words and "--write" not in words
+    assert other.write(agent) == 1 and "replace only that part" in capsys.readouterr().err
+    save(path, mixed.replace(line(old), line(new)))
+    assert check.hook_file(agent) == []
+    assert other.write(agent) == 1 and "replace only that part" not in capsys.readouterr().err
+    save(path, "\n".join("// " + ln for ln in mixed.splitlines()))         # (switched off)
+    assert check.hook_file(agent) == []
+
+
+@no_hook_command
+def test_a_cursor_hook_that_blocks_every_command_is_named(home, project):
+    file, text = home / ".cursor" / "hooks.json", shims.other_agents().text("cursor")
+    save(file, text.replace("\\u002a", "*"))
+    (state, _, words), = check.hook_file("cursor")
+    assert state == TODO and str(file) in words and words.endswith(": loadcap hook cursor --write")
+    mixed = json.loads(text)
+    mixed["hooks"]["stop"] = [{"command": "say done"}]
+    save(file, json.dumps(mixed, indent=2))                 # (--write would not touch it)
+    (state, _, words), = check.hook_file("cursor")
+    assert state == TODO and "replace only that command" in words and "--write" not in words
+    save(file, json.dumps(mixed, indent=2).replace("*", "\\u002a").replace("//", "/\\u002f"))
+    assert check.hook_file("cursor") == []
+
+
+@no_hook_command
+def test_a_cursor_hook_is_not_blamed_for_comment_signs_of_the_users(home, project, capsys):
+    other, file = shims.other_agents(), home / ".cursor" / "hooks.json"
+    new = other.text("cursor")
+    cut = json.loads(new)
+    mine = json.dumps({"stop": [{"command": "curl http://localhost/"}], "x": 1})
+    commented = "\n".join("// " + ln for ln in json.dumps(cut, indent=2).splitlines())
+    for text in (" ".join(new.split("\n")) + mine,                  # (all on one line)
+                 '{"hooks": {"stop": [{"command": "curl http://localhost/hook cursor"}]}}',
+                 '{"command": "/opt/homebrew/bin/loadcap hook cursor"} // loadcap', commented):
+        save(file, text)
+        assert check.hook_file("cursor") == []
+    # (changed by hand: Cursor refuses this one too, but --write would take the change away)
+    entry = cut["hooks"]["preToolUse"][0]
+    entry["command"] = entry["command"].replace("sh -c '", "sh -c 'MINE=1; ")
+    save(file, json.dumps(cut))
+    (state, _, words), = check.hook_file("cursor")
+    assert state == TODO and "replace only that command" in words
+    assert other.write("cursor") == 1 and "MINE=1" in file.read_text() and other.remove() == []
+
+
+@no_hook_command
+def test_a_project_file_that_is_there_under_two_names_is_named_once(project):
+    other = shims.other_agents()
+    save(project / ".opencode" / "plugins" / "loadcap.js", other.text("opencode", older=True))
+    (project / ".opencode" / "plugin").symlink_to("plugins")
+    assert len(check.hook_file("opencode")) == 1
+
+
+@no_hook_command
+def test_the_home_folder_is_no_project_and_a_deleted_one_is_no_fault(home, project, monkeypatch):
+    other = shims.other_agents()
+    save(other.place("cursor"), other.text("cursor", older=True))
+    monkeypatch.chdir(home)
+    assert len(check.hook_file("cursor")) == 1
+
+    def gone():
+        raise FileNotFoundError(2, "No such file or directory")
+    monkeypatch.setattr(check.os, "getcwd", gone)
+    assert len(check.hook_file("cursor")) == 1 and check.hook_file("kilo") == []
 
 
 def test_a_check_that_fails_is_one_note_and_the_rest_is_printed(home, silent, monkeypatch, capsys):

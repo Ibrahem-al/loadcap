@@ -5,11 +5,11 @@
  "you": {
   "command": "loadcap limits 50%",
   "started": 0.0,
-  "ended": 0.2,
+  "ended": 0.15,
   "exit": 0,
   "output": [
    [
-    0.19,
+    0.15,
     "From now on loadcap's jobs together may ask for 9 of 18 cores and 32 of 64 GB, and are slowed when they use more than 50% of the CPU.\nUndo: loadcap limits --cpu off --ram off --cap off\n"
    ]
   ]
@@ -19,200 +19,156 @@
    "worktree": "limits",
    "cores": 4,
    "command": "loadcap run -- pytest -q test_limits.py",
-   "started": 0.2,
+   "started": 0.15,
    "queued": null,
-   "granted": 0.37,
-   "released": 7.29,
-   "ended": 7.27,
+   "granted": 0.27,
+   "released": 6.44,
+   "ended": 6.42,
    "exit": 0,
    "output": [
     [
-     0.32,
-     "loadcap run: leasing 4 cores and 4 GB (usual for pytest)\n"
+     0.24,
+     "loadcap run: asks the queue for 4 cores and 4 GB (usual for pytest)\n"
     ],
     [
-     1.13,
-     "....."
-    ],
-    [
-     1.23,
-     "......"
-    ],
-    [
-     1.33,
-     "....."
-    ],
-    [
-     1.45,
-     "......."
-    ],
-    [
-     1.56,
-     "..........."
-    ],
-    [
-     1.68,
-     "......."
-    ],
-    [
-     1.78,
-     "......"
-    ],
-    [
-     1.9,
-     ". [ 26%]\n......"
-    ],
-    [
-     2.0,
+     0.89,
      "........."
     ],
     [
-     2.12,
+     1.0,
+     "......."
+    ],
+    [
+     1.1,
+     "........."
+    ],
+    [
+     1.21,
+     "..........."
+    ],
+    [
+     1.31,
+     ".........."
+    ],
+    [
+     1.43,
+     ".. [ 24%]\n..."
+    ],
+    [
+     1.53,
+     "............"
+    ],
+    [
+     1.65,
+     "......"
+    ],
+    [
+     1.76,
+     "...."
+    ],
+    [
+     1.88,
+     "...."
+    ],
+    [
+     2.02,
+     ".."
+    ],
+    [
+     2.13,
      "....."
     ],
     [
-     2.24,
-     "...."
-    ],
-    [
-     2.41,
+     2.25,
      "..."
     ],
     [
-     2.53,
-     ".."
-    ],
-    [
-     2.64,
-     ".."
-    ],
-    [
-     2.8,
-     "...."
-    ],
-    [
-     2.97,
+     2.38,
      "..."
     ],
     [
-     3.12,
-     ".."
+     2.5,
+     "...... [ 48%]\n"
     ],
     [
-     3.22,
-     ".."
+     2.6,
+     "......"
     ],
     [
-     3.35,
+     2.71,
+     "......"
+    ],
+    [
+     2.82,
+     "........"
+    ],
+    [
+     2.93,
+     "........"
+    ],
+    [
+     3.04,
      "...."
+    ],
+    [
+     3.15,
+     ".."
+    ],
+    [
+     3.25,
+     "........"
+    ],
+    [
+     3.36,
+     "...... [ 72%]\n.."
     ],
     [
      3.46,
-     ".. [ 52%]\n."
+     "......"
     ],
     [
-     3.57,
-     "....."
+     3.56,
+     "......."
     ],
     [
-     3.67,
-     "....."
+     3.66,
+     "......."
     ],
     [
      3.77,
-     "...."
-    ],
-    [
-     3.88,
-     ".."
+     "..."
     ],
     [
      3.98,
-     "..."
-    ],
-    [
-     4.1,
-     "..."
-    ],
-    [
-     4.21,
-     "......"
-    ],
-    [
-     4.38,
-     "....."
-    ],
-    [
-     4.48,
-     "......"
-    ],
-    [
-     4.6,
-     "....."
-    ],
-    [
-     4.7,
-     "... [ 78%]\n.."
-    ],
-    [
-     4.82,
-     "..."
-    ],
-    [
-     4.94,
-     "..."
-    ],
-    [
-     5.05,
-     ".."
-    ],
-    [
-     5.43,
-     ".."
-    ],
-    [
-     5.58,
-     "....."
-    ],
-    [
-     5.71,
-     ".."
-    ],
-    [
-     5.87,
-     "..."
-    ],
-    [
-     6.07,
-     ".."
-    ],
-    [
-     6.24,
-     ".."
-    ],
-    [
-     6.35,
-     ".."
-    ],
-    [
-     6.5,
-     "..."
-    ],
-    [
-     6.66,
-     "..."
-    ],
-    [
-     6.77,
      "...."
     ],
     [
-     6.88,
-     ".          [100%]"
+     4.08,
+     "......"
     ],
     [
-     6.99,
-     "\n183 passed in 6.08s\n"
+     4.2,
+     "...."
+    ],
+    [
+     4.32,
+     "..."
+    ],
+    [
+     4.47,
+     "..."
+    ],
+    [
+     4.59,
+     "... [ 96%]\n."
+    ],
+    [
+     4.69,
+     "......                                          [100%]"
+    ],
+    [
+     4.82,
+     "\n199 passed in 4.14s\n"
     ]
    ]
   },
@@ -220,168 +176,136 @@
    "worktree": "cli",
    "cores": 4,
    "command": "loadcap run -- pytest -q test_cli.py test_order.py",
-   "started": 1.25,
+   "started": 1.19,
    "queued": null,
-   "granted": 1.48,
-   "released": 10.13,
-   "ended": 10.11,
+   "granted": 1.38,
+   "released": 8.58,
+   "ended": 8.58,
    "exit": 0,
    "output": [
     [
-     1.45,
-     "loadcap run: leasing 4 cores and 4 GB (usual for pytest)\n"
+     1.33,
+     "loadcap run: asks the queue for 4 cores and 4 GB (usual for pytest)\n"
     ],
     [
-     2.19,
-     ".........."
-    ],
-    [
-     2.29,
-     ".........."
-    ],
-    [
-     2.39,
-     "............."
-    ],
-    [
-     2.51,
-     "............... [ 20%]\n..."
-    ],
-    [
-     2.61,
-     "........"
-    ],
-    [
-     3.76,
-     "."
-    ],
-    [
-     4.81,
-     "....."
-    ],
-    [
-     5.41,
-     ".."
-    ],
-    [
-     5.59,
-     "."
-    ],
-    [
-     5.77,
-     "."
-    ],
-    [
-     5.93,
+     1.9,
      "......."
     ],
     [
-     6.04,
-     "..."
+     2.18,
+     "."
     ],
     [
-     6.58,
+     2.42,
+     ".........."
+    ],
+    [
+     2.52,
      ".............."
     ],
     [
-     6.69,
-     "... [ 41%]\n................."
+     2.62,
+     "................ [ 16%]\n......."
     ],
     [
-     6.8,
-     "................."
+     2.72,
+     "........"
     ],
     [
-     6.91,
-     "..........."
+     3.8,
+     "."
     ],
     [
-     7.02,
-     "... [ 61%]\n........"
-    ],
-    [
-     7.12,
-     "......"
-    ],
-    [
-     7.24,
+     4.84,
      "....."
     ],
     [
-     7.37,
-     "...."
-    ],
-    [
-     7.48,
-     "...."
-    ],
-    [
-     7.61,
-     "...."
-    ],
-    [
-     7.72,
-     "...."
-    ],
-    [
-     7.84,
-     "...."
-    ],
-    [
-     7.94,
-     "..."
-    ],
-    [
-     8.06,
-     "..."
-    ],
-    [
-     8.18,
-     "... [ 82%]\n"
-    ],
-    [
-     8.29,
-     "..."
-    ],
-    [
-     8.4,
-     "....."
-    ],
-    [
-     8.51,
-     "....."
-    ],
-    [
-     8.63,
-     "..."
-    ],
-    [
-     8.75,
-     "...."
-    ],
-    [
-     8.86,
-     "..."
-    ],
-    [
-     8.98,
-     "..."
-    ],
-    [
-     9.1,
+     5.38,
      ".."
     ],
     [
-     9.67,
-     "...."
+     5.48,
+     ".."
     ],
     [
-     9.82,
+     5.66,
+     ".........."
+    ],
+    [
+     6.25,
+     "............. [ 33%]\n.........."
+    ],
+    [
+     6.36,
+     "..............................."
+    ],
+    [
+     6.47,
+     "....... [ 50%]\n............."
+    ],
+    [
+     6.57,
+     "..........................."
+    ],
+    [
+     6.68,
+     "........ [ 67%]\n......."
+    ],
+    [
+     6.78,
+     "......."
+    ],
+    [
+     6.89,
+     "......."
+    ],
+    [
+     7.0,
      "......"
     ],
     [
-     9.93,
-     "...        [100%]\n233 passed in 8.33s\n"
+     7.11,
+     "......."
+    ],
+    [
+     7.23,
+     "......."
+    ],
+    [
+     7.34,
+     "......"
+    ],
+    [
+     7.44,
+     ". [ 84%]\n......"
+    ],
+    [
+     7.56,
+     "......"
+    ],
+    [
+     7.66,
+     "......."
+    ],
+    [
+     7.77,
+     "......"
+    ],
+    [
+     7.9,
+     "...."
+    ],
+    [
+     8.27,
+     "......"
+    ],
+    [
+     8.38,
+     "......"
+    ],
+    [
+     8.49,
+     "..      [100%]\n283 passed in 7.03s\n"
     ]
    ]
   },
@@ -389,36 +313,28 @@
    "worktree": "dashboard",
    "cores": 4,
    "command": "loadcap run -- npm run build",
-   "started": 2.29,
-   "queued": 2.54,
-   "granted": 7.29,
-   "released": 8.74,
-   "ended": 8.73,
+   "started": 2.24,
+   "queued": 2.43,
+   "granted": 6.44,
+   "released": 7.41,
+   "ended": 7.37,
    "exit": 0,
    "output": [
     [
-     2.5,
-     "loadcap run: leasing 4 cores and 4 GB (usual for npm run build)\nloadcap run: queued, number 1 in the queue (waiting for CPU cores (8 of your cap of 9 asked for)); needs 4 cores and 4 GB, free for jobs: 1 core and 21.2 GB; held by 'pytest -q test_limits.py' (running 2 s) and 1 more\n"
+     2.38,
+     "loadcap run: asks the queue for 4 cores and 4 GB (usual for npm run build)\nloadcap run: queued, number 1 in the queue (waiting for CPU cores (8 of your cap of 9 asked for)); needs 4 cores and 4 GB, free for jobs: 1 core and 24 GB; held by 'pytest -q test_limits.py' (running 2 s) and 1 more\n"
     ],
     [
-     7.6,
-     "loadcap run: starting now, after 5 s in the queue\n"
+     6.45,
+     "loadcap run: starting now, after 4 s in the queue\n\n> loadcap-dashboard@0.1.0 build\n> vite build\n\n"
     ],
     [
-     7.74,
-     "\n> loadcap-dashboard@0.1.0 build\n> vite build\n\n"
-    ],
-    [
-     7.92,
+     6.87,
      "vite v6.4.6 building for production...\ntransforming...\n"
     ],
     [
-     8.56,
-     "✓ 44 modules transformed.\nrendering chunks...\n"
-    ],
-    [
-     8.68,
-     "computing gzip size...\n../loadcap/dashboard/index.html                   1.22 kB │ gzip:   0.65 kB\n../loadcap/dashboard/assets/index-ixTYcQFF.css  204.19 kB │ gzip:  36.70 kB\n../loadcap/dashboard/assets/mock-B55ixaAX.js     22.85 kB │ gzip:   7.09 kB\n../loadcap/dashboard/assets/index-DoX5xTyp.js   401.00 kB │ gzip: 129.98 kB\n✓ built in 763ms\n"
+     7.23,
+     "✓ 44 modules transformed.\nrendering chunks...\ncomputing gzip size...\n../loadcap/dashboard/index.html                   1.22 kB │ gzip:   0.65 kB\n../loadcap/dashboard/assets/index-rDO19Y07.css  204.73 kB │ gzip:  36.82 kB\n../loadcap/dashboard/assets/mock-B55ixaAX.js     22.85 kB │ gzip:   7.09 kB\n../loadcap/dashboard/assets/index-BOYR_DOJ.js   401.68 kB │ gzip: 130.19 kB\n✓ built in 439ms\n"
     ]
    ]
   }

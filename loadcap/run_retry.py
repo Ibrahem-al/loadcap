@@ -16,6 +16,11 @@ GIVE_UP_S = 60.0
 PAUSE_S = 2.0
 
 
+def _readable(text):
+    """No control characters: while the coordinator is off, another user's program can answer on its port."""
+    return "".join(c if c.isprintable() or c == "\n" else " " for c in text)
+
+
 def http_error_text(e):
     """The coordinator's own words for an HTTP error ({"error": ...}), else the status and body."""
     raw = e.read().decode("utf-8", "replace")
@@ -26,8 +31,8 @@ def http_error_text(e):
     if isinstance(doc, dict):
         msg = doc.get("error") or doc.get("detail")
         if isinstance(msg, str) and msg:
-            return msg
-    return "HTTP %s: %s" % (e.code, raw.strip()[:300] or e.reason)
+            return _readable(msg)
+    return "HTTP %s: %s" % (e.code, _readable(raw.strip()[:300]) or e.reason)
 
 
 class Gone(Exception):

@@ -87,9 +87,12 @@ def check_coordinator():
     name, url = "coordinator", service.url()
     if service.healthy(timeout=3.0):
         version = _server_version()
-        full = run_wait.disk_full(_state() or {}) if version else None
+        st = (_state() or {}) if version else {}
+        full, locked = run_wait.disk_full(st), (st.get("server") or {}).get("database_locked")
         if full:
             return TODO, name, "the disk is full: " + full
+        if locked:
+            return TODO, name, run_wait.locked(locked, service.locked_by())
         if version == __version__:
             return OK, name, "loadcap runs in the background (version %s, %s)" % (version, url)
         if version:
@@ -226,18 +229,6 @@ def check_cursor():
     return None
 
 
-def check_cursor_hook():
-    """The file of `loadcap hook cursor --write` that 0.6.0 to 0.7.0 saved: with it, Cursor's agent can run no command at all."""
-    if system.WINDOWS:                      # (no `loadcap hook` there)
-        return None
-    other = shims.other_agents()
-    path = other.place("cursor")
-    if other.cursor_cut(agents._read(path) or ""):
-        return TODO, "Cursor refuses every command because of loadcap's line in %s: loadcap hook cursor --write (if you have hooks of your " \
-                     "own in that file, replace only that line, with the one of loadcap hook cursor --file)" % path
-    return None
-
-
 # ------------------------------------------------------------------------------------------------ all of it
 def installed():
     todo = [("coordinator", check_coordinator), ("login", check_service)]
@@ -245,7 +236,7 @@ def installed():
         todo += [("helpers", check_helpers), ("priority", check_priority)]
     if platform.system() == "Linux":
         todo.append(("memory", check_memory_pressure))
-    todo += [("settings", check_settings), ("relay", check_relay), ("shims", check_shims), ("Cursor", check_cursor), ("Cursor", check_cursor_hook)]
+    todo += [("settings", check_settings), ("relay", check_relay), ("shims", check_shims), ("Cursor", check_cursor)]
     for name, look in todo:
         yield from check.guarded(name, look, TODO if name == "coordinator" else NOTE)
 
@@ -262,10 +253,11 @@ def run(say=print, quick=False):
     up = any(ln[:2] == (OK, "coordinator") for ln in lines)
     found = check.agent_lines(up)
     told(found)
-    if up and not quick:
-        told(check.guarded("queue", lambda: check.queue_line(say)))
+    tried = check.guarded("queue", lambda: check.queue_line(say)) if up and not quick else []
+    told(tried)
     if check.new_sessions(found):
         say(check.new_sessions(found))
+    check.first_day(say, tried)
     n = sum(ln[0] == TODO for ln in lines)
     if n:
         say("%d thing%s left to do: see TO DO above." % (n, "" if n == 1 else "s"))

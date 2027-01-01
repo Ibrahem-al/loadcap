@@ -208,6 +208,7 @@ MIGRATIONS = (      # additive only; each one fails harmlessly once it has been 
 
 
 FULL = "database or disk is full"       # (sqlite's words; Python 3.9 doesn't give its error codes)
+LOCKED = "database is locked"
 MEMORY_MOST = 256 * 1024 * 1024         # a longer history is not copied into memory
 ROOM = 32 * 1024 * 1024                 # free space beside the copy, before it is written back
 
@@ -235,16 +236,24 @@ def _put_aside_damaged(path):
     LOG.error("%s was damaged (%s). It is now %s, and loadcap starts with empty data", path, said.split("\n")[-1], aside)
 
 
+def _not_locked(status, _left, _pages):
+    """For Connection.backup(), which would try for ever to read or write a file that somebody has locked."""
+    if status & 255 in (5, 6):          # (SQLITE_BUSY, SQLITE_LOCKED)
+        raise sqlite3.OperationalError(LOCKED)
+
+
 class DB:
     """The file, except while its disk is full: then everything goes on in a copy in memory. The guard, Stop and the queue need
     each step of theirs stored, and a full disk is no reason for them to stand still. What was in memory is written back when
-    there is room (back_to_disk); if the coordinator ends before that, the changes since are lost."""
+    there is room (back_to_disk); if the coordinator ends before that, the changes since are lost. The same while another program
+    has locked the file for longer than sqlite waits: whoever may read it can do that, a command in an agent's sandbox too."""
 
     def __init__(self, path, _reader=False):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if not _reader:
             _put_aside_damaged(path)
         self.path = path
+        self.locked = False             # is a lock the reason for the copy in memory, and not a full disk?
         self._file, self._written = None, 0         # the connection to the file while the copy is in use; rows written by earlier ones
         self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
@@ -278,8 +287,8 @@ class DB:
     def in_memory(self):
         return self._file is not None
 
-    def _to_memory(self):
-        """The disk is full: from now on `conn` is a copy in memory. -> did that work? (With the lock, and in no transaction.)"""
+    def _to_memory(self, why=FULL):
+        """The disk is full, or the file LOCKED: from now on `conn` is a copy in memory. -> did that work? (With the lock, and in no transaction.)"""
         if self.in_memory:
             return False
         copy = None
@@ -288,13 +297,16 @@ class DB:
                 return False
             copy = sqlite3.connect(":memory:", check_same_thread=False, isolation_level=None)
             copy.row_factory = sqlite3.Row
-            self.conn.backup(copy)
+            self.conn.backup(copy, progress=_not_locked)
         except (sqlite3.Error, MemoryError):
             if copy is not None:
                 copy.close()
             return False
-        self._file = self._swap(copy)
-        LOG.error("the disk with %s is full: going on in memory until there is room", self.path)
+        self._file, self.locked = self._swap(copy), why == LOCKED
+        if self.locked:
+            LOG.error("another program keeps %s locked: going on in memory until it lets go", self.path)
+        else:
+            LOG.error("the disk with %s is full: going on in memory until there is room", self.path)
         return True
 
     def back_to_disk(self):
@@ -306,12 +318,14 @@ class DB:
                 # (the copy goes through the WAL first. One that doesn't fit would fill the disk again)
                 if shutil.disk_usage(os.path.dirname(self.path)).free < 2 * self._size() + ROOM:
                     return False
-                self.conn.backup(self._file)
+                self._file.execute("PRAGMA busy_timeout=0")         # (tried again and again: nobody is to wait for that)
+                self.conn.backup(self._file, progress=_not_locked)
             except (OSError, sqlite3.Error):
                 return False
+            self._file.execute("PRAGMA busy_timeout=5000")
             self._swap(self._file).close()
-            self._file = None
-            LOG.warning("there is room on the disk again: %s is up to date", self.path)
+            self._file, self.locked = None, False
+            LOG.warning("%s can be written to again, and is up to date", self.path)
             return True
 
     def _swap(self, conn):
@@ -327,7 +341,7 @@ class DB:
         try:
             return self.conn.execute(sql, args)
         except sqlite3.OperationalError as e:
-            if str(e) != FULL or self.conn.in_transaction or not self._to_memory():     # (in a transaction: write_tx)
+            if str(e) not in (FULL, LOCKED) or self.conn.in_transaction or not self._to_memory(str(e)):     # (in a transaction: write_tx)
                 raise
             return self.conn.execute(sql, args)
 

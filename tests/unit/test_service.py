@@ -1,4 +1,6 @@
 import errno
+import io
+import json
 import os
 import shutil
 import signal
@@ -1002,3 +1004,15 @@ def test_a_client_that_ends_in_the_middle_of_its_request_is_no_error(tmp_path):
         with urllib.request.urlopen(i.url + "/jobs", timeout=10) as r:
             assert r.read() == b"[]"
     assert "Traceback" not in "".join(p.read_text(errors="replace") for p in tmp_path.rglob("*.log"))
+
+
+@pytest.mark.parametrize("states, said", [
+    (["running", "queued"], "1 running job goes on; 1 waiting command starts in about a minute, without the queue (not with --strict). `loadcap start` before that keeps the queue"),
+    (["running", "running"], "2 running jobs go on"), ([], None)])
+def test_shutdown_says_what_becomes_of_the_jobs(monkeypatch, states, said):
+    # (a job that waits is "running" to the coordinator: only its lease says "queued")
+    jobs = [{"id": str(i), "state": "running", "pid": 1 if s == "running" else None} for i, s in enumerate(states)]
+    leases = [{"job_id": str(i), "status": "queued" if s == "queued" else "granted"} for i, s in enumerate(states)]
+    answer = io.BytesIO(json.dumps({"jobs": jobs, "leases": leases}).encode())
+    monkeypatch.setattr(service, "urlopen", lambda *a, **k: answer)
+    assert service._jobs_left() == said

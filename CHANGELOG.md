@@ -7,30 +7,86 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+**Did you save a hook file with `loadcap hook NAME --write`** (Cursor, Copilot CLI, opencode, Kilo Code, Cline, Antigravity, Qwen Code)? Run that command again after the upgrade.
+It renews the file, which doesn't change by itself. `loadcap doctor` names the files. If a file has other hooks too, loadcap leaves it alone and says which part to replace by hand.
+Plugins and extensions have the hook in them, too: update them with the agent's own command.
+
+### Security
+
+- macOS: the agents' hooks could start a `python3` or `loadcap` that a sandboxed command had put into the project, when `PATH` named the project's folder with other capitals than the
+  folder has (`~/code/shop` and `~/code/Shop` are one folder on a Mac). It also needed a computer without those programs in the usual places. The hooks compare the folders themselves now.
+- Claude Code: your deny and ask rules that name an argument, such as `Bash(cargo build --release:*)`, didn't hold for `MODE=--release; cargo build $MODE` when loadcap's hook had put that build
+  into the queue. Without loadcap, Claude Code puts in the value and refuses, or asks. The hook now leaves such a line alone, so your rule decides.
+  The same for a rule with a full path, such as `Bash(/Users/me/.cargo/bin/cargo build:*)`, and `$HOME/.cargo/bin/cargo build`, and for rules that an app gives Claude Code with
+  `--managed-settings` or that a skill has in `disallowed-tools`. And an allow rule such as
+  `Bash(/opt/homebrew/bin/* /Users/me/*)` no longer lets `cargo build --target-dir $HOME/x` pass without a question.
+- The agents' hooks leave a command alone as soon as a deny or ask rule of yours could mean it, however it is written, and count the rules of a device management profile on a Mac.
+  In the other agents too, a rule such as `/opt/homebrew/bin/*` can no longer allow a command only because `loadcap run` stands in front of it.
+- Every program that may read `~/.loadcap`, also a command in an agent's sandbox, could lock loadcap's database and so stop the queue. loadcap now goes on in memory, and `loadcap status`
+  and `loadcap doctor` name that program. While it holds the lock, loadcap still can't start, but says at once which program to end.
+- While loadcap is off, another user's program on its port could give `loadcap run` slots that it hadn't asked for, and print control characters in your terminal.
+
 ### Added
 
-- `loadcap limits --start-below 70`: new jobs wait [while other programs use more than 70% of the CPU](docs/run.md#while-other-programs-keep-the-computer-busy). If that lasts, one job starts every five minutes. Off unless you set it.
-- `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs is ended and its place is free again. Waiting doesn't count. Off unless you set it.
-- `loadcap report` answers "Did the queue help?": which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share` prints only those sums, without names, commands or folders.
-- [For makers of tools that start agents or builds](docs/for-tool-makers.md): how to offer loadcap, with code for shell, TypeScript, Go, Rust and Python. For it `loadcap status --json` has the folder of each job (`cwd`) and the 20 newest that ended (`ended`), with `started`: whether the command ran at all (`null`: not known).
-- `loadcap hook crush --write` and `loadcap hook pi --write` queue heavy commands in Crush and Pi, on macOS and Linux.
-- Linux: agents in Docker, Podman or dev containers can wait in the computer's queue, through one read-only folder and without an open port. [How](docs/containers.md)
-- `loadcap status` says which value of a slot a job holds, such as `gpu=1`. Docs: training runs on one or two graphics cards, and when another queue fits better.
-- For people who work on loadcap: the steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
+- `loadcap overlaps` reads the logs of Claude Code and Codex on your computer and says [how often their builds and tests ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps),
+  also before you use loadcap. The logs hold your prompts too: it takes only the commands, their folders and times, and sends nothing. It says how many calls it couldn't judge or ran a script of yours, and how many
+  loadcap's hook would have queued: the hook leaves lines with a heredoc or a loop alone.
+- `loadcap init` can also show the queue in Claude Code's status line, if you have none. Later: `loadcap agents install --claude --status-line`.
+- `loadcap run --max-time 40m`, or `"job_max_minutes": 40` in `config.json` for every job: a command that hangs [is ended](docs/run.md#a-time-limit) and its place is free again. Waiting doesn't
+  count. Off unless you set it.
+- `loadcap limits --start-below 70`: new jobs wait [while other programs use more than 70% of the CPU](docs/run.md#while-other-programs-keep-the-computer-busy). If that lasts, one job starts
+  every five minutes. Off unless you set it.
+- `loadcap report` answers ["Did the queue help?"](docs/look.md#look-back-loadcap-report): which waits were needed, which were for nothing, and which it can't judge. `loadcap report --share`
+  prints only those sums, without names, commands or folders.
+- `loadcap hook crush --write` and `loadcap hook pi --write` queue heavy commands in [Crush](docs/works-with.md#crush) and [Pi](docs/works-with.md#pi), on macOS and Linux.
+- Linux: agents in Docker, Podman or dev containers can wait in the computer's queue, through [one read-only folder](docs/containers.md) and without an open port.
+- `loadcap status` says which value of a slot a job holds, such as `gpu=1`.
+- `loadcap init` and `loadcap doctor` tell a new user how many builds fit on this computer at once, so what they will notice of loadcap. `loadcap hook` on Windows names the rules to use instead.
+- `loadcap doctor` and `loadcap init` name each hook file that an older loadcap wrote, for you or in the project, with the line that renews it, or the part to replace when the file has other hooks too.
+- `loadcap limits` shows the time limit of each run, and says when loadcap must be restarted before it knows a new setting.
+- Windows: the hook queues far more PowerShell lines (`$env:CI = '1'; ...`, `& ...`, `if ($?) { ... }`, `2>&1 | Select-Object -Last 20`, `-p:X=Y`, after `Activate.ps1`). `loadcap status` in Codex's `elevated` sandbox no longer promises a queue.
+- `loadcap run` says `asks the queue for 4 cores and 4 GB` instead of `leasing 4 cores and 4 GB`, which sounded like a limit.
+- In Claude Code, the first command that may have to wait tells you once how to see the queue in the status line.
+- `loadcap status --json` has the folder of each job (`cwd`) and the 20 newest that ended (`ended`), with `started`: whether the command ran at all (`null`: not known).
+- Docs: [for makers of tools that start agents or builds](docs/for-tool-makers.md), with code for shell, TypeScript, Go, Rust and Python; [training runs on one or two graphics
+  cards](docs/run.md#graphics-cards), and when another queue fits better; [what works on nine Linux systems](docs/faq.md#does-it-run-on-linux), and [how to install with Nix](docs/faq.md#nixos-and-nix).
 - Website: eight more pages in ["Can I run two of these at the same time?"](https://ibrahem-al.github.io/loadcap/run-two-at-once/), for Astro, Nuxt, SvelteKit, esbuild, Rollup, Rspack, Parcel, Tailwind, Expo, Wrangler, lint-staged, oxlint, Stylelint, Knip, Changesets, Drizzle Kit, Knex, goose, golang-migrate, dbmate, Sphinx, MkDocs, Docusaurus, VitePress, coverage.py, Black, isort, Pylint and Pyright.
 - Website: [several GitHub runners on one machine](https://ibrahem-al.github.io/loadcap/several-github-runners-one-machine/): how many, what keeps a runner online when memory runs out, and when loadcap helps.
-- Every Monday a workflow tries the newest version of each agent that has a hook, on Ubuntu and macOS. What no longer works becomes an issue.
+
+### Changed
+
+- `loadcap run` starts faster: 5 ms less for every command, and about 17 ms less for one with a path or a long name with a digit in it. The agents' hook is 2 ms faster in apps.
+- The [dashboard](docs/look.md) begins with one sentence about what goes on, leaves out empty lists, and has a card "Today": how many jobs waited and how long, and what ended last. Before the first
+  job it says how many builds fit at once.
+- Codex shows loadcap's hook as `loadcap: queue for heavy commands` when it asks for trust, no longer as an unnamed one. Hooks that you already trust stay as they are.
+- Setting up Claude Code warns of its answer "don't ask again for: loadcap run *", which would allow every command. `loadcap shutdown` says what becomes of jobs that run or wait. `loadcap init`
+  says how many builds fit also after your first job. With little memory free, `loadcap doctor` no longer says that a build starts after 30 s when it wouldn't.
 
 ### Fixed
 
-- Linux: in Kilo's sandbox and with Gemini CLI's `security.toolSandboxing` heavy commands wait in the queue. Before, each lost 10 seconds and then ran without it. Restart loadcap once after the upgrade.
-- macOS: after an upgrade `loadcap doctor` no longer asks for `loadcap init` when the helpers are the same.
-- Windows: the instructions for an upgrade are right for uv and Scoop.
-- `loadcap hook cursor --write` says when Cursor's old line stays, because the file has other hooks too.
-- A job no longer stays open when its process number has gone to another program, and a `loadcap run` that is killed while the coordinator hangs no longer says "running" for 10 minutes.
+- Python 3.9 to 3.11: `loadcap run make --max 3` ended with "ambiguous option" instead of running, because the command's own option could be short for two of loadcap's.
+- Ctrl+C in the first moment of `loadcap run` no longer leaves a job that is listed as running for up to 12 seconds.
+- Linux: a command in a container that runs with another group than loadcap's says after 2 seconds why it isn't queued.
+- Linux: in Kilo's sandbox and with Gemini CLI's `security.toolSandboxing` heavy commands wait in the queue. Before, each lost 10 seconds and then ran without it. Restart loadcap once after
+  the upgrade.
+- `loadcap hook NAME --write` renews a file that an older loadcap saved. Before, it did that only for Cursor. If the old line has to stay, because the file has other hooks too, it says so.
+- A job no longer stays open when its process number has gone to another program.
+- A `loadcap run` that is killed while the coordinator hangs no longer says "running" for 10 minutes.
+- Linux: loadcap no longer takes a program outside for a job in a sandbox with its own process numbers, and no longer ends waiting jobs of other users where `/proc` hides their processes.
+- A command in a sandbox no longer leaves the queue because another container can't be seen, and `loadcap run` goes on when loadcap restarts while the disk is full or its database is locked.
+- `loadcap run` could, very rarely, crash (SIGSEGV) right after its command had ended, and report that instead of the command's exit code. The cause is a fault in Python before 3.14.
 - A setting changed at the moment when the disk fills up is kept, and after a full disk the history is written back within about 6 seconds instead of a minute.
-- NixOS: loadcap's login service finds `nvidia-smi`, `gdbus` and `systemd-inhibit`, so jobs pause before sleep there too (run `loadcap init` once). The FAQ says what works on nine Linux systems, and how to install with Nix.
+- macOS: after an upgrade `loadcap doctor` no longer asks for `loadcap init` when the helpers are the same. (After this upgrade it can ask once more.)
+- Windows: the instructions for an upgrade are right for uv and Scoop.
+- NixOS: loadcap's login service finds `nvidia-smi`, `gdbus` and `systemd-inhibit`, so jobs pause before sleep there too. Run `loadcap init` once.
 - CI runners: a build that ignores the cancel signal keeps its place in the queue until it has really ended, and is ended after 5 seconds.
+
+### For people who work on loadcap
+
+- Every Monday a workflow tries the newest version of each agent that has a hook, on Ubuntu and macOS. What no longer works becomes an issue.
+- The steps in CONTRIBUTING.md were run on a clean Ubuntu and on Windows, and what failed there is repaired. `tests/instance.py --dev` starts a coordinator for work on the dashboard.
 
 ## [0.7.1] - 2026-12-31
 

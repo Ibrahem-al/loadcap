@@ -178,6 +178,9 @@ def cmd_status(args):
         mac.get("ram_total_gb", "?"), mac.get("swap_used_mb", "?"), fan_str, limits_cmd.free(st)))
     if run_wait.disk_full(st):
         print("Disk full: " + run_wait.disk_full(st))
+    locked = (st.get("server") or {}).get("database_locked")
+    if locked:
+        print("Locked: " + run_wait.locked(locked, service.locked_by()))
     version = (st.get("server") or {}).get("version")
     if version and version != __version__ and not os.environ.get("LOADCAP_URL"):        # (that one may be on another computer)
         from . import check
@@ -226,6 +229,11 @@ def cmd_top(args):
 def cmd_report(args):
     from . import report
     return report.main(args, api)
+
+
+def cmd_overlaps(args):
+    from . import overlaps
+    return overlaps.main(args)
 
 
 class UsageError(Exception):
@@ -606,12 +614,24 @@ def cmd_doctor(args):
     return doctor.run(quick=args.quick)
 
 
+def _status_line(backup):
+    from . import agent_hooks, claude_line
+    try:
+        claude_line.add(backup=backup)
+    except agent_hooks.HookFileError as e:
+        print("claude: status line not changed: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_agents(args):
-    from . import agents
+    from . import agent_hooks, agents, claude_line
     if args.action == "show":
         print(agents.block())
         return 0
     names = [n for n in agents.TARGETS if args.all or getattr(args, n)]
+    if args.status_line and "claude" not in names:
+        raise UsageError("agents: --status-line is for Claude Code: add --claude")
     if not names and not args.cursor:
         print("pick at least one: --codex --claude --gemini --cursor DIR, or --all", file=sys.stderr)
         found = agents.detected()
@@ -624,7 +644,14 @@ def cmd_agents(args):
         if _impossible(names, args.hooks):
             return 1
         agents.install(names, skill=not args.no_skill, cursor_dir=args.cursor)
-        return _agent_hooks(names, "install") if args.hooks else 0
+        before = agents._raw(agent_hooks.hook_path("claude"))
+        rc = _agent_hooks(names, "install") if args.hooks else 0
+        # (one copy is enough: the hook's, of the file as it was)
+        return _status_line(before == agents._raw(agent_hooks.hook_path("claude"))) or rc if args.status_line else rc
+    if "claude" in names and (args.status_line or not args.hooks):
+        claude_line.remove()
+        if args.status_line and not args.hooks:     # only this one goes
+            return 0
     if not args.hooks:          # with --hooks: only the hooks go, the rules stay
         agents.uninstall(names, cursor_dir=args.cursor)
     if args.all:
@@ -634,6 +661,9 @@ def cmd_agents(args):
         for line in filter(None, (shims.left(), args.all and shims.other_agents().left())):
             print(line)
     return _agent_hooks(names, "uninstall", quiet=not args.hooks)
+
+
+ALLOW_DOC = "https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#a-rule-that-keeps-a-command-out"
 
 
 def _agent_hooks(names, action, quiet=False, asked=False):
@@ -656,6 +686,9 @@ def _agent_hooks(names, action, quiet=False, asked=False):
         except agent_hooks.HookFileError as e:
             print("%s: hook not changed: %s" % (n, e), file=sys.stderr)
             rc = 1
+    if "claude" in done:        # (seen with 2.1.358: its second answer writes the rule Bash(.../loadcap run *))
+        print("claude: when it asks about a command behind `loadcap run --`, don't choose \"don't ask again for: loadcap run *\":\n"
+              "  that allows every command. What to allow instead: %s" % ALLOW_DOC)
     if asked and service.has_service():
         return rc
     if "codex" in done and not asked:
@@ -694,7 +727,7 @@ def _impossible(names, hooks):
 
 
 def cmd_init(args):
-    from . import agent_hooks, agents, install
+    from . import agent_hooks, agents, claude_line, install
     if args.hooks and not args.agents:
         raise UsageError("init: --hooks needs --agents, for example: loadcap init --agents codex,claude --hooks")
     names, hooks = [], args.hooks
@@ -709,6 +742,7 @@ def cmd_init(args):
     print("loadcap %s: setting up (no root needed)\n" % __version__)
     ok = install.install(load=not args.no_load, helpers=not args.no_helpers)
     agent_hooks.renew()
+    claude_line.renew()
     print("")
     from . import init_asks
     found = init_asks.new_agents()
@@ -721,10 +755,13 @@ def cmd_init(args):
         hooks, t0 = bool(names), t0 + time.time() - asked       # (the time to think is not ours)
     if names:
         said_yes = not args.agents
+        shows = said_yes and init_asks.shows_line(names)        # (asked before the hook is in the same file)
         agents.install(names, say=init_asks.after_yes if said_yes else print)
         if hooks and _agent_hooks(names, "install", asked=said_yes):
             print("\nThe agents' hook is not set up: see above. loadcap itself is.", file=sys.stderr)
             return 1
+        if shows:
+            claude_line.add(say=init_asks.after_yes, backup=False)
         if said_yes:
             print("%s: set up" % init_asks.called(names))
     elif ok and (found or not agents.detected()):       # (else all that are here have it)
@@ -840,11 +877,20 @@ def _help(p, words):
         + ["\nThe options of a command: loadcap <command> --help\n"])
 
 
-def build_parser():
+class _Parser(argparse.ArgumentParser):
+    def _get_option_tuples(self, option_string):
+        """What an option may be short for. Python up to 3.11 ends with "ambiguous option" for two, even where it is the command's own:
+        `loadcap run cmake --a=b` (--approx-cpu, --approx-ram)."""
+        found = super()._get_option_tuples(option_string)
+        return found if len(found) < 2 else []
+
+
+def build_parser(only_run=False):
+    """only_run: `loadcap run` stands in front of every command of an agent, which doesn't need the options of the other commands."""
     p = argparse.ArgumentParser(prog="loadcap", description="Share a local queue for builds and tests across "
                                 "coding agents and terminals.")
     p.add_argument("--version", action="version", version="loadcap " + __version__)
-    sub = p.add_subparsers(dest="sub", metavar="<command>")
+    sub = p.add_subparsers(dest="sub", metavar="<command>", parser_class=_Parser)
     sub.required = True
 
     r = sub.add_parser("run", help="wait for CPU and RAM, then run a command",
@@ -899,6 +945,9 @@ def build_parser():
     rare.add_argument("-q", "--quiet", action="store_true", help="don't say which sizes were chosen, or why the job waits")
     r.add_argument("cmd", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
     r.set_defaults(fn=cmd_run)
+    p.commands = sub.choices
+    if only_run:
+        return p
 
     s = sub.add_parser("status", help="the machine, and the jobs that run and wait")
     how = s.add_mutually_exclusive_group()
@@ -922,6 +971,13 @@ def build_parser():
     form.add_argument("--json", action="store_true", help="print JSON, for scripts")
     form.add_argument("--share", action="store_true", help="only a few sums to show to others, without names, commands, folders and dates")
     rp.set_defaults(fn=cmd_report)
+
+    ov = sub.add_parser("overlaps", help="before you use it: did your agents build at the same time?",
+                        description="Reads the logs that Claude Code and Codex keep of their sessions on this computer, and says how often "
+                                    "their builds and tests ran at the same time, and whether they fitted by the usual sizes. It needs no "
+                                    "running loadcap, changes nothing and sends nothing.")
+    ov.add_argument("--days", type=_report_days, default=7, metavar="N", help="how many days back, 1 to 60 (default 7)")
+    ov.set_defaults(fn=cmd_overlaps)
 
     sz = sub.add_parser("sizes", help="sizes learned from earlier runs: show or forget them",
                         description="Sizes learned from earlier runs: show or forget them, switch learning off or on.")
@@ -1024,6 +1080,8 @@ def build_parser():
     ag.add_argument("--all", action="store_true", help="Codex, Claude Code and Gemini only (use --cursor DIR for Cursor)")
     ag.add_argument("--hooks", action="store_true",
                     help="install: also add the hook that wraps heavy commands (codex, claude); uninstall: remove only the hook")
+    ag.add_argument("--status-line", action="store_true",
+                    help="with --claude: also show the queue in Claude Code's status line, if there is none yet; uninstall: remove only that")
     ag.add_argument("--no-skill", action="store_true", help="with --claude: don't install the skill folder")
     ag.set_defaults(fn=cmd_agents)
 
@@ -1044,7 +1102,6 @@ def build_parser():
     for a in sub._get_subactions():
         c = sub.choices[a.dest]
         c.description = c.description or a.help[0].upper() + a.help[1:] + "."
-    p.commands = sub.choices
     p.format_help = lambda: _help(p, {a.dest: a.help for a in sub._get_subactions()})
     return p
 
@@ -1122,8 +1179,8 @@ def main(argv=None):
 
 def _main(argv):
     system.prepare_output()
-    parser = build_parser()
     given = sys.argv[1:] if argv is None else argv
+    parser = build_parser(only_run=given[:1] == ["run"])
     if not given:
         parser.print_help(sys.stderr)
         sys.exit(2)

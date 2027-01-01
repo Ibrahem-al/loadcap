@@ -85,7 +85,9 @@ def _policies(cwd):
 
 
 def regex_rule(cwd, commands, line, new):
-    """Does a commandRegex or argsPattern of the user match one of these commands, or the line but not the new one?"""
+    """Does a commandRegex or argsPattern of the user match one of these commands, or only one of the line and the new one? (Only the new one:
+    `/opt/homebrew/bin/.*` could allow it, though the user was to be asked about the line.)"""
+    news = [new] + [new[c.start:c.end] for c in hook.parse(new) if c.words]
     for text in _policies(cwd):
         for key, form in (("commandRegex", r'\x00"command":"(?:%s)'), ("argsPattern", "%s")):
             for pattern in _toml_strings(text, key):
@@ -93,6 +95,8 @@ def regex_rule(cwd, commands, line, new):
                     return re.search(form % pattern, '\x00"command":%s\x00' % json.dumps(c, ensure_ascii=False))
                 still = matches(new)        # (one for `loadcap run` that fits the new line does its work there)
                 if any(map(matches, commands)) and not (still and hook.behind_loadcap(_regex_words(pattern))) or (matches(line) and not still):
+                    return True
+                if "loadcap" not in pattern and any(map(matches, news)) and not any(map(matches, [line] + commands)):
                     return True
     return False
 

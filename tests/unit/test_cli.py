@@ -235,8 +235,10 @@ def test_the_help_of_each_command_says_what_it_does_and_where_an_id_comes_from()
 
 
 def test_a_hook_typed_in_a_terminal_says_how_to_set_it_up_instead_of_waiting(monkeypatch, capsys):
-    if system.refuse("hook_command"):
-        pytest.skip("not here yet")
+    if system.refuse("hook_command"):       # (Windows: no dead end for somebody with Cursor)
+        assert run_cli("hook", "cursor", "--write") == 2
+        assert "loadcap agents install --cursor ." in capsys.readouterr().err
+        return
     monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
     monkeypatch.setattr(signal, "alarm", lambda seconds: 0)
@@ -923,3 +925,13 @@ def test_awake_refuses_invalid_duration(monkeypatch, capsys, text):
     monkeypatch.setattr(cli, "keep_awake", lambda minutes: pytest.fail("unexpected hold"))
     assert run_cli("awake", "-m", text) == 2
     assert "1.5h" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", [["cmake", "--build", "--a=b"], ["make", "--max", "3"], ["jest", "--m=3"]])
+def test_an_option_of_the_command_is_not_short_for_two_of_ours(command):
+    assert cli.build_parser(only_run=True).parse_known_args(["run", "-q"] + command)[0].cmd == command
+
+
+def test_an_option_that_is_short_for_two_of_ours_is_refused(capsys):
+    assert run_cli("run", "--max", "3", "--", "true") == 2
+    assert "--max" in capsys.readouterr().err

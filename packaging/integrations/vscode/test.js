@@ -47,6 +47,15 @@ const STATE = {
     { id: 'j_6', label: 'cloud', backend: 'colab', state: 'running', desired: 'running' }],
 }
 
+test('a package.json without end stops nothing', () => {
+  const top = fs.mkdtempSync(path.join(os.tmpdir(), 'loadcap-vscode-')), file = path.join(top, 'package.json')
+  const text = JSON.stringify({ scripts: { build: 'x' } })
+  fs.writeFileSync(file, text)
+  assert.equal(build(top), 'npm run build')
+  fs.writeFileSync(file, text + ' '.repeat(1 << 20))        // (stands for a link to /dev/zero, which would take all memory)
+  assert.equal(build(top), undefined)
+})
+
 test('the words, and whether this project waits', () => {
   const top = fs.mkdtempSync(path.join(os.tmpdir(), 'loadcap-vscode-'))
   for (const d of ['shop/web', 'shop-2', '..shop']) fs.mkdirSync(path.join(top, d), { recursive: true })
@@ -197,7 +206,7 @@ test('from a click to loadcap and back', async (t) => {
     }
     await choose(0)
     assert.match(pick.selectedItems[0].label, /^Install loadcap/)
-    assert.deepEqual(seen.typed, [{ line: pick.selectedItems[0].detail, enter: false, cwd: undefined }])
+    assert.deepEqual(seen.typed, [{ line: pick.selectedItems[0].detail, enter: false, cwd: os.homedir() }])
     fs.rmSync(path.join(top, 'bin'), { recursive: true })         // now nothing here can install it
     seen.answer = 'Get uv'
     await run('start')

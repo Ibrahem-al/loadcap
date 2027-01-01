@@ -23,13 +23,14 @@ class Sizes(object):
         self.cpu, self.ram, self.won, self.guessed, self.why = cpu, ram, won, list(won), why
 
     def line(self, lease):
-        """What is leased and why, or None when the user gave both sizes. lease: the answer to POST /leases, with the
-        sizes after the coordinator has cut a guess to fit (an older one does not say)."""
+        """What it asks for and why, or None when the user gave both sizes. ("leasing 4 cores", as it was up to 0.7.1, sounds like a
+        limit. Nothing here about when it starts: this line comes also when it starts at once, or waits for something else.)
+        lease: the answer to POST /leases, with the sizes after the coordinator has cut a guess to fit (an older one does not say)."""
         if self.why is None:
             return None
         cpu, ram = lease.get("cpu_cores", self.cpu), lease.get("ram_gb", self.ram)
         cut = "; cut to what your limits and this machine allow" if (cpu, ram) != (self.cpu, self.ram) else ""
-        return "loadcap run: leasing %s and %s (%s%s)" % (run_wait.cores(cpu), run_wait.memory(ram), self.why, cut)
+        return "loadcap run: asks the queue for %s and %s (%s%s)" % (run_wait.cores(cpu), run_wait.memory(ram), self.why, cut)
 
 
 # Programs that hand their work to a daemon outside their process group: what was measured may be only a part of it

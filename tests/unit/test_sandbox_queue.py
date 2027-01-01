@@ -290,6 +290,25 @@ def test_a_coordinator_in_a_container_that_does_not_see_the_other_one(world, mon
     assert world.jobs() == []
 
 
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux has containers")
+def test_a_container_with_another_group_is_told_so(world, monkeypatch):
+    """An image whose user has our number and another group, or `id -g` after `newgrp docker`: the kernel then doesn't show
+    the coordinator what the process has open. Each command lost 10 s, and nobody said why."""
+    scandir, group = os.scandir, os.getegid()
+
+    def refused(path="."):
+        if str(path).startswith("/proc/"):
+            raise PermissionError(13, "Permission denied", path)
+        return scandir(path)
+    monkeypatch.setattr(os, "scandir", refused)
+    monkeypatch.setattr(os, "getegid", lambda: group + 1)
+    t = time.monotonic()
+    p = world.ended(world.run("--", sys.executable, "-c", "print('it ran')"))
+    out, err = p.communicate()
+    assert out == "it ran\n" and sq.OTHER_GROUP in err and time.monotonic() - t < 8
+    assert world.jobs() == []
+
+
 def test_only_who_can_not_be_seen_is_told_so(world, monkeypatch):
     """The coordinator hangs for some seconds (a locked database) while a container asks that it can't see: a command that it does see
     has no answer yet either, and must not take that for its own."""
@@ -356,10 +375,10 @@ def test_a_run_in_the_sandbox_teaches_the_next_one_there(world, monkeypatch):
         assert p.returncode == 0
         return p.communicate()[1]
 
-    assert "leasing 2 cores and 2 GB (the default" in run()
+    assert "asks the queue for 2 cores and 2 GB (the default" in run()
     (key, data), = sizes(world).items()
     assert data["full"][0][0] == 5.0 and data["full"][0][1] is not None
-    assert "leasing 2 cores and 6 GB (learned from 1 earlier run)" in run()
+    assert "asks the queue for 2 cores and 6 GB (learned from 1 earlier run)" in run()
     known, = world.core.learned_sizes()["sizes"]
     assert (known["name"], known["runs"], known["sandbox"]) == ("python", 2, True)
     # ...and nothing for a run outside, which has the same keys
@@ -457,7 +476,7 @@ def test_an_older_coordinator_is_not_told_what_it_does_not_know(world, monkeypat
     teach(world)
     p = world.ended(world.run("--", sys.executable, "-c", BUSY))
     err = p.communicate()[1]
-    assert p.returncode == 0 and "directly" not in err and "leasing 3 cores and 6 GB (learned from 3 earlier runs)" in err
+    assert p.returncode == 0 and "directly" not in err and "asks the queue for 3 cores and 6 GB (learned from 3 earlier runs)" in err
     assert world.jobs()[0]["end_reason"] == "done"
 
 
@@ -490,7 +509,7 @@ def test_what_was_learned_outside_is_used_and_not_changed(world):
     os.remove(hold)
     world.ended(p)
     assert p.returncode == 0
-    assert "leasing 3 cores and 6 GB (learned from 3 earlier runs)" in p.communicate()[1]
+    assert "asks the queue for 3 cores and 6 GB (learned from 3 earlier runs)" in p.communicate()[1]
     lease, = world.core.db.q("SELECT * FROM leases")
     assert (lease["cpu_cores"], lease["ram_gb"], lease["guessed"]) == (3, 6, "cpu_cores,ram_gb")
     assert world.core.db.q("SELECT * FROM command_sizes") == before
@@ -519,7 +538,7 @@ def test_with_learning_off_there_are_no_sizes(world):
     teach(world)
     world.core.update_settings({"learn_sizes": False})
     p = world.ended(world.run("--", sys.executable, "-c", BUSY))
-    assert "leasing 2 cores and 2 GB (the default" in p.communicate()[1]
+    assert "asks the queue for 2 cores and 2 GB (the default" in p.communicate()[1]
 
 
 def test_it_says_what_it_waits_for(world):

@@ -19,16 +19,16 @@ const inside = (path, folder) => (path + "/").startsWith(folder + "/")
 // around the folder) or a temporary folder, where a command of the agent may have put it. When the project is the home
 // folder itself, its folders count, but no .venv, venv or node_modules.
 function program(cwd) {
-  const home = works(realpathSync, process.env.HOME)
-  const not = ["/tmp", "/var/tmp", "/var/folders", "/dev/shm", tmpdir()].map((d) => works(realpathSync, d))
+  const home = works(realpathSync.native, process.env.HOME)
+  const not = ["/tmp", "/var/tmp", "/var/folders", "/dev/shm", tmpdir()].map((d) => works(realpathSync.native, d))
   let inHome = false
-  for (const folder of [process.cwd(), cwd].map((d) => works(realpathSync, d))) {
+  for (const folder of [process.cwd(), cwd].map((d) => works(realpathSync.native, d))) {
     let top = folder
     for (let d = folder; d && d !== home; d = d.slice(0, d.lastIndexOf("/"))) if (existsSync(d + "/.git")) top = d
     if (inside(home, top)) inHome = true
     else not.push(top)
   }
-  const others = (process.env.PATH ?? "").split(":").filter((d) => d.startsWith("/")).map((d) => works(realpathSync, d))
+  const others = (process.env.PATH ?? "").split(":").filter((d) => d.startsWith("/")).map((d) => works(realpathSync.native, d))
   return [...installed, ...others.filter((d) => d && !not.some((n) => n && inside(d, n)) && !(inHome && /\/(\.?venv\/bin|node_modules\/\.bin)$/.test(d)))]
     .map((d) => d + "/loadcap")
     .find((file) => works(accessSync, file, constants.X_OK))

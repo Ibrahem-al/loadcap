@@ -15,14 +15,17 @@ import threading
 import time
 from queue import Empty, Queue
 
-from . import __version__, agent_hooks, agents, job_words, kept_out, project_file, run_max_wait, run_wait, service, system
+from . import __version__, agent_hooks, agents, job_words, kept_out, project_file, run_max_wait, run_wait, service, shims, system
 
 # ok: works. note: optional, or it can't be told. TO DO: something that was set up does not work (exit code 1)
 OK, NOTE, TODO = "ok", "note", "TO DO"
 UNCHECKED = "could not be checked"
 NAMES = {"codex": "Codex", "claude": "Claude Code", "gemini": "Gemini CLI"}
+# (those of `loadcap hook`)
+OTHERS = {"antigravity": "Antigravity", "cline": "Cline", "copilot": "Copilot CLI", "crush": "Crush", "cursor": "Cursor", "kilo": "Kilo Code",
+          "opencode": "opencode", "pi": "Pi", "qwen": "Qwen Code"}
 # (Codex 0.180: "Hooks need review", with "Review hooks" chosen. Enter opens a list of events: t there trusts every hook that
-# waits, also those of others. Enter again opens the hooks of one event, ours as "Unnamed hook": t there trusts the chosen one, Enter none)
+# waits, also those of others. Enter again opens the hooks of one event, ours as agent_hooks.TITLE: t there trusts the chosen one, Enter none)
 TRUST = 'start codex, choose "Review hooks", open PreToolUse and press t on the hook whose command names loadcap (in the desktop app: Settings > Hooks)'
 UPDATE_PLUGIN = {"codex": "codex plugin marketplace upgrade loadcap; codex plugin add loadcap@loadcap",
                  "claude": "claude plugin marketplace update loadcap; claude plugin update loadcap@loadcap"}
@@ -143,8 +146,10 @@ def _no_turn(first, cores):
     if not lease:
         return TODO, "a test job did not ask for its turn within %d s" % ASK_WAIT_S
     if lease.get("status") != "granted":
-        return NOTE, "nothing can start at this moment, a build would wait too: %s" % run_wait.said(lease["reason"]) + (
-            ". Free some memory, then run `loadcap doctor` again" if run_wait.ends(lease["reason"]) else "")
+        # (that it "starts alone" soon is true of the tiny test job; a build needs more, and may not)
+        why, alone, _ = run_wait.said(lease["reason"]).partition("; it starts alone if")
+        return NOTE, "nothing can start at this moment, a build would wait too: %s" % why + (
+            ". Free some memory, then run `loadcap doctor` again" if alone or run_wait.ends(lease["reason"]) else "")
     return None
 
 
@@ -503,11 +508,39 @@ def copilot_plugin():
     return NOTE, "has the loadcap plugin; its hook is not tried here"
 
 
+def hook_file(name):
+    """The files of `loadcap hook NAME` that an older loadcap wrote: the user's own, and those in the project around this folder. For one
+    that was changed or has other hooks in it too: what to replace, as --write leaves it alone."""
+    if system.refuse("hook_command"):       # (Windows)
+        return None
+    other = shims.other_agents()
+    path, write = other.place(name), "loadcap hook %s --write" % name
+    found = [(path, other.out_of_date(name, path), write)] if os.path.isfile(path) else []
+    try:
+        cwd = os.path.realpath(os.getcwd())
+    except OSError:                         # (it was deleted)
+        cwd = None
+    for path in other.in_projects(name, cwd) if cwd else ():
+        here = os.path.relpath(path, cwd)
+        found.append((here, other.out_of_date(name, path), "loadcap hook %s --file > %s" % (name, here)))
+    lines = []
+    for shown, what, again in found:
+        if what == "older":                 # (a project's: its other people may have another version)
+            lines.append((TODO if again == write else NOTE, OTHERS[name], "the hook in %s is from an older loadcap: %s" % (shown, again)))
+        elif what == "older, with more":
+            lines.append((TODO if again == write else NOTE, OTHERS[name], "%s has more in it than what loadcap saved, and %s" % (shown, other.REPLACE_PART % (name, name))))
+        elif what:
+            lines.append((TODO, OTHERS[name], "Cursor refuses every command because of loadcap's command in %s: %s" % (
+                shown, again if what == "cut" else "replace only that command, the one with `hook cursor`, with the one that `loadcap hook cursor --file` prints")))
+    return lines
+
+
 def agent_lines(up=True):
     """[(state, name, words), ...] of all agents that are there."""
     found = [ln for n in agents.TARGETS for look in (lambda: agent(n, up), lambda: plugin_line(n), lambda: rule_lines(n)) for ln in guarded(NAMES[n], look)]
-    return found + guarded("Copilot CLI", copilot_plugin) or [
+    found = found + guarded("Copilot CLI", copilot_plugin) or [
         (NOTE, "agents", "found no settings of Codex, Claude Code or Gemini CLI for this user")]
+    return found + [ln for n in OTHERS for ln in guarded(OTHERS[n], lambda: hook_file(n))]
 
 
 def queue_line(say):
@@ -526,12 +559,26 @@ def new_sessions(lines):
         ln[0] == OK for ln in lines) else None
 
 
+def first_day(say, queue_lines, always=False):
+    """What a new user will see of loadcap on this computer. Nothing, if the queue doesn't work or that can't be told."""
+    if any(ln[0] == OK for ln in queue_lines):
+        from . import first_day
+        try:
+            found = first_day.lines(_get("/state"), always)
+        except Exception:       # (only an extra: it must not end the report)
+            return
+        for words in found:
+            say(words)
+
+
 def show(say=print):
     """The queue and the agents. `loadcap doctor` has the whole list (doctor.py)."""
-    for ln in guarded("queue", lambda: queue_line(say)):
+    tried = guarded("queue", lambda: queue_line(say))
+    for ln in tried:
         say(line(*ln))
     found = agent_lines()
     for ln in found:
         say(line(*ln))
     if new_sessions(found):
         say(new_sessions(found))
+    first_day(say, tried, always=True)

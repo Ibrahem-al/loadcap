@@ -96,35 +96,16 @@ pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: norm
 .facts dt { font-size: 0.9375rem; color: var(--field-muted); }
 .facts dd { margin: 0; font-weight: 600; line-height: 1.4; text-wrap: balance; }
 
-/* landing: five jobs against 12 GB. The picture has two states: --cx and --cy place a job when all start at once,
-   --x and --y when they take turns. One unit wide = one step of time; the height is 22.6 GB. */
+/* landing: the short film, drawn for 390 pixels */
+.film.clip { max-width: 390px; }
+.shown figcaption { max-width: 390px; margin-top: 0.875rem; font-size: 0.97rem; line-height: 1.5; color: var(--field-muted); }
+@media (min-width: 60rem) { .shown { justify-self: center; } }
+
+/* a choice of two or three, as buttons */
 .ways { position: relative; border: 0; margin: 0 0 0.875rem; padding: 0.3125rem; display: inline-flex; flex-wrap: wrap; gap: 0.375rem; background: var(--deep); border-radius: 6px; }
 .ways label { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.15rem 1.125rem 0; border-radius: 4px; font-weight: 700; cursor: pointer; }
 .ways input:checked + label { background: var(--go); color: var(--on-colour); }
-.ways #way-all:checked + label { background: var(--bad); }
 .ways input:focus-visible + label { outline: 3px solid var(--bad); outline-offset: 3px; }
-.ways #way-all:focus-visible + label { outline-color: #ffffff; }
-.area { position: relative; height: clamp(24.5rem, 33vw, 26.5rem); padding-inline: 0.875rem; background: var(--deep); border-radius: 6px; overflow: hidden; }
-.jobs { position: relative; height: 100%; }
-.room { position: absolute; inset: auto 0 0; height: calc(12 / 22.6 * 100%); background: #1a4c43; }
-.limit { position: absolute; inset-inline: 0; bottom: calc(12 / 22.6 * 100% - 2px); height: 4px; background: #ffffff; }
-.limit span { position: absolute; right: 0; bottom: 100%; background: #ffffff; color: #10231c; font-size: 1rem; line-height: 1; font-weight: 800; padding: 0.5rem 0.75rem 0.3rem; border-radius: 4px 0 0 0; }
-.job { position: absolute; left: calc(var(--x) / 7 * 100%); bottom: calc(var(--y) / 22.6 * 100% + 3px); width: calc(var(--w) / 7 * 100% - 3px); height: calc(var(--h) / 22.6 * 100% - 3px); padding: 0.55rem 0.7rem 0; border-radius: 4px; background: var(--go); color: var(--on-colour); font-size: 1rem; line-height: 1.25; overflow: hidden; }
-.job b { font-weight: 800; }
-.job span { white-space: nowrap; }
-.job.wait { display: flex; align-items: center; padding: 0.1rem 0.6rem 0; background: none; border: 2px dashed var(--field-muted); color: var(--field-ink); font-size: 0.97rem; line-height: 1; white-space: nowrap; }
-.toomuch { position: absolute; right: 4%; bottom: 65%; color: var(--bad); font-size: clamp(1.75rem, 4vw, 2.875rem); line-height: 1; font-weight: 800; text-align: right; visibility: hidden; }
-.load:has(#way-all:checked) .job { left: calc(var(--cx, 0) / 7 * 100%); bottom: calc(var(--cy) / 22.6 * 100% + 3px); }
-.load:has(#way-all:checked) .job.over { background: var(--bad); }
-.load:has(#way-all:checked) .job.wait { visibility: hidden; }
-.load:has(#way-all:checked) .toomuch { visibility: visible; }
-.load figcaption { margin-top: 0.875rem; font-size: 0.97rem; line-height: 1.5; color: var(--field-muted); }
-@media (prefers-reduced-motion: no-preference) {
-  .job:not(.wait) { transition: left 0.8s cubic-bezier(0.6, 0, 0.2, 1), bottom 0.8s cubic-bezier(0.6, 0, 0.2, 1), background-color 0.4s; }
-  /* the waiting ones appear once the others have moved out of their place */
-  .job.wait { transition: opacity 0.3s 0.75s; }
-  .load:has(#way-all:checked) .job.wait { opacity: 0; transition: none; }
-}
 
 /* sections */
 .sec { padding-block: var(--band); }
@@ -163,6 +144,7 @@ pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: norm
 .step h3 { position: relative; padding-left: 3.6rem; padding-top: 0.85rem; font-size: clamp(1.35rem, 2.2vw, 1.6875rem); }
 .step h3 b { position: absolute; left: 0; top: 0; font-size: clamp(2.75rem, 5vw, 4rem); line-height: 0.95; color: var(--link); }
 .step > div > * + * { margin-top: 1rem; }
+.split > div > .code + p { margin-top: 1rem; }
 
 /* landing: what happens to a command, drawn as a line with stops; the open ring is where it waits */
 .stops > div { position: relative; padding: 0 0 1.875rem 3rem; }
@@ -404,6 +386,6 @@ thead th:lang(zh) { word-break: keep-all; }
 
 /* Browsers leave backgrounds out on paper, so nothing may rely on one. */
 @media print {
-  .copy, .top nav, .toc, .ways, .load, .film, .share, .memory { display: none; }
+  .copy, .top nav, .toc, .ways, .film, .share, .memory { display: none; }
   * { color: #000000 !important; background: none !important; }
 }

@@ -3,7 +3,7 @@
 - **Trouble:** [command not found](#loadcap-command-not-found) · [old version after upgrading](#the-version-did-not-change-after-an-upgrade) · [go back](#how-do-i-go-back-to-an-earlier-version) · [it does not start](#it-does-not-start-or-loadcap-run-says-coordinator-unavailable) ·
   [my agent's builds don't show up](#my-agents-builds-dont-show-up-in-the-queue) · [why did it wait](#why-did-my-command-wait) ·
   [refused](#why-was-my-command-refused) · [exit code 122, 75 or 69](#my-command-ended-with-exit-code-122-75-or-69-why)
-- **What it does to my computer:** [other programs](#does-loadcap-throttle-applications-it-did-not-launch) · [telemetry](#does-it-send-telemetry) ·
+- **What it does to my computer:** [other programs](#does-loadcap-throttle-applications-it-did-not-launch) · [time it adds](#how-much-time-does-it-add-to-a-command) · [telemetry](#does-it-send-telemetry) ·
   [what it stores](#what-does-it-store-about-my-commands) · [limits and agents](#can-an-agent-change-my-limits) · [a crash](#what-happens-if-the-coordinator-crashes) · [sleep](#what-happens-to-my-job-when-the-laptop-sleeps)
 - **Where it runs:** [Linux](#does-it-run-on-linux) · [Windows](#does-it-run-on-windows) · [CI runners](#can-several-ci-runners-on-one-machine-share-it) ·
   [several people](#can-several-people-use-loadcap-on-one-mac-or-server)
@@ -34,7 +34,7 @@ Run `loadcap --version` first. If the command and the coordinator are both old, 
 - On Windows, `where.exe loadcap` lists the copies. The first one counts.
 - If you installed a Git tag such as `@v0.4.0`, pipx and uv keep that version when you ask them to upgrade.
   To follow the default branch, use the command for your installer.
-  To pin a newer release instead, add its tag at the end of the URL, for example `@v0.7.1`.
+  To pin a newer release instead, add its tag at the end of the URL, for example `@v0.8.0`.
 
   - pipx — `pipx install --force git+https://github.com/Ibrahem-al/loadcap`
   - uv — `uv tool install --force git+https://github.com/Ibrahem-al/loadcap`
@@ -45,7 +45,21 @@ Check `loadcap --version` again. Then run `loadcap doctor` and follow its instru
 
 Your history, learned sizes and older settings stay, and running commands go on. An earlier version lacks later security repairs
 ([changelog](../CHANGELOG.md)). Best do it while no command waits (`loadcap status`): after a minute without loadcap, waiting commands start
-without the queue, and one with `--slot` (with Homebrew also `--max-ram`) isn't started (exit code 69). From 0.6.0 to 0.5.1 on macOS or Linux:
+without the queue, and one with `--slot` (with Homebrew also `--max-ram`) isn't started (exit code 69).
+
+**From 0.8.0 to 0.7.1** on macOS or Linux. With Homebrew, run `brew uninstall loadcap` before the second line:
+
+```bash
+loadcap shutdown
+pipx install --force git+https://github.com/Ibrahem-al/loadcap@v0.7.1       # or: uv tool install --force ... with the same address
+loadcap init
+loadcap doctor
+```
+
+0.7.1 lacks the security repairs of 0.8.0. It doesn't know these, and 0.8.0 finds them again: `loadcap limits --start-below`, and `job_max_minutes` in `config.json`
+(`loadcap run` names it as unknown, and runs without a time limit). A script with `loadcap run --max-time` ends with exit code 2 there. The hooks for Crush and Pi no longer queue anything; the others do.
+
+**From 0.6.0 to 0.5.1** on macOS or Linux:
 
 1. While 0.6.0 is still installed, take out what 0.5.1 can't change, then stop loadcap:
 
@@ -156,6 +170,20 @@ curl -X PUT http://127.0.0.1:7777/settings -H 'Content-Type: application/json' -
 A second setting, [`throttle_agent_duty`](configuration.md#settings), also pauses such commands for moments, and is off unless you turn it on.
 loadcap ends a program outside the queue only with [`loadcap leftovers --stop`](look.md#what-agents-left-running-loadcap-leftovers), after a question
 (none with `--yes`).
+
+### How much time does it add to a command?
+
+Measured on one Mac with 18 cores, with 0.8.0 on 31 December 2026 (medians of `true`, which itself takes 2 ms):
+
+| | Adds about |
+|---|---|
+| `loadcap run -- <command>`, when there is room at once | 53 ms, 10 of them to start Python |
+| the same while loadcap isn't running, so that it is started first | 350 ms |
+| the hook, before every command of Claude Code or Codex, also a light one such as `ls` | 20 ms |
+| the hook, before a command that it puts into the queue | 25 ms, and then `loadcap run` |
+
+On a busy computer it can be two or three times as much. Linux and Windows were not measured. The hook leaves light commands out of the queue,
+and for a command that takes a moment you don't need `loadcap run` either.
 
 ### Does it need root?
 
@@ -412,7 +440,7 @@ commits name them. The maintainer's answers and reviews on GitHub are written wi
   doesn't say how many use it. If you do, [one sentence](https://github.com/Ibrahem-al/loadcap/discussions/103) helps.
 - **What checks it:** automatic tests on macOS, Linux and Windows. The maintainer reviews what others send. The maintainer's own changes are
   merged without a second person looking at them. [Nobody from outside has audited it](SECURITY_REVIEW.md).
-- **Why there are so many releases:** there were 11 on four days in December 2026. Some repaired what the one before had missed: 0.5.0, 0.5.1 and 0.6.2
+- **Why there are so many releases:** there were 12 on four days (UTC) in December 2026. Some repaired what the one before had missed. 0.5.0, 0.5.1, 0.6.2 and 0.8.0
   closed [security problems](https://github.com/Ibrahem-al/loadcap/security/advisories). Expect faults, and changes between versions.
 - **If it is given up one day:** your projects don't depend on it. Without `loadcap run --` in front, a command is what it was.
   [Uninstalling](../README.md#uninstall) takes a few commands, and the license (Apache-2.0) lets anyone go on with it.

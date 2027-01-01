@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 
-from ..run_wait import DISK, NEVER
+from ..run_wait import DISK, NEVER, locked as locked_words
 from .config import GB, HOME
 from .procs import now
 
@@ -207,16 +207,23 @@ class DiskMixin(object):
 
     def disk_full(self):
         """The folder that nothing can be written to at the moment, because its disk is full (db.DB), or None."""
-        return os.path.dirname(self.db.path) if self.db.in_memory else None
+        return os.path.dirname(self.db.path) if self.db.in_memory and not self.db.locked else None
+
+    def database_locked(self):
+        """The database, while another program has locked it (db.DB), or None."""
+        return self.db.path if self.db.in_memory and self.db.locked else None
 
     def memory_tick(self, try_disk=False):
         if try_disk:
             self.db.back_to_disk()
-        full = self.disk_full()
-        if bool(full) != self._memory_said:
-            self._memory_said = bool(full)
+        full, locked = self.disk_full(), self.database_locked()
+        if bool(full or locked) != self._memory_said:
+            self._memory_said = bool(full or locked)
+            if locked:
+                self.event(locked_words(locked), level="warn", private=True)
+                return
             self.event("The disk with %s is full: loadcap goes on in memory. Free some space, or what changes now is lost when it stops"
-                       % full if full else "There is room on the disk again: everything is stored", level="warn" if full else "info",
+                       % full if full else "loadcap can write to its folder again: everything is stored", level="warn" if full else "info",
                        private=True)
 
     def disk_view(self):

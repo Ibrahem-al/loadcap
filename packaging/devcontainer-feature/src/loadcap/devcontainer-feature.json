@@ -11,7 +11,7 @@
             "type": "string",
             "proposals": ["latest", "main"],
             "default": "latest",
-            "description": "latest is the newest release. Or a release such as 0.7.1, or main: the newest state of the main branch"
+            "description": "latest is the newest release. Or a release such as 0.8.0, or main: the newest state of the main branch"
         }
     },
     "installsAfter": [

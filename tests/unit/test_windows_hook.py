@@ -86,7 +86,7 @@ def test_codex_gets_one_line_for_cmd_and_powershell(codex):
     assert agent_hooks.install("codex", **quiet) == "added"
     g, = groups(codex)
     h, = g["hooks"]
-    assert g["matcher"] == "Bash" and set(h) == {"type", "command", "timeout"}
+    assert g["matcher"] == "Bash" and set(h) == {"type", "command", "timeout", "statusMessage"}
     assert h["command"] == CMD + ' /d /c call "C:\\Users\\J Doe\\venv\\Scripts\\python.exe" -I -S -c "%s" ' \
                            '"C:\\Users\\J Doe\\venv\\Lib\\pre_tool_use.py" codex loadcap:hook:3' % agent_hooks._START
     assert not set(agent_hooks._START) & set('"%^&|<>`$!\\\n')       # (cmd or PowerShell would read these inside the quotes)

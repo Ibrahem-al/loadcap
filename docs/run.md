@@ -4,7 +4,7 @@
 
 ```console
 $ loadcap run -- npm run build
-loadcap run: leasing 4 cores and 4 GB (usual for npm run build)
+loadcap run: asks the queue for 4 cores and 4 GB (usual for npm run build)
 ```
 
 If the cores or the memory are taken, it waits and says why. You get the command's own output and [exit code](#how-a-run-can-end).
@@ -70,7 +70,7 @@ only seconds, or when this run is much bigger than the ones before.
 
 ```console
 $ loadcap run -- npm run build
-loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)
+loadcap run: asks the queue for 4 cores and 7.5 GB (learned from 6 earlier runs)
 ```
 
 - **Memory:** the largest of the last 8 runs plus 20%. It is read about every 5 seconds, so **a shorter peak can be missed**.
@@ -362,7 +362,7 @@ counts as a [turn](architecture.md#held-back-taking-turns). The kept place holds
 - The time also runs while the computer sleeps or the job is paused.
 - Take at least 40 seconds. With less it gives up before the 30 seconds above are over.
 - A number alone means seconds. `90s`, `5m` and `1.5h` work too.
-- For all commands: `export LOADCAP_MAX_WAIT=90`. `--max-wait 0` lifts it for one.
+- For all commands: `export LOADCAP_MAX_WAIT=90`, [in Codex](codex.md#variables) in its `config.toml`. `--max-wait 0` lifts it for one.
 - It doesn't end a command that runs: that is [`--max-time`](#a-time-limit).
 
 **Which value for an agent?** None for Claude Code and Codex CLI: normally they let a long command go on in the background. For an agent that ends commands after a

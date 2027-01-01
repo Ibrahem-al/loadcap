@@ -97,8 +97,10 @@
 <h2 id="install">インストール</h2>
 <p>macOS（Homebrew）</p>
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-<p>LinuxとWindows（pipxとPython 3.9以降が必要。Windows対応は実験的）</p>
+<p>途中でHomebrewから、formulaを信頼するかどうかを聞かれます。インストールしてよいかの確認が出ることもあります。</p>
+<p>LinuxとWindows（pipx、Git、Python 3.9以降が必要）</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
+<p>Windowsへの対応はまだ実験的です。Pythonがなくても、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">PowerShellの1行（英語）</a>でインストールできます。</p>
 <p>HomebrewもpipxもPythonもない場合は、macOSとLinuxなら次の1行で済みます。公式サイトから<a href="https://docs.astral.sh/uv/">uv</a>を入れ、uvでloadcapを（なければPythonも）インストールします。続く<code>loadcap init</code>がloadcapを起動し、ログイン時の自動起動も設定します。エージェントの設定は、確認してから行います。</p>
 <div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
   ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
@@ -108,39 +110,43 @@
 <div class="code"><pre tabindex="0"><code>loadcap start
 loadcap doctor</code></pre></div>
 <p><code>loadcap doctor</code>は短いジョブを2つ起動し、2つ目が1つ目の終了を待つことを確認します。試すのをやめるときは<code>loadcap shutdown</code>で停止します。</p>
+<p><strong>導入すると変わること：</strong>空きに収まるビルドは、これまでどおりすぐに始まります。収まらないビルドは、何を待っているかを表示して待ちます。余裕のあるマシンでエージェントが2つだけなら、待つ場面は一度もないかもしれません。手元のマシンでビルドがいくつ同時に収まるかは、<code>loadcap init</code>が教えてくれます。</p>
 
 <h2 id="part-2">最初のコマンド</h2>
 <p>いつものビルドの前に付けるだけです。</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "next build" -- npm run build</code></pre></div>
-<p><code>--cpu</code>は使うコア数、<code>--ram</code>は最大メモリ使用量（GB）の見積もりです。省略すると、過去の実行の記録、よく使われるコマンドの目安、2コア・2 GBの順で決まります。</p>
+<p><code class="flag">--cpu</code>は使うコア数、<code class="flag">--ram</code>は最大メモリ使用量（GB）の見積もりです。省略すると、過去の実行の記録、よく使われるコマンドの目安、2コア・2 GBの順で決まります。</p>
 <p>空きが足りなければ、次のように表示して待ち、空きしだい自動で始まります。始まるときには、待った時間も表示します。18コアのMacで、別のジョブが16コアを確保しているときの実際の出力です（読みやすいように改行しています）。</p>
 <pre tabindex="0"><code>loadcap run: queued, number 1 in the queue
   (waiting for CPU cores (16 of 18 asked for));
   needs 4 cores and 6 GB,
   free for jobs: 2 cores and 19.4 GB;
   held by 'api tests' (running 5 s)</code></pre>
-<p>別のターミナルで<code>loadcap status</code>を実行すると、実行中と待機中のジョブが見えます。コマンドの終了コードはそのまま返ります。</p>
-<p><code>loadcap limits 50%</code>を実行すると、すべてのジョブが合計で確保できるのはコアとメモリの半分までになり、CPU使用率が半分を超えると減速されます。元に戻すコマンドも表示されます。</p>
+<p>別のターミナルで<code>loadcap status</code>を実行すると、実行中と待機中のジョブが見えます。そこに出るIDを<code>loadcap pause</code>、<code>resume</code>、<code>stop</code>に付けると、ジョブを一時停止、再開、終了できます。コマンドの終了コードはそのまま返ります。マシンの容量や自分で決めた上限を超える量を指定すると、コマンドは待たずにエラーになり、実行されません。</p>
+<p><code>loadcap limits 50%</code>を実行すると、すべてのジョブが合計で確保できるのはコアとメモリの半分までになり、CPU使用率が半分を超えると減速されます。元に戻すコマンドも表示されます。自分がコンピューターを使っている間だけ制限したいときは、<code>loadcap limits when active 50%</code>にします。</p>
 
 <h2 id="part-3">エージェントに使わせる</h2>
-<p>使うエージェントの行だけを実行し、そのあと新しいセッションを始めてください。</p>
+<p><code>loadcap init</code>の質問に「はい」と答えていれば、CodexとClaude Codeの設定は済んでいます。新しいセッションを始めるだけです。まだなら、使うエージェントの行だけを実行し、そのあと新しいセッションを始めてください。</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex
 loadcap agents install --claude</code></pre></div>
 <p><code>~/.codex/AGENTS.md</code>や<code>~/.claude/CLAUDE.md</code>に「重いコマンドは<code>loadcap run</code>を通す」というルールを書き加えます。既存のファイルはバックアップされ、<code>loadcap agents uninstall --all</code>で元の指示を残したままルールだけを取り除けます。</p>
 <p>エージェントがルールを忘れたときのために、<code>cargo test</code>や<code>next build</code>などの前に自動で<code>loadcap run</code>を付けるフックも使えます（Windowsでは実験的）。</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks
 loadcap init</code></pre></div>
-<p><code>loadcap init</code>は、ログイン時にloadcapを自動で起動する設定です（解除は<code>loadcap uninstall</code>）。フックも、止まっているloadcapを最初の重いコマンドのときに起動しますが、<code>loadcap shutdown</code>のあとは起動しません。Codexのサンドボックス内の<code>loadcap run</code>はloadcapを起動できず、止まっているとコマンドはキューを通らずに実行されます。Codexは次の起動時にフックの確認を求めます。「Review hooks」を選び、<code>PreToolUse</code>を開いて、コマンドにloadcapを含むフックの上で<code>t</code>キーを押してください。Enterを押すだけでは有効になりません。詳しくは<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">エージェント連携の説明（英語）</a>にあります。</p>
+<p><code>loadcap init</code>を実行すると、ログイン時にloadcapが自動で起動するようになります（解除は<code>loadcap uninstall</code>）。フックも、止まっているloadcapを最初の重いコマンドのときに起動しますが、<code>loadcap shutdown</code>のあとは起動しません。Codexのサンドボックス内の<code>loadcap run</code>はloadcapを起動できず、止まっているとコマンドはキューを通らずに実行されます。</p>
+<p>Codexは次の起動時にフックの確認を求めます。「Review hooks」を選び、<code>PreToolUse</code>を開いて、コマンドにloadcapを含むフックの上で<code>t</code>キーを押してください。Enterを押すだけでは有効になりません。あとから<code>/hooks</code>で有効にすることもできます。キューとフックが働いているかは、<code>loadcap doctor</code>で確かめられます。詳しくは<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">エージェント連携の説明（英語）</a>にあります。CodexとClaude Codeのフックには<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it" hreflang="en">プラグイン版（英語）</a>もあります。</p>
+<p>Gemini CLI、Cursor、Copilot CLI、opencode、Clineなどを使っている場合は、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/works-with.md" hreflang="en">エージェントごとの設定方法（英語）</a>を見てください。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server" hreflang="en">MCPサーバー（英語）</a>をつなぐと、エージェントがマシンの混み具合を調べられるようになります。</p>
 
 <h2 id="limits">できないこと</h2>
 <ul>
-<li><strong><code>--cpu</code>と<code>--ram</code>は見積もりで、上限ではありません。</strong>コマンドが見積もりを超えることも、マシンがスワップすることもあります。<code>--max-ram 8</code>を付けると、8 GBを超えたと検出した時点でそのコマンドを終了させます。</li>
+<li><strong><code class="flag">--cpu</code>と<code class="flag">--ram</code>は見積もりで、上限ではありません。</strong>コマンドが見積もりを超えることも、マシンがスワップすることもあります。<code class="flag">--max-ram 8</code>を付けると、8 GBを超えたと検出した時点でそのコマンドを終了させます。<code class="flag">--max-cpu 4</code>なら、およそ4コアに収まるように減速させます。</li>
 <li><strong>キューを通らないコマンドは待たせられません。</strong>ルールは指示にすぎません。フックが対象にするのは決まった種類のコマンドだけで、エージェントの権限設定で個別に指定したコマンドにも手を加えません。</li>
+<li><strong>ほかのプログラムは管理しません。</strong>例外は2つです。<code>loadcap leftovers --stop</code>は、エージェントが残していったプロセスを、確認してから終了させます。また、Macで<code>loadcap cap 40</code>やファンの制限がジョブを減速させている間は、loadcapが認識するエージェントの重いコマンドも<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-loadcap-throttle-applications-it-did-not-launch" hreflang="en">バックグラウンド優先度（英語）</a>になります。</li>
 <li><strong>メモリが足りなくなると、実行中のジョブを止めることがあります。</strong>見積もりを大きく超えたジョブが先で、その次が優先度の低いジョブです。止められたコマンドは、もう一度実行する必要があります。</li>
-<li><strong>ビルドそのものは速くなりません。</strong>メモリ不足による失敗を減らせることはありますが、同時に動かせたはずのジョブまで待たせると、かえって時間がかかります。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">測定結果（英語）</a>には、遅くなった例も載せています。</li>
+<li><strong>ビルドそのものは速くなりません。</strong>メモリ不足による失敗を減らせることはありますが、同時に動かせたはずのジョブまで待たせると、かえって時間がかかります。メモリ16 GBのLinuxマシンで、合計するとメモリに収まらないジョブを動かしたところ、一斉に始めた場合は88個のうち20個がシステムに強制終了され、loadcapを通した88個では1つもありませんでした。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">測定結果（英語）</a>には、loadcapのほうが遅かった例も載せています。</li>
 <li><strong>エージェント自体のメモリは減りません。</strong>大きくなっているのが<code>claude</code>や<code>codex</code>のプロセスなら、<a href="/loadcap/ja/mac-slow-parallel-coding-agents/">見分け方と対処</a>を見てください。</li>
-<li><strong>待ち時間も、エージェント側のタイムアウトに数えられます。</strong>長く待つと、始まる前にエージェントがコマンドを打ち切ることがあります。</li>
-<li><strong>Windowsでは一部の機能が使えません。</strong>フックが対象にするのは単純なPowerShellのコマンドだけで、<code>127.0.0.1</code>への接続を禁じるサンドボックスの中では順番待ちができません。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">対応状況（英語）</a></li>
+<li><strong>待ち時間も、エージェント側のタイムアウトに数えられます。</strong>長く待つと、始まる前にエージェントがコマンドを打ち切ることがあります。CodexとClaude Codeでは、普通は問題になりません。</li>
+<li><strong>Windowsでは一部の機能が使えません。</strong>フックが対象にするのは単純なPowerShellのコマンドだけで、<code>127.0.0.1</code>への接続を禁じるサンドボックスの中では順番待ちができません。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">Windowsの対応状況（英語）</a>。Linuxでは、<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-linux" hreflang="en">バックグラウンド優先度（英語）</a>が使えません。</li>
 </ul>
 <p>2026年12月に公開したばかりで、メンテナーは1人です。</p>
 
@@ -158,9 +164,9 @@ loadcap init</code></pre></div>
 
 <section class="with">
 <h2 id="part-4">さらに詳しく</h2>
-<p>コマンドの出力とドキュメントは英語です。使い方の全体は<a href="https://github.com/Ibrahem-al/loadcap#readme" hreflang="en">README</a>、困ったときは<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ</a>、ほかのガイドは<a href="/loadcap/#guides" hreflang="en">英語の一覧</a>にあります。</p>
+<p>コマンドの出力とドキュメントは英語です。使い方の全体は<a href="https://github.com/Ibrahem-al/loadcap#readme" hreflang="en">README</a>、困ったときは<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md" hreflang="en">FAQ</a>、ほかのガイドは<a href="/loadcap/#guides" hreflang="en">英語の一覧</a>にあります。<a href="https://github.com/Ibrahem-al/loadcap#other-installs-and-upgrades" hreflang="en">アップデート</a>と<a href="https://github.com/Ibrahem-al/loadcap#uninstall" hreflang="en">アンインストール</a>の手順もREADMEに載っています。</p>
 </section>
-<p class="meta">loadcap 0.7.1の内容です。このページはClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>
+<p class="meta">loadcap 0.8.0の内容です。このページはClaude Codeで書いたもので、日本語を母語とする人の確認はまだ受けていません。不自然な表現や誤りは<a href="https://github.com/Ibrahem-al/loadcap/issues" hreflang="en">Issue</a>で教えてください。</p>
 </div>
 </div>
 </article></main>

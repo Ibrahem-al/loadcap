@@ -301,7 +301,7 @@ def test_a_program_that_comes_from_stdin_is_not_taken_for_the_one_before(tmp_pat
 def test_explicit_sizes_win_each_on_its_own():
     known = {"ram_gb": 7.5, "cpu_cores": 4.0, "runs": 6, "similar": False}
     assert chosen(None, None, known) == (4.0, 7.5, ["cpu_cores", "ram_gb"],
-                                       "loadcap run: leasing 4 cores and 7.5 GB (learned from 6 earlier runs)")
+                                       "loadcap run: asks the queue for 4 cores and 7.5 GB (learned from 6 earlier runs)")
     assert chosen(1.0, None, known)[:3] == (1.0, 7.5, ["ram_gb"]) and "memory: learned" in chosen(1.0, None, known)[3]
     assert chosen(None, 1.0, known)[:3] == (4.0, 1.0, ["cpu_cores"]) and "cores: learned" in chosen(None, 1.0, known)[3]
     assert chosen(2.0, 2.0, known) == (2.0, 2.0, [], None)
@@ -314,7 +314,7 @@ def test_an_estimate_ranks_below_a_learned_size_and_above_the_default():
     known, guess = {"ram_gb": 7.5, "cpu_cores": 4.0, "runs": 6}, {"cpu_cores": 9.0, "ram_gb": 3.0}
     both = ["cpu_cores", "ram_gb"]
     assert chosen(None, None, known, guess, "cargo")[:3] == (4.0, 7.5, both)
-    assert chosen(None, None, None, guess) == (9.0, 3.0, both, "loadcap run: leasing 9 cores and 3 GB (estimated from the command)")
+    assert chosen(None, None, None, guess) == (9.0, 3.0, both, "loadcap run: asks the queue for 9 cores and 3 GB (estimated from the command)")
     assert chosen(1.0, None, None, guess)[:3] == (1.0, 3.0, ["ram_gb"])
     assert chosen(None, None, None, {"cpu_cores": None, "ram_gb": 3.0})[:3] == (2.0, 3.0, both)
     # the work of docker is done by a daemon, where it is not measured: the larger one, each on its own
@@ -726,7 +726,7 @@ def test_loadcap_run_uses_and_says_what_it_learned(core, loadcap_run):
     run(core, 6.0, cores=3.2, keys=keys)
     rc, lease, err = loadcap_run("--", "true")
     assert lease == (4.0, 7.5)
-    assert err == "loadcap run: leasing 4 cores and 7.5 GB (learned from 1 earlier run)\n"
+    assert err == "loadcap run: asks the queue for 4 cores and 7.5 GB (learned from 1 earlier run)\n"
     assert loadcap_run("--ram", "3", "--", "true")[1] == (4.0, 3.0)
     rc, lease, err = loadcap_run("--cpu", "1", "--ram", "3", "--", "true")
     assert lease == (1.0, 3.0) and err == ""
@@ -945,7 +945,7 @@ def test_who_waits_hears_how_long_the_running_command_took_before(core, clock):
 def test_loadcap_run_takes_the_hooks_numbers_as_estimates(core, loadcap_run):
     core.mac.update(cores=4)
     rc, lease, err = loadcap_run("--approx-cpu", "9", "--approx-ram", "3", "--", "true")
-    assert rc == 0 and lease == (9.0, 3.0) and "leasing 4 cores and 3 GB (estimated from the command; cut to" in err
+    assert rc == 0 and lease == (9.0, 3.0) and "asks the queue for 4 cores and 3 GB (estimated from the command; cut to" in err
     keys = loadcap_run.keys()
     run(core, 6.0, cores=3.2, keys=keys)
     assert loadcap_run("--approx-cpu", "9", "--approx-ram", "3", "--", "true")[1] == (4.0, 7.5)
@@ -985,7 +985,7 @@ def test_the_usual_size_is_cut_to_a_small_machine(core, loadcap_run, tool, monke
     core.update_settings({"ram_headroom_gb": 1})
     rc, asked, err = loadcap_run("--", tool("cargo"), "build")
     assert rc == 0 and asked == (6.0, 8.0)
-    assert err.startswith("loadcap run: leasing 2 cores and 2.5 GB (usual for cargo build; cut to what your limits and this machine allow)\n")
+    assert err.startswith("loadcap run: asks the queue for 2 cores and 2.5 GB (usual for cargo build; cut to what your limits and this machine allow)\n")
     assert loadcap_run("--", tool("make"), "-j19")[0] == 0
     for size in (("--cpu", "3"), ("--ram", "3.5")):         # a size that was given stays as it is
         rc, _asked, err = loadcap_run(*size + ("--", tool("cargo"), "build"))
@@ -1016,9 +1016,9 @@ def test_the_usual_size_is_cut_to_the_caps(core, loadcap_run, tool, monkeypatch)
     monkeypatch.setattr(os, "cpu_count", lambda: 12)
     core.update_settings({"max_cpu_cores": 4, "max_ram_gb": 5})
     rc, _asked, err = loadcap_run("--", tool("cargo"), "build")
-    assert rc == 0 and "leasing 4 cores and 5 GB (usual for cargo build; cut to" in err
+    assert rc == 0 and "asks the queue for 4 cores and 5 GB (usual for cargo build; cut to" in err
     rc, _asked, err = loadcap_run("--", tool("make"), "-j19")
-    assert rc == 0 and "leasing 4 cores and 5 GB (19 workers in the command; usual for make; cut to" in err
+    assert rc == 0 and "asks the queue for 4 cores and 5 GB (19 workers in the command; usual for make; cut to" in err
     for size in (("--cpu", "6"), ("--ram", "8")):
         rc, _asked, err = loadcap_run(*size + ("--", tool("cargo"), "build"))
         assert rc == 1 and "your cap of" in err
@@ -1028,7 +1028,7 @@ def test_the_usual_size_is_cut_to_the_caps(core, loadcap_run, tool, monkeypatch)
 def test_a_command_that_nobody_knows_starts_under_a_limit_of_one_core(core, loadcap_run, tool):
     core.update_settings({"max_cpu_cores": 1, "max_ram_gb": 1})
     rc, _asked, err = loadcap_run("--", tool("something"))
-    assert rc == 0 and "leasing 1 core and 1 GB (the default; no earlier run of 10 s or more known; cut to" in err
+    assert rc == 0 and "asks the queue for 1 core and 1 GB (the default; no earlier run of 10 s or more known; cut to" in err
 
 
 def test_nothing_is_said_to_be_leased_without_a_coordinator(monkeypatch, capfd, tool):
@@ -1036,7 +1036,7 @@ def test_nothing_is_said_to_be_leased_without_a_coordinator(monkeypatch, capfd, 
     monkeypatch.setattr(run_cmd.sandbox_queue, "connect", lambda: None)
     assert cli.cmd_run(cli.build_parser().parse_args(["run", "--", tool("cargo"), "build"])) == 0
     err = capfd.readouterr().err
-    assert "coordinator unavailable" in err and "leasing" not in err
+    assert "coordinator unavailable" in err and "asks the queue" not in err
 
 
 # --------------------------------------------------------------------------------- runs in an agent's sandbox

@@ -197,7 +197,7 @@ try {
   await js(`[...document.querySelectorAll('.menu-item')].find((x) => x.innerText === 'Pause').focus()`);
   await key('Enter');
   check('Pause of a waiting job is not said', await says('Pausing waits 3'));
-  check('after Pause a waiting job is not in Paused', await until(`document.querySelector('#sec-paused').innerText.includes('waits 3')`));
+  check('after Pause a waiting job is not in Paused', await until(`document.querySelector('#sec-paused')?.innerText.includes('waits 3')`));
   check('after Pause the focus is not on the waiting job in Paused', await on('#sec-paused [data-job="j_w3"]'), await focused());
   await key('Tab');
   check('Tab after Pause skips Resume', await on('#sec-paused .ctl-resume'), await focused());
@@ -294,6 +294,22 @@ try {
   await key('Enter');
   check('after Cancel the job is not finished', await until(`document.querySelectorAll('td .ctl-cancel').length === 1`));
   check('after Cancel the focus is not on a job', await on('.job-name-btn, .job-open'), await focused());
+  // Today: a job that has ended opens with Enter, and the focus comes back to it; the browser's tab says how it stands
+  const over = jobs.find((j) => j.state === 'finished'), at = Date.now() / 1000;
+  Object.assign(over, { waiter_pid: 1, created_at: at - 90, wait_s: 30, run_s: 50, ended_at: at - 10, end_reason: 'done' });
+  await load();
+  check('Today does not list the job that has ended', await until(`document.querySelector('#sec-today .job-open')`));
+  await focus('#sec-today .job-open');
+  await key('Enter');
+  check('Enter on a job of Today does not open its details', await on('.drawer-close'), await focused());
+  await key('Escape');
+  check('closed details do not go back to the job in Today', await on('#sec-today .job-open'), await focused());
+  check('the title of the page does not say what runs', await js(`document.title === '1 running · loadcap'`), await js('document.title'));
+  await focus('.stat-paused');
+  await key('Enter');
+  check('the count of an empty list leads away from the page', await js(`!!document.querySelector('.stat-paused')`) && await until('window.scrollY === 0'));
+  await load(390, 844);
+  check('Today widens the page of a phone', await js(`document.documentElement.scrollWidth <= innerWidth`));
   // A fractional MB limit fills the queue. The row also names the permanent limit that the rule lowers.
   mac.ram_total_gb = 32;
   settings.max_ram_gb = 21504.5 / 1024;

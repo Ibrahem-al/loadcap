@@ -1,4 +1,4 @@
-"""The moving picture at the top of the README and on the website, made from the real output of real commands.
+"""The moving picture in docs/worktrees.md and on the website, made from the real output of real commands.
 
     (cd web && npm ci)                                  # once: one of the commands is `npm run build`
     python scripts/readme_demo.py record [--port 7873]  # writes docs/assets/readme-demo.json
@@ -28,7 +28,7 @@ import urllib.request
 from xml.sax.saxutils import escape
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PICTURES = os.path.join(ROOT, "site", "assets")     # (the README shows the same files)
+PICTURES = os.path.join(ROOT, "site", "assets")     # (docs/worktrees.md shows the same files)
 RECORDING = os.path.join(ROOT, "docs", "assets", "readme-demo.json")
 LIMIT = "loadcap limits 50%"
 APART = 1.0         # seconds from one agent's start to the next, at least: so that an eye can follow

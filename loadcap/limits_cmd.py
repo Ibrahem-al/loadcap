@@ -235,7 +235,8 @@ UNSET = ("not set", "default", "default for this machine", TURNS[True])
 ROWS = [cores, memory, jobs, kept_free, disk_kept_free, start_below, gpu, order, speed,
         lambda st: speed_of_jobs(st) if st["limits"]["now"].get("jobs_cap_pct") else None, fan,
         lambda _st: _each_run(run_memory.CPU_KEY, "CPU cores of each run", "", "--max-cpu N"),
-        lambda _st: _each_run(run_memory.KEY, "Memory of each run", "GB", "--max-ram GB")]
+        lambda _st: _each_run(run_memory.KEY, "Memory of each run", "GB", "--max-ram GB"),
+        lambda _st: _each_run(run_memory.TIME_KEY, "Time of each run", "min", "--max-time 40m")]
 BY_SETTING = {"max_cpu_cores": cores, "max_ram_gb": memory, "max_mac_jobs": jobs, "ram_headroom_gb": kept_free,
               "keep_disk_gb": disk_kept_free, "start_below_pct": start_below, "cpu_cap_pct": speed, "jobs_cap_pct": speed_of_jobs}
 
@@ -591,7 +592,8 @@ def _change(api, patch, name=None):
                  for k, v in patch.items())
     if ok:
         return after
-    print("loadcap limits: the coordinator didn't take this change; `loadcap limits` shows what counts", file=sys.stderr)
+    print("loadcap limits: " + ("the coordinator didn't take this change; `loadcap limits` shows what counts" if name or all(k in new for k in patch) else
+                                OLDER), file=sys.stderr)
     return None
 
 

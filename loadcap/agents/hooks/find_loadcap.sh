@@ -6,6 +6,7 @@ l=$(PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/opt/local/bin"; com
     for d in $PATH; do
         case $d in /*) d=$(cd "$d" 2>/dev/null && pwd -P) || continue ;; *) continue ;; esac
         case $d/ in "$p"/* | "$t"/* | /tmp/* | /var/tmp/* | /private/tmp/* | /private/var/tmp/* | /private/var/folders/* | /dev/shm/*) continue ;; esac
+        e=$d; while [ "$e" ] && ! [ "$e" -ef "$p" ]; do e=${e%/*}; done; [ "$e" ] && continue
         case $n$d/ in home*/.venv/bin/ | home*/venv/bin/ | home*/node_modules/.bin/) continue ;; esac
         [ -f "$d/loadcap" ] && [ -x "$d/loadcap" ] && l=$d/loadcap && break
     done

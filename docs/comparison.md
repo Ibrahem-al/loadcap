@@ -43,6 +43,7 @@ They differ when a request is too large even for an idle queue:
 
 How much time each adds to a command that doesn't wait, on 30 December (`true`, five times, on a busy Mac): `aheno run` 7 to 13 ms, `ramroom run` 37 to 54 ms,
 `loadcap run` 0.6.0 130 to 159 ms, `takt run --here` 180 to 225 ms. For a build that is nothing; for hundreds of quick commands, choose the first.
+A day later the Mac was less busy, and `loadcap run` added 57 ms with 0.6.0 and 53 ms with 0.8.0 (median of 20). The others weren't measured again.
 
 ### If a wrapper dies
 

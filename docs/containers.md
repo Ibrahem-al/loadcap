@@ -12,7 +12,7 @@ Each agent in a container of its own, and all of them build at once on one compu
 No port is opened in any of these ways. Tried in December 2026 on Ubuntu 24.04 with Docker Engine and rootless Podman 4.9.
 **Not tried: Docker Desktop, Windows, Fedora with SELinux.** [Tell us](https://github.com/Ibrahem-al/loadcap/issues) how it goes.
 
-**loadcap 0.7.1 and older can't do this.** Until the next release install the newest state, on the computer too, and restart loadcap there: `loadcap shutdown`, `loadcap start`.
+**It needs loadcap 0.8.0 or newer, on the computer and in the image.** After an upgrade, restart loadcap on the computer: `loadcap shutdown`, `loadcap start`.
 
 A queue doesn't limit anything. A container that must never take the whole computer needs `docker run --cpus 4 --memory 8g` as well.
 
@@ -29,6 +29,8 @@ docker run --user "$(id -u):$(id -g)" \
 
 - **The user has to be yours.** loadcap can't see or stop the processes of another one, root included. Then the command runs without the queue, and says so.
   In rootless Podman it is the other way round: root in the container is you, so leave `--user` out.
+- **The group too:** an image's own user can have your number and another group. And after `newgrp docker`, `id -g` says Docker's group in that terminal: open a new one,
+  or log in again.
 - **`~/.loadcap/run`, not `~/.loadcap`:** the folder above has the history of all your jobs.
 - **Start loadcap once before the first container,** so that the folder is there. After that either may be restarted.
 

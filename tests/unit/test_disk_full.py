@@ -1,7 +1,9 @@
 """The disk with the loadcap home fills up while loadcap runs. """
 import shutil
 import sqlite3
+import subprocess
 import sys
+import time
 import types
 
 import pytest
@@ -56,6 +58,7 @@ def job(full):
     yield types.SimpleNamespace(id=jid, proc=p)
     p.kill()
     p.wait()
+    system.ended(p)
 
 
 def test_these_are_the_words_of_sqlite(tmp_path):
@@ -131,6 +134,7 @@ def test_a_stopped_job_is_over_when_its_end_is_the_first_thing_after_the_disk_is
     full._learning[jid]["n"] = 1                        # (its memory was measured)
     full.request_stop(jid)
     p.wait(20)
+    system.ended(p)
     assert full._group_state(jid) == "dead"             # (seen already, so that this writes nothing any more)
     full.fill()
     full.report_state(jid, {"state": "finished", "exited": True, "wrapper": True, "end_reason": "stopped", "cpu_s": 40, "run_s": 40})
@@ -185,3 +189,67 @@ def test_status_and_doctor_name_the_folder(full, monkeypatch, capsys):
     got, _, words = doctor.check_coordinator()
     assert got == doctor.TODO and folder in words
     assert "disk_full" not in str(full.public_snapshot())
+
+
+LOCK = """
+import fcntl, sys, time
+fds = [open(p, "rb") for p in sys.argv[1:]]
+for f in fds:
+    fcntl.lockf(f, fcntl.LOCK_SH)
+print("locked", flush=True)
+time.sleep(300)
+"""
+
+
+@pytest.fixture
+def reader():
+    """reader(files): a program that may only read these files, such as a command in an agent's sandbox, keeps them locked."""
+    if system.WINDOWS:
+        pytest.skip("Windows has other locks")
+    started = []
+
+    def lock(*paths):
+        p = subprocess.Popen([sys.executable, "-c", LOCK] + list(paths), stdout=subprocess.PIPE, text=True)
+        started.append(p)
+        assert p.stdout.readline() == "locked\n"
+        return p
+    yield lock
+    for p in started:
+        p.kill()
+        p.wait()
+        p.stdout.close()
+
+
+def test_a_reader_that_locks_the_database_stops_neither_stop_nor_the_queue(tmp_path, monkeypatch, reader, capsys):
+    for k, v in (("LOADCAP_HOME", tmp_path), ("LOADCAP_DB", tmp_path / "state.db")):
+        monkeypatch.setenv(k, str(v))
+    core = Core(DB(str(tmp_path / "state.db")))
+    core.db.conn.execute("PRAGMA busy_timeout=100")
+    sid = core.register_session({"name": "s"})["session_id"]
+    p = reader(core.db.path, core.db.path + "-shm", core.db.path + "-wal")
+    jid = core.create_job({"session_id": sid, "label": "hog", "backend": "mac"})["job_id"]
+    assert core.db.in_memory and core.db.locked and core.job(jid)["label"] == "hog"
+    core.memory_tick(try_disk=True)             # (it asks once, and doesn't wait for the reader)
+    assert core.db.in_memory and core.disk_full() is None
+    assert core.db.one("SELECT COUNT(*) AS n FROM events WHERE msg LIKE '%has locked%' AND private=1")["n"] == 1
+    monkeypatch.setattr(cli, "api", lambda method, path, *a, **k: core.build_state() if path == "/state" else {})
+    cli.cmd_status(types.SimpleNamespace())
+    assert "Locked: process %d (" % p.pid in capsys.readouterr().out
+    p.kill()
+    p.wait()
+    cli.cmd_status(types.SimpleNamespace())     # (nobody holds it any more, and the coordinator hasn't tried again)
+    said = capsys.readouterr().out
+    assert "or had until a moment ago" in said and "End that program" not in said
+    core.memory_tick(try_disk=True)
+    assert not core.db.in_memory and not core.db.locked and core.database_locked() is None
+    assert DB(core.db.path).one("SELECT label FROM jobs WHERE id=?", (jid,))["label"] == "hog"
+
+
+def test_a_start_names_the_reader_that_holds_the_lock(tmp_path, monkeypatch, reader):
+    for k, v in (("LOADCAP_HOME", tmp_path), ("LOADCAP_DB", tmp_path / "state.db")):
+        monkeypatch.setenv(k, str(v))
+    monkeypatch.setattr(service, "_lock", None)
+    assert service.home_taken() is None and service.locked_by(start=True) is None
+    p = reader(service.in_use_file())
+    began = time.monotonic()
+    assert "process %d (" % p.pid in service.home_taken() and time.monotonic() - began < 5

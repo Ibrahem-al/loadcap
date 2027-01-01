@@ -292,11 +292,12 @@ def test_an_unknown_setting_is_named_once_also_when_the_job_ends_at_its_limit(co
 
 
 def test_job_nice_is_the_priority_of_every_command_and_of_what_it_starts(config, capfd):
-    says = [sys.executable, "-c", "import os, subprocess, sys; print(os.nice(0), flush=True); "
-            "subprocess.call([sys.executable, '-c', 'import os; print(os.nice(0))'])"]
+    # (not os.nice(0): that also sets what it has just read, and macOS refuses it at 20, the lowest priority: `nice -n 15` around `nice -n 10`)
+    says = [sys.executable, "-c", "import os, subprocess, sys; print(os.getpriority(0, 0), flush=True); "
+            "subprocess.call([sys.executable, '-c', 'import os; print(os.getpriority(0, 0))'])"]
     if system.WINDOWS:
         pytest.skip("the priority class of this very process would stay")
-    mine = os.nice(0)
+    mine = os.getpriority(os.PRIO_PROCESS, 0)
 
     def nice(first=None):
         run_memory.Limit(None, None, says).popen(says, first=first).wait()
@@ -304,7 +305,7 @@ def test_job_nice_is_the_priority_of_every_command_and_of_what_it_starts(config,
     assert nice() == [mine] * 2
     config.write_text('{"job_nice": 12}')
     assert nice() == nice(first=lambda: None) == [max(12, mine)] * 2
-    assert os.nice(0) == mine                           # not `loadcap run`, which passes on Ctrl-C and watches the memory
+    assert os.getpriority(os.PRIO_PROCESS, 0) == mine                           # not `loadcap run`, which passes on Ctrl-C and watches the memory
     config.write_text('{"job_nice": 0}')
     assert nice() == [mine] * 2                         # (`nice loadcap run ...` counts too)
     assert run_memory.config_problems() == []
@@ -605,7 +606,7 @@ def job(coordinator, label):
 def test_the_job_says_that_it_was_ended_for_its_memory(coordinator):
     p = in_queue(coordinator, "--max-ram", "0.2", "--label", "runaway", "--", sys.executable, "-c", HOLD + "m = hold(900); time.sleep(60)")
     err = p.communicate(timeout=60)[1]
-    assert p.returncode == 122 and "leasing 0.1 cores and 0.2 GB" in err, err       # (never more than it may use)
+    assert p.returncode == 122 and "asks the queue for 0.1 cores and 0.2 GB" in err, err       # (never more than it may use)
     j = job(coordinator, "runaway")
     assert (j["state"], j["end_reason"], j["reason"]) == ("finished", "failed", "ended at its memory limit of 0.2 GB (--max-ram)")
     assert not [l for l in coordinator.api("/leases") if l["job_id"] == j["id"] and l["status"] == "granted"]
@@ -811,7 +812,7 @@ def test_a_limit_is_shown_as_somebody_would_type_it(typed, shown, capsys):
     limit.over = True
     assert "more than the %s it may use" % shown in limit.words({"used": 9 * run_memory.GB})
     assert "memory limit of %s (" % shown in limit.report()["reason"]
-    assert "leasing 1 core and %s (" % shown in run_sizes.Sizes(1, limit.gb, (), "the default").line({})
+    assert "asks the queue for 1 core and %s (" % shown in run_sizes.Sizes(1, limit.gb, (), "the default").line({})
     with pytest.raises(SystemExit):
         cli.main(["run", "--ram", "9", "--max-ram", typed, "--", "x"])
     assert "--ram 9 GB asks for more than --max-ram %s lets" % shown in capsys.readouterr().err

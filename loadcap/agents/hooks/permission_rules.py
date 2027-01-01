@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import sys
 
 from heavy_commands import _up, read_text
 from shell_line import ASSIGN, parse
@@ -45,7 +46,7 @@ def _repository(cwd):
 
 
 _session = []       # the folders of the agent's session: its rules count wherever the command does its `cd`
-_more = []          # functions that give [(where, settings), ...] besides Claude Code's files: started_by.settings
+_more = []          # functions that give [(where, settings), ...] besides Claude Code's files: started_by.settings, skill_denies
 
 
 def session_in(cwd, env=os.environ):
@@ -55,6 +56,20 @@ def session_in(cwd, env=os.environ):
 def _rule_dirs(cwd):
     """The folders whose rules count for a command in cwd: those of its project, and of the session's."""
     return list(dict.fromkeys(p for d in [cwd] + _session for p in _project_dirs(d)))
+
+
+def skill_denies(log):
+    """[(where, settings)]: what a skill or slash command forbids while it runs (`disallowed-tools: Bash(cargo build:*)`). Claude Code
+    doesn't tell a hook, but notes it in the session's log with each result (2.1.358). Those of a skill that has ended count too, as long as
+    they are in the last part of the log: the safe side."""
+    try:
+        with open(log or "", "rb") as f:
+            f.seek(max(0, os.path.getsize(log) - 1000000))
+            text = f.read().decode("utf-8", "replace")
+    except OSError:
+        return []                           # (a session without a log)
+    lists = [json.JSONDecoder().raw_decode(text, m.end() - 1)[0] for m in re.finditer(r'"(?:skillDenies|disallowedTools)":\[', text)]
+    return [("skill", {"permissions": {"deny": list(dict.fromkeys(r for rules in lists for r in rules if isinstance(r, str)))}})]
 
 
 class Rule(list):
@@ -107,6 +122,11 @@ def fits(pattern, text):
     return any(fnmatch.fnmatchcase(text, p + end) for p in {pattern, pattern.replace("[", "[[]")} for end in (" ", " *", ""))
 
 
+def with_home(text):
+    """Claude Code compares `$HOME/x` with its value put in (2.1.358: not so `${HOME}`, `~` and other variables that the line doesn't set)."""
+    return re.sub(r"\$HOME(?![A-Za-z0-9_])", lambda m: os.path.expanduser("~"), text)
+
+
 def misses(rule, line, new):
     """Is this a rule for the whole line, such as `cd web && cargo build`, that the new line would escape? One that fits both,
     such as `cd *`, still does its work."""
@@ -114,14 +134,18 @@ def misses(rule, line, new):
     if text is None:
         return False
     # (Claude Code compares it without the quotes too)
-    ways = [(line, new)] + [[" ".join(words(t)) for t in (line, new)] for words in (str.split, _rule_words)]
+    ways = [(line, new)] + ([(with_home(line), with_home(new))] if rule.pattern is None and "$HOME" in line + new else [])
+    ways += [[" ".join(words(t)) for t in way] for way in ways for words in (str.split, _rule_words)]
     return any(fits(text, old) and not fits(text, now) for old, now in ways)
 
 
 def allows_only(rule, new, old):
     """`Bash(/opt/homebrew/bin/*)`, `Bash(* run *)`: would this rule allow the new line, though the user was to be asked about the old one?
-    (Not one for loadcap itself: that was meant, and `loadcap doctor` warns of it.)"""
-    return rule.kind == "allow" and misses(rule, new, old) and not re.search(r"(^|[/\\])loadcap(\.exe)?['\"]?$", str(rule.line))
+    (Not one for loadcap itself: that was meant, and `loadcap doctor` warns of it.) The rules of other agents than Claude Code don't say here
+    what they are for, so each counts."""
+    text = rule.line if rule.pattern is None else getattr(rule.pattern, "pattern", rule.pattern)
+    ours = r"(^|[/\\])loadcap(\.exe)?['\"]?$" if rule.pattern is None else "loadcap"
+    return rule.kind in ("allow", None) and misses(rule, new, old) and not re.search(ours, str(text))
 
 
 def changed(command, new):
@@ -146,6 +170,8 @@ def _rule_words(text, tool="Bash"):
 
 # Where an administrator sets rules
 MANAGED = {"claude": ["/etc/claude-code", "/Library/Application Support/ClaudeCode"], "codex": ["/etc/codex"]}
+if sys.platform == "darwin":                # (what a device management profile sets: for the computer, and for the user)
+    MANAGED["profile"] = ["/Library/Managed Preferences/%scom.anthropic.claudecode.plist" % d for d in ("", os.environ.get("USER", "") + "/")]
 if os.name == "nt":
     MANAGED = {"claude": [os.path.join(os.environ.get("ProgramFiles", "C:\\Program Files"), "ClaudeCode")],
                "codex": [os.path.join(os.environ.get("ProgramData", "C:\\ProgramData"), "OpenAI", "Codex")]}
@@ -169,7 +195,13 @@ def _claude_rules(cwd, queued=False, tool="Bash"):
         if os.path.isfile(path):
             with open(path, encoding="utf-8") as f:
                 found.append((path, json.load(f)))
+    for path in [p for p in MANAGED.get("profile", ()) if os.path.isfile(p)]:
+        import plistlib
+        with open(path, "rb") as f:
+            found.append((path, plistlib.load(f)))
     for path, settings in found + [s for more in _more for s in more()]:
+        if tool == "Bash" and not queued and {"policyHelper", "policyHelpers"} & set(settings):
+            yield Rule([None]).found("policyHelper", "ask", path)       # (a program of the administrator says the rules: any command)
         perms, sandbox = settings.get("permissions") or {}, settings.get("sandbox") or {}
         sandboxed = sandboxed or sandbox.get("enabled") is True
         outside += [(r, path) for r in sandbox.get("excludedCommands") or []]
@@ -306,6 +338,64 @@ def rules_for(agent, cwd, *spellings, texts=()):
                 yield rule
         elif any(s and _same_prefix(rule, s) for s in spellings):
             yield rule
+
+
+def _names(word, quoted=False):
+    """How a word of a command or a rule can be meant: with the home folder put in, a program without its folder. quoted: also what is in a quote."""
+    ways = {w for way in (word, with_home(word), os.path.expanduser(word)) for w in [way] + (way.split() if quoted else [])}
+    return {re.sub(r"\.exe$", "", w.lower()) for way in ways for w in (way, re.split(r"[/\\]", way)[-1]) if w}
+
+
+def _heads(r):
+    """How a word of a rule begins, up to a `*`, in each way that it can be written."""
+    head = r.partition("*")[0]
+    return [h.lower() for h in (head, with_home(head), os.path.expanduser(head))]
+
+
+def _like(r, names):
+    """Can this word of a rule be the word with these names? r: None is any, a list one of several, `b*` how it begins."""
+    if r is None or isinstance(r, (list, tuple)):
+        return r is None or any(_like(x, names) for x in r)
+    return any(n.startswith(h) for h in _heads(r) for n in names) if "*" in r else bool(_names(r) & names)
+
+
+def may_mean(rule, words):
+    """Could a deny or ask rule mean this command, however the agent reads the two? words: of shell_line.py. rules_for() finds the rules that
+    surely do; but each agent knows other ways to write the same command, Claude Code puts in the values of variables, and a rule that is missed
+    is one that the hook gets around. So it is the other way round here: no only where a word of the rule isn't in the command at all, or, when a
+    variable in it could have that word, where another one stands in front of the variable. (`npm publish` is none for `npm run build`.)"""
+    words = [w for w in words if w.text]    # (an empty one is none for Claude Code either)
+    names, text = [_names(w.text, True) for w in words], rule.pattern if rule.line is None else rule.line
+    parts = [list(rule)]
+    if isinstance(text, str):               # (`cd web && cargo build > log`: in Claude Code also each command in it)
+        text = re.sub(r"\d*[<>]+&?\s*\S*", " ", text.replace(":*", " *"))
+        parts = [_rule_words(t) for t in [text] + (re.split(r"[;&|\n]+", text) if rule.line else [])]
+    for part in parts:
+        if not part or part == ["*"]:
+            continue
+        inside = [c.lower() for r in part if isinstance(r, str) for c in r.split("*")[1:]]          # (`c*ld`: the `ld`)
+        if all(any(_like(r, n) for n in names) for r in part) and all(any(c in w for n in names for w in n) for c in inside):
+            return True
+        while part and isinstance(part[0], str) and ASSIGN.match(part[0]):
+            part = part[1:]
+        # (one that begins with a `*` fits the new line too)
+        if not part or all(w.static for w in words) or isinstance(part[0], str) and part[0][:1] == "*":
+            continue
+        for i in range(len(words)):
+            for n, r in enumerate(part[:len(words) - i]):
+                if n and not words[i + n].static:
+                    front = re.match(r"[^$*?\[{~=]*", words[i + n].text).group().lower()        # (`make -j$(nproc)` isn't `make deploy`)
+                    if not isinstance(r, str) or any(h.startswith(front) or "*" in r and front.startswith(h) for h in _heads(r)):
+                        return True
+                    break
+                if not _like(r, names[i + n]):
+                    break
+                if isinstance(r, str) and "*" in r:
+                    return True
+            else:
+                if len(part) <= len(words) - i:         # (`CI=1 cargo build`, and the command is `CI=$X cargo build`)
+                    return True
+    return False
 
 
 def has_rule(agent, cwd, *spellings):

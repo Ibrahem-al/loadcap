@@ -45,7 +45,9 @@ for (const theme of ['light', 'dark']) {
   await page.addStyleTag({path: need.resolve('@xterm/xterm/css/xterm.css')})
   await page.addScriptTag({path: need.resolve('@xterm/xterm/lib/xterm.js')})
   await page.evaluate(([f, t]) => start(f, t), [film, theme])
-  await picture(STILL, {path: name + '.png'})
+  // the still: 128 colours, half the size (the website shows it before the film has loaded)
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-i', '-', '-filter_complex', '[0]split[a][b];[a]palettegen=max_colors=128:reserve_transparent=0[p];[b][p]paletteuse=dither=none',
+    '-frames:v', '1', '-pred', 'mixed', name + '.png'], {input: await picture(STILL)})
   console.log(theme, long.toFixed(1) + ' s', ...['mp4', 'gif', 'png'].map(e => e + ' ' + (statSync(name + '.' + e).size / 1e6).toFixed(2) + ' MB'))
 }
 await browser.close()

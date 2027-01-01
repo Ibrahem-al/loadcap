@@ -229,7 +229,7 @@ def test_only_a_terminal_is_told_about_the_queue(queue):
     ours, its = os.openpty()
     subprocess.run(["cargo", "build"], env=queue.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=its, timeout=60)
     os.set_blocking(ours, False)
-    assert b"loadcap run: leasing " in os.read(ours, 10000)
+    assert b"loadcap run: asks the queue for " in os.read(ours, 10000)
     os.close(its)           # (not before: macOS drops what nobody has read yet)
     os.close(ours)
 

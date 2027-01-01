@@ -57,7 +57,7 @@ and psutil.
 | Memory | `guard.py`, `over_use.py` (which job to stop), `real_use.py`, `learned.py` (sizes from earlier runs) |
 | Slowing | `throttle.py`, `fans.py`, `job_limits.py` (the CPU limit of one job) |
 | Settings | `settings_table.py` (every setting), `config.py` (paths and times), `limits_lock.py` |
-| What is shown | `snapshot.py`, `anomalies.py`, `scrub.py` (takes secrets out) |
+| What is shown | `snapshot.py`, `anomalies.py`, `scrub.py` (takes secrets out; the rules that `loadcap run` needs too are in `loadcap/credentials.py`) |
 | Processes and input | `procs.py`, `validate.py` |
 
 `run_*.py` beside it, by name: sizes, memory, limits, waiting, `--max-wait` and `--strict`, nested runs, CI, a coordinator that goes away, ends that couldn't
@@ -545,6 +545,7 @@ Everything is in `~/.loadcap`, which only you can open, or in `LOADCAP_HOME`, wh
 - **Damaged:** it is renamed to `state.db.damaged-<date>`, and loadcap starts with an empty one.
 - **Disk full:** loadcap goes on in a copy in memory (up to 256 MB) and writes it back within about 6 seconds once there is room. If the coordinator ends
   before that, the changes are lost.
+- **Locked by another program** for more than 5 seconds: the same, until it lets go. `loadcap status` and `loadcap doctor` name that program.
 - **Deleted by itself:** released leases after 30 days, learned sizes after 60 days without a run, resolved flags after 90 days. Jobs, sessions, events and
   metrics stay.
 

@@ -88,6 +88,7 @@ def test_with_locked_limits_it_can_only_be_shorter(config):
     assert run_max_time.past_lock(None) is run_max_time.past_lock(2400.0) is run_max_time.past_lock(60.0) is None
     for flag in (0.0, 3600.0):
         assert "job_max_minutes is 40" in run_max_time.past_lock(flag)
+    assert run_max_time.past_lock(3600.0).startswith("--max-time 60m:") and run_max_time.past_lock(0.0).startswith("--max-time 0:")
     assert "ask the user to allow more" in run_max_time.Limit().said("x")
     config.write_text('{"job_max_minutes": 40}')
     assert run_max_time.past_lock(0.0) is None and "allow more with --max-time" in run_max_time.Limit().said("x")

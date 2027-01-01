@@ -9,6 +9,7 @@
             "type": "command",
             "command": "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run.sh\" pre_tool_use.py codex 2>/dev/null || exit 0",
             "commandWindows": "exit 0",
+            "statusMessage": "loadcap: queue for heavy commands",
             "timeout": 10
           }
         ]

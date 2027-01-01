@@ -52,6 +52,12 @@ def add_option(parser):
                              "(can be given up to %d times; more places or values: `loadcap slots set`)" % MOST)
 
 
+def taken(given, asked):
+    """The slots of a lease, from the coordinator's answer. While that is off, another user's program can answer on its port: only names that
+    were asked for, and values as the coordinator allows them (core/slots.py)."""
+    return {n: v if isinstance(v, str) and v.isprintable() else None for n, v in given.items() if n in asked} if isinstance(given, dict) else {}
+
+
 def environ(env, given):
     """env for the command of a lease with these slots: what is left of another job's goes."""
     env = {k: v for k, v in env.items() if not k.startswith(ENV)}

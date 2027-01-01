@@ -319,6 +319,11 @@ def _memory():
     return vm.total, vm.available
 
 
+def total_gb():
+    """The memory of this computer, or of the container that this runs in."""
+    return _memory()[0] / 1073741824.0
+
+
 def ram():
     """The free memory in sample(), as it is now."""
     return dict(_ram_kinds(), ram_available_gb=round(_memory()[1] / 1073741824.0, 2))

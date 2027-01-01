@@ -180,6 +180,12 @@ To make it again: [clip.yml](../.github/workflows/clip.yml) records on GitHub, t
 
 ## The build in the demo
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../site/assets/readme-demo-dark.svg">
+  <img src="../site/assets/readme-demo-light.svg" width="640" alt="Three agents on one computer with 18 cores. loadcap limits 50% gives the agents 9 of them. Two test runs hold 4 each, so the third agent’s build waits 4 seconds and starts as soon as the first tests finish. The other 9 cores are kept for you.">
+</picture>
+<br><sub>Real output in real time. A script types the commands on an 18-core Mac.</sub>
+
 The recording uses three worktrees of loadcap itself and a [temporary queue](../CONTRIBUTING.md#try-the-cli-by-hand-optional).
 On this 18-core Mac, `loadcap limits 50%` gives the queue 9 cores. The limit applies to every job in that queue.
 
@@ -201,14 +207,14 @@ loadcap run -- npm run build
 
 None of them says how much it needs, so loadcap sets aside [the usual size](run.md#sizes) for each: 4 cores and 4 GB. That is room in the
 queue, not what the command really uses. Two jobs fit into 9 cores, and the third finds only 1 free. This is what agent 3 sees before the build
-starts. The recording leaves out the middle of the long message.
+starts. The recording leaves out the middle of the long message. It was made with loadcap 0.8.0.
 
 ```text
-loadcap run: leasing 4 cores and 4 GB (usual for npm run build)
+loadcap run: asks the queue for 4 cores and 4 GB (usual for npm run build)
 loadcap run: queued, number 1 in the queue (waiting for CPU cores (8 of your cap of 9 asked for));
-needs 4 cores and 4 GB, free for jobs: 1 core and 21.2 GB;
+needs 4 cores and 4 GB, free for jobs: 1 core and 24 GB;
 held by 'pytest -q test_limits.py' (running 2 s) and 1 more
-loadcap run: starting now, after 5 s in the queue
+loadcap run: starting now, after 4 s in the queue
 ```
 
 When agent 1’s tests finish, the build starts automatically. To see a wait without setting up loadcap’s source or changing your usual

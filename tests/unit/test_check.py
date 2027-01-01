@@ -518,6 +518,10 @@ def test_a_second_job_that_never_gets_its_turn(inst, monkeypatch):
      "nothing can start at this moment, a build would wait too: RAM is short"),
     ([{"cpu_cores": 4, "ram_gb": 0.1, "status": "queued", "backend": "mac", "reason": "swap/RAM guard is active: only 0.4 GB free"}], check.NOTE,
      "too: the memory guard is active: only 0.4 GB free. Free some memory, then run `loadcap doctor` again"),
+    # (true of the test job of 0.1 GB, not of a build)
+    ([{"cpu_cores": 4, "ram_gb": 0.1, "status": "queued", "backend": "mac",
+       "reason": "would leave 1.1 GB free, under the 1.5 GB headroom; it starts alone if that stays so for 30 s"}], check.NOTE,
+     "would leave 1.1 GB free, under the 1.5 GB headroom. Free some memory, then run `loadcap doctor` again"),
     ([], check.TODO, "did not ask for its turn"),
 ])
 def test_a_first_job_that_does_not_start(monkeypatch, leases, level, words):

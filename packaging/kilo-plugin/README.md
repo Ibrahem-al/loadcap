@@ -27,5 +27,7 @@ Then start a new session. Tried with the Kilo CLI 7.11.3 on macOS and Linux. Not
 - CPU and RAM are estimates, learned from earlier runs. It doesn't make a single build faster.
 - If loadcap is missing or stopped, commands run as if the plugin weren't there.
 
+Kilo fetches a new version by itself: at its first start an hour or more after it last looked.
+
 To remove it, delete its line from `plugin` in `~/.config/kilo/opencode.json`. If you used `loadcap hook kilo --write`, you don't need
 this plugin: it is the same hook. It has no dependencies, no account and no telemetry; it runs only the `loadcap` command.

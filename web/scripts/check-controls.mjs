@@ -140,10 +140,21 @@ try {
   const eight = Array.from({ length: 8 }, (_, i) => ({ id: `s_${i}`, name: i < 7 ? 'codex in shop' : 'gemini', status: 'active', created_at: i, last_heartbeat: 1000000, task: i ? 'x' : 'go vet ./...', holding: i ? 'the GPU box' : 'go vet ./...' }));
   const sessionsLong = markup(Overview, { view: 'sessions' }, { sessions: [{ ...eight[7], task: 'run api::webhooks::retries/after_a_mismatch', holding: '' }] });
   const hues = eight.map((s) => sessionHue(s.id, eight)), sessionsView = text(Overview, { view: 'sessions' }, { sessions: eight, queue: [{ session_id: 's_0', job_id: 'j_1' }] });
+  // jobs of today, whatever day it is where this runs (the page's clock stands at 1000 s)
+  const day = new Date(1000000).setHours(0, 0, 0, 0) / 1000;
+  const oneRun = { id: 'j_5', backend: 'mac', waiter_pid: 1, label: 'npm test', state: 'finished', end_reason: 'done', created_at: day + 10, ended_at: day + 40, wait_s: 0, run_s: 30 };
+  const lateRun = { ...oneRun, id: 'j_6', wait_s: 120 }, doctors = ['test job 1', 'test job 2'].map((label) => ({ ...oneRun, id: label, label }));
   for (const [what, got, want] of [
     ['a paused job that another one waits for', [blocked[0].includes('Needs you'), blocked[0].includes('Paused by hand 12 min ago, keeps 10 cores and 2 GB. 1 job waits for it.'),
       blocked[0].includes('Nothing needs you'), blocked[1].includes('build')], [true, true, false, false]],
-    ['...when nobody waits for it', [quiet[0], quiet[1].includes('build')], ['✓ Nothing needs you now. 1 job stays paused until you resume it.', true]],
+    ['...when nobody waits for it', [quiet[0], quiet[1].includes('build')], ['✓ Nothing is running or waiting. Nothing needs you now. 1 job stays paused until you resume it.', true]],
+    ['Now after `loadcap doctor` alone, after a first job, and while one runs', [[doctors, {}], [[oneRun], {}], [[oneRun, build], { leases: [{ id: 'l_1', job_id: 'j_1', backend: 'mac', status: 'granted' }] }]]
+      .map(([list, more]) => says(Overview, { view: 'now' }, { settings: {}, jobs: list, ...more }, 'No jobs yet', 'Nothing is running or waiting.', 'Today', 'Running now', 'Nothing paused')),
+      [[true, false, false, false, false], [false, true, true, false, false], [false, false, true, true, false]]],
+    ['what Today says: none waited, two waited, one waits now', [[oneRun], [oneRun, lateRun, { ...lateRun, id: 'j_7' }], [oneRun, { ...oneRun, id: 'j_8', state: 'running', wait_s: null, run_s: null }]]
+      .map((list) => /Today (.*?\.) (?:Without|Ended|\d+ ended)/.exec(text(controls.Today, {}, { settings: {}, jobs: list }))?.[1]),
+      ['1 job has started, and did not have to wait.', '2 of 3 jobs waited their turn, 4 min in all, the longest 2 min.', '1 job has started, and did not have to wait. 1 waits now.']],
+    ['...and of a job that was cancelled while it waited', says(controls.Today, {}, { settings: {}, jobs: [{ ...oneRun, end_reason: 'cancelled', wait_s: null, run_s: null }] }, '1 of 1 job waited its turn, 30 s.', 'did not run, waited 30 s'), [true, true]],
     ['a job that asks for more disk space than there is', [text(AttentionList, { board: buildBoard(full) }, full), text(QueueBoard, { board: buildBoard(full) }, full)].map((t) => [t.includes('Asked for 999 GB, but / has 500 GB in all. Cancel it and ask for less disk space.'), t.includes('Nothing needs you'), t.includes('jobs that wait for you')]),
       [[true, false, false], [false, false, true]]],
     ['...and one that would fit if less was kept free', says(AttentionList, { board: buildBoard(both) }, both, 'Cancel it and ask for less disk space, or keep less free (in Limits).'), [true]],
@@ -174,7 +185,7 @@ try {
     ['a build and a queued one in All jobs', [runs, { ...runs, leases: [], queue: [{ id: 'l_1', job_id: 'j_1', backend: 'mac', status: 'queued', position: 1, created_at: 700 }] }]
       .map((s) => says(JobsTable, { jobs: [{ ...build, running_since: 700 }] }, s, 'running 5 min')[0]), [true, false]],
     ['how long a command runs that waited first', says(RunningNow, { board: buildBoard(waited) }, waited, 'running 5 min'), [true]],
-    ['a command that failed and one that worked in All jobs', ['failed', 'done'].map((end_reason) => text(JobsTable, { jobs: [{ ...build, state: 'finished', end_reason, progress: 1 }] }, runs).includes('100%')), [false, true]],
+    ['a command that failed and one that worked in All jobs: when it ended, and no progress', ['failed', 'done'].map((end_reason) => says(JobsTable, { jobs: [{ ...build, state: 'finished', end_reason, progress: 1, ended_at: 400 }] }, runs, '100%', 'ended 10 min ago')), [[false, true], [false, true]]],
     ['...and in their details, with one that failed and counted steps', [{ end_reason: 'failed' }, { end_reason: 'done' }, { end_reason: 'failed', step: 3 }].map((e) => says(DetailPanel, { sel: { job: 'j_1',
       row: { ...build, state: 'finished', progress: 1, ...e } }, close: () => {}, opener: {} }, runs, '100%')[0]), [false, true, true]],
     ['a session whose job waits, and one whose job runs', [[{ job_id: 'j_1' }], []].map((q) => sessionStatus({ id: 's', status: 'active' }, 0, [{ ...build, session_id: 's' }], q).label), ['Waiting · 1 job in the queue', 'Active · 1 job running']],

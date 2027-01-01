@@ -23,6 +23,7 @@ export function scrollToAnchor(id) {
     const el = document.getElementById(id);
     if (el) { el.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return; }
     if (++tries < 20) requestAnimationFrame(go);
+    else window.scrollTo(0, 0);           // (an empty list isn't on the page: the line at the top says so)
   };
   requestAnimationFrame(go);
 }

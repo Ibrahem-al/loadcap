@@ -89,41 +89,55 @@
 <h2 id="install">설치</h2>
 <p>macOS에서는 Homebrew로 설치합니다.</p>
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-<p>Linux에서는 Python 3.9 이상과 pipx를 사용합니다. Windows에서도 같은 명령으로 설치하지만 아직 실험 단계입니다.</p>
+<p>설치 중에 Homebrew가 이 formula를 신뢰하는지 묻습니다. 설치할지 한 번 더 물을 때도 있습니다.</p>
+<p>Linux에서는 pipx로 설치합니다. Git과 Python 3.9 이상이 필요합니다.</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
+<p>Windows에서도 같은 명령을 쓸 수 있지만 아직 실험 단계입니다. Python이 없다면 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">PowerShell 명령 한 줄(영어)</a>로도 설치됩니다.</p>
 <p>Homebrew도 pipx도 Python도 없다면, macOS와 Linux에서는 다음 한 줄이면 됩니다. 공식 사이트에서 <a href="https://docs.astral.sh/uv/">uv</a>를 받고, uv로 loadcap을(Python이 없으면 Python도) 설치합니다. 이어서 <code>loadcap init</code>이 loadcap을 켜고 로그인할 때 자동으로 시작되게 합니다. 에이전트 설정은 먼저 물어본 뒤에 합니다.</p>
 <div class="code"><pre tabindex="0"><code>curl -LsSf https://astral.sh/uv/install.sh | sh &amp;&amp; \
   ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
   ~/.local/bin/loadcap init</code></pre></div>
 <p>끝나면 새 터미널을 여세요.</p>
-<p>root 권한도 계정도 필요 없고, 사용 정보를 수집하지 않습니다. 프로그램 메시지와 문서는 영어로 되어 있습니다.</p>
+<p>root 권한도 계정도 필요 없고, 사용 정보를 수집하지 않습니다. 프로그램 메시지와 문서는 영어로 되어 있습니다. 이제 평소 쓰는 터미널에서 잘 작동하는지 확인합니다.</p>
+<div class="code"><pre tabindex="0"><code>loadcap start
+loadcap doctor</code></pre></div>
+<p><code>loadcap doctor</code>는 짧은 작업 두 개를 시작하고, 두 번째가 첫 번째를 기다리는지 확인합니다. 그만 쓰려면 <code>loadcap shutdown</code>으로 끄면 됩니다.</p>
+<p><strong>설치하면 달라지는 점:</strong> 자리가 있으면 빌드는 지금까지처럼 바로 시작합니다. 없으면 무엇을 기다리는지 알려 주고 기다립니다. 성능이 넉넉한 컴퓨터에서 에이전트를 두 개만 쓴다면 기다릴 일이 아예 없을 수도 있습니다. 내 컴퓨터에서 빌드 몇 개가 동시에 돌아갈 수 있는지는 <code>loadcap init</code>이 알려 줍니다.</p>
 
 <h2 id="part">첫 명령</h2>
-<p>loadcap을 켠 다음, 평소 쓰던 빌드 명령 앞에 <code>loadcap run</code>을 붙입니다.</p>
-<div class="code"><pre tabindex="0"><code>loadcap start
-loadcap run --cpu 4 --ram 6 -- npm run build</code></pre></div>
-<p><code>--cpu</code>는 사용할 코어 수, <code>--ram</code>은 가장 많이 쓸 때의 메모리(GB)를 어림잡은 값입니다. 생략하면 이전 실행의 측정값이나 잘 알려진 명령의 일반적인 크기를 쓰고, 둘 다 없으면 코어 2개와 2 GB로 잡습니다.</p>
-<p>자리가 없으면 이렇게 표시됩니다. 18코어 Mac에서 코어 4개와 6 GB를 요청했을 때의 실제 출력입니다. 먼저 돌던 작업은 실제 빌드가 아니라 <code>api tests</code>라는 이름만 붙인 대기 명령입니다.</p>
-<div class="code"><pre tabindex="0"><code>loadcap run: queued, number 1 in the queue (waiting for CPU cores (16 of 18 asked for)); needs 4 cores and 6 GB, free for jobs: 2 cores and 19.4 GB; held by 'api tests' (running 5 s)</code></pre></div>
-<p>코어 18개 중 16개를 <code>api tests</code>가 차지하고 있어서 대기열 1번으로 기다린다는 뜻입니다. 앞선 작업이 끝나면 저절로 시작하면서 얼마나 기다렸는지 알려 주고, 종료 코드는 원래 명령의 것을 그대로 돌려줍니다. 전체 상황은 다른 터미널에서 <code>loadcap status</code>로 볼 수 있습니다.</p>
-<p><code>loadcap limits 50%</code>를 실행하면 모든 작업이 합쳐서 코어와 메모리의 절반까지만 요청할 수 있고, CPU를 절반 넘게 쓰면 느려집니다. 되돌리는 명령도 함께 표시됩니다.</p>
+<p>평소 쓰던 빌드 명령 앞에 <code>loadcap run</code>을 붙이면 됩니다.</p>
+<div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 -- npm run build</code></pre></div>
+<p><code class="flag">--cpu</code>는 사용할 코어 수, <code class="flag">--ram</code>은 가장 많이 쓸 때의 메모리(GB)를 어림잡은 값입니다. 생략하면 이전 실행의 측정값이나 잘 알려진 명령의 일반적인 크기를 쓰고, 둘 다 없으면 코어 2개와 2 GB로 잡습니다.</p>
+<p>자리가 없으면 이렇게 표시됩니다. 18코어 Mac에서 코어 4개와 6 GB를 요청했을 때의 실제 출력입니다(읽기 쉽게 줄을 나눴습니다). 먼저 돌던 작업은 실제 빌드가 아니라 <code>api tests</code>라는 이름만 붙인 대기 명령입니다.</p>
+<pre tabindex="0"><code>loadcap run: queued, number 1 in the queue
+  (waiting for CPU cores (16 of 18 asked for));
+  needs 4 cores and 6 GB,
+  free for jobs: 2 cores and 19.4 GB;
+  held by 'api tests' (running 5 s)</code></pre>
+<p>코어 18개 중 16개를 <code>api tests</code>가 차지하고 있어서 대기열 1번으로 기다린다는 뜻입니다. 앞선 작업이 끝나면 저절로 시작하면서 얼마나 기다렸는지 알려 주고, 종료 코드는 원래 명령의 것을 그대로 돌려줍니다. 전체 상황은 다른 터미널에서 <code>loadcap status</code>로 볼 수 있습니다. 거기에 나오는 ID를 <code>loadcap pause</code>, <code>resume</code>, <code>stop</code> 뒤에 붙이면 작업을 일시 정지하거나, 이어서 실행하거나, 끝낼 수 있습니다. 컴퓨터가 가진 양이나 직접 정한 한도보다 많이 요청하면 명령은 실행되지 않습니다.</p>
+<p><code>loadcap limits 50%</code>를 실행하면 모든 작업이 합쳐서 코어와 메모리의 절반까지만 요청할 수 있고, CPU를 절반 넘게 쓰면 작업 속도를 늦춥니다. 되돌리는 명령도 함께 표시됩니다. <code>loadcap limits when active 50%</code>는 내가 컴퓨터를 쓰는 동안에만 이렇게 제한합니다.</p>
 
 <h2 id="part-2">에이전트가 알아서 쓰게 하기</h2>
-<p>사용하는 에이전트에 맞는 줄을 실행하고 새 세션을 시작하세요.</p>
+<p><code>loadcap init</code>에서 이미 동의했다면 Codex와 Claude Code 설정은 끝났습니다. 새 세션만 시작하세요. 아니라면 사용하는 에이전트에 맞는 줄을 실행하고 새 세션을 시작하세요.</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex
 loadcap agents install --claude</code></pre></div>
-<p>무거운 작업은 <code>loadcap run</code>으로 실행하라는 규칙을 <code>~/.codex/AGENTS.md</code>와 <code>~/.claude/CLAUDE.md</code>에 추가합니다. Claude Code에는 스킬도 함께 설치합니다. 기존 파일은 먼저 백업합니다. Gemini CLI와 Cursor용 규칙, 명령을 자동으로 감싸는 훅은 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">에이전트 연동 문서(영어)</a>에 있습니다.</p>
-<p>계속 쓰려면 <code>loadcap init</code>을 실행하세요. 로그인할 때마다 loadcap이 자동으로 켜집니다. 에이전트의 샌드박스 안에서는 loadcap을 켤 수 없으므로 미리 켜져 있어야 합니다.</p>
+<p>무거운 작업은 <code>loadcap run</code>으로 실행하라는 규칙을 <code>~/.codex/AGENTS.md</code>와 <code>~/.claude/CLAUDE.md</code>에 추가합니다. Claude Code에는 스킬도 함께 설치합니다. 기존 파일은 먼저 백업합니다. <code>loadcap agents uninstall --all</code>을 실행하면 loadcap이 추가한 내용만 지워지고 원래 지침은 그대로 남습니다.</p>
+<p>에이전트가 규칙을 잊을 때를 대비해 훅도 있습니다. <code>cargo test</code>나 <code>next build</code> 같은 명령 앞에 <code>loadcap run</code>을 자동으로 붙여 줍니다(Windows에서는 실험 단계). 쓰지 않는 에이전트의 옵션은 빼세요.</p>
+<div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
+<p>Codex는 다음에 시작할 때 훅을 검토하라고 합니다. “Review hooks”를 고르고 <code>PreToolUse</code>를 연 다음, 명령에 loadcap이 들어 있는 훅에서 <code>t</code>를 누르세요. Enter만 누르면 훅은 꺼진 채로 남습니다. 나중에 <code>/hooks</code>에서 켤 수도 있습니다. 대기열과 훅이 제대로 작동하는지는 <code>loadcap doctor</code>로 확인합니다. 자세한 내용은 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md" hreflang="en">에이전트 연동 문서(영어)</a>에 있고, Codex와 Claude Code용 훅은 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it" hreflang="en">플러그인(영어)</a>으로도 설치할 수 있습니다.</p>
+<p>Gemini CLI, Cursor, Copilot CLI, opencode, Cline 등을 쓴다면 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/works-with.md" hreflang="en">에이전트별 설정 방법(영어)</a>을 보세요. <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server" hreflang="en">MCP 서버(영어)</a>를 연결하면 에이전트도 컴퓨터가 얼마나 바쁜지 확인할 수 있습니다.</p>
+<p>계속 쓰려면 <code>loadcap init</code>을 실행하세요. 로그인할 때마다 loadcap이 자동으로 켜지며, <code>loadcap uninstall</code>로 되돌릴 수 있습니다. Codex의 샌드박스 안에서는 loadcap을 켤 수 없습니다. 미리 켜져 있지 않으면 명령이 대기열을 거치지 않고 바로 실행됩니다.</p>
 
 <h2 id="limits">한계</h2>
 <ul>
-<li><strong>빌드 자체가 빨라지지는 않습니다.</strong> 동시에 돌려도 메모리가 충분했다면, 기다린 만큼 오히려 늦게 끝날 수 있습니다.</li>
-<li><strong><code>--ram</code>은 예약일 뿐 상한이 아닙니다.</strong> 명령이 그보다 많이 쓸 수 있고, 스왑이 생길 수도 있습니다. 정한 값을 넘으면 종료하게 하려면 <code>--max-ram 8</code>처럼 지정하세요.</li>
-<li><strong>loadcap을 거치지 않은 명령은 줄을 서지 않습니다.</strong> 에이전트가 규칙을 잊을 수 있고, 훅도 모든 명령을 잡아내지는 못합니다.</li>
-<li><strong>기다리는 시간도 에이전트의 명령 제한 시간에 들어갑니다.</strong> 너무 오래 기다리면 에이전트가 명령을 중단할 수 있습니다.</li>
+<li><strong>빌드 자체가 빨라지지는 않습니다.</strong> 동시에 돌려도 메모리가 충분했다면, 기다린 만큼 오히려 늦게 끝날 수 있습니다. 메모리 16 GB인 Linux 컴퓨터에서 다 합치면 메모리를 넘는 작업들을 돌려 보니, 한꺼번에 시작했을 때는 88개 중 20개가 시스템에 강제 종료됐고 loadcap을 거친 88개 중에는 강제 종료된 것이 하나도 없었습니다. loadcap이 더 느렸던 경우도 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/benchmark.md" hreflang="en">측정 결과(영어)</a>에 있습니다.</li>
+<li><strong><code class="flag">--ram</code>은 예약일 뿐 상한이 아닙니다.</strong> 명령이 그보다 많이 쓸 수 있고, 스왑이 생길 수도 있습니다. 정한 값을 넘으면 종료하게 하려면 <code class="flag">--max-ram 8</code>처럼 지정하세요. <code class="flag">--max-cpu 4</code>를 붙이면 코어를 4개 정도까지만 쓰도록 속도를 늦춥니다.</li>
+<li><strong>loadcap을 거치지 않은 명령은 줄을 서지 않습니다.</strong> 에이전트가 규칙을 잊을 수 있고, 훅도 모든 명령을 잡아내지는 못합니다. 에이전트의 권한 설정에 따로 적어 둔 명령도 건드리지 않습니다.</li>
+<li><strong>다른 프로그램은 관리하지 않습니다.</strong> 예외는 두 가지입니다. <code>loadcap leftovers --stop</code>은 에이전트가 남겨 둔 프로세스를 먼저 물어본 뒤 종료합니다. 그리고 Mac에서 <code>loadcap cap 40</code>이나 팬 제한으로 작업을 늦추는 동안에는, loadcap이 아는 에이전트의 무거운 명령도 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-loadcap-throttle-applications-it-did-not-launch" hreflang="en">백그라운드 우선순위(영어)</a>로 돌아갑니다.</li>
+<li><strong>기다리는 시간도 에이전트의 명령 제한 시간에 들어갑니다.</strong> 너무 오래 기다리면 에이전트가 명령을 중단할 수 있습니다. Codex와 Claude Code에서는 보통 문제가 되지 않습니다.</li>
 <li><strong>메모리가 부족해지면 loadcap이 실행 중인 작업을 종료할 수 있습니다.</strong> 이렇게 종료된 빌드는 다시 실행해야 합니다.</li>
 <li><strong>에이전트 프로그램이 직접 쓰는 메모리는 줄이지 못합니다.</strong> 원인이 에이전트인지 빌드인지 <a href="/loadcap/mac-slow-parallel-coding-agents/" hreflang="en">먼저 확인하세요(영어)</a>.</li>
-<li><strong>아직 초기 버전입니다.</strong> 2026년 12월에 처음 공개되었고 메인테이너는 한 명입니다. Windows 지원은 실험 단계이고, 훅은 단순한 PowerShell 명령만 처리합니다.</li>
+<li><strong>아직 초기 버전입니다.</strong> 2026년 12월에 처음 공개되었고 메인테이너는 한 명입니다. Windows 지원은 실험 단계이고, 훅은 단순한 PowerShell 명령만 처리합니다. Linux에서는 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-linux" hreflang="en">백그라운드 우선순위(영어)</a>를 쓸 수 없습니다.</li>
 </ul>
 
 <h2 id="loadcap">loadcap이 필요 없는 경우</h2>
@@ -131,8 +145,8 @@ loadcap agents install --claude</code></pre></div>
 <div class="code"><pre tabindex="0"><code>lockf -k "/tmp/heavy-$(id -u).lock" npm run build</code></pre></div>
 <p>Linux:</p>
 <div class="code"><pre tabindex="0"><code>flock "/tmp/heavy-$(id -u).lock" npm run build</code></pre></div>
-<p>loadcap은 여러 에이전트가 제각각 작업을 시작하고, 코어와 메모리가 허락하는 만큼은 동시에 돌리고 싶을 때 쓸모가 있습니다. 다른 도구와의 차이는 <a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">빌드 대기열 도구 여덟 가지 비교(영어)</a>에 있습니다.</p>
-<p class="meta">loadcap 0.7.1 기준. 이 글은 AI로 작성했으며 아직 한국어 원어민의 검토를 받지 않았습니다. 틀리거나 어색한 부분은 <a href="https://github.com/Ibrahem-al/loadcap/issues">GitHub 이슈</a>로 알려 주세요.</p>
+<p>loadcap은 여러 에이전트가 제각각 작업을 시작하고, 코어와 메모리가 허락하는 만큼은 동시에 돌리고 싶을 때 쓸모가 있습니다. 다른 도구와의 차이는 <a href="/loadcap/build-queue-for-coding-agents/" hreflang="en">빌드 대기열 도구 여덟 가지 비교(영어)</a>에 있습니다. loadcap을 <a href="https://github.com/Ibrahem-al/loadcap#other-installs-and-upgrades" hreflang="en">업데이트(영어)</a>하거나 <a href="https://github.com/Ibrahem-al/loadcap#uninstall" hreflang="en">제거(영어)</a>하는 방법은 README에 있습니다.</p>
+<p class="meta">loadcap 0.8.0 기준. 이 글은 AI로 작성했으며 아직 한국어 원어민의 검토를 받지 않았습니다. 틀리거나 어색한 부분은 <a href="https://github.com/Ibrahem-al/loadcap/issues">GitHub 이슈</a>로 알려 주세요.</p>
 </div>
 </div>
 </article></main>

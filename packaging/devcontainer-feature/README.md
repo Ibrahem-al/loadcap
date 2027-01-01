@@ -12,7 +12,7 @@ Linux computer, add the `mounts` and `containerEnv` lines of [Agents in containe
 
 | Option | Default | |
 |---|---|---|
-| `version` | `latest` | the newest release, a release such as `0.7.1`, or `main`: the newest state of the main branch |
+| `version` | `latest` | the newest release, a release such as `0.8.0`, or `main`: the newest state of the main branch |
 
 It needs Python 3.9 or newer. If there is none, it installs the system's with `apt-get`, `apk` or `dnf`.
 

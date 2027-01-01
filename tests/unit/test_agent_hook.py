@@ -336,9 +336,12 @@ def test_a_command_that_a_rule_names_stays_as_it_is(env, home, set_rules, rule, 
     """Seen in Claude Code 2.1.358: each of these as a deny rule stops the command, and would no longer do so behind `loadcap run`."""
     (env / "package.json").write_text('{"scripts": {"build": "next build"}}')
     assert all(wrapped(c, env) for c in kept + others)
+    # (a deny or ask rule for a line keeps each command in it out wherever it stands: the safe side)
+    whole = re.search("&&|;|\n", rule)
     for rules in ({"allow": ["cd *", "cd:*", rule]}, {"allow": ["cd *", "cd:*"], "ask": [rule]}, {"allow": ["cd *", "cd:*"], "deny": [rule]}):
         set_rules(home, **rules)
-        assert [c for c in kept if wrapped(c, env)] == [] and all(wrapped(c, env) for c in others), rules
+        assert [c for c in kept if wrapped(c, env)] == [], rules
+        assert whole and len(rules) == 2 or all(wrapped(c, env) for c in others), rules
     # rules for its form behind `loadcap run` are no reason
     set_rules(home, allow=["*loadcap*cargo*"] + ["*loadcap run * -- %s" % c.split(" && ")[-1] for c in kept])
     assert all(wrapped(c, env) for c in kept)
@@ -374,8 +377,8 @@ def test_a_rule_cut_from_the_text_of_a_command_keeps_it_out(env, set_rules, comm
         for rule in (command[:i] + "*", command[:max(i - 1, 1)] + "*" + command[-1]):
             set_rules(env, deny=[rule])
             assert [line for line in lines if wrapped(line, env)] == [], rule
-    set_rules(env, deny=["* " + command.split()[-1]])       # (this one fits the new line too, and does its work there)
-    assert wrapped(lines[2], env)
+    set_rules(env, deny=["* " + command.split()[-1]])       # (this one fits the new line too, but that needn't be known)
+    assert bool(wrapped(lines[2], env)) is command.endswith("2>&1")
 
 
 ALL_THREE = ["cargo build", "ffmpeg -i a b", "make -j8 test"]
@@ -505,6 +508,80 @@ def test_a_rule_that_allows_only_the_new_line_keeps_the_command_out(env, home):
     for rule in ("*", "* --release", "cd *", folder, folder + "/loadcap:*", folder + "/loadcap *"):          # (the last two: `loadcap doctor` warns)
         claude_rules(home, allow=[rule])
         assert wrapped("cargo build --release", env), rule
+
+
+@pytest.mark.parametrize("kind", ["deny", "ask"])
+def test_a_rule_that_names_a_command_with_the_values_of_its_variables_keeps_it_out(env, home, kind):
+    """Claude Code knows what the line sets: it denied `M=--release; cargo build $M`, and not that with `loadcap run --` in it."""
+    lines = ("M=--release; cargo build $M", "M=--rel; nice cargo build ${M}ease", "M=--release && CI=1 cargo build \"$M\"", "cargo build -q $M")
+    for rule, fits in (("cargo build --release:*", 3), ("cargo build --release", 3), ("cargo build --rel*", 3), ("cargo * --release", 4), ("cargo b*", 4),
+                       ("cargo build -q --locked", 4), ("cargo test:*", 0), ("rm:*", 0), ("npm *", 0), ("*--locked", 0)):
+        claude_rules(home, **{kind: [rule]})
+        assert [c for c in lines if not wrapped(c, env)] == list(lines[:fits]), rule
+        assert wrapped("$HOME/.cargo/bin/cargo build", env) or fits == 4
+    claude_rules(home, **{kind: ["cargo build --release:*"]})
+    for line in ("M=--release; cargo build \"\" $M", "cargo build $NONE --release", "cargo $NONE build --release", "nice cargo build ${NONE:-} --release"):
+        assert not wrapped(line, env), line         # (an empty word is none for Claude Code either)
+
+
+@pytest.mark.parametrize("kind", ["deny", "ask"])
+def test_a_rule_with_the_full_path_of_a_program_counts_for_home(env, home, kind):
+    """`$HOME/tools/bin/cargo build` was denied by a rule for /Users/me/tools/bin/cargo, and not with `loadcap run --` in front."""
+    lines = ("$HOME/tools/bin/cargo build", '"$HOME/tools/bin/cargo" build --release', "cd web && nice $HOME/tools/bin/cargo build > log", "CI=1 $HOME/tools/bin/cargo build")
+    for rule in ("~/tools/bin/cargo:*", "~/tools/bin/cargo build", "~/tools/bin/c*", "~/tools/b*", "~/tools/bin/cargo build*"):
+        claude_rules(home, **{kind: [rule.replace("~", str(home))]})
+        assert not any(wrapped(c, env) for c in lines), rule
+        # (one that names the program is one for the same program in any folder: the safe side)
+        assert bool(wrapped("cargo build", env)) is bool(wrapped("$HOME/other/cargo build", env)) is rule.endswith(("bin/c*", "/b*")), rule
+        assert wrapped("make -j8", env), rule
+    claude_rules(home, **{kind: ["%s/tools/bin/cargo test:*" % home, "%s2/tools/bin/make:*" % home]})
+    assert all(wrapped(c, env) for c in lines)
+
+
+def test_an_allow_rule_that_fits_only_the_new_line_with_home_in_it_keeps_the_command_out(env, home):
+    """Claude Code asked about `cargo build --target-dir $HOME/x`, and not when the hook had made it one of the folder that the rule allows."""
+    for rule in (os.path.dirname(hook.find_loadcap()) + "/* %s/*", "* run * %s/*"):
+        claude_rules(home, allow=[rule % home])
+        for command in ("cargo build --target-dir $HOME/x", "cargo build --target-dir %s/x" % home, "$HOME/.cargo/bin/cargo build"):
+            assert not wrapped(command, env), (rule, command)
+        assert wrapped("cargo build --target-dir $HOMES/x", env) and wrapped("cargo build", env), rule
+
+
+EVERYDAY = ("rm:*", "rm*", "sudo:*", "git push:*", "git * main", "npm publish:*", "npm install:*", "npm run deploy:*", "cargo publish:*", "cargo install *", "docker push:*",
+            "docker compose down:*", "make deploy:*", "make install", "pytest tests/live:*", "sh:*", "env", "*--force*", "*publish*", "npx prisma:*")
+HEAVY_LINES = ("cargo build --release", "cargo test --release -- $FILTER", "npm run build 2>&1 | tail -30", "npx next build", "make -j$(nproc)", "make -j${N} all",
+               "docker build -t $TAG .", "docker compose build", "pytest -n auto tests/$NAME", "cd web && CI=1 npm test")
+
+
+@pytest.mark.parametrize("kind", ["deny", "ask"])
+def test_a_deny_or_ask_rule_that_may_mean_a_command_keeps_it_out(env, home, kind):
+    """The hook doesn't have to know how an agent reads a command: it is queued only where such a rule surely means another one."""
+    (env / "package.json").write_text('{"scripts": {"build": "next build", "test": "vitest run"}}')
+    claude_rules(home, **{kind: list(EVERYDAY)})
+    assert [c for c in HEAVY_LINES if not wrapped(c, env)] == []            # (what most people have costs nothing)
+    for rule, command in (("cargo build --release", "cargo --release build"), ("cargo build:*", "cargo +nightly build"), ("npm run build", "npm run --silent build"),
+                          ("make all", "make -j8 all"), ("make -j8 all", "make -j$N all"), ("make -j8 all", "make -j8 $T"),
+                          ("cargo build --release", "nice -n 5 cargo build -q --release"), ("CI=1 cargo build", "CI=$X cargo build"), ("c*o --release", "cargo build --release"),
+                          ("cargo b* --lib", "cargo build $X"), ("cargo build --release > log", "cargo build -q --release"), ("*--release", "cargo build --release"),
+                          ("cd web && cargo build --release", "M=--release; cd web; cargo build $M"), ("cargo build --target-dir ~/x", "cargo build --target-dir $HOME/x")):
+        claude_rules(home, **{kind: ["cargo fmt:*"]})
+        assert wrapped(command, env), command
+        claude_rules(home, **{kind: [rule]})
+        assert not wrapped(command, env), (rule, command)
+
+
+def test_the_rules_of_a_device_management_profile_count(env, monkeypatch, tmp_path):
+    import plistlib
+    profile = tmp_path / "com.anthropic.claudecode.plist"
+    monkeypatch.setitem(hook.permission_rules.MANAGED, "profile", [str(profile)])
+    assert wrapped("cargo build", env)
+    for form in (plistlib.FMT_XML, plistlib.FMT_BINARY):
+        profile.write_bytes(plistlib.dumps({"permissions": {"deny": ["Bash(cargo build:*)"]}}, fmt=form))
+        assert not wrapped("cargo build", env) and wrapped("cargo test", env)
+    profile.write_bytes(b"\0")              # (nobody can say what it forbids)
+    assert not wrapped("cargo build", env)
+    profile.write_bytes(plistlib.dumps({"policyHelper": {"path": "/opt/policy"}}))      # (the same: a program says it)
+    assert not wrapped("cargo build", env)
 
 
 def test_the_local_rules_of_the_main_checkout_count_in_a_worktree(env, home, tmp_path):
@@ -720,6 +797,27 @@ def test_it_says_what_a_command_waits_for(says, monkeypatch, env):
         assert says("cargo build") == (None, True) and len(asked) == n
     for answers in ({"waits": False}, None, [], {}, {"waits": True}, OSError("gone"), {"waits": True, "ahead": "x", "holder": 1}):
         assert says("cargo build") == (None, True), answers         # queued all the same
+
+
+def test_the_first_wait_names_the_status_line_once_and_only_where_there_is_one(says, monkeypatch, env, home):
+    waits = {"waits": True, "reason": "r", "ahead": 0, "holder": {"label": "a", "for_s": 5}}
+    monkeypatch.setattr(hook, "_get", lambda path, timeout: waits)
+    line = "loadcap: this command may wait for its turn: 'a' has run for 5 s."
+    assert says("cargo build") == (line, True) and says("cargo build", agent="codex") == (line, True)       # (not known to be a terminal)
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "claude-vscode")
+    assert says("cargo build") == (line, True)
+    monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+    settings = home / ".claude" / "settings.json"
+    put(settings, json.dumps({"statusLine": {"type": "command", "command": "/x/loadcap status --line"}}))
+    assert says("cargo build") == (line, True) and says("cargo build", agent="codex") == (line, True)
+    put(settings, json.dumps({"statusLine": {"type": "command", "command": "~/.claude/statusline.sh"}}))
+    waits = {"waits": False}
+    assert says("cargo build") == (None, True)
+    waits = {"waits": True, "reason": "r", "ahead": 0, "holder": {"label": "a", "for_s": 5}}
+    before = settings.read_bytes()
+    first, wrapped_ = says("cargo build")
+    assert wrapped_ and first.split("\n")[0] == line and "docs/look.md#claude-code (This is said once.)" in first.split("\n")[1]
+    assert says("cargo build", session="s2") == (line, True) and settings.read_bytes() == before
 
 
 @pytest.mark.parametrize("there, here, label, words", [
@@ -975,6 +1073,27 @@ def test_an_app_that_does_not_say_who_answers_is_told_about_once(env, home, star
     assert not queued and "In auto mode" in words and ask(env, mode="auto") == (False, None)
 
 
+def test_a_light_command_does_not_ask_who_answers(env, started, tmp_path, monkeypatch):
+    started(APP, ["node", "bot.mjs"], CLAUDE_CODE_ENTRYPOINT="sdk-ts")
+    monkeypatch.setattr(hook.started_by, "processes", lambda: pytest.fail("looked at the programs above the hook"))
+    assert ask(env, "git status && ls | head") == (False, None)
+
+
+@pytest.mark.parametrize("mode, options", [("dontAsk", APP), ("default", ["claude", "-p", "build"])])
+def test_with_nobody_to_ask_nothing_is_said_asked_or_started(env, home, started, monkeypatch, mode, options):
+    """A command that stays as it is anyway: no word about a rule or about installing loadcap, and no coordinator."""
+    started(options, T3, CLAUDE_CODE_ENTRYPOINT="t3-code")
+    for name in ("settings_started", "coordinator_settings"):
+        monkeypatch.setattr(hook, name, lambda name=name: pytest.fail(name))
+    assert ask(env, mode=mode) == (False, None)
+    started(options + ["--allowedTools=Bash(cargo build)"], T3, CLAUDE_CODE_ENTRYPOINT="t3-code")
+    assert ask(env, mode=mode) == (False, None)
+    monkeypatch.setattr(hook, "find_loadcap", lambda: None)
+    monkeypatch.setattr(hook, "hint", lambda *a: pytest.fail("hint"))
+    started(options, T3, CLAUDE_CODE_ENTRYPOINT="t3-code")
+    assert ask(env, mode=mode) == (False, None)
+
+
 def test_rules_in_claude_codes_options_count(env, started, tmp_path):
     def queued(*options, **kw):
         started(APP + list(options), T3, CLAUDE_CODE_ENTRYPOINT="t3-code", **kw)
@@ -982,13 +1101,30 @@ def test_rules_in_claude_codes_options_count(env, started, tmp_path):
     everything = ["cargo build", "cargo test", "next build"]
     assert queued("--allowedTools=mcp__t3-code__*,Bash,Read", "--disallowedTools", "AskUserQuestion", "Bash(git push:*)") == everything
     for options in (["--disallowedTools", "Edit", "Bash(cargo build:*)"], ["--disallowed-tools=Edit,Bash(cargo build)"], ["--allowed-tools", "Read Bash(cargo build:*)"],
-                    ["--settings", '{"permissions": {"deny": ["Bash(cargo build *)"]}}']):
+                    ["--settings", '{"permissions": {"deny": ["Bash(cargo build *)"]}}'], ["--managed-settings", '{"permissions": {"ask": ["Bash(cargo build)"]}}']):
         assert queued(*options) == queued(*options, CLAUDE_CODE_SESSION_ATTENDED="1") == everything[1:], options
     (tmp_path / "more.json").write_text('{"permissions": {"deny": ["Bash(cargo:*)"]}}')
     assert queued("--settings", str(tmp_path / "more.json")) == ["next build"]
     started(APP + ["--allowedTools=Bash(cargo build)"], T3, CLAUDE_CODE_ENTRYPOINT="t3-code")
     (tmp_path / "other").mkdir()
     assert "because of Bash(cargo build) in Claude Code's option --allowedTools." in ask(tmp_path / "other")[1]
+
+
+def test_what_a_running_skill_forbids_counts(env, tmp_path):
+    """`disallowed-tools: Bash(cargo build:*)` in the head of a skill: a hook isn't told, but the session's log has it (Claude Code 2.1.358)."""
+    log = tmp_path / "session.jsonl"
+
+    def queued(*rows):
+        log.write_text("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+        return [c for c in ("cargo build", "M=build; cargo $M; cargo test", "next build") if "hookSpecificOutput" in (hook.answer("claude", json.loads(
+            event(c, env, permission_mode="bypassPermissions", transcript_path=str(log)))) or {})]
+    says, everything = {"type": "user", "message": {"content": 'x "skillDenies":["Bash(next build)"]'}}, ["cargo build", "M=build; cargo $M; cargo test", "next build"]
+    assert queued() == queued(says) == queued(dict(says, skillDenies=["Read(./x)"])) == everything
+    denied = dict(says, skillDenies=["Edit", "Bash(cargo build:*)"])
+    assert queued(denied, says) == queued({"attachment": {"type": "command_permissions", "allowedTools": [], "disallowedTools": ["Bash(cargo build)"]}}) == everything[1:]
+    assert queued(denied, {"x": "y" * 1100000}, says) == everything and queued({"x": "y" * 1100000}, denied) == everything[1:]
+    log.unlink()
+    assert "hookSpecificOutput" in hook.answer("claude", json.loads(event("cargo build", env, permission_mode="bypassPermissions", transcript_path=str(log))))
 
 
 @pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="read on macOS and Linux only")

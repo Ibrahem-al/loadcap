@@ -41,6 +41,8 @@ IFS=:
 for dir in $PATH; do
     case $dir in /*) dir=$(cd "$dir" 2>/dev/null && pwd -P) || continue ;; *) continue ;; esac
     case $dir/ in "$p"/* | "$t"/* | /tmp/* | /var/tmp/* | /private/tmp/* | /private/var/tmp/* | /private/var/folders/* | /dev/shm/*) continue ;; esac
+    # (the same folder written with other capitals, which macOS takes too)
+    d=$dir; while [ "$d" ] && ! [ "$d" -ef "$p" ]; do d=${d%/*}; done; [ "$d" ] && continue
     case $n$dir/ in home*/.venv/bin/ | home*/venv/bin/ | home*/node_modules/.bin/) continue ;; esac
     try "$dir"
 done

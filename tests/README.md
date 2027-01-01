@@ -31,6 +31,7 @@ fan monitor and never asks a peer throttler. The runner also clears the job vari
 | `unit/test_for_tool_makers.py` | what other people's tools build on, and the code of `docs/for-tool-makers.md`. TypeScript, Go and Rust only where `node`, `go` and `cargo` are; Rust fetches a crate, so only on CI or with `LOADCAP_TEST_CARGO=1` |
 | `other_agents_trial.py` | by hand, and every week in `agents.yml`: the hook in each other agent, newest version, with a stand-in for the model (`stand_in_model.py`; needs `node`; no login). `scripts/agent_watch.py` makes one issue of what fails |
 | `chaos.py` | by hand: real processes and real trouble, see below |
+| `soak.py` | by hand: hours of normal use, and whether the coordinator's memory, handles, threads, lists or database grow (`--hours 3`) |
 | `codex_sandbox.py` | by hand only: `loadcap run` in the real sandbox of Codex CLI (needs `codex`; no login, no model) |
 
 ## On Windows

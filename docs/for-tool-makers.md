@@ -326,7 +326,7 @@ class Run:
 - **`state`** is `queued`, `running` or `paused`; [the rest is rare](API.md#jobs). `reason` is English text for people, and `null` for a job that only waits
   for those before it.
 - **Without an answer** there are no `jobs` and `ended`, `snapshot_status` isn't `"fresh"`, and the exit code is 1. Then show nothing, not an empty queue.
-- **`cwd` and `ended` are newer than loadcap 0.7.1.** With 0.7.1 the code above works, but can't say whether a failed command had started.
+- **`cwd` and `ended` need loadcap 0.8.0 or newer.** With 0.7.1 the code above works, but can't say whether a failed command had started.
   [All fields](look.md#the-queue-for-other-tools-loadcap-status---json)
 - Your user's terminal has the same: `loadcap run` says on stderr that it waits, at once and about every 30 seconds. `-q` turns that off.
 
@@ -339,7 +339,7 @@ class Run:
 - **From another place,** such as a list of all jobs: `loadcap cancel ID`, `loadcap pause ID`, `loadcap resume ID`, with the `id` from the JSON. Ask your
   user first when it is a job that your tool didn't start.
 - **Your own time limit counts the waiting too.** Start it when the state is `running`, or let loadcap do it: `--max-time 10m` ends the command 10 minutes after its start with exit
-  code 124 (newer than 0.7.1).
+  code 124. Older than 0.8.0, loadcap doesn't know the option and ends with 2.
 - **Don't want to wait for ever?** `--max-wait 5m` gives up with exit code 75. The command was not started, and [its place is kept](run.md#giving-up-after-a-while---max-wait) for 10 minutes.
 
 ## Did it fail, or did it never start?
@@ -373,7 +373,7 @@ From now on you can build on these. A test (`tests/unit/test_for_tool_makers.py`
 - SIGTERM, SIGINT and SIGHUP to `loadcap run`, as above
 - `loadcap status --json`: the names and meaning of its fields while `schema` is 1. New fields and new values of `state` and `result` can come: ignore what you don't know
 - `loadcap pause`, `resume`, `stop` and `cancel` with an id
-- `loadcap --version`, which prints `loadcap 0.7.1`
+- `loadcap --version`, which prints `loadcap 0.8.0`
 
 **Not promised:** the words on stderr and in `reason`, the files in `~/.loadcap`, and the [HTTP API](API.md), which can change with each release.
 

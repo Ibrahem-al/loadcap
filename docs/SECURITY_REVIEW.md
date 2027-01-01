@@ -26,7 +26,8 @@ Nobody from outside has audited loadcap. This page says what the code does and w
 
 **What remains.** Every program on this computer can use the API: those of other users too, and an agent whose sandbox lets it reach `127.0.0.1`. It can
 
-- while loadcap is off, answer in its place on its port. It then sees the folder and label of each `loadcap run`, and can keep it waiting
+- while loadcap is off, answer in its place on its port. It then sees the folder and label of each `loadcap run`, can keep it waiting, and choose the values of the
+  [slots](run.md#things-only-one-job-may-use---slot) that it asked for (plain characters only)
 - see your jobs with their folders and commands, and the token of each cloud job, stop them, and change your limits
 - make loadcap signal a process of yours by reporting it as its own
 - have a notebook folder pushed to your Kaggle account, if the `kaggle` command is signed in. This needs no permission for relaunch
@@ -93,6 +94,10 @@ its network and, in subfolders, notes about running jobs: their ids, processes a
 Kaggle notebooks by their name, a copy of each is in it too. Don't show a container all of `~/.loadcap`, which has your history and perhaps
 a relay token.
 
+Whoever can read `~/.loadcap/state.db` can lock it, a sandboxed command too. The coordinator then goes on in memory, and `loadcap status` names the process.
+While the lock is held, loadcap can't start; it names the process then too. A sandbox that blocks only the network, such as `bwrap --unshare-net`, lets a command
+end any process of yours, so also the coordinator.
+
 [`"sandbox_queue": false`](configuration.md#commands-in-an-agents-sandbox-sandbox_queue) turns all this off, and the short status too.
 
 ### The short status
@@ -143,7 +148,7 @@ The hook runs outside the agent's sandbox, as you. A sandboxed command can write
 
 | Threat | What prevents it |
 |---|---|
-| A false `python3` in the project | The system's folders come first. A folder from `PATH` counts only outside the project and the temporary folders. In a project that is your home folder, `.venv`, `venv` and `node_modules` don't count. The MCP server of the Gemini CLI extension starts the same way. |
+| A false `python3` in the project | The system's folders come first. A folder from `PATH` counts only outside the project (however its capitals are written) and the temporary folders. In a project that is your home folder, `.venv`, `venv` and `node_modules` don't count. The MCP server of the Gemini CLI extension starts the same way. |
 | A false `loadcap` in the project | To start the coordinator, the hook takes only the folder of its own Python, `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` and `/opt/local/bin` (on Windows the first two, and `Scripts` in the first). The hook files of other agents search as for `python3`; where they are not started in the project, `.venv`, `venv` and `node_modules` never count. |
 | Python modules from the project | The coordinator starts in loadcap's own folder, with a fixed `PATH` and without `PYTHONPATH`. |
 | The agent's keys live on in the coordinator | Only a fixed list of variables is passed on, and those that begin with `LOADCAP_`, `LC_` or `XDG_`. |

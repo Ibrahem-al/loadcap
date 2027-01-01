@@ -154,7 +154,7 @@ def settings():
     for name, value in (session() or ([],))[0]:
         if name in LISTS:
             out.append((name, {"permissions": {LISTS[name]: RULE.findall(value)}}))
-        elif name == "--settings" and value:
+        elif name in ("--settings", "--managed-settings") and value:       # (the second from an app: always JSON)
             if not value.lstrip().startswith("{"):
                 with open(os.path.join(os.environ.get("CLAUDE_PROJECT_DIR") or "", os.path.expanduser(value)), encoding="utf-8") as f:
                     value = f.read()

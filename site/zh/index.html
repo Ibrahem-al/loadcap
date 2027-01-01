@@ -98,7 +98,8 @@
 <h2 id="install">安装</h2>
 <p>macOS，用 Homebrew：</p>
 <div class="code"><pre tabindex="0"><code>brew install ibrahem-al/tap/loadcap</code></pre></div>
-<p>Linux，用 pipx 或 uv，需要 Python 3.9 或更高版本：</p>
+<p>安装时 Homebrew 会问你是否信任这个 formula，有时还会再确认一次是否安装。</p>
+<p>Linux，用 pipx 或 uv，需要 Git 和 Python 3.9 或更高版本：</p>
 <div class="code"><pre tabindex="0"><code>pipx install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
 <p>或者：</p>
 <div class="code"><pre tabindex="0"><code>uv tool install git+https://github.com/Ibrahem-al/loadcap</code></pre></div>
@@ -107,7 +108,7 @@
   ~/.local/bin/uv tool install https://github.com/Ibrahem-al/loadcap/archive/HEAD.tar.gz &amp;&amp; \
   ~/.local/bin/loadcap init</code></pre></div>
 <p>装完后请打开一个新终端。</p>
-<p>Windows 也用 pipx 或 uv 安装，但目前只是<a href="#limits">实验性支持</a>。</p>
+<p>Windows 也可以用 pipx 或 uv 安装，或者<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">在 PowerShell 里运行一行命令</a>（英文），不必先装 Python。目前只是<a href="#limits">实验性支持</a>。</p>
 <p>安装和上面的试用都要从 GitHub 和 PyPI 下载。如果连接不稳定，可以先在同一个终端里设置代理，把 7890 换成你的代理端口（macOS 和 Linux 的写法）：</p>
 <div class="code"><pre tabindex="0"><code>export https_proxy=http://127.0.0.1:7890</code></pre></div>
 <p>装好以后，排队不需要联网。loadcap 与本机协调进程通信时会绕过代理，不必为它设置 <code>no_proxy</code>。不需要 root 权限和账号，也没有遥测。</p>
@@ -117,18 +118,19 @@
 <div class="code"><pre tabindex="0"><code>loadcap start
 loadcap doctor</code></pre></div>
 <p><code>doctor</code> 会启动两个很小的任务。第一个占用全部核心，所以第二个要等它结束。看到 <code>the second job runs</code> 就说明队列正常。</p>
+<p><strong>装好以后会有什么变化？</strong>资源够用时，构建还是马上启动，和以前一样；不够时会先等着，并告诉你在等什么。如果电脑配置高，又只开两个 Agent，可能一次也不用等。你的电脑能同时跑几个构建，<code>loadcap init</code> 会告诉你。</p>
 <p>然后在自己的项目里运行一个真正的构建：</p>
 <div class="code"><pre tabindex="0"><code>loadcap run --cpu 4 --ram 6 --label "前端构建" -- npm run build</code></pre></div>
 <ul>
-<li><code>--cpu</code> 是预计使用的核心数，<code>--ram</code> 是预计的内存峰值，单位 GB。不写也可以：loadcap 会参考以前的运行记录或常见工具的一般用量，都没有时按 2 核、2 GB 计算。</li>
-<li>原命令的退出码会保留。按 Ctrl-C 可以退出排队。</li>
+<li><code class="flag">--cpu</code> 是预计使用的核心数，<code class="flag">--ram</code> 是预计的内存峰值，单位 GB。不写也可以：loadcap 会参考以前的运行记录或常见工具的一般用量，都没有时按 2 核、2 GB 计算。</li>
+<li>原命令的退出码会保留。按 Ctrl-C 可以退出排队。如果申请的资源超过电脑的总量，或超过你设的上限，命令不会启动。</li>
 <li><code>loadcap status</code> 列出正在运行和等待的任务，<code>loadcap pause</code>、<code>resume</code> 和 <code>stop</code> 加上任务 ID 可以暂停、继续和停止任务。</li>
-<li><code>loadcap limits 50%</code> 让所有任务合起来最多申请一半的核心和内存，CPU 用量超过一半时会放慢它们。命令会显示怎样撤销。</li>
+<li><code>loadcap limits 50%</code> 让所有任务合起来最多申请一半的核心和内存，CPU 用量超过一半时会放慢它们。命令会显示怎样撤销。<code>loadcap limits when active 50%</code> 只在你使用电脑时这样限制。</li>
 </ul>
 <p>只想试试的话，用 <code>loadcap shutdown</code> 关掉即可。打算长期使用，就运行 <code>loadcap init</code>，以后登录时会自动启动。</p>
 
 <h2 id="agents">让 Agent 自己排队</h2>
-<p>用哪个就运行哪一行，然后开一个新会话：</p>
+<p>如果在 <code>loadcap init</code> 里已经同意配置，Codex 和 Claude Code 就配置好了，开一个新会话即可。否则，用哪个就运行哪一行，然后开一个新会话：</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex
 loadcap agents install --claude
 loadcap agents install --gemini
@@ -136,17 +138,20 @@ loadcap agents install --cursor .</code></pre></div>
 <p>这会在 Agent 的说明文件（如 <code>~/.codex/AGENTS.md</code>、<code>~/.claude/CLAUDE.md</code>）里加一段规则，修改前会先备份。<code>--cursor .</code> 只对当前项目有效。其他 Agent 只要会读取说明文件，就可以把 <code>loadcap agents show</code> 输出的规则粘贴进去。</p>
 <p>规则有时会被忘记。Codex 和 Claude Code 还可以装一个 hook（Windows 上是实验性的），自动给它能识别的高负载命令加上 <code>loadcap run</code>：</p>
 <div class="code"><pre tabindex="0"><code>loadcap agents install --codex --claude --hooks</code></pre></div>
-<p>装完后，Codex 下次启动时会请你检查 hook：选择 “Review hooks”，打开 <code>PreToolUse</code>，在命令里带有 loadcap 的那一项上按 <code>t</code>。只按回车，hook 不会启用。最好也运行一次 <code>loadcap init</code>。没有它，重启电脑后要等 hook 遇到第一个高负载命令，才会启动协调进程。运行过 <code>loadcap shutdown</code> 之后，hook 不会再启动它，命令会不排队直接运行，直到你运行 <code>loadcap start</code>。</p>
+<p>装完后，Codex 下次启动时会请你检查 hook：选择 “Review hooks”，打开 <code>PreToolUse</code>，在命令里带有 loadcap 的那一项上按 <code>t</code>。只按回车，hook 不会启用，以后可以用 <code>/hooks</code> 打开。队列和 hook 是否正常，可以用 <code>loadcap doctor</code> 检查。</p>
+<p>最好也运行一次 <code>loadcap init</code>。没有它，重启电脑后要等 hook 遇到第一个高负载命令，才会启动协调进程。运行过 <code>loadcap shutdown</code> 之后，hook 不会再启动它，命令会不排队直接运行，直到你运行 <code>loadcap start</code>。Codex 的沙盒里无法启动 loadcap：如果它没有在运行，命令也会不排队直接运行。</p>
+<p>Copilot CLI、opencode、Cline 等 Agent 也有 hook，见<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/works-with.md" hreflang="en">各个 Agent 的设置方法</a>（英文）。Codex 和 Claude Code 的 hook 还可以<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#install-it" hreflang="en">作为插件安装</a>（英文）。接上 <a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/agent-integration.md#mcp-server" hreflang="en">MCP 服务器</a>（英文）以后，Agent 可以自己查询电脑现在有多忙。</p>
 
 <h2 id="limits">局限</h2>
 <ul>
 <li><strong>它不会让构建变快。</strong>本来就能同时跑完的任务，排队反而更慢。只有内存不够用时，轮流运行才可能更早全部完成。</li>
-<li><strong><code>--cpu</code> 和 <code>--ram</code> 是估计值，不是硬限制。</strong>命令可能用得更多，电脑仍然可能用到交换空间。想在超出时终止命令，请加 <code>--max-ram 8</code>。</li>
+<li><strong><code class="flag">--cpu</code> 和 <code class="flag">--ram</code> 是估计值，不是硬限制。</strong>命令可能用得更多，电脑仍然可能用到交换空间。想在内存超过 8 GB 时终止命令，请加 <code class="flag">--max-ram 8</code>；加 <code class="flag">--max-cpu 4</code>，则会放慢它，让它大约只用 4 个核心。</li>
 <li><strong>没有经过 loadcap 的命令不会排队。</strong>规则可能被忘记，hook 也会跳过它没有把握的命令，以及你在 Agent 的权限规则里写明的命令。</li>
+<li><strong>它不管其他程序。</strong>只有两个例外：<code>loadcap leftovers --stop</code> 会先问你，再结束 Agent 遗留的进程；在 Mac 上，用 <code>loadcap cap 40</code> 或风扇限制放慢任务期间，它认识的 Agent 所运行的高负载命令会<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-loadcap-throttle-applications-it-did-not-launch" hreflang="en">转到后台优先级</a>（英文）。</li>
 <li><strong>内存紧张时，它可能停止正在运行的任务。</strong>先停止内存用量远超估计值的任务，再停止优先级最低的。被停止的构建需要重新运行。</li>
-<li><strong>排队时间算在 Agent 自己的命令超时里。</strong>等得太久，Agent 可能会放弃这条命令。</li>
+<li><strong>排队时间算在 Agent 自己的命令超时里。</strong>等得太久，Agent 可能会放弃这条命令。Codex 和 Claude Code 一般不会有这个问题。</li>
 <li><strong>Agent 本身占用太多内存时，它帮不上忙。</strong>先<a href="/loadcap/zh/mac-slow-parallel-coding-agents/">查清是谁在占用</a>。</li>
-<li><strong>Windows 是实验性支持。</strong>可以排队、暂停，也可以限制 CPU 和内存。hook 只处理简单的 PowerShell 命令，有些功能还没有。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">详细情况</a>（英文）。</li>
+<li><strong>Windows 是实验性支持。</strong>可以排队、暂停，也可以限制 CPU 和内存。hook 只处理简单的 PowerShell 命令，有些功能还没有。<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-windows" hreflang="en">详细情况</a>（英文）。在 Linux 上，还没有<a href="https://github.com/Ibrahem-al/loadcap/blob/main/docs/faq.md#does-it-run-on-linux" hreflang="en">后台优先级</a>（英文）。</li>
 <li><strong>项目还很新。</strong>2026 年 12 月首次发布，只有一位维护者。命令输出和文档目前都是英文。</li>
 </ul>
 
@@ -166,7 +171,7 @@ loadcap agents install --cursor .</code></pre></div>
 <div class="code"><pre tabindex="0"><code>loadcap agents uninstall --all
 loadcap uninstall
 brew uninstall loadcap</code></pre></div>
-<p>第一行删除写进 Codex、Claude Code 和 Gemini CLI 的规则和 hook，第二行删除登录时自动启动的服务。Cursor 的规则要在每个项目里用 <code>loadcap agents uninstall --cursor .</code> 删除。不是用 Homebrew 安装的，最后一行换成 <code>pipx uninstall loadcap</code> 或 <code>uv tool uninstall loadcap</code>。</p>
+<p>第一行删除写进 Codex、Claude Code 和 Gemini CLI 的规则和 hook，以及 <code>loadcap hook</code> 保存的文件，第二行删除登录时自动启动的服务。Cursor 的规则要在每个项目里用 <code>loadcap agents uninstall --cursor .</code> 删除。不是用 Homebrew 安装的，最后一行换成 <code>pipx uninstall loadcap</code> 或 <code>uv tool uninstall loadcap</code>。只想升级的话，见<a href="https://github.com/Ibrahem-al/loadcap#other-installs-and-upgrades" hreflang="en">升级方法</a>（英文）。</p>
 
 <h2 id="guides">中文指南</h2>
 <p>不用 loadcap 也用得上：</p>
@@ -181,7 +186,7 @@ brew uninstall loadcap</code></pre></div>
 </ul>
 <p>其他指南目前<a href="/loadcap/#guides" hreflang="en">只有英文版</a>。</p>
 
-<p class="meta">本页对应 loadcap 0.7.1，由 AI 协助撰写。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。更多内容见<a href="/loadcap/" hreflang="en">英文网站</a>。</p>
+<p class="meta">本页对应 loadcap 0.8.0，由 AI 协助撰写，还没有请中文母语者看过。发现错误或不通顺的地方，请<a href="https://github.com/Ibrahem-al/loadcap/issues">告诉我们</a>。更多内容见<a href="/loadcap/" hreflang="en">英文网站</a>。</p>
 </div>
 </div>
 </article></main>

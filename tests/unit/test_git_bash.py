@@ -135,7 +135,7 @@ def test_loadcap_is_called_as_on_the_other_systems(tmp_path):
 @pytest.mark.parametrize("kind", ["allow", "ask", "deny"])
 @pytest.mark.parametrize("rule, kept, others", [
     ("cargo build:*", ["cargo build", "cargo.exe build"], ["cargo test"]), ("./gradlew *", ["cd .. && ./gradlew build"], ["npm run build"]),
-    ("npm run build", ["npm run build"], ["npx vitest run"]), ("cd .. && cargo build", ["cd .. && cargo build"], ["cargo build"])])
+    ("npm run build", ["npm run build"], ["npx vitest run"]), ("cd .. && cargo build", ["cd .. && cargo build"], ["cargo test"])])
 def test_a_command_that_a_rule_for_bash_names_stays_as_it_is(pc, home, kind, rule, kept, others):
     put(home / ".claude" / "settings.json", {"permissions": {kind: ["Bash(%s)" % rule, "PowerShell(cargo test *)", "PowerShell(npx *)"]}})
     assert [change(c, pc) for c in kept] == [None] * len(kept) and all(change(c, pc) for c in others)

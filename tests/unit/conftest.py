@@ -102,8 +102,8 @@ WINDOWS_SKIPS = {
     "test_run_retry.py::test_a_command_in_the_background_does_not_take_what_is_typed": "no terminals of this kind on Windows",
     "test_run_retry.py::test_a_paused_command_gets_the_signal_that_ends_it": _SIGNALS,
     "test_run_retry.py::test_a_real_coordinator_killed_and_started_again": _SH,
-    "test_run_retry.py::test_a_signal_during_the_request_for_the_lease_leaves_nothing_behind":
-        "os.kill there ends the process at once, here pytest itself",
+    "test_run_retry.py::test_a_signal_during_a_request_leaves_nothing_behind": "os.kill there ends the process at once, here pytest itself",
+    "test_run_retry.py::test_a_signal_does_not_wait_for_a_coordinator_that_is_away": "os.kill there ends the process at once, here pytest itself",
     "test_leftovers.py": _REFUSED,
     "test_run_endings.py": _SH,
     "test_max_wait.py::test_the_key_is_the_command_the_folder_and_the_agent": _BOXES,
@@ -247,6 +247,20 @@ def stay_alive(monkeypatch):
     """A `loadcap run` inside a job becomes its command: called in here, that would replace pytest."""
     from loadcap import run_cmd
     monkeypatch.setattr(run_cmd, "_become", lambda cmd: subprocess.call(cmd))
+
+
+@pytest.fixture(autouse=os.name == "nt")
+def no_job_left_open(monkeypatch):
+    """Windows: a test that starts a command with system.start calls system.ended too. Otherwise this process keeps the job object, named
+    after the command's process id, until all tests are over. Windows soon gives that id to another command, and `loadcap run` then finds
+    the name taken: test_git_bash_real.py failed for that."""
+    started, new_job = [], windows._new_job
+    monkeypatch.setattr(windows, "_new_job", lambda proc, *a: (started.append(proc), new_job(proc, *a))[1])
+    yield
+    still = [p for p in started if getattr(p, "job", None)]
+    for p in still:
+        windows.ended(p)            # (so that only this test fails, and none after it)
+    assert not [p.args for p in still], "still open: call system.ended(p) when the command is over"
 
 
 @pytest.fixture(autouse=True)

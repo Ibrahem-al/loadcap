@@ -17,7 +17,7 @@ sizes, or from several repositories, should share the machine. On GitHub's hoste
 
 ## Set-up
 
-**With GitHub's runner on macOS or Linux**, [an action](https://github.com/Ibrahem-al/loadcap-action) does this from the workflow: it uses
+**With GitHub's runner on macOS, Linux or Windows**, [an action](https://github.com/Ibrahem-al/loadcap-action) does this from the workflow: it uses
 the loadcap that is there or installs one, and starts the queue so that it outlives the job. By hand:
 
 Install loadcap [as usual](../README.md#install), then once, as the user that the runners run as:
@@ -79,4 +79,4 @@ the queue until then. `loadcap run ... &` goes on until the end of the job.
 - **Ending what a build leaves running**, such as a Gradle daemon. That is up to the runner's own clean-up.
 
 GitLab (shell executor), Buildkite, Forgejo (`host`), Jenkins and Azure Pipelines agents need the same set-up. How Jenkins and Azure
-Pipelines cancel a build was not looked at, and Windows runners were not tried.
+Pipelines cancel a build was not looked at. On Windows, only GitHub's runner was tried, with [the action](https://github.com/Ibrahem-al/loadcap-action) (version 1.1.0 or newer).

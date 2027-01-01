@@ -20,7 +20,7 @@ import psutil
 from . import leftover_kinds as kinds
 from . import process_id, run_wait
 from .core import procs as core_procs
-from .core import scrub
+from .credentials import _printable, without_credentials
 
 MAC = sys.platform == "darwin"
 MIN_AGE_S = 600.0           # younger: its agent may be restarting right now
@@ -467,38 +467,10 @@ def measure(items):
         i.cpu, i.memory = cpu(i), sum(p.memory() or 0 for p in i.tree)
 
 
-_SECRET_NAME = r"[\w-]*(?:token|secret|passw(?:or)?d|passphrase|api[_-]?key|access[_-]?key|private[_-]?key|credentials?|auth)[\w-]*"
-_SECRET_OPTION = re.compile(r"(?i)--?%s$" % _SECRET_NAME)
-_SECRET_WORD = re.compile(r"(?i)(--?%s=)." % _SECRET_NAME)         # (one argument: what comes after a space belongs to the value too)
-_SECRET_VALUE = re.compile(r"(?i)((?:^|\s|--?)%s=)\S+" % _SECRET_NAME)
-
-_SCRUB = ((scrub._USERINFO_RE, r"\1[secret]@"), (scrub._WEBHOOK_RE, "[secret]"), (scrub._URL_ANY_RE, scrub._url_sub),
-          (scrub._AUTH_HEADER_RE, r"\1: [secret]"), (scrub._COOKIE_HEADER_RE, r"\1: [secret]"), (scrub._BEARER_RE, r"\1 [secret]"),
-          (scrub._JWT_RE, "[secret]"), (scrub._PREFIX_RE, "[secret]"), (scrub._HEX_RE, "[secret]"), (scrub._KEYVAL_RE, r"\1=[secret]"),
-          (scrub._OPTION_RE, r"\1[secret]"), (scrub._USER_OPTION_RE, r"\1[secret]"), (scrub._OPAQUE_RE, scrub._opaque))
-
-
 def command(argv):
-    """The command line without the credentials in it (the rules of core/scrub.py). Its paths stay: it is shown to the
+    """The command line without the credentials in it (credentials.py). Its paths stay: it is shown to the
     user of this machine only, who has to recognise it."""
     return without_credentials(kinds.words(argv), shlex.quote)
-
-
-def without_credentials(words, quote=str):
-    out, secret = [], False
-    for w in words:
-        value = _SECRET_WORD.match(w)
-        out.append("[secret]" if secret and not w.startswith("-") else value.group(1) + "[secret]" if value else quote(w))
-        secret = bool(_SECRET_OPTION.match(w))
-    text = _SECRET_VALUE.sub(r"\1[secret]", " ".join(out))
-    for rule, instead in _SCRUB:
-        text = rule.sub(instead, text)
-    return _printable(text)
-
-
-def _printable(text):
-    """(Nothing in it may steer the terminal.)"""
-    return "".join(c if c.isprintable() else "?" for c in text)
 
 
 def _home(path):

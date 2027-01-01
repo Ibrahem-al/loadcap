@@ -155,7 +155,7 @@ export function Header({ state, liveState, conn, mock, now, preview, setPreview,
   // a KPI group (label 12 px muted + number 14 px semibold, 16 px gaps, no separators); each says what it does
   const stats = [
     { id: 'running', k: 'Running', v: running, view: 'now', anchor: 'sec-now' },
-    { id: 'needs', k: readOnly ? 'Needs owner' : 'Needs you', title: readOnly ? 'Needs the owner: jobs that will not continue until the owner acts' : undefined, v: needs, view: 'now', anchor: 'sec-attention', cls: needs ? 'stat-needs' : '' },
+    { id: 'attention', k: readOnly ? 'Needs owner' : 'Needs you', title: readOnly ? 'Needs the owner: jobs that will not continue until the owner acts' : undefined, v: needs, view: 'now', anchor: 'sec-attention', cls: needs ? 'stat-needs' : '' },
     // "0 Queued · 2 kept": places that paused jobs keep in line; the title says it in full
     { id: 'queued', k: 'Queued', v: queued, held, title: held ? `${queued} will start by itself. ${keepText(held)} in line but won't start until resumed` : undefined, view: 'now', anchor: 'sec-queue' },
     { id: 'paused', k: 'Paused', v: paused, view: 'now', anchor: 'sec-paused' },
@@ -316,7 +316,7 @@ function TabBar({ tabs, current, open, setOpen, btnRef }) {
   }, [open, close]);
   const onPick = () => close(false);
   return (
-    <div className={`tabbar-wrap ${open ? 'is-open' : ''}`}>
+    <div className={`tabbar-wrap ${open ? 'is-open' : ''} ${tabs.length ? '' : 'is-alone'}`}>
       {open && <div className="tab-backdrop" aria-hidden="true" onMouseDown={(e) => { e.preventDefault(); close(); }} />}
       <div id="tab-sheet" ref={sheetRef} className="tab-sheet" role={open ? 'dialog' : undefined} aria-modal={open ? 'true' : undefined} aria-labelledby={open ? 'tab-sheet-title' : undefined}>
         {open && (
@@ -384,6 +384,15 @@ export default function App() {
       if (target && target.focus) target.focus();
     });
   }, [preview]);
+
+  // the browser's tab says how it stands, for somebody who has the page open in the background
+  const title = useMemo(() => {
+    const n = view ? bucketCounts(buildBoard(view)) : {};
+    const words = n.needs ? [`${n.needs} ${n.needs === 1 ? 'needs' : 'need'} ${readOnly ? 'the owner' : 'you'}`]
+      : [n.running ? `${n.running} running` : null, n.queued ? `${n.queued} waiting` : null];
+    return [words.filter(Boolean).join(', '), 'loadcap'].filter(Boolean).join(' · ');
+  }, [view, readOnly]);
+  useEffect(() => { document.title = off ? 'No answer · loadcap' : title; }, [title, off]);
 
   const ctx = useMemo(() => {
     if (!view) return null;

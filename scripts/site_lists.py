@@ -22,6 +22,7 @@ A request reserves room in the queue; it is not a limit on what the command uses
 ## loadcap
 
 - [README](%(docs)sREADME.md): install, first steps, commands
+- [Is it of use here?](%(docs)sdocs/look.md): `loadcap overlaps` reads the logs of Claude Code and Codex on the computer and says how often their builds ran at the same time; it changes and sends nothing
 - [Agents](%(docs)sdocs/agent-integration.md): rules and hooks for Codex, Claude Code and others
 - [FAQ](%(docs)sdocs/faq.md): problems, Linux, Windows
 - [For tool makers](%(docs)sdocs/for-tool-makers.md): offer loadcap in a tool that starts agents or builds, with code

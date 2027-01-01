@@ -252,8 +252,11 @@ def connect():
 
 NOT_THERE = "it is not running, or its sandbox queue is off"
 OTHER_USER = "it runs as another user. In a container: start that with --user and the numbers that `id -u` and `id -g` say outside"
-UNSEEN = "unseen"           # the numbers of those who ask and whom the coordinator can't see: they are in a container of their own
+UNSEEN = "unseen"           # [[number, key of NOT_SEEN], ...]: who asks, and why the coordinator can't see that process
 CANNOT_SEE = "it runs in another container and doesn't see the processes of this one: start its container with --pid=host"
+OTHER_GROUP = "it runs with another group, so Linux hides this process from it. In a container: start that with --user and the numbers that " \
+              "`id -u` and `id -g` say in a new terminal outside (after `newgrp` the second one is another)"
+NOT_SEEN = {"container": CANNOT_SEE, "group": OTHER_GROUP}
 
 
 def why(e):
@@ -347,14 +350,15 @@ class Client(object):
         return r if isinstance(r, dict) else {}
 
     def _unseen(self, since):
-        """Has the coordinator said since then that it can't see us? (Of us, not of somebody else who asks: it may just be slow to answer.)"""
+        """What the coordinator has said since then about why it can't see us, or None. (Us, not somebody else who asks: it may just be slow
+        to answer.)"""
         if self.dir is None or time.time() - since <= 1.5:
-            return False
+            return None
         try:
             with os.fdopen(open_plain(UNSEEN, os.O_RDONLY, self.dir), "rb") as f:
-                return os.fstat(f.fileno()).st_mtime > since and self.id in json.loads(f.read(65536).decode("utf-8"))
+                return NOT_SEEN.get(dict(json.loads(f.read(65536).decode("utf-8"))).get(self.id)) if os.fstat(f.fileno()).st_mtime > since else None
         except (OSError, ValueError, TypeError):
-            return False
+            return None
 
     def reply(self):
         """The coordinator's last answer to us, or {}."""
@@ -416,8 +420,9 @@ class Client(object):
                 raise urllib.error.URLError("it does not answer from outside this agent's sandbox")
             if t >= look:
                 look = t + 1.0
-                if seq == 1 and self._unseen(began):
-                    raise urllib.error.URLError(CANNOT_SEE)
+                unseen = self._unseen(began) if seq == 1 else None
+                if unseen:
+                    raise urllib.error.URLError(unseen)
                 if self._reopen():
                     sent = False
                 if wait >= CALL_WAIT_S and not self.alive() and t - self.seen_alive < GONE_WAIT_S:

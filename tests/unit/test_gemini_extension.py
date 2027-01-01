@@ -187,6 +187,14 @@ def test_a_regular_expression_for_the_line_with_sizes_still_matches(proj, home, 
     assert "run --approx-cpu " in ask(proj, "cargo build") and "loadcap run -- docker" in ask(proj, "docker build .")
 
 
+@pytest.mark.parametrize("text, wrapped", [("commandRegex = '/.*'", False), ("commandRegex = '.* run .*'", False), ("argsPattern = '--'", False),
+                                           ("commandRegex = 'npm.*'", True), ("commandRegex = '/.*/loadcap run -- cargo .*'", True), ("argsPattern = 'npm'", True)])
+def test_a_regular_expression_that_fits_only_the_new_line_keeps_the_command_out(proj, home, text, wrapped):
+    """It may allow that one, though the user was to be asked about the command."""
+    put(home / ".gemini" / "policies" / "a.toml", '[[rule]]\n%s\ndecision = "allow"\n' % text)
+    assert bool(ask(proj, "cargo build")) is wrapped and bool(ask(proj, "cd web && cargo build")) is wrapped
+
+
 @pytest.mark.parametrize("key", ["policyPaths", "adminPolicyPaths"])
 def test_policy_files_in_other_places_keep_every_command_as_it_is(proj, home, key):
     settings = put(home / ".gemini" / "settings.json", {key: []})

@@ -558,7 +558,7 @@ td.job-label .small { white-space: normal; font-weight: 400; }
 }
 
 .nw { white-space: nowrap; }
-.job-open > .nw, .job-name .nw { display: inline-block; max-width: 100%; white-space: normal; word-break: break-all; }   /* a word must not widen the page */
+.job-open > .nw, .t-cmd > .nw, .job-name .nw { display: inline-block; max-width: 100%; white-space: normal; word-break: break-all; }   /* a word must not widen the page */
 .long-word { white-space: normal; overflow-wrap: anywhere; }   /* breaks after its separators first (LongWord) */
 .session-meta > * { min-width: 0; }
 .seps { display: inline; }
@@ -3517,8 +3517,10 @@ nav.chipnav .secnav-scroll, nav.chipnav .jump-scroll { position: relative; min-w
 .attn-band .attn-note { margin-top: 10px; }
 .attn-notes { flex-direction: column; align-items: flex-start; gap: 4px; border-color: var(--watch-line); }
 /* most waiting jobs have no progress: that column's room goes to the reason */
-@media (min-width: 900px) {
+@media (min-width: 721px) {
   .app:not(.is-readonly) .q-row.jrow.has-pos:has(> .jrow-prog.is-empty) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 0 auto; }
+}
+@media (min-width: 900px) {
 /* a job without a progress bar; not one with "Stop after next save", whose row of buttons measures itself and would get no width here */
   #sec-now li.job-card.is-plain:not(:has(.ctl-cq)) { display: grid; grid-template-columns: fit-content(55%) minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding-top: 10px; padding-bottom: 10px; }
   #sec-now li.job-card.is-plain:not(:has(.ctl-cq)) > * { grid-column: 1 / 3; }
@@ -3544,3 +3546,45 @@ nav.chipnav .secnav-scroll, nav.chipnav .jump-scroll { position: relative; min-w
   .app:not(.is-readonly) #sec-queue .q-list > li.q-row.jrow.has-pos:not(:has(.ctl-main, .q-help)) { grid-template-areas: "title act" "info info" "prog prog" "meta meta" "mods mods"; }
   .app:not(.is-readonly) #sec-queue .q-list > li.q-row.jrow.has-pos:not(:has(.ctl-main, .q-help)) > .jrow-act { width: auto; margin: -6px -7px 0 0; align-self: start; justify-self: end; }
 }
+/* the agent stands on one line with what its waiting job asks for */
+.q-row .q-meta { column-gap: 12px; }
+.q-row .q-meta > .what { margin: 0; }
+/* without experiments there is only the Overview: no row of tabs for it (a phone has its button in the header) */
+@media (min-width: 721px) { .tabbar-wrap.is-alone { display: none; } }
+/* the line at the top of Now */
+.attn-now { margin: 0; }
+.attn-now b { color: var(--text); font-weight: 600; }
+/* before the first job: three things to know, not one block of text */
+#sec-first p { margin: 0; }
+#sec-first p + p { margin-top: 8px; }
+/* Today: what the queue did, and the jobs that ended last, one line each */
+.today p { margin: 0; }
+.t-said { font-size: 14px; }
+.t-more { margin-top: 4px !important; font-size: 13px; color: var(--muted); }
+.t-last { margin: 14px 0 0; font-size: 12px; font-weight: 500; color: var(--muted); }
+.t-list { list-style: none; margin: 4px 0 10px; padding: 0; border-top: 1px solid var(--line-2); }
+.t-row { display: grid; grid-template-columns: 112px minmax(0, 2fr) minmax(0, 1.4fr) minmax(0, 1.6fr) 96px; gap: 2px 14px; align-items: center; padding: 6px 0;
+  border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.t-row > .pill { justify-self: start; }
+.t-row > .job-open { font-size: 13.5px; }
+/* (a long command gets two lines; its details have all of it) */
+.t-cmd { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t-when { white-space: nowrap; text-align: right; }
+@media (max-width: 720px) {
+  .t-row { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 0; }
+  .t-row > .job-open { order: 1; }
+  .t-when { order: 2; }
+  .t-row > .pill { order: 3; }
+  .t-who { order: 4; }
+  .t-took { order: 5; grid-column: 1 / -1; }
+  .today > :last-child { margin-bottom: 8px; }
+}
+/* History without the columns that only training runs and clouds fill */
+@media (min-width: 1000px) {
+  .history-card.is-plain .h-cols, .history-card.is-plain .h-row { grid-template-columns: minmax(0, 2.6fr) minmax(130px, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.6fr); }
+  .history-card.is-plain .h-row > .h-meta > .h-when { grid-column: 3; }
+  .history-card.is-plain .h-row > .h-meta > .h-took { grid-column: 4; }
+  .history-card.is-plain .h-row > .h-meta > .h-metric { grid-column: 5; }
+}
+/* phone: "Completed" beside "Done" says nothing new */
+@media (max-width: 720px) { #sec-history li.h-row .h-metric.h-ending.tone-ok { display: none; } }

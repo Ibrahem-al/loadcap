@@ -187,8 +187,8 @@ def past_lock(option, flag, key, unit, size):
         return None
     if _config().get("limits_locked") in (None, False):         # (anything else locks: core/config.py)
         return None
-    return "%s %g: your limits are locked in %s (limits_locked; %s is %g), so a run can only be held to less. Leave out %s" % (
-        option, flag, config_path(), key, own, option)
+    return "%s %g%s: your limits are locked in %s (limits_locked; %s is %g), so a run can only be held to less. Leave out %s" % (
+        option, flag, "m" if flag and unit == "minutes" else "", config_path(), key, own, option)
 
 
 def for_sh(cmd):

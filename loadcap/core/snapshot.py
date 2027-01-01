@@ -168,6 +168,7 @@ class SnapshotMixin(object):
         more = sorted(set(filter(None, needed or ())) - {r["id"] for r in rows})
         for i in range(0, len(more), 500):          # (sqlite takes 999 at once at least)
             some = more[i:i + 500]
+            some += some[-1:] * (500 - len(some))       # (always the same text: Python keeps 128 of them ready, which took 10 MB)
             rows += db.q("SELECT * FROM sessions WHERE ended_at > ? AND id IN (%s)" % ",".join("?" * len(some)), [since] + some)
         return sorted(rows, key=lambda r: r["created_at"] or 0) if more else rows
 
@@ -255,7 +256,7 @@ class SnapshotMixin(object):
             "server": {"version": VERSION, "started_at": self.started_at, "pid": os.getpid(),
                        "rss_mb": round(rss, 1) if rss else None, "uptime_s": round(t - self.started_at),
                        "relay_quarantined": db.one("SELECT COUNT(*) AS n FROM quarantine")["n"],
-                       "disk_full": self.disk_full(), "unsupported": dict(system.UNSUPPORTED),
+                       "disk_full": self.disk_full(), "database_locked": self.database_locked(), "unsupported": dict(system.UNSUPPORTED),
                        "mac_awake": self.mac_awake, "last_wake_at": self.last_wake_at, "public": False,
                        "publish": {"last_at": self.publish.get("last_at"), "last_ok": self.publish.get("last_ok"),
                                    "last_error": self.publish.get("last_error"), "site_url": st["public_site_url"],

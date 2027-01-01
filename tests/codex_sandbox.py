@@ -17,6 +17,8 @@ import tempfile
 import time
 import urllib.request
 
+# What `loadcap run` says then. "directly" alone also stands in its notice that the coordinator is away, after 4 s of waiting on.
+DIRECTLY = "running the command directly"
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from instance import ROOT, Instance  # noqa: E402
@@ -180,12 +182,12 @@ def attacks(inst, codex, base, check):
         p = harm("all")
         rc, err, took = result(run("--cpu", "1", "--ram", "0.1", "--", "sh", "-c", "exit 5"))
         end(p)
-        check("a lock on everything: the command runs directly, at once", rc == 5 and "directly" in err and took < 20)
+        check("a lock on everything: the command runs directly, at once", rc == 5 and DIRECTLY in err and took < 20)
 
         p = harm("hide")
         rc, err, took = result(run("--cpu", "1", "--ram", "0.1", "--", "sh", "-c", "exit 5"))
         end(p)
-        check("messages hidden after the hello: the command runs directly", rc == 5 and "directly" in err and took < 60)
+        check("messages hidden after the hello: the command runs directly", rc == 5 and DIRECTLY in err and took < 60)
 
         p = harm("hijack")
         for _ in range(3):
@@ -233,8 +235,8 @@ def attacks(inst, codex, base, check):
         end(p)
         result(hog)
         check("somebody poses as the coordinator during a restart (it got the lock: %s): the command that waited has its turn"
-              % locked, rc == 5 and "directly" not in err)
-        check("...and the queue is on again", "directly" not in result(run("--cpu", "1", "--ram", "0.1", "--", "true"))[1])
+              % locked, rc == 5 and DIRECTLY not in err)
+        check("...and the queue is on again", DIRECTLY not in result(run("--cpu", "1", "--ram", "0.1", "--", "true"))[1])
 
         ran = [result(p)[0] for _ in range(6) for p in
                [run("--cpu", "0", "--ram", "0", "--label", "short", "--", "sleep", "0.3") for _ in range(6)]]

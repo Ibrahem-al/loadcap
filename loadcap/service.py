@@ -19,7 +19,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from . import run_ci, system
+from . import run_ci, run_wait, system
 
 LABEL = "dev.loadcap.coordinator"
 UNIT = "loadcap.service"
@@ -114,7 +114,18 @@ class _Handler(urllib.request.HTTPHandler):
         return self.do_open(_connection, req)
 
 
-_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}), _Handler)
+class _Https(getattr(urllib.request, "HTTPSHandler", urllib.request.BaseHandler)):
+    """The one of urllib reads the computer's certificates as soon as it is made (Python 3.12 and newer), which cost every `loadcap run`
+    3 ms. The coordinator on this machine speaks http, so here that waits until somebody has named an https address."""
+
+    def __init__(self):
+        urllib.request.AbstractHTTPHandler.__init__(self)
+
+    def https_open(self, req):
+        return urllib.request.HTTPSHandler().https_open(req)
+
+
+_direct = urllib.request.build_opener(urllib.request.ProxyHandler({}), _Handler, *[_Https] * hasattr(urllib.request, "HTTPSHandler"))
 
 
 def urlopen(req, timeout):
@@ -326,6 +337,21 @@ def held_jobs():
         return 0
 
 
+def _jobs_left():
+    """What becomes of the jobs when the coordinator goes, in words, or None."""
+    from . import job_words
+    try:
+        with urlopen(url() + "/state", timeout=5) as r:
+            st = json.loads(r.read().decode())
+        n = job_words.counts(st["jobs"], st["leases"])
+    except Exception:           # (only an extra: it must not keep `loadcap shutdown` from its work)
+        return None
+    run, wait = n["running"], n["waiting"]
+    said = ["%d running job%s on" % (run, " goes" if run == 1 else "s go")] if run else []
+    said += ["%d waiting command%s in about a minute, without the queue (not with --strict)" % (wait, " starts" if wait == 1 else "s start")] if wait else []
+    return "; ".join(said) + ". `loadcap start` before that keeps the queue" if wait else "".join(said) or None
+
+
 def stay_off(say=True):
     """stop(), and the hook is not to start it again."""
     try:
@@ -335,7 +361,10 @@ def stay_off(say=True):
     except OSError:         # (a full disk: it is stopped all the same)
         pass
     held = held_jobs() if say and system.WINDOWS else 0
+    left = _jobs_left() if say else None
     done = stop(quiet=not say)
+    if done and left:
+        print(left)
     if done and held:
         print("%s no longer held to %s CPU limit, until `loadcap start`" % (
             ("1 running job is", "its") if held == 1 else ("%d running jobs are" % held, "their")))
@@ -433,6 +462,31 @@ def in_use_file():
     return os.path.expanduser(os.environ.get("LOADCAP_DB") or os.path.join(home(), "state.db")) + ".in-use"
 
 
+def locked_by(start=False):
+    """Which program keeps the coordinator's database locked, in words, or None. Every program that may read a file can take a read lock
+    on it, and SQLite then waits: a command in an agent's sandbox can do that too. start: the file that a coordinator locks first.
+    (Never in the coordinator: closing a file drops all locks that the process has on it.)"""
+    from . import sandbox_queue             # (it imports this module)
+    if sandbox_queue.fcntl is None:
+        return None
+    # (the bytes that SQLite locks: 120 in its -shm file for every write, 121 and 122 to store or restore, and one page at 1 GB)
+    look = [(in_use_file(), 1 << 30, 512)] if start else [(in_use_file()[:-len(".in-use")] + "-shm", at, 1) for at in (120, 121, 122)]
+    for path, at, n in look:
+        try:
+            with open(path, "rb") as f:
+                lock = sandbox_queue.getlk(f.fileno(), at, n)
+        except OSError:
+            continue
+        # (a write lock is a coordinator's: only that one has the file open for writing)
+        if lock and lock[3] == sandbox_queue.fcntl.F_RDLCK and not is_our_coordinator(lock[2]):
+            try:
+                import psutil
+                return "process %d (%s)" % (lock[2], run_wait.plain(psutil.Process(lock[2]).name()))
+            except Exception:
+                return "another program"
+    return None
+
+
 def home_taken(keep=False):
     """Does a coordinator on another port use this data folder? Each one locks a file beside its database for as long as it runs, and
     one of our own port that is just ending gets LOCK_S for that. keep: the coordinator itself, which takes the lock.
@@ -445,8 +499,15 @@ def home_taken(keep=False):
     if os.path.exists(path + ".lock"):
         return None
     try:
-        _lock = sqlite3.connect(path, timeout=LOCK_S)       # (SQLite's lock: the same on all systems, and gone with the process)
-        _lock.execute("BEGIN EXCLUSIVE")
+        _lock = sqlite3.connect(path, timeout=min(1, LOCK_S))      # (SQLite's lock: the same on all systems, and gone with the process)
+        try:
+            _lock.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError as e:
+            other = "locked" in str(e) and locked_by(start=True)
+            if other:
+                return "%s has locked %s, so loadcap can't start. End that program" % (other, path)
+            _lock.execute("PRAGMA busy_timeout=%d" % (LOCK_S * 1000))
+            _lock.execute("BEGIN EXCLUSIVE")
     except sqlite3.Error as e:
         if "locked" in str(e):
             return ("LOADCAP_PORT=%d needs its own data folder (a coordinator on another port or computer uses %s); set LOADCAP_HOME to another "
@@ -659,6 +720,8 @@ def _start(wait):
     if up:
         return None
     words = _last_words(offset)
+    if "database is locked" in words:
+        words += " by " + (locked_by() or "another program") + ". End that program"
     return "%s%s\n  log: %s" % ("it stopped right after starting" if exited else "no answer within %d s" % wait,
                                ": " + words if words else "", log_path())
 

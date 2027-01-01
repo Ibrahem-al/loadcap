@@ -122,11 +122,18 @@ function firstLine(platform = process.platform) {
   return chain(lines[tool], ...show(bin && path.join(bin, process.platform === 'win32' ? 'loadcap.exe' : 'loadcap')))
 }
 
+/** A file that comes with a project. Only a real one of at most 1 MB: a link to /dev/zero or a pipe would stop all extensions. */
+function text(file) {
+  const st = fs.statSync(file)
+  if (!st.isFile() || st.size > 1 << 20) throw new Error('not read')
+  return fs.readFileSync(file, 'utf8')
+}
+
 /** What builds the project in this folder, as far as its files say. */
 function build(folder) {
   const has = (file) => fs.existsSync(path.join(folder, file))
   let scripts = {}
-  try { scripts = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).scripts || {} } catch { /* none, or not readable */ }
+  try { scripts = JSON.parse(text(path.join(folder, 'package.json'))).scripts || {} } catch { /* none, or not readable */ }
   const script = ['build', 'test'].find((name) => scripts[name])
   if (script) {
     const lock = Object.entries({ 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun' }).find(([file]) => has(file))
@@ -196,7 +203,7 @@ function activate(context) {
   const web = (address) => vscode.env.openExternal(vscode.Uri.parse(address))
   const start = async () => {
     const line = firstLine()
-    if (line) return type(line)
+    if (line) return type(line, os.homedir())       // (not in the project: cmd.exe takes a program there before the one in PATH)
     const uv = 'Get uv', other = 'Other ways'
     const asked = await vscode.window.showInformationMessage(process.platform === 'win32' ? 'loadcap: to install it you need uv and Git.' :
       'loadcap: to install it you need Homebrew, or uv and Git.', uv, other)
@@ -208,7 +215,7 @@ function activate(context) {
     return { folder, line: `${loadcap()} run -- ${folder ? build(folder) : ''}` }
   }
   const run = () => { const { folder, line } = ownBuild(); return type(line, folder) }
-  const init = () => type(`${loadcap()} init`)
+  const init = () => type(`${loadcap()} init`, os.homedir())
   const steps = () => vscode.commands.executeCommand('workbench.action.openWalkthrough', `${context.extension.id}#start`, false)
 
   /** The menu while loadcap isn't running. */

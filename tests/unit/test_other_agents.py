@@ -9,6 +9,7 @@ import shutil
 import signal
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from hook_tools import ECHO, INSTALLED, OLD, SETTINGS, agree, node, program, programs, put, without_loadcap
@@ -315,6 +316,11 @@ def test_what_crush_calls_dangerous_itself_stays_visible(proj):
                     'env "PATH=$PWD/bin:$PATH" cargo build', "nice env PATH=/x cargo build", "/usr/bin/env cargo build", "/usr/bin/nice cargo build",
                     "/usr/bin/nohup cargo build", "nohup /usr/bin/env cargo build", "cd . && env PATH=/x cargo build", "sh -c 'env PATH=/x cargo build'"):
         assert crush(proj, command) is None, command
+    # (it looks at the words once more when it runs them, with their values)
+    for command in ("E=-exec; go test $E ./x ./...", "E=-ex; nice go test ${E}ec ./x ./...", "go test ${E:--exec} ./x ./...", "CI=1 go test -v {-exec,./x} ./...", "go test -exe? ./x ./...",
+                    "go test -e{x..x}ec ./x ./...", 'go test "$@" ./...'):
+        assert crush(proj, command) is None, command
+    assert crush(proj, "go test -run '^TestA$|^TestB*' ./...") and crush(proj, "D=x; cd $D && go test ./...") and crush(proj, "cargo build --bin $NAME")
 
 
 def test_pi_waits_at_most_half_of_a_time_limit(proj, monkeypatch):
@@ -535,6 +541,17 @@ def test_forms_of_a_rule(proj, command, rule, wrapped):
     assert other_agents.opencode({"command": command, "cwd": str(proj), "rules": ["cargo fmt"]}), command
 
 
+@pytest.mark.parametrize("agent", ["antigravity", "opencode", "qwen"])
+def test_a_rule_that_fits_only_the_new_line_keeps_the_command_out(agent, proj, home, monkeypatch):
+    """It may allow that one, though the user was to be asked about the command. Which it is, the hook isn't told by each agent."""
+    folder, any_ = os.path.dirname(other_agents.hook.find_loadcap()), "regex:" if agent == "antigravity" else ""
+    for rule in (folder + "/*", "* run *"):
+        ask = named_by(agent, proj, home, monkeypatch, any_ + (rule.replace("*", ".*") if any_ else rule))
+        assert ask("cargo build") is None and ask("cd web && cargo build 2>&1") is None, rule
+    for rule in (folder + "/loadcap run *", "*loadcap*cargo *", "* build*"):
+        assert named_by(agent, proj, home, monkeypatch, any_ + (rule.replace("*", ".*") if any_ else rule))("cargo test"), rule
+
+
 def test_antigravitys_pattern_for_a_line(proj, home, monkeypatch):
     """It compares a line that it can't take apart with a rule as a whole, and other lines command by command."""
     line = "cd web && PYTHONPATH=src pytest -n 4"
@@ -707,6 +724,40 @@ def test_the_file_that_cursor_cuts_is_renewed_and_removed_but_not_with_hooks_of_
     assert other_agents.write("cursor") == 1 and "refuses" not in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("agent", sorted(other_agents.FILES))
+def test_the_file_of_an_older_loadcap_is_renewed_and_removed(home, capsys, agent):
+    file, older = Path(other_agents.place(agent)), other_agents.text(agent, older=True)
+    assert older != other_agents.text(agent)
+    file.parent.mkdir(parents=True)
+    file.write_text(older)
+    assert other_agents.write(agent) == 0 and file.read_text() == other_agents.text(agent) and "renewed" in capsys.readouterr().out
+    file.write_text(older)
+    assert other_agents.remove() == [str(file)] and not file.exists()
+
+
+@pytest.mark.parametrize("agent", sorted(other_agents.SAVED_0_6_0))
+def test_the_file_of_0_6_0_is_renewed_but_not_a_changed_one(home, capsys, agent):
+    """The two places where 0.6.0 and 0.6.1 differed from 0.7.1: how the project is found, and the comment for Cline."""
+    old = other_agents.text(agent, older=True)
+    for new, was in (('p=$(cd \\"${CURSOR_PROJECT_DIR:-.}\\" && pwd -P)', "p=$(pwd -P)"), ("n=home; d=$p;", "d=$p;"),
+                     ("p=$d n=;", "p=$d;"), ('case $h/ in \\"$p\\"/*) p=/- n=home', 'n=; case $h/ in \\"$p\\"/*) p=/- n=home')):
+        if agent == "cline":
+            new, was = new.replace("\\", ""), was.replace("\\", "")
+        assert old.count(new) == 1
+        old = old.replace(new, was)
+    old = old.replace("""it. Without a repository
+# around it, or when that is the home folder itself, no .venv, venv or node_modules counts.""", """it. When the project is the home
+# folder itself, its folders count, but no .venv, venv or node_modules.""")
+    file = Path(other_agents.place(agent))
+    file.parent.mkdir(parents=True)
+    file.write_text(old + " ")
+    assert other_agents.write(agent) == 1 and file.read_text() == old + " " and other_agents.remove() == []
+    file.write_text(old)
+    assert other_agents.write(agent) == 0 and file.read_text() == other_agents.text(agent)
+    file.write_text(old)
+    assert other_agents.remove() == [str(file)]
+
+
 @pytest.mark.skipif(not shutil.which("node"), reason="needs node")
 def test_the_kilo_file(tmp_path):
     (tmp_path / "plugin.mjs").write_text(other_agents.text("kilo"), encoding="utf-8")
@@ -867,6 +918,9 @@ console.log(JSON.stringify(args))
         return json.loads(r.stdout)["command"] if r.stdout.strip() else ""
     for cwd in (project, web):
         assert started(cwd, planted) == started(cwd, "../.venv/bin", ".venv/bin") == ""
+    shouted = home / "W" / "PROJECT"                # (macOS: the same folder. cwd and PATH are both as somebody typed them)
+    if shouted.exists():
+        assert started(shouted, planted) == started(project, shouted / ".venv" / "bin") == ""
     if not js:          # (Cursor starts the hooks of a user in ~/.cursor, and says in a variable where the project is)
         (home / ".cursor").mkdir()
         loadcap(project / "bin", "planted")

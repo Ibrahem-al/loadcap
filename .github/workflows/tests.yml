@@ -116,7 +116,10 @@ jobs:
             "test_windows.py "*) which=(tests/unit/test_windows.py) ;;
             *) which=(tests/unit --ignore=tests/unit/test_windows.py -n 6 --dist=worksteal) ;;
           esac
-          python -m pytest -q -rs --durations=40 -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true "${which[@]}" --part "${PART##* }"
+          # A test that hangs is ended after four minutes ("worker crashed", with "Timeout" and where it was above it). The time counts from the
+          # start of its fixtures, and those that try many lines in PowerShell or Git Bash took up to 120 s with them while they still worked;
+          # each of their lines has a limit of 120 s of its own, which says which line it was.
+          python -m pytest -q -rs --durations=40 -o faulthandler_timeout=240 -o faulthandler_exit_on_timeout=true "${which[@]}" --part "${PART##* }"
       - name: Regression suites that apply to Windows
         if: matrix.part == 'the rest 2/2'
         run: python tests/run_all.py -v
