@@ -61,12 +61,16 @@ class Agents(object):
         return None
 
 
+BUILD_FOLDER = re.compile(r"_?build$|cmake-build-|out$")      # `cd build && ninja`: in every project it has this name
+
+
 def folders(jobs):
-    """{job id: its folder's name}. With the folders above it that tell two of the same name apart: `agent-b/packages/web` in worktrees."""
+    """{job id: its folder's name}. With the folders above it that tell two of the same name apart: `agent-b/packages/web` in worktrees.
+    A build folder always has the one above it, `app/build`."""
     paths = {j["id"]: tuple(w for w in re.split(r"[/\\]", j.get("cwd") or "") if w) for j in jobs}
     names, every = {}, set(paths.values())
     for p in every:
-        same, n = [q for q in every if q != p and q[-1:] == p[-1:]], 1
+        same, n = [q for q in every if q != p and q[-1:] == p[-1:]], 2 if BUILD_FOLDER.match((p or ("",))[-1]) else 1
         while any(q[-n:] == p[-n:] for q in same):
             n += 1
         names[p] = run_wait.plain("/".join(p[-n:]), 60) or None
