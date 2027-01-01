@@ -14,10 +14,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap run --est` reads `90m` and `1.5h` too, as `--max-time` does. Thanks to @h55n (#273).
 - `loadcap pause --all` and `loadcap resume --all`, as the dashboard's buttons do. Thanks to @alessiocapelli9-max (#284).
 - `loadcap top`: Home or `g` chooses the first job, End or `G` the last one, and Page Up and Page Down move by ten. Thanks to @4onv (#282).
+- `loadcap slots set` and `loadcap slots remove` name the command that brings back what was set before. Thanks to @JoelObinnaEze (#287).
 
 ### Fixed
 
 - `loadcap hook claude`, `codex` and `gemini` name the command that sets those up, instead of only refusing. Thanks to @JoelObinnaEze (#266).
+- `loadcap init --agents cursor` names the command that sets up Cursor, and so for the eight others that have one. Thanks to @empanadacomun (#288).
 - `loadcap project init --help` shows the help instead of an error, also with `check` and `trust`. Thanks to @Sinchu-xD (#277).
 - `loadcap disk` finds CMake's build folders whatever their name is, such as CLion's `cmake-build-debug`. Thanks to @Sinchu-xD (#278).
 - VS Code extension: in a package of a monorepo, the build line names the package manager whose lock file is nearest, not always npm. Thanks to @4onv (#279).
