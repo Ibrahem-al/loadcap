@@ -434,6 +434,8 @@ None of these apps was tried as a whole. *Tried* means here: Claude Code or Code
 
 - **Managed accounts:** `CLAUDE_CONFIG_DIR=~/.paseo/providers/ID loadcap agents install --claude --hooks`.
 - **`paseo.json`:** `"setup": "loadcap run -- npm ci"`. Not in `teardown`, which ends after a minute.
+- **The queue in the sidebar:** the plugin "Loadcap build queue" in Paseo's plugin list, or `paseo plugin add github:Ibrahem-al/loadcap-panel:paseo/loadcap`
+  ([what it reads](https://github.com/Ibrahem-al/loadcap-panel/blob/main/paseo/loadcap/OVERVIEW.md)). It only shows it.
 
 ### T3 Code
 

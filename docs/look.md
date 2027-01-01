@@ -416,7 +416,7 @@ For these there are files to copy or install, each with its own page that says w
 - **VS Code**: [an extension](../packaging/integrations/vscode/README.md) with the queue in the status bar, and pause and resume.
 - **Neovim**: [a small Lua file](../packaging/integrations/zed-nvim/README.md) for the status line, with recipes for tasks in Neovim and Zed.
 - **IntelliJ IDEA, Android Studio, VS Code and Cursor**: [your own builds in the same queue](../packaging/integrations/ide/README.md), with one file for Gradle.
-- **Orca** (a panel at the side) and **Herdr** (a popup): [loadcap-panel](https://github.com/Ibrahem-al/loadcap-panel), from their own plugin lists.
+- **Orca** (a panel at the side), **Paseo** (an icon and a panel) and **Herdr** (a popup): [loadcap-panel](https://github.com/Ibrahem-al/loadcap-panel), from their own plugin lists.
 - **Waybar, Polybar and GNOME's top bar** (Executor, Argos): [what to put where](../packaging/integrations/linux-bars/README.md).
 
 ## The queue for other tools: `loadcap status --json`
