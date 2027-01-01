@@ -22,7 +22,7 @@ With [`loadcap limits 50%`](docs/control.md), it shares out only half of your co
 **One agent is enough for this:** loadcap also lists the dev servers, test watchers and headless browsers that agents left running, with their ports and
 memory ([when that happens](docs/look.md#when-they-stay)). `loadcap leftovers` only lists and needs no setup. Most entries say "maybe",
 because you may still want that server: look before you end one. If there is nothing, it says so.
-On macOS or Linux with [uv](https://docs.astral.sh/uv/getting-started/installation/), before you install anything: `uvx --from git+https://github.com/Ibrahem-al/loadcap loadcap leftovers`
+With [uv](https://docs.astral.sh/uv/getting-started/installation/), before you install anything: `uvx --from git+https://github.com/Ibrahem-al/loadcap loadcap leftovers`
 
 **Do you need it? Look at your last week.** This reads the logs that Claude Code and Codex keep on your computer and says
 [how often their builds and tests ran at the same time](docs/look.md#before-you-use-it-loadcap-overlaps). If you don't need loadcap, it says so, and also what it can't tell. Your prompts are
