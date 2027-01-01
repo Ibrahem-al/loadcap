@@ -134,6 +134,12 @@ def test_widths():
     assert [top.short(s) for s in (5, 65, 3700, 99 * 3600, 400 * 3600)] == ["5s", "1m05s", "1h01m", "99h00m", "16d"]
 
 
+@pytest.mark.parametrize("cwd, name", [("/home/a/app/build", "app/build"), ("/home/a/app/cmake-build-debug", "app/cmake-build-debug"),
+                                       ("/build", "build"), ("/home/a/builder", "builder"), ("", None)])
+def test_a_build_folder_is_named_with_its_project(cwd, name):
+    assert top.folders([{"id": "j", "cwd": cwd}]) == {"j": name}
+
+
 def test_worktrees_with_the_same_folder_name_are_told_apart():
     st = state(("j_1", "a", "granted", {"cwd": "/t/one/app"}, {}), ("j_2", "b", "granted", {"cwd": "/t/two/app"}, {}),
                ("j_3", "c", "granted", {"cwd": "/t/web"}, {}))

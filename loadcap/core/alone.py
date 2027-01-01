@@ -30,6 +30,7 @@ def why_not(core, l, granted):
     head, ram, free = core.settings()["ram_headroom_gb"], l["ram_gb"] or 0, core.mac["ram_available_gb"]
     if not _under(free - ram, head):
         return None
+    ram = core._still_needs_gb(l)
     if core.ram_now is not None:        # (in the last sample is still what a job held that has just ended)
         free = max(free, core.ram_now()["ram_available_gb"])
     short = _Short("would leave %.1f GB free, under the %g GB headroom" % (max(0.0, _down(free - ram)), head))
@@ -71,19 +72,23 @@ class AloneMixin(object):
         if not (guarded or isinstance(why, _Short)) or any(g["backend"] == "mac" for g in granted) or self._our_jobs_there(l.get("job_id")):
             return False, why
         reserve, free = self._alone_reserve(), self.mac["ram_available_gb"] if free is None else free
-        if free - (l["ram_gb"] or 0) < reserve:
+        needs = self._still_needs_gb(l)
+        at_hand = needs < (l["ram_gb"] or 0)        # (its Gradle daemon is what the guard has tripped for, and no time changes that)
+        if free - needs < reserve:
+            held = self._daemon_gb(l)
             return False, "needs %.1f GB, and other programs leave %.1f GB for a job: waiting is unlikely to help. Close some of " \
-                          "them%s (an agent asks its user first), or ask for less RAM if the command needs less" % (
-                              l["ram_gb"] or 0, _down(max(0.0, free - reserve)),
+                          "them%s%s (an agent asks its user first), or ask for less RAM if the command needs less" % (
+                              needs, _down(max(0.0, free - reserve)),
+                              ", such as the idle Gradle daemon with its %.1f GB: `gradlew --stop` while no build runs" % held if held else "",
                               " or lower the headroom" if reserve > self.settings()["ram_headroom_gb"] / 5.0 else "")
-        if guarded:
+        if guarded and not at_hand:
             return False, why
         if self.mac.get("pressure") != "normal":
             return False, "%s; it starts alone once memory pressure is normal" % why
         if not self._guard_rested():
             left = self._guard_stopped_at + ALONE_AFTER_STOP_S - now()
             return False, "%s; it starts alone in about %d min, as the guard stopped a job lately" % (why, math.ceil(left / 60))
-        return True, "%s; it starts alone if that stays so for %d s" % (why, ALONE_AFTER_S)
+        return True, "%s; it starts alone if that stays so for %d s" % (why, 0 if at_hand else ALONE_AFTER_S)
 
     def _alone(self, l, granted, ok, why, asked):
         """After _admit, for the first Mac lease in the queue: grant it all the same? Sets l["alone"]. -> (ok, why).
@@ -94,11 +99,11 @@ class AloneMixin(object):
             t = time.monotonic()
             if self._alone_since[0] != l["id"]:
                 self._alone_since = (l["id"], t)
-            if t - self._alone_since[1] >= ALONE_AFTER_S:
+            if t - self._alone_since[1] >= ALONE_AFTER_S or self._still_needs_gb(l) < (l["ram_gb"] or 0):
                 self._look_again([])
                 may, words = self._alone_case(l, granted, why)
                 if may:
-                    ok, l["alone"] = True, round(self.mac["ram_available_gb"] - (l["ram_gb"] or 0), 2)
+                    ok, l["alone"] = True, round(self.mac["ram_available_gb"] - self._still_needs_gb(l), 2)
                     words = "starts alone: %.1f GB would stay free, under the %g GB headroom" % (
                         l["alone"], self.settings()["ram_headroom_gb"])
         if not may or ok:
