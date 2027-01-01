@@ -574,7 +574,7 @@ def test_job_actions_accept_multiple_deduplicated_ids(monkeypatch, capsys):
     def fake_act(api_fn, action, jid):
         calls.append((action, jid))
         if jid == "j_deadbeef":
-            raise urllib.error.HTTPError("http://x", 404, "not found", {}, io.BytesIO(b'{"error":"unknown job"}'))
+            raise urllib.error.HTTPError("http://x", 404, "not found", {}, io.BytesIO(b'{"error":"unknown job j_deadbeef"}'))
         return "%s: %s ok" % (jid, action)
 
     monkeypatch.setattr(cli.job_words, "full_job_id", lambda api_fn, jid: jid)
@@ -584,7 +584,7 @@ def test_job_actions_accept_multiple_deduplicated_ids(monkeypatch, capsys):
     out = capsys.readouterr()
     assert calls == [("cancel", "j_1"), ("cancel", "j_deadbeef"), ("cancel", "j_2")]
     assert out.out.splitlines() == ["j_1: cancel ok", "j_2: cancel ok"]
-    assert "j_deadbeef" in out.err
+    assert out.err.startswith("loadcap: unknown job j_deadbeef")
 
     # --json with multiple ids is a usage error (exit 2).
     calls.clear()

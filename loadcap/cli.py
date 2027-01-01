@@ -292,14 +292,11 @@ def cmd_job_action(action, jids, as_json=False):
                 print(json.dumps(api("POST", "/jobs/%s/%s" % (full, action), {}), indent=2))
             else:
                 print(job_words.act(api, action, full))
-        except urllib.error.HTTPError as e:
-            print("%s: %s" % (jid, connection_error_text(e)), file=sys.stderr)
-            code = 1
-        except ValueError as e:
-            print("%s: %s" % (jid, connection_error_text(e)), file=sys.stderr)
+        except (urllib.error.HTTPError, ValueError) as e:       # (this job only: the others are done all the same)
+            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
             code = 1
         except urllib.error.URLError as e:
-            print(connection_error_text(e), file=sys.stderr)
+            print("loadcap: %s" % connection_error_text(e), file=sys.stderr)
             return 1
     return code
 
