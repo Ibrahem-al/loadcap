@@ -9,6 +9,7 @@ import html
 import http.client
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -38,6 +39,31 @@ def numbers(address):
         return "unknown"
 
 
+def parts(job):
+    return tuple(part for part in re.split(r"[/\\]", job.get("cwd") or "") if part)
+
+
+def apart(jobs):
+    """Like loadcap status, add just enough of the folder to tell jobs of the same name apart."""
+    folders = {}
+    for job in jobs:
+        folders.setdefault(job["label"], set()).add(parts(job))
+
+    suffixes = {}
+    for label, paths in folders.items():
+        if len(paths) < 2:
+            continue
+        for path in paths:
+            if not path:
+                continue
+            n = 2 if re.match(r"_?build$|cmake-build-|out$", path[-1]) else 1
+            while any(other != path and other[-n:] == path[-n:] for other in paths):
+                n += 1
+            folder = "".join(c if c.isprintable() else " " for c in "/".join(path[-n:]))
+            suffixes[label, path] = " in " + short(" ".join(folder.split()), 60)
+    return suffixes
+
+
 def names(command):
     """-> a line for each job, or why there is none"""
     try:
@@ -49,6 +75,7 @@ def names(command):
     except (OSError, ValueError, subprocess.SubprocessError):
         return ["the names of the jobs are not known: `%s status --json` gives none" % command]
     lines = []
+    suffixes = apart(d["jobs"])
     # What runs first, then the queue in its order: `status` has the newest first, and only MOST lines are shown.
     for j in sorted(d["jobs"], key=lambda j: (j["state"] != "running", j["position"] or 0)):
         state = "waiting (%s)" % j["position"] if j["position"] else j["state"]
@@ -58,7 +85,8 @@ def names(command):
         if j["state"] != "running" and j["reason"]:
             reason = PAUSED_BY.get(j["reason"], j["reason"]) if j["state"] == "paused" else j["reason"]
             more = " \u00b7 " + short(reason, 80)
-        lines.append("%s: %s%s" % (state, short(j["label"], 60), more))
+        suffix = suffixes.get((j["label"], parts(j)), "")
+        lines.append("%s: %s%s%s" % (state, short(j["label"], 60), suffix, more))
     return lines[:MOST] + (["and %d more" % (len(lines) - MOST)] if len(lines) > MOST else [])
 
 

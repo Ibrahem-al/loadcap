@@ -10,7 +10,8 @@ in your shell, put it in front of the command and change the port in the links.
 ## Waybar
 
 [`loadcap-waybar`](loadcap-waybar) shows the counts. Point at it for the jobs, their places in the queue and, when known, why they wait; click for
-the dashboard.
+the dashboard. If jobs with the same name run in different folders, the tooltip shows enough of each path to tell them apart,
+for example `go build in a/web` and `go build in b/web`.
 
 ```bash
 mkdir -p ~/.config/waybar/scripts && cd ~/.config/waybar/scripts

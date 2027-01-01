@@ -86,3 +86,34 @@ def test_the_names_come_from_status_json(bar, monkeypatch):
     assert "not known" in answer({"snapshot_status": "unavailable", "error": "x"})[0]
     monkeypatch.setattr(bar.subprocess, "run", lambda *a, **kw: (_ for _ in ()).throw(subprocess.TimeoutExpired("loadcap", 20)))
     assert "not known" in bar.names("loadcap")[0]
+
+
+def test_same_job_name_in_different_folders(bar, monkeypatch):
+    jobs = [
+        {"label": "go build", "cwd": "/w/main", "state": "queued", "position": 1, "reason": "waits for 2 cores"},
+        {"label": "go build", "cwd": "/w/fix-login", "state": "running", "position": None, "reason": None},
+    ]
+    answer = json.dumps({"snapshot_status": "fresh", "jobs": jobs}).encode()
+    monkeypatch.setattr(bar.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=answer))
+    assert bar.names("loadcap") == ["running: go build in fix-login", "waiting (1): go build in main · waits for 2 cores"]
+
+
+def test_folder_names_only_where_they_help(bar, monkeypatch):
+    jobs = [{"label": label, "cwd": cwd, "state": "running", "position": None, "reason": None}
+            for label, cwd in [("test", "/w/a&b/web"), ("test", "/w/<draft>/web"), ("test", None),
+                               ("build", "/w/main"), ("build", "/w/main"), ("lint", "/w/other")]]
+    answer = json.dumps({"snapshot_status": "fresh", "jobs": jobs}).encode()
+    monkeypatch.setattr(bar.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=answer))
+    lines = bar.names("loadcap")
+    assert lines == ["running: test in a&b/web", "running: test in <draft>/web", "running: test",
+                     "running: build", "running: build", "running: lint"]
+    tooltip = bar.module({"running": 6, "waiting": 0, "paused": 0}, lines)["tooltip"]
+    assert "a&amp;b/web" in tooltip and "&lt;draft&gt;/web" in tooltip
+
+
+def test_build_folder_keeps_its_project_name(bar, monkeypatch):
+    jobs = [{"label": "ninja", "cwd": cwd, "state": "running", "position": None, "reason": None}
+            for cwd in ("/w/editor/build", "/w/preview/out")]
+    answer = json.dumps({"snapshot_status": "fresh", "jobs": jobs}).encode()
+    monkeypatch.setattr(bar.subprocess, "run", lambda *a, **kw: SimpleNamespace(stdout=answer))
+    assert bar.names("loadcap") == ["running: ninja in editor/build", "running: ninja in preview/out"]
