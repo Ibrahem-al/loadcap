@@ -25,6 +25,9 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A Gradle build no longer waits for memory that an idle Gradle daemon holds and that the build is about to use (macOS, Linux). On small computers the queue could stand still for that
+  as long as the daemon lived, up to three hours.
+- A job in a build folder is shown with its project: `app/build` instead of `build`.
 - `loadcap hook claude`, `codex` and `gemini` name the command that sets those up, instead of only refusing. Thanks to @JoelObinnaEze (#266).
 - `loadcap init --agents cursor` names the command that sets up Cursor, and so for the eight others that have one. Thanks to @empanadacomun (#288).
 - `loadcap project init --help` shows the help instead of an error, also with `check` and `trust`. Thanks to @Sinchu-xD (#277).
