@@ -27,6 +27,7 @@ SERVER_COMMANDS = {"next": ("dev", "start"), "nuxt": ("dev",), "nuxi": ("dev",),
                    "rails": ("server", "s"), "manage.py": ("runserver",), "fastapi": ("dev", "run"), "php": ("-S",)}
 SERVER_FLAGS = {"--ansi", "--debug", "--help", "--no-ansi", "--no-interaction", "--quiet", "--verbose", "--version",
                 "-h", "-n", "-q", "-v", "-V", "-vv", "-vvv"}
+SERVER_EXIT_FLAGS = {"--help", "--version", "-h", "-V"}
 SERVER_VALUE_OPTIONS = {"artisan": {"--env"}}
 BUILDERS = {"webpack", "rollup", "esbuild", "tailwindcss", "tsup", "parcel", "sass", "rspack", "rsbuild", "tsdown", "rolldown", "vite", "jekyll"}
 TESTS = {"vitest", "jest", "mocha", "ava", "karma", "pytest", "cypress", "rspec"}
@@ -165,7 +166,8 @@ def kind(argv, exe=""):
     if LANGUAGE_SERVER.match(low) and "--stdio" in rest:
         return LANGUAGE
     if low in SERVERS:
-        return None if rest[:1] in (["build"], ["help"], ["--version"]) else DEV
+        return None if rest[:1] in (["build"], ["help"], ["--version"]) or any(
+            word in SERVER_EXIT_FLAGS for word in rest) else DEV
     if low == "php" and rest[:1] == ["-S"]:
         return DEV
     if low in SERVER_COMMANDS and server_subcommand(rest, low) in SERVER_COMMANDS[low]:
@@ -179,6 +181,8 @@ def kind(argv, exe=""):
 
 def server_subcommand(rest, program):
     """Return the first positional word, without mistaking an option's value for the command."""
+    if any(word in SERVER_EXIT_FLAGS for word in rest):
+        return None
     valued_options = SERVER_VALUE_OPTIONS.get(program, set())
     index = 0
     while index < len(rest):
@@ -186,10 +190,10 @@ def server_subcommand(rest, program):
         if not word.startswith("-"):
             return word
         option, equals, _ = word.partition("=")
-        if equals or word in SERVER_FLAGS:
+        if word in SERVER_FLAGS:
             index += 1
-        elif option in valued_options and index + 1 < len(rest):
-            index += 2
+        elif option in valued_options and (equals or index + 1 < len(rest)):
+            index += 1 if equals else 2
         else:
             return None
     return None
