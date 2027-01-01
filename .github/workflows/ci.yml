@@ -19,10 +19,10 @@ on:
 permissions:
   contents: read
 
-# Only the newest commit of a pull request, of main or of a branch started by hand is tested to its end. On main that loses nothing
-# that a release needs: it is made from the newest commit, whose files are tested in full whatever happened to the commits before it.
+# Only the newest commit of a pull request or of a branch started by hand is tested to its end. On main each commit is: the badge in the
+# README calls a run that the next merge has cancelled "failing".
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 # A pull request runs the first half of the matrix, and main runs the other half after the merge (tests.yml):
