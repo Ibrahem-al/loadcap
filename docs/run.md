@@ -619,3 +619,21 @@ $queue npm test
   90 seconds nothing is committed, and you read why. Run the same `git commit` again: [it keeps its place](#giving-up-after-a-while---max-wait).
 - **To wait longer, wait before Git starts:** `loadcap run --cpu 4 --ram 4 -- git commit -m "..."`, with enough for the hook's tests: they run in that job's room.
   Otherwise, while a hook waits, `git commit -a` keeps the repository locked (`index.lock`), and pre-commit takes your unstaged changes out of the folder.
+
+## Tab completion
+
+In **Bash** (tried with Git Bash 5.2.37 on Windows), run these lines from the root of the loadcap checkout:
+
+```bash
+mkdir -p ~/.local/share/loadcap
+cp packaging/integrations/shell/loadcap.bash ~/.local/share/loadcap/
+source ~/.local/share/loadcap/loadcap.bash
+```
+
+For new shells, add the `source` line to `~/.bashrc`. Type `loadcap limi` and press Tab to complete `limits`.
+After `loadcap run`, type a space and `--max`, then press Tab twice to see the matching options.
+Bash reads each help page once per shell. After `loadcap cancel` and a space, Tab asks for the current job IDs.
+After `loadcap run --` and a space, Tab completes the command to run.
+With bash-completion installed, it can also complete that command's arguments.
+
+For **zsh**, see [zsh-loadcap](https://github.com/Ibrahem-al/zsh-loadcap).
