@@ -138,6 +138,18 @@ test('what builds a project', (t) => {
   assert.equal(say({ 'package.json': '{"scripts": {"test": "y"}}', 'pnpm-lock.yaml': '' }), 'pnpm run test')
   assert.equal(say({ 'package.json': '{"scripts": {"start": "y"}}', 'Cargo.toml': '' }), 'cargo build')
   assert.equal(say({ 'package.json': 'null', gradlew: '' }), './gradlew build')
+  assert.equal(say({ mvnw: '', 'pom.xml': '' }), './mvnw package')
+  assert.equal(say({ mvnw: '', 'pom.xml': '', 'package.json': '{"scripts": {"start": "y"}}' }), './mvnw package')
+  assert.equal(say({ mvnw: '', 'pom.xml': '', gradlew: '' }), './gradlew build')
+  assert.equal(say({ 'pom.xml': '' }), 'mvn package')
+  for (const shell of ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    'C:\\Windows\\System32\\cmd.exe', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe']) {
+    vscode.env.shell = shell
+    assert.equal(say({ mvnw: '', 'pom.xml': '' }), '.\\mvnw package')
+    assert.equal(say({ 'pom.xml': '' }), 'mvn package')
+    assert.equal(say({ mvnw: '', 'pom.xml': '', gradlew: '' }), '.\\gradlew build')
+  }
+  vscode.env.shell = '/bin/zsh'
   assert.equal(say({ 'README.md': '' }), undefined)
   assert.equal(build(path.join(top, 'gone')), undefined)
 })

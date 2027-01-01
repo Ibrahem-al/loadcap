@@ -139,8 +139,9 @@ function build(folder) {
     const lock = Object.entries({ 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun' }).find(([file]) => has(file))
     return `${lock ? lock[1] : 'npm'} run ${script}`
   }
-  const known = { 'Cargo.toml': 'cargo build', 'go.mod': 'go build ./...', 'gradlew': `${powershell() || cmd() ? '.\\' : './'}gradlew build`,
-    'pom.xml': 'mvn package', 'Package.swift': 'swift build', 'Makefile': 'make' }
+  const wrapper = powershell() || cmd() ? '.\\' : './'
+  const known = { 'Cargo.toml': 'cargo build', 'go.mod': 'go build ./...', 'gradlew': `${wrapper}gradlew build`,
+    'mvnw': `${wrapper}mvnw package`, 'pom.xml': 'mvn package', 'Package.swift': 'swift build', 'Makefile': 'make' }
   return known[Object.keys(known).find(has)]
 }
 
