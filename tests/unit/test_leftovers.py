@@ -397,10 +397,8 @@ def test_kinds(line, kind):
 
 
 @pytest.mark.parametrize("argv", [
-    [r"C:\Program Files\nodejs\node.exe", r"C:\Program Files\nodejs\node_modules\npm\bin\npm-cli.js",
-     "exec", "--", "vercel", "dev"],
-    [r"C:\Program Files\nodejs\node.exe", r"C:\Program Files\nodejs\node_modules\npm\bin\npx-cli.js",
-     "-y", "react-router", "dev"],
+    ["node", "./node_modules/npm/bin/npm-cli.js", "exec", "--", "vercel", "dev"],
+    ["node", "./node_modules/npm/bin/npx-cli.js", "-y", "react-router", "dev"],
 ])
 def test_node_started_package_manager_commands_are_dev_servers(argv):
     assert leftover_kinds.kind(argv) == "dev server"

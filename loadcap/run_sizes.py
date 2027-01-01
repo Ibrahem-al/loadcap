@@ -155,6 +155,8 @@ def _plain(words, valued):
 
 def _inside(prog, argv, rest):
     """The command that this one only starts, or None. prog, rest: its program and the words behind that."""
+    if prog == "yarn" and rest[:1] == ["run"] and rest[1:2] in (["-T"], ["--top-level"], ["-B"]):
+        return rest[2:]
     if prog in RUN_OPTIONS:
         index = 0
         while index < len(rest):
@@ -193,8 +195,6 @@ def _inside(prog, argv, rest):
     first, marks = MARKS.get(prog, ((), ()))
     if rest and rest[0] in first and set(marks) & set(rest):
         return rest[min(rest.index(m) for m in marks if m in rest) + 1:]
-    if prog == "yarn" and rest[:1] == ["run"] and rest[1:2] in (["-T"], ["--top-level"], ["-B"]):
-        return rest[2:]
     if prog == "fvm" and rest[:1] in (["flutter"], ["dart"]):
         return rest
     if prog == "bun" and rest[:1] == ["--bun"]:
