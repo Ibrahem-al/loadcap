@@ -154,6 +154,35 @@ test('what builds a project', (t) => {
   assert.equal(build(path.join(top, 'gone')), undefined)
 })
 
+test('a package uses the nearest lock file inside its Git repository', (t) => {
+  const top = computer(t, [])
+  const put = (dir, name, contents = '') => fs.writeFileSync(path.join(dir, name), contents)
+  put(top, 'yarn.lock') // Outside both repositories.
+  for (const kind of ['repository', 'worktree']) {
+    const root = path.join(top, kind), packages = path.join(root, 'packages'), web = path.join(packages, 'web')
+    fs.mkdirSync(web, { recursive: true })
+    if (kind === 'repository') fs.mkdirSync(path.join(root, '.git'))
+    else put(root, '.git', 'gitdir: elsewhere')
+    put(root, 'package.json', '{"scripts":{"build":"x"}}')
+    put(web, 'package.json', '{"scripts":{"test":"y"}}')
+    assert.equal(build(web), 'npm run test')
+    put(root, 'pnpm-lock.yaml')
+    assert.equal(build(web), 'pnpm run test')
+    put(packages, 'yarn.lock')
+    assert.equal(build(web), 'yarn run test')
+    put(web, 'package-lock.json')
+    assert.equal(build(web), 'npm run test')
+    fs.unlinkSync(path.join(web, 'package-lock.json'))
+    for (const lock of ['bun.lock', 'bun.lockb']) {
+      put(web, lock)
+      assert.equal(build(web), 'bun run test')
+      fs.unlinkSync(path.join(web, lock))
+    }
+    put(web, 'package.json', '{}')
+    assert.equal(build(web), undefined)
+  }
+})
+
 test('from a click to loadcap and back', async (t) => {
   const top = computer(t, ['brew', 'uv', 'git'])
   const asked = []

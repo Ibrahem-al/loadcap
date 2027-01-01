@@ -129,16 +129,25 @@ function text(file) {
   return fs.readFileSync(file, 'utf8')
 }
 
+/** The nearest lock file wins, including one at the root of a Git worktree. */
+function packageManager(folder) {
+  const locks = { 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun', 'package-lock.json': 'npm' }
+  for (;;) {
+    const lock = Object.keys(locks).find((file) => fs.existsSync(path.join(folder, file)))
+    if (lock) return locks[lock]
+    const parent = path.dirname(folder)
+    if (parent === folder || fs.existsSync(path.join(folder, '.git'))) return 'npm'
+    folder = parent
+  }
+}
+
 /** What builds the project in this folder, as far as its files say. */
 function build(folder) {
   const has = (file) => fs.existsSync(path.join(folder, file))
   let scripts = {}
   try { scripts = JSON.parse(text(path.join(folder, 'package.json'))).scripts || {} } catch { /* none, or not readable */ }
   const script = ['build', 'test'].find((name) => scripts[name])
-  if (script) {
-    const lock = Object.entries({ 'pnpm-lock.yaml': 'pnpm', 'yarn.lock': 'yarn', 'bun.lock': 'bun', 'bun.lockb': 'bun' }).find(([file]) => has(file))
-    return `${lock ? lock[1] : 'npm'} run ${script}`
-  }
+  if (script) return `${packageManager(folder)} run ${script}`
   const wrapper = powershell() || cmd() ? '.\\' : './'
   const known = { 'Cargo.toml': 'cargo build', 'go.mod': 'go build ./...', 'gradlew': `${wrapper}gradlew build`,
     'mvnw': `${wrapper}mvnw package`, 'pom.xml': 'mvn package', 'Package.swift': 'swift build', 'Makefile': 'make' }
