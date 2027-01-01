@@ -10,7 +10,7 @@ import sys
 import pytest
 
 from liveness_sim import Client, machine
-from loadcap import cli, core, run_cmd, run_wait, sandbox_queue, sandbox_server, sandbox_status, slots_cmd
+from loadcap import cli, core, run_cmd, run_wait, sandbox_queue, sandbox_server, sandbox_status, slots_cmd, system
 from loadcap.core import ApiError, Core
 from loadcap.db import DB
 from test_run_nested import RUN, coordinator, leases, start, until  # noqa: F401 (fixtures)
@@ -379,6 +379,90 @@ def test_set_and_remove(coordinator, monkeypatch, capsys):
             cli.main(["slots"] + args)
         out = capsys.readouterr()
         assert e.value.code == code and (out.err if code else out.out).startswith(says), args
+
+
+def test_set_and_remove_undo(coordinator, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "api", lambda method, path, body=None: coordinator.api(path, method, body))
+
+    def call(*args):
+        with pytest.raises(SystemExit) as e:
+            cli.main(["slots"] + list(args))
+        return e.value.code, capsys.readouterr()
+
+    try:
+        # Clear any leftover slots before testing.
+        for name in list(coordinator.api("/settings").get("slots") or {}):
+            coordinator.api("/settings", "PUT", {"slots": {name: None}})
+        assert coordinator.api("/settings")["slots"] == {}
+
+        cases = [
+            ({}, ["set", "simulator", "2"], 0, "simulator has 2 places", "Undo: loadcap slots remove simulator"),
+            ({"simulator": {"places": 2}}, ["set", "simulator", "2"], 0, "simulator has 2 places", None),
+            ({"simulator": {"places": 2}}, ["set", "simulator", "--values", "A,B"], 0, "simulator has 2 places: A, B",
+             "Undo: loadcap slots set simulator 2"),
+            ({"simulator": {"values": ["A", "B"]}}, ["set", "simulator", "--values", "A,B"], 0,
+             "simulator has 2 places: A, B", None),
+            ({"simulator": {"values": ["A", "B"]}}, ["set", "simulator", "--values", "A, B"], 0,
+             "simulator has 2 places: A, B", None),
+            ({"simulator": {"values": ["A", "B"]}}, ["set", "simulator", "1"], 0, "simulator has 1 place",
+             "Undo: loadcap slots set simulator --values A,B"),
+            ({"simulator": {"values": ["A", "B"]}}, ["remove", "simulator"], 0, "simulator has 1 place again",
+             "Undo: loadcap slots set simulator --values A,B"),
+            ({"simulator": {"places": 2}}, ["remove", "simulator"], 0, "simulator has 1 place again",
+             "Undo: loadcap slots set simulator 2"),
+            ({}, ["remove", "simulator"], 1, "no settings for the slot simulator: nothing changed. No slot is set up", None),
+        ]
+
+        for before, args, code, first_line, undo in cases:
+            cur = coordinator.api("/settings")["slots"]
+            patch = {n: None for n in set(cur) - set(before)}
+            patch.update(before)
+            if patch:
+                coordinator.api("/settings", "PUT", {"slots": patch})
+            assert coordinator.api("/settings")["slots"] == before
+
+            rc, out = call(*args)
+            assert rc == code, (before, args, out)
+            if code:
+                assert out.err.splitlines() == [first_line] and "Undo:" not in out.out + out.err
+                continue
+            lines = out.out.splitlines()
+            expected = [first_line] + ([undo] if undo else [])
+            assert lines == expected, (before, args, lines)
+            if undo:
+                # Round-trip non-space Undo line via shlex.split and confirm state matches `before`.
+                parts = shlex.split(undo[6:])
+                assert parts[:2] == ["loadcap", "slots"]
+                undo_rc, _ = call(*parts[2:])
+                assert undo_rc == 0 and coordinator.api("/settings")["slots"] == before
+
+        # Plain `loadcap slots` output is unchanged (no Undo line).
+        coordinator.api("/settings", "PUT", {"slots": {"simulator": {"values": ["A", "B"]}}})
+        rc, out = call()
+        assert rc == 0 and out.out.splitlines() == ["simulator: 0 of 2 places taken (values: A, B)"]
+
+        # Values with spaces use shell quoting via system.command_line and round-trip via system.split_line.
+        spaced = {"simulator": {"values": ["iPhone 16", "iPhone 15"]}}
+        coordinator.api("/settings", "PUT", {"slots": spaced})
+        rc, out = call("set", "simulator", "1")
+        undo_cmd = system.command_line(["loadcap", "slots", "set", "simulator", "--values", "iPhone 16,iPhone 15"])
+        assert rc == 0 and out.out.splitlines() == ["simulator has 1 place", "Undo: " + undo_cmd]
+        assert ("\"iPhone 16,iPhone 15\"" if system.WINDOWS else "'iPhone 16,iPhone 15'") in undo_cmd
+        parts = system.split_line(undo_cmd)
+        assert parts[0] == "loadcap" and parts[1] == "slots"
+        assert call(*parts[2:])[0] == 0 and coordinator.api("/settings")["slots"] == spaced
+
+        # Older coordinator whose GET /settings omits "slots" prints no Undo line.
+        real_api = lambda method, path, body=None: coordinator.api(path, method, body)      # noqa: E731
+        monkeypatch.setattr(cli, "api", lambda method, path, body=None:
+                            {k: v for k, v in real_api(method, path, body).items() if k != "slots"}
+                            if (method, path) == ("GET", "/settings") else real_api(method, path, body))
+        coordinator.api("/settings", "PUT", {"slots": {"simulator": None}})
+        rc, out = call("set", "simulator", "2")
+        assert rc == 0 and out.out.splitlines() == ["simulator has 2 places"]
+    finally:
+        monkeypatch.setattr(cli, "api", lambda method, path, body=None: coordinator.api(path, method, body))
+        coordinator.api("/settings", "PUT", {"slots": {"simulator": None}})
 
 
 # --------------------------------------------------------------------------------------------- Codex's sandbox
