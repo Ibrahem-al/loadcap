@@ -902,6 +902,13 @@ def _parse_memory_gb(text):
     return value
 
 
+def _parse_disk_gb(text):
+    size = text.strip().lower()
+    if size.endswith(("t", "tb")):
+        return float(size.removesuffix("b")[:-1]) * 1024
+    return _parse_memory_gb(text)
+
+
 def _parse_minutes(text):
     """For awake and --est, a plain number is minutes, just as with an explicit m."""
     if text.endswith("h"):
@@ -1052,7 +1059,7 @@ def build_parser(only_run=False):
     run_max_wait.add_options(r, rare)
     rare.add_argument("--gpu", action="store_true", help="the command uses the GPU: by default one such job at a time")
     rare.add_argument("--vram", type=_gigabytes("--vram"), default=0.0, metavar="GB", help="GPU memory it needs (only shown, nothing waits for it)")
-    rare.add_argument("--disk", type=_gigabytes("--disk"), default=None, metavar="GB",
+    rare.add_argument("--disk", type=_number("expected disk space, for example 4, 512MB or 1TB", _parse_disk_gb), default=None, metavar="GB",
                       help="wait until this much disk space is free on the volume of this folder, next to what running jobs asked "
                            "for. A check before the command starts, not a limit on what it writes. Can't be checked: exit code %d"
                            % run_max_wait.EX_NO_QUEUE)
@@ -1131,7 +1138,7 @@ def build_parser(only_run=False):
     c.add_argument("--jobs-only", action="store_true", help=limits_cmd.JOBS_ONLY)
     c.set_defaults(fn=cmd_cap)
 
-    limits_cmd.add_parser(sub, _parse_memory_gb, lambda *a: api(*a))
+    limits_cmd.add_parser(sub, _parse_memory_gb, _parse_disk_gb, lambda *a: api(*a))
 
     f = sub.add_parser("fan", help="slow the jobs until the fans are quieter",
                        description="Slows the jobs until the fans are quieter. Needs fan readings.")

@@ -389,7 +389,7 @@ The exit code is **69**. `--slot`, a `slot` in the project file, `--disk` and `-
 ### Free disk space
 
 `loadcap run --disk 10 -- cargo build` waits until 10 GB are free on the volume of the current folder. For every new job: `loadcap limits --keep-disk 5`, and
-`off` to undo it.
+`off` to undo it. Both flags accept MB, GB and TB. A plain number means GB. For example, `--disk 0.5TB` asks for 512 GB.
 
 **It is a check before the start, not a quota.** Running jobs can still fill the disk. What running jobs asked for with `--disk` is added until they end. A job that waits
 for space holds up nobody.
