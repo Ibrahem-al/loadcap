@@ -93,6 +93,17 @@ def _use_json(j):
     return {which: {k: use.get("%s_%s" % (which, k)) for k in ("cpu_cores", "ram_gb")} for which in ("asked", "used")} if use else {}
 
 
+def _since(j, state, lease):
+    """When a running or queued job entered that state, as in `loadcap top`, or None."""
+    if state == "running":
+        at = max(j["started_at"], j.get("running_since") or 0) if j.get("started_at") else None
+    elif state == "queued":
+        at = lease.get("waiting_since") or lease.get("created_at") or j.get("created_at")
+    else:
+        at = None
+    return status_json.utc(at)
+
+
 def _status_json():
     try:
         st = api("GET", "/state")
@@ -102,10 +113,12 @@ def _status_json():
         if isinstance(e, OSError) and sandbox_status.applies(e):
             return sandbox_status.show(as_json=True)
         return status_json.no_answer(connection_error_text(e))
+    waiting = {l["job_id"]: l for l in st.get("leases") or [] if l.get("status") == "queued" and l.get("job_id")}
     return status_json.answer([
         (j["id"], run_wait.plain(j["label"], 200), state, position,
          reason or run_wait.plain(j.get("reason") or "", 200) or "; ".join(run_limits.not_held(j)) or None,
          dict(_use_json(j), cwd=j.get("cwd"), max_cpu=j.get("max_cpu"), max_ram=j.get("max_ram"), unwaited=j.get("unwaited"),
+              since=_since(j, state, waiting.get(j["id"]) or {}),
               **({"paused": j["paused"]} if j.get("paused") else {})))
         for j, state, position, reason in _active_jobs(st)], ended=_ended_json(st["jobs"]))
 

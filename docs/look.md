@@ -404,7 +404,7 @@ One JSON object, here with one of its three jobs and the last one that ended. Yo
   "jobs": [
     {"id": "j_27bff4edf59e", "label": "ui tests", "state": "running", "position": null, "reason": null, "cwd": "/w/app",
      "asked": {"cpu_cores": 6.0, "ram_gb": 8.0}, "used": {"cpu_cores": 1.0, "ram_gb": 1.21},
-     "max_cpu": null, "max_ram": null, "unwaited": null}
+     "max_cpu": null, "max_ram": null, "unwaited": null, "since": "2026-12-29T14:51:05Z"}
   ],
   "ended": [
     {"id": "j_1c15fe7220c2", "label": "next build", "cwd": "/w/shop", "result": "failed", "started": true, "reason": "exit code 1",
@@ -420,6 +420,7 @@ One JSON object, here with one of its three jobs and the last one that ended. Yo
 |---|---|
 | `counts` | jobs per state. `running` and `queued` are always there, others such as `paused` when a job has them |
 | `position`, `reason` | the place in the queue and, when known, why the job waits. A job can have a position and a `null` reason. For a running job, `reason` says when its limit can't be held |
+| `since` | when a `running` job started (or went on after a pause), or when a `queued` job got in line, in UTC. `null` for other states or when not known |
 | `cwd` | the folder where it was started, with links resolved |
 | `asked`, `used` | for running jobs. `used` is now, its cores an average over 30 seconds; `null`: not measured (yet) |
 | `max_cpu`, `max_ram` | the limits of this one job, in cores and GB |
