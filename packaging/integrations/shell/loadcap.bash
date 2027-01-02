@@ -17,26 +17,38 @@ _loadcap() {
         fi
     done
 
-    if [[ ! ${_loadcap_commands+x} ]]; then
-        _loadcap_commands=$(COLUMNS=200 loadcap --help 2>/dev/null |
+    if [[ -z ${_loadcap_commands:-} ]]; then
+        words=$(COLUMNS=200 loadcap --help 2>/dev/null |
             awk '/^  [a-z][a-z0-9-]*  / {printf "%s ", $1}')
+        if [[ -n $words ]]; then
+            _loadcap_commands=$words
+        fi
     fi
     if (( COMP_CWORD == 1 )); then
-        words=$_loadcap_commands
+        words=${_loadcap_commands:-}
     elif [[ $cur == -* || ( $cmd == run && -z $cur ) ]]; then
         # Only ask for help on a known command. Cache each result without associative arrays.
-        [[ $cmd != *[!a-z0-9-]* && -n $cmd && " $_loadcap_commands" == *" $cmd "* ]] || return 0
+        [[ $cmd != *[!a-z0-9-]* && -n $cmd && " ${_loadcap_commands:-}" == *" $cmd "* ]] || return 0
         name=_loadcap_options_${cmd//-/_}
-        if [[ ! ${!name+x} ]]; then
-            printf -v "$name" '%s' "$(COLUMNS=200 loadcap "$cmd" --help 2>/dev/null |
+        if [[ -z ${!name:-} ]]; then
+            words=$(COLUMNS=200 loadcap "$cmd" --help 2>/dev/null |
                 awk '/^  -/ {
-                    for (i = 1; i <= NF && $i ~ /^--?[a-zA-Z0-9-]+,?$/; i++) {
-                        sub(/,$/, "", $i)
-                        print $i
+                    line = $0
+                    sub(/^  /, "", line)
+                    sub(/  .*/, "", line)
+                    n = split(line, toks, " ")
+                    for (i = 1; i <= n; i++) {
+                        if (toks[i] ~ /^--?[a-zA-Z0-9-]+,?$/) {
+                            sub(/,$/, "", toks[i])
+                            print toks[i]
+                        }
                     }
-                }')"
+                }')
+            if [[ -n $words ]]; then
+                printf -v "$name" '%s' "$words"
+            fi
         fi
-        words=${!name}
+        words=${!name:-}
     else
         case $cmd in
             cancel|pause|resume|stop|stop-after-save|priority)

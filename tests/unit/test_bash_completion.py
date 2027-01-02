@@ -77,3 +77,31 @@ _command_offset() { COMPREPLY=("offset=$1"); }
 reply run --cpu 2 -- make --pri
 """)
     assert replies == ["loadcap_test_build", "", "offset=5"]
+
+
+def test_options_after_metavar_are_completed(tmp_path):
+    replies, calls = complete(tmp_path, """
+reply awake -
+reply leftovers -
+""")
+    assert set(replies[0].split()) == {"-h", "--help", "--minutes", "-m", "--off", "--status"}
+    assert set(replies[1].split()) == {"-h", "--help", "--stop", "--yes", "-y", "--json"}
+    assert calls == ["200 --help", "200 awake --help", "200 leftovers --help"]
+
+
+def test_empty_command_cache_recovers_when_loadcap_appears_on_path(tmp_path):
+    bin_dir = tmp_path / "empty_bin"
+    bin_dir.mkdir()
+    awk = shutil.which("awk")
+    assert awk
+    (bin_dir / "awk").symlink_to(awk)
+    replies, calls = complete(tmp_path, f"""
+saved_path=$PATH
+PATH={bin_dir}
+reply limi
+PATH=$saved_path
+reply limi
+reply limi
+""")
+    assert replies == ["", "limits", "limits"]
+    assert calls == ["200 --help"]

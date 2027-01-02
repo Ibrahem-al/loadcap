@@ -188,6 +188,7 @@ try {
     ['a command that failed and one that worked in All jobs: when it ended, and no progress', ['failed', 'done'].map((end_reason) => says(JobsTable, { jobs: [{ ...build, state: 'finished', end_reason, progress: 1, ended_at: 400 }] }, runs, '100%', 'ended 10 min ago')), [[false, true], [false, true]]],
     ['...and in their details, with one that failed and counted steps', [{ end_reason: 'failed' }, { end_reason: 'done' }, { end_reason: 'failed', step: 3 }].map((e) => says(DetailPanel, { sel: { job: 'j_1',
       row: { ...build, state: 'finished', progress: 1, ...e } }, close: () => {}, opener: {} }, runs, '100%')[0]), [false, true, true]],
+    ['local details show the job id', says(controls.JobLocalDetails, { job: { id: 'j_42' } }, {}, 'Job id', 'j_42'), [true, true]],
     ['a session whose job waits, and one whose job runs', [[{ job_id: 'j_1' }], []].map((q) => sessionStatus({ id: 's', status: 'active' }, 0, [{ ...build, session_id: 's' }], q).label), ['Waiting · 1 job in the queue', 'Active · 1 job running']],
     ['how long a build runs that waited before, and one that was paused since', [{ running_since: 100, started_at: 700 }, { running_since: 880, started_at: 700 }]
       .map((t) => says(JobsTable, { jobs: [{ ...build, ...t }] }, runs, 'running 5 min', 'running 2 min')), [[true, false], [false, true]]],

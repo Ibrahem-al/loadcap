@@ -10,7 +10,7 @@ const banned = ['/pause-all', '/resume-all', '/resume', '/pause', '/settings', '
   // item 120: local-only publish toggle, fan-readings state, Mac-jobs note
   'publish_pre_2026_11_30', 'Include records from before', 'Fan readings unavailable', 'keeps its place',
   // item 123: local-only job details, caps and queue wording on the running/queue board
-  'Checkpoint folder', 'Resume command', 'Working folder', 'checkpoint_dir', 'resume_cmd', 'Process id', 'your setting', 'your cap',
+  'Job id', 'Checkpoint folder', 'Resume command', 'Working folder', 'checkpoint_dir', 'resume_cmd', 'Process id', 'your setting', 'your cap',
   'fans over your limit', 'job slot', 'GPU slots', 'no job limit', 'Stop after epoch',
   // local-only stop-after-save action and live CPU-% cap
   'stop-after-save', 'Stop after next save', 'Live CPU target', 'cpu_cap_pct',
