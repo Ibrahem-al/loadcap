@@ -9,8 +9,8 @@ Each agent in a container of its own, and all of them build at once on one compu
 | Several agents in *one* container | these agents | nothing to set up: install loadcap in it |
 | Sandboxes that are virtual machines, such as [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) | each has its own | limit the CPU and memory of each instead |
 
-No port is opened in any of these ways. Tried in December 2026 on Ubuntu 24.04 with Docker Engine and rootless Podman 4.9.
-**Not tried: Docker Desktop, Windows, Fedora with SELinux.** [Tell us](https://github.com/Ibrahem-al/loadcap/issues) how it goes.
+No port is opened in any of these ways. Tried in December 2026 on Ubuntu 24.04 with Docker Engine and rootless Podman 4.9, and in January 2027 on Windows 11 with Docker Desktop 4.103.0 (one container holds the queue).
+**Not tried: Docker Desktop on a Mac, Fedora with SELinux.** [Tell us](https://github.com/Ibrahem-al/loadcap/issues) how it goes.
 
 **It needs loadcap 0.8.0 or newer, on the computer and in the image.** After an upgrade, restart loadcap on the computer: `loadcap shutdown`, `loadcap start`.
 
