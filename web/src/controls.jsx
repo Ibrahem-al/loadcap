@@ -1298,6 +1298,7 @@ export function pausedBy(j) {
 // Local-only job facts for the detail panel: where it saves and how it is restarted.
 export function JobLocalDetails({ job }) {
   const rows = [
+    ['Job id', txt(job.id)],
     ['Checkpoint folder', txt(job.checkpoint_dir)],
     [isCommand(job) ? 'Command' : 'Resume command', txt(job.resume_cmd)],
     ['Working folder', txt(job.cwd)],
