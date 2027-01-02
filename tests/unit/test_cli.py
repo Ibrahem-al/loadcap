@@ -1032,6 +1032,22 @@ def test_memory_flags_reject_invalid_values(flag, bad, capsys):
     assert "GB" in err and "512M" in err and "_gigabytes" not in err
 
 
+@pytest.mark.parametrize("bad", ["high", "0", "4", "1.5"])
+def test_priority_rejects_invalid_values(bad, capsys):
+    for argv, arg in ((("run", "--priority", bad, "--", "x"), "--priority"), (("priority", "j_a1b2c3d4", bad), "priority")):
+        assert run_cli(*argv) == 2
+        err = capsys.readouterr().err
+        assert f"argument {arg}: expected 1 (first), 2 (normal) or 3 (background) (got {bad})" in err
+
+
+def test_priority_accepts_numbers_and_help_explains_them():
+    assert cli.build_parser().parse_args(["run", "--", "x"]).priority == 2
+    for n in (1, 2, 3):
+        assert cli.build_parser().parse_args(["run", "--priority", str(n), "--", "x"]).priority == n
+        assert cli.build_parser().parse_args(["priority", "j_a1b2c3d4", str(n)]).priority == n
+    assert "1 (first), 2 (normal) or 3 (background)" in cli.build_parser().commands["priority"].format_help()
+
+
 @pytest.mark.parametrize("flag", ["--cpu", "--est"])
 def test_non_memory_flags_still_reject_units(flag):
     assert run_cli("run", flag, "4GB", "--", "x") == 2

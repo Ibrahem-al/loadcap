@@ -967,6 +967,16 @@ def _report_days(text):
     return days
 
 
+def _priority(text):
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value not in (1, 2, 3):
+        raise argparse.ArgumentTypeError("expected 1 (first), 2 (normal) or 3 (background) (got %s)" % text)
+    return value
+
+
 NEED_A_JOB = ("pause", "resume", "stop", "cancel", "stop-after-save", "priority")
 
 
@@ -1067,7 +1077,7 @@ def build_parser(only_run=False):
     rare.add_argument("--est", type=_minutes, metavar="TIME",
                       help="how long it will take, for whoever looks at the queue (90 or 90m, 1.5h)")
 
-    r.add_argument("--priority", type=int, default=2, choices=(1, 2, 3),
+    r.add_argument("--priority", type=_priority, default=2, metavar="1|2|3",
                    help="1 = someone is waiting, 2 = normal, 3 = background")
     r.add_argument("--label", default="", metavar="TEXT", help="what this is, shown on the dashboard")
     rare.add_argument("--name", default="", help="session name, when no session is given")
@@ -1170,7 +1180,7 @@ def build_parser(only_run=False):
     py = sub.add_parser("priority", help="who is next in the queue: 1 (first), 2 or 3 (last)",
                         description="Changes the priority of a job, and of the jobs started with the same --session. A running job keeps running.")
     py.add_argument("job_id", type=_job_id, help="as `loadcap status` shows it")
-    py.add_argument("priority", type=int, choices=(1, 2, 3))
+    py.add_argument("priority", type=_priority, help="1 (first), 2 (normal) or 3 (background)")
     py.set_defaults(fn=cmd_priority)
 
     dk = sub.add_parser("disk", help="free disk space, and the build folders that take most",
