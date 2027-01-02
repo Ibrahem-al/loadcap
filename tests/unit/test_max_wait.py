@@ -326,7 +326,7 @@ def test_seconds_with_a_unit(text, want):
     assert run_max_wait.seconds(text) == want
 
 
-@pytest.mark.parametrize("text", ["-1", "-5m", "m", "5min", "inf", "nan", "", "30m1h", "1h1h", "1h30", "1h 30m", "hm"])
+@pytest.mark.parametrize("text", ["-1", "-5m", "m", "5min", "inf", "nan", "", "30m1h", "1h1h", "1h30", "1h 30m", "hm", "9" * 400 + "h", "\u0661h\u0663\u0660m"])
 def test_seconds_rejects(text):
     with pytest.raises(argparse.ArgumentTypeError):
         run_max_wait.seconds(text)

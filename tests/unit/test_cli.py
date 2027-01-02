@@ -1230,7 +1230,7 @@ def test_awake_minutes_or_hours(monkeypatch, text, minutes):
     assert calls == [minutes]
 
 
-@pytest.mark.parametrize("text", ["0h", "h", "2d", "infh", "1e308h", "2m30s", "30m1h", "1h1h", "1h30", "1h 30m", "hm"])
+@pytest.mark.parametrize("text", ["0h", "h", "2d", "infh", "1e308h", "2m30s", "30m1h", "1h1h", "1h30", "1h 30m", "hm", "9" * 400 + "h", "\u0661h\u0663\u0660m"])
 def test_awake_refuses_invalid_duration(monkeypatch, capsys, text):
     monkeypatch.setattr(cli, "keep_awake", lambda minutes: pytest.fail("unexpected hold"))
     assert run_cli("awake", "-m", text) == 2

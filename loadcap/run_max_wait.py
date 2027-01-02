@@ -25,7 +25,7 @@ GRACE_S = 5.0           # a coordinator that is just restarting gets this much l
 AGENT_IDS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID")
 
 
-_COMPOUND = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?")
+_COMPOUND = re.compile(r"(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s)?")
 
 
 def seconds(text):
@@ -33,14 +33,15 @@ def seconds(text):
     90s, 5m, 1.5h and 1h30m say the unit."""
     m = _COMPOUND.fullmatch(text) if text else None
     if m and any(m.groups()):
-        h, mins, secs = (int(g or 0) for g in m.groups())
-        return float(h * 3600 + mins * 60 + secs)
-    unit = text[-1:] if text[-1:] in ("s", "m", "h") else ""
-    factor = {"": 1, "s": 1, "m": 60, "h": 3600}[unit]
-    try:
-        n = float(text[:-len(unit)] if unit else text) * factor
-    except ValueError:
-        n = -1.0
+        h, mins, secs = (float(g or 0) for g in m.groups())
+        n = h * 3600 + mins * 60 + secs
+    else:
+        unit = text[-1:] if text[-1:] in ("s", "m", "h") else ""
+        factor = {"": 1, "s": 1, "m": 60, "h": 3600}[unit]
+        try:
+            n = float(text[:-len(unit)] if unit else text) * factor
+        except ValueError:
+            n = -1.0
     if not math.isfinite(n) or n < 0:
         raise argparse.ArgumentTypeError("%r (or LOADCAP_MAX_WAIT) is not a time such as 90, 5m or 1h" % text)
     return n
