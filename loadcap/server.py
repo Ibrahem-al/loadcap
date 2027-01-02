@@ -38,13 +38,13 @@ def main():
 
     import uvicorn
 
-    from loadcap import run_memory, sandbox_queue, service
+    from loadcap import run_memory, sandbox_queue, service, system
     from loadcap.core import LOG_DIR, PORT, RUN_DIR, check_instance
 
     check_instance()
     port = listen(PORT)
     service.make_home()
-    os.makedirs(LOG_DIR, exist_ok=True)
+    system.private_folder(LOG_DIR, close=True)
     os.makedirs(RUN_DIR, exist_ok=True)
     taken = service.home_taken(keep=True)
     if taken:

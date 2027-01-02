@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loadcap",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Queues heavy builds and tests of parallel Copilot sessions on one computer. A hook puts commands such as cargo build or npm test behind the local queue loadcap, where they wait until their CPU and RAM fit next to the jobs of other sessions, agents and terminals. macOS and Linux. Needs the free loadcap command.",
   "author": { "name": "the loadcap authors", "url": "https://github.com/Ibrahem-al/loadcap" },
   "homepage": "https://ibrahem-al.github.io/loadcap/",

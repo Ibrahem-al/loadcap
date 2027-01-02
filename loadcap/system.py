@@ -8,6 +8,7 @@ The coordinator (core/) works with process groups and signals. It imports `os` a
 modules, and on Windows the same with the few names added that are missing there.
 """
 import atexit
+import glob
 import os
 import shutil
 import signal
@@ -255,11 +256,36 @@ def leave(code):
     os._exit(code or 0)
 
 
-def private_folder(path):
-    """Make a folder for this user alone. Not with 0o700 on Windows: there Python 3.12.4 and newer then lets in only the owner and
+def private_folder(path, close=False):
+    """Make a folder for this user alone. close: and close one of ours that is there already. Not with 0o700 on Windows: there Python 3.12.4 and newer then lets in only the owner and
     administrators, and what a program makes that runs as administrator belongs to the administrators. After that the same user could
     not open it from an ordinary terminal. (A folder in the user's own is private there anyway.)"""
     os.makedirs(path, 0o777 if WINDOWS else 0o700, exist_ok=True)
+    if close and not WINDOWS:
+        st = os.stat(path)
+        if st.st_mode & 0o077 and st.st_uid == os.getuid():
+            try:
+                os.chmod(path, st.st_mode & 0o700)
+            except OSError:         # (not every file system can)
+                pass
+
+
+def private_file(path):
+    """Make an empty file for this user alone before SQLite does, and close one that is there already: the folder around it may be open to
+    others (make_home in service.py), and SQLite gives the files beside it the same rights. Never opened when it is there: closing it
+    would drop the locks that this process has on it. What can't be changed stays as it is."""
+    if WINDOWS:
+        return
+    try:
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except OSError:
+        for p in [path + end for end in ("", "-wal", "-shm", "-journal")] + glob.glob(glob.escape(path) + ".damaged-*"):
+            try:
+                st = os.stat(p)
+                if st.st_mode & 0o077 and st.st_uid == os.getuid() and stat.S_ISREG(st.st_mode):
+                    os.chmod(p, st.st_mode & 0o700)
+            except OSError:
+                pass
 
 
 def start_of(path, most=1 << 20):

@@ -499,6 +499,7 @@ def home_taken(keep=False):
     if os.path.exists(path + ".lock"):
         return None
     try:
+        system.private_file(path)
         _lock = sqlite3.connect(path, timeout=min(1, LOCK_S))      # (SQLite's lock: the same on all systems, and gone with the process)
         try:
             _lock.execute("BEGIN EXCLUSIVE")
@@ -696,7 +697,7 @@ def _start(wait):
         owner = None
     if owner:           # (without this folder and a log that can be written, launchd and systemd start nothing and don't say why)
         make_home()
-        os.makedirs(os.path.dirname(log_path()), exist_ok=True)
+        system.private_folder(os.path.dirname(log_path()), close=True)
         open(log_path(), "ab").close()
     if owner == "launchd":
         if launchd_loaded():
@@ -738,7 +739,7 @@ def _spawn_detached(wait):
     run_dir = os.path.join(home(), "run")
     make_home()
     os.makedirs(run_dir, exist_ok=True)
-    os.makedirs(os.path.dirname(log_path()), exist_ok=True)
+    system.private_folder(os.path.dirname(log_path()), close=True)
     lock = os.path.join(run_dir, "start.lock")
     try:
         os.mkdir(lock)

@@ -373,7 +373,7 @@ From now on you can build on these. A test (`tests/unit/test_for_tool_makers.py`
 - SIGTERM, SIGINT and SIGHUP to `loadcap run`, as above
 - `loadcap status --json`: the names and meaning of its fields while `schema` is 1. New fields and new values of `state` and `result` can come: ignore what you don't know
 - `loadcap pause`, `resume`, `stop` and `cancel` with an id
-- `loadcap --version`, which prints `loadcap 0.8.0`
+- `loadcap --version`, which prints `loadcap 0.8.1`
 
 **Not promised:** the words on stderr and in `reason`, the files in `~/.loadcap`, and the [HTTP API](API.md), which can change with each release.
 

@@ -16,7 +16,7 @@ import urllib.request
 import psutil
 import pytest
 
-from loadcap import __version__, cli, doctor, install, project_file, run_cmd, run_guard, run_limits, server, service, system
+from loadcap import __version__, cli, db, doctor, install, project_file, run_cmd, run_guard, run_limits, server, service, system
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from instance import Instance  # noqa: E402
@@ -766,6 +766,48 @@ def test_the_data_folder_is_for_this_user_alone(home, monkeypatch, tmp_path):
     monkeypatch.setenv("LOADCAP_HOME", str(tmp_path / "shared"))
     service.make_home()
     assert mode(tmp_path / "shared") == "0o755"     # somebody else's choice
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
+def test_a_folder_of_logs_that_was_open_is_closed_at_the_next_start(instance, tmp_path, monkeypatch):
+    logs = tmp_path / "lc" / "logs"
+    logs.mkdir(parents=True)
+    logs.chmod(0o755)
+    monkeypatch.setattr(service, "server_argv", lambda: [sys.executable, "-c", "raise SystemExit(1)"])
+    assert service.start(quiet=True, wait=30) is False
+    assert oct(logs.stat().st_mode & 0o777) == "0o700"
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
+@pytest.mark.parametrize("older", [False, True])
+def test_the_database_in_an_open_folder_is_for_this_user_alone(monkeypatch, tmp_path, older):
+    """The folder keeps its rights (see above), but whole command lines are in the file, and who can read it can lock it."""
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o755)
+    monkeypatch.setenv("LOADCAP_HOME", str(shared))
+    monkeypatch.delenv("LOADCAP_DB", raising=False)
+    names = ["state.db", "state.db-shm", "state.db-wal", "state.db.in-use"]
+    if older:                                       # (as versions before this one left them)
+        con = sqlite3.connect(str(shared / "state.db"))
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("CREATE TABLE old (x)")
+        (shared / "state.db.in-use").touch()
+        names.append("state.db.damaged-20261220-101010")      # (kept by an older version, see _put_aside_damaged in db.py)
+        (shared / names[-1]).touch()
+        for n in names:
+            (shared / n).chmod(0o644)
+    assert service.home_taken() is None
+    d = db.DB(str(shared / "state.db"))
+    try:
+        d.kv_set("k", 1)
+        modes = {n: oct((shared / n).stat().st_mode & 0o777) for n in names}
+        assert d.kv_get("k") == 1 and (not older or d.q("SELECT * FROM old") == [])
+    finally:
+        d.conn.close()
+        if older:
+            con.close()
+    assert modes == {n: "0o600" for n in names}
 
 
 def test_on_windows_no_folder_is_closed_to_its_own_user(monkeypatch, tmp_path):

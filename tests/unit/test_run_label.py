@@ -36,6 +36,14 @@ def test_a_label_that_was_given_stays():
     assert label("deploy", options=["--label", "token=demo"]) == "token=demo"
 
 
+@pytest.mark.parametrize("name", ["API_TOKEN=HIDDEN", "curl -H 'Authorization: Bearer HIDDEN12345' x.test"])
+def test_why_it_did_not_start_is_told_as_the_label_is(name):
+    """(Somebody has quoted the whole command, or put a variable after the `--`.)"""
+    why = run_cmd.reason([name, "a"], FileNotFoundError())
+    assert why.startswith("command not found: ") and "HIDDEN" not in why and "[secret]" in why
+    assert run_cmd.reason(["./gen all"], PermissionError(13, "Permission denied")) == "cannot run ./gen all: Permission denied"
+
+
 def test_the_report_knows_such_a_label_for_the_command():
     """...and shows paths from the folder of the job, as for every other command."""
     j = {"label": "/work/shop/deploy --password [secret]", "unnamed": True, "cwd": "/work/shop",

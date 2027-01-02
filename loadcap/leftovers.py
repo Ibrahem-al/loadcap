@@ -406,7 +406,7 @@ def _weigh(item, agents, kids, now, min_age):
         doubts.append("can't tell whether it was started with nohup")
     script = kinds.shell_script(item.root.argv)
     if script:
-        doubts.append("a script runs it (%s)" % os.path.basename(script))
+        doubts.append("a script runs it (%s)" % _printable(os.path.basename(script)))
     others = [_line(p.argv, p.cwd(), 80) for p in _unknown(item.root, main, kids, item.ports)]
     if others:
         doubts.append("this would be ended too: " + ", ".join(others[:3]) + (" and %d more" % (len(others) - 3) if others[3:] else ""))
@@ -440,7 +440,7 @@ def _weigh_streams(item, streams):
     elif out is None:
         doubts.append("can't tell where its output goes")
     elif out not in ("pipe", "closed pipe", "terminal") and not AGENTS_FILE.search(out):
-        doubts.append("its output was sent to %s, so it may be meant to stay" % ("/dev/null" if out == "null" else os.path.basename(out)))
+        doubts.append("its output was sent to %s, so it may be meant to stay" % ("/dev/null" if out == "null" else _printable(os.path.basename(out))))
     return True
 
 

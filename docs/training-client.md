@@ -89,7 +89,7 @@ of the module and act on that one.
 | `keep` | 2 | How many checkpoints of this run to keep |
 | `extras` | `()` | Keys of `state` that are left out when saving takes over 5% of the interval |
 | `private` | `False` | Never on a [public page](relay.md#publish-the-page) |
-| `run` | the label | Name of the run for metrics |
+| `run` | the label | Name of the run for metrics. In the cloud, the job's id is added to a name that is another job's label or that another session or tab uses. To go on with that curve, give the job the same label |
 | `offline` | `$LOADCAP_OFFLINE` | Save and restore, but talk to nobody |
 | `allow_foreign` | `False` | Write into a folder that another live run owns |
 | `session_id`, `tab_id`, `job_id` | `$LOADCAP_SESSION_ID`, none, `$LOADCAP_JOB_ID` | Session, tab and job to join. `loadcap run` sets the first and last |

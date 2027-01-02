@@ -203,6 +203,17 @@ def test_policy_files_in_other_places_keep_every_command_as_it_is(proj, home, ke
     assert ask(proj, "cargo build") is None
 
 
+@pytest.mark.parametrize("variable, name", [("GEMINI_CLI_SYSTEM_SETTINGS_PATH", "ours.json"), ("GEMINI_CLI_SYSTEM_DEFAULTS_PATH", "defaults.json"),
+                                            ("GEMINI_CLI_SYSTEM_SETTINGS_PATH", "system-defaults.json")])
+@pytest.mark.parametrize("settings", ['{"tools": {"exclude": ["run_shell_command(cargo build)"]}}', '{"adminPolicyPaths": ["/opt/rules"]}'])
+def test_settings_of_the_system_in_another_place_count(proj, tmp_path, monkeypatch, variable, name, settings):
+    """(system-defaults.json is looked for beside the settings of the system)"""
+    monkeypatch.setenv(variable, str(tmp_path / "company" / ("settings.json" if name == "system-defaults.json" else name)))
+    assert ask(proj, "cargo build")             # (there is no such file)
+    put(tmp_path / "company" / name, settings)
+    assert ask(proj, "cargo build") is None
+
+
 @pytest.mark.parametrize("settings", ['{"tools": {"exclude": ["run_shell_command(cargo build)"]}}', '{"policyPaths": ["team.toml"]}'])
 def test_the_rules_of_the_session_count_after_a_cd(proj, settings):
     """web/ is a repository of its own there; the session goes on in its project."""

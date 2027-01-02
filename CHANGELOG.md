@@ -7,6 +7,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.1] - 2027-01-02
+
+Only security repairs. What to do after the upgrade:
+
+- **Everybody:** `loadcap shutdown`, then `loadcap start`.
+- **If you have [a relay](docs/relay.md) of your own:** look at its address in `loadcap doctor`. 0.8.1 keeps the one that it finds. If it isn't yours, [set yours](docs/relay.md#configuring-loadcap) with `relay_url` and change the token.
+- **If you use loadcap's extension in Gemini CLI:** `gemini extensions update loadcap`, then start Gemini CLI again.
+
+The first three have [an advisory](https://github.com/Ibrahem-al/loadcap/security/advisories) that says who is affected.
+
+### Security
+
+- The relay token stays with the address of your relay. Before, a program on your computer could have it sent to another one. To move your relay, also set
+  [`relay_url`](docs/relay.md#configuring-loadcap) in `config.json`.
+- Numbers of a cloud job no longer go into the curve of another job. A name that is another job's label, or that another session or tab uses, gets the job's id added.
+  [To go on with a curve](docs/training-client.md), give the new job the same label. A `|` in the name of a cloud job's metric becomes a `/`.
+- Gemini CLI: loadcap's extension reads an administrator's settings also where `GEMINI_CLI_SYSTEM_SETTINGS_PATH` and `GEMINI_CLI_SYSTEM_DEFAULTS_PATH` say they are, and in
+  `system-defaults.json`. A rule in there now holds for commands that loadcap would queue.
+- The database and the logs are for you alone, also when `LOADCAP_HOME` names a folder that others can read. The first start closes those that are there already. `~/.loadcap` itself was private before.
+  On Windows nothing changes: files there have the rights of the folder.
+- `loadcap status`, `start`, `doctor` and `leftovers` show what other programs and file names give them as plain text, so that none can change what your terminal shows.
+- The reason of a job that couldn't start hides credentials as its label does. Reasons that are in the history already stay as they are.
+
 ## [0.8.0] - 2027-01-01
 
 **Did you save a hook file with `loadcap hook NAME --write`** (Cursor, Copilot CLI, opencode, Kilo Code, Cline, Antigravity, Qwen Code)? Run that command again after the upgrade.

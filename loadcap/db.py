@@ -8,6 +8,8 @@ import sqlite3
 import threading
 import time
 
+from . import system
+
 LOG = logging.getLogger("loadcap")
 
 SCHEMA = """
@@ -251,7 +253,9 @@ class DB:
     def __init__(self, path, _reader=False):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         if not _reader:
+            system.private_file(path)
             _put_aside_damaged(path)
+            system.private_file(path)
         self.path = path
         self.locked = False             # is a lock the reason for the copy in memory, and not a full disk?
         self._file, self._written = None, 0         # the connection to the file while the copy is in use; rows written by earlier ones

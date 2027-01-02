@@ -93,6 +93,12 @@ def test_a_script_that_runs_it_makes_it_a_maybe():
     assert not i.certain and any("dev.sh" in d for d in i.doubts)
 
 
+def test_file_names_are_shown_as_one_line_of_text():
+    odd = "a\x1b[2K\r\nb"
+    for found in (only(Fake(10, ["bash", odd + ".sh"]), Fake(11, VITE, ppid=10)), only(Fake(10, VITE, streams={0: "null", 1: "/w/%s.log" % odd}))):
+        assert "a?[2K??b." in found.doubts[0] and all(line.isprintable() for line in leftovers.lines(found))
+
+
 IMPORT = ["python", "import_customers.py"]
 
 
