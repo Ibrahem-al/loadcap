@@ -3,6 +3,7 @@ import os
 import signal
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -33,7 +34,8 @@ class Processes(object):
 
 @pytest.fixture
 def table(monkeypatch):
-    monkeypatch.setattr(system, "WINDOWS", False)
+    # Only the process table is simulated. The database needs the real platform.
+    monkeypatch.setattr(unwaited, "system", SimpleNamespace(WINDOWS=False))
     return Processes(monkeypatch)
 
 
@@ -80,7 +82,7 @@ def test_when_it_may_be_meant_so_nothing_is_said(core, table, monkeypatch, what)
     elif what == "outer agent":
         table.chain[OUTER] = ["codex"]
     elif what == "windows":
-        monkeypatch.setattr(system, "WINDOWS", True)
+        monkeypatch.setattr(unwaited.system, "WINDOWS", True)
     if what != "late":                              # (the coordinator was restarted after the agent had ended)
         says(core)
     else:
