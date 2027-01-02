@@ -912,6 +912,10 @@ def _parse_disk_gb(text):
 
 def _parse_minutes(text):
     """For awake and --est, a plain number is minutes, just as with an explicit m."""
+    m = re.fullmatch(r"(?:([0-9]+)h)?(?:([0-9]+)m)?", text) if text else None
+    if m and any(m.groups()):
+        h, mins = (float(g or 0) for g in m.groups())
+        return h * 60 + mins
     if text.endswith("h"):
         return float(text[:-1]) * 60
     return float(text.removesuffix("m"))
