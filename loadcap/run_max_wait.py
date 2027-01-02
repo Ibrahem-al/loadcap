@@ -43,13 +43,13 @@ def seconds(text):
         except ValueError:
             n = -1.0
     if not math.isfinite(n) or n < 0:
-        raise argparse.ArgumentTypeError("%r (or LOADCAP_MAX_WAIT) is not a time such as 90, 5m or 1h" % text)
+        raise argparse.ArgumentTypeError("%r (or LOADCAP_MAX_WAIT) is not a time such as 90, 5m, 1h or 1h30m" % text)
     return n
 
 
 def add_options(parser, rare):
     parser.add_argument("--max-wait", type=seconds, metavar="TIME", default=os.environ.get("LOADCAP_MAX_WAIT") or None,
-                        help="give up when the command has not started after this time (90 or 90s, 5m, 1.5h): exit code %d, "
+                        help="give up when the command has not started after this time (90 or 90s, 5m, 1.5h, 1h30m): exit code %d, "
                              "and the same command run again within 10 minutes keeps its place in the queue "
                              "(default: $LOADCAP_MAX_WAIT, else no limit)" % EX_GAVE_UP)
     rare.add_argument("--strict", action="store_true",
