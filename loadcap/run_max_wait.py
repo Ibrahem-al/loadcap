@@ -25,9 +25,16 @@ GRACE_S = 5.0           # a coordinator that is just restarting gets this much l
 AGENT_IDS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID")
 
 
+_COMPOUND = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?")
+
+
 def seconds(text):
     """The value of --max-wait or LOADCAP_MAX_WAIT, in seconds; 0 is no limit. A plain number is seconds, and
-    90s, 5m and 1.5h say the unit."""
+    90s, 5m, 1.5h and 1h30m say the unit."""
+    m = _COMPOUND.fullmatch(text) if text else None
+    if m and any(m.groups()):
+        h, mins, secs = (int(g or 0) for g in m.groups())
+        return float(h * 3600 + mins * 60 + secs)
     unit = text[-1:] if text[-1:] in ("s", "m", "h") else ""
     factor = {"": 1, "s": 1, "m": 60, "h": 3600}[unit]
     try:

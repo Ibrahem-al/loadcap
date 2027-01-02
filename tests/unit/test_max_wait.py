@@ -321,12 +321,12 @@ def test_what_is_recorded_when_the_coordinator_stays_away(world, run, monkeypatc
 
 
 # --------------------------------------------------------------------------------------------- the option, the lists
-@pytest.mark.parametrize("text,want", [("90", 90), ("90s", 90), ("5m", 300), ("1.5h", 5400), ("0", 0), ("0m", 0)])
+@pytest.mark.parametrize("text,want", [("90", 90), ("90s", 90), ("5m", 300), ("1.5h", 5400), ("1h30m", 5400), ("2m30s", 150), ("0", 0), ("0m", 0)])
 def test_seconds_with_a_unit(text, want):
     assert run_max_wait.seconds(text) == want
 
 
-@pytest.mark.parametrize("text", ["-1", "-5m", "m", "5min", "inf", "nan", ""])
+@pytest.mark.parametrize("text", ["-1", "-5m", "m", "5min", "inf", "nan", "", "30m1h", "1h1h", "1h30", "1h 30m", "hm"])
 def test_seconds_rejects(text):
     with pytest.raises(argparse.ArgumentTypeError):
         run_max_wait.seconds(text)
