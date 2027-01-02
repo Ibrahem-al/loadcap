@@ -195,7 +195,56 @@ def test_a_waiting_job_is_not_called_running_nor_a_stopped_one_paused(monkeypatc
     assert mcp_server.tool_status({})["active_jobs_by_state"] == {"running": 1, "waiting": 1, "paused": 1, "stopped": 2}
 
 
-def test_list_jobs_distinguishes_stopping_from_pausing(monkeypatch):
+def test_list_jobs_reports_whole_second_durations_for_running_and_waiting(monkeypatch):
+    monkeypatch.setattr(mcp_server.time, "time", lambda: 1000.0)
+    state = {
+        "jobs": [
+            {"id": "j_run_later", "state": "running", "pid": 1, "started_at": 970, "running_since": 980},
+            {"id": "j_run_first", "state": "running", "pid": 2, "started_at": 960, "running_since": 950},
+            {"id": "j_run_plain", "state": "running", "pid": 3, "started_at": 995},
+            {"id": "j_run_unknown", "state": "running", "pid": 4},
+            {"id": "j_run_future", "state": "running", "pid": 5, "started_at": 1005},
+            {"id": "j_wait_since", "state": "running", "pid": None, "created_at": 900},
+            {"id": "j_wait_created", "state": "running", "pid": None, "created_at": 900},
+            {"id": "j_wait_job", "state": "queued", "pid": None, "created_at": 900},
+            {"id": "j_wait_unknown", "state": "running", "pid": None},
+            {"id": "j_paused", "state": "paused", "pid": 8, "frozen": True, "created_at": 800},
+            {"id": "j_pausing", "state": "pausing", "exit_after_save": False, "started_at": 800},
+            {"id": "j_stopping", "state": "pausing", "exit_after_save": True, "started_at": 800},
+            {"id": "j_stopped", "state": "paused", "pid": 9, "exited": True, "started_at": 800},
+        ],
+        "queue": [
+            {"job_id": "j_wait_since", "waiting_since": 990, "created_at": 980},
+            {"job_id": "j_wait_created", "created_at": 940},
+            {"job_id": "j_wait_job"},
+            {"job_id": "j_wait_unknown"},
+        ],
+    }
+    monkeypatch.setattr(mcp_server, "api", lambda method, path: state)
+    rows = {j["id"]: j for j in mcp_server.tool_list_jobs({})["jobs"]}
+
+    assert rows["j_run_later"]["state"] == "running"
+    assert rows["j_run_later"]["running_for_s"] == 20
+    assert rows["j_run_first"]["running_for_s"] == 40
+    assert rows["j_run_plain"]["running_for_s"] == 5
+    assert rows["j_run_unknown"]["running_for_s"] is None
+    assert rows["j_run_future"]["running_for_s"] == 0
+    assert "waiting_for_s" not in rows["j_run_later"]
+
+    assert rows["j_wait_since"]["state"] == "waiting"
+    assert rows["j_wait_since"]["waiting_for_s"] == 10
+    assert rows["j_wait_created"]["waiting_for_s"] == 60
+    assert rows["j_wait_job"]["waiting_for_s"] == 100
+    assert rows["j_wait_unknown"]["waiting_for_s"] is None
+    assert "running_for_s" not in rows["j_wait_since"]
+
+    for jid in ("j_paused", "j_pausing", "j_stopping", "j_stopped"):
+        assert "running_for_s" not in rows[jid]
+        assert "waiting_for_s" not in rows[jid]
+
+    description = next(t["spec"]["description"] for t in mcp_server.TOOLS if t["spec"]["name"] == "list_jobs")
+    assert "running_for_s" in description and "waiting_for_s" in description
+
     state = {"jobs": [{"id": "j_save", "state": "pausing", "exit_after_save": False},
                       {"id": "j_cancel", "state": "pausing", "exit_after_save": True}]}
     monkeypatch.setattr(mcp_server, "api", lambda method, path: state)

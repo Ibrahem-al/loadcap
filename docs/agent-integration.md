@@ -384,7 +384,7 @@ Keep the full path: a name alone is looked up in `PATH`, which may begin with a 
 |---|---|
 | `status` | how busy the machine is, your limits in force, how many jobs run and wait. Codex can also [show the queue in its footer](look.md#codex-cli) |
 | `would_fit` | would a job of this size, with or without the GPU, start now, wait or be refused? Reserves nothing |
-| `list_jobs` | the unfinished jobs, and why one waits |
+| `list_jobs` | the unfinished jobs, why one waits, and for how many seconds a running or waiting job has been in that state |
 | `pause_job`, `resume_job` | pause a job, let it go on |
 | `stop_job` | **ends a job; unsaved work is lost** |
 | `set_cpu_cap` | slow all jobs, as [`loadcap cap`](control.md#only-slow-the-jobs-without-a-limit-on-what-they-ask-for) does; 0 lifts it |
