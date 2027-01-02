@@ -105,6 +105,7 @@ If you do, **add the key to it**: replacing the file drops what was in there, al
 | [`job_nice`](#low-priority-for-every-run-job_nice) | `0` | runs every `loadcap run` at a lower priority, `1` to `19` | at once, for new runs |
 | [`sandbox_queue`](#commands-in-an-agents-sandbox-sandbox_queue) | `true` | `false`: no queue from inside an agent's sandbox | after a restart |
 | [`allow_relaunch`](#relaunch-allow_relaunch) | `false` | Resume may start an ended job again | after a restart |
+| [`relay_url`](relay.md#configuring-loadcap) | unset | The new address of your relay, when it moves | after a restart |
 
 To restart: `loadcap shutdown`, then `loadcap start`. `loadcap doctor` says when something in the file can't be used.
 

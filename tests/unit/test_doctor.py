@@ -10,6 +10,7 @@ import pytest
 
 from loadcap import agents, check, cli, doctor, install, service, shims, system
 from loadcap.check import NOTE, OK, TODO
+from loadcap.core import settings_table
 
 
 @pytest.fixture
@@ -153,6 +154,24 @@ def test_another_server_that_says_ok_is_not_loadcap(serve, monkeypatch, body, st
     monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")          # (a proxy cannot reach this machine's own ports)
     got, _, words = doctor.check_coordinator()
     assert service.healthy() and got == state and ("does not look like loadcap" in words) == (state == TODO)
+
+
+def test_what_answers_on_the_port_can_not_steer_the_terminal(monkeypatch, capsys):
+    """Every program of this computer can take the port while loadcap is off, and change the settings while it runs."""
+    evil = "\x1b]0;x\x07\nTO DO"
+    job = {"id": "j_1" + evil, "label": "build" + evil, "state": "running" + evil, "backend": "mac", "pid": 1}
+    monkeypatch.setattr(cli, "api", lambda method, path: {"server": {"version": "99.0" + evil}, "jobs": [job], "leases": [],
+                                                          "heat": {"level": 1, "limit_rpm": 1, "status": "s" + evil, "action": "a" + evil}})
+    assert cli.cmd_status(None) == 0
+    monkeypatch.setattr(service, "healthy", lambda **kw: True)
+    monkeypatch.setattr(doctor, "_server_version", lambda: "99.0" + evil)
+    monkeypatch.setattr(doctor, "_settings", lambda: {"public_site_url": "https://a" + evil})
+    said = capsys.readouterr().out + "\n".join(words for _, _, words in [doctor.check_coordinator()] + doctor.check_relay())
+    assert "99.0 ]0;x TO DO is running" in said and "https://a ]0;x TO DO" in said and "j_1 ]0;x TO DO" in said
+    assert "\x1b" not in said and "\x07" not in said and "\nTO DO" not in said
+    with pytest.raises(settings_table.ApiError):
+        settings_table.clean("public_site_url", "https://a\x1b]0;x\x07", "")
+    assert settings_table.clean("public_site_url", "https://relay.example/", "") == "https://relay.example"
 
 
 @pytest.mark.parametrize("settings", [{"public_site_url": ""}, {}, None])

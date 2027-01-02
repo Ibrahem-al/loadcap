@@ -84,6 +84,10 @@ And the same token as `PUBLISH_TOKEN`, in a file that only you can read:
 The variable `LOADCAP_RELAY_TOKEN` works too and wins over the file, but the background service doesn't pass it on.
 A changed token is read within 10 minutes, or as soon as the relay refuses the old one.
 
+The token stays with the first address that was set for it, since any program on your computer can change `public_site_url`. To move to
+another address, or to correct a wrong one, write it into `~/.loadcap/config.json` as `"relay_url": "https://<new-relay>"`, restart loadcap,
+and then set `public_site_url` as above.
+
 ## Publish the page
 
 Look first at what would be sent: `http://127.0.0.1:7777/publish/preview`. Then press **Publish** on the dashboard, or:

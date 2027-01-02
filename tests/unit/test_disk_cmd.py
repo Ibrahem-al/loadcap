@@ -107,6 +107,13 @@ def test_a_folder_with_the_source_in_it_is_no_build_folder(tmp_path):
     assert disk_cmd.find(str(tmp_path), time.monotonic() + LATER) == [(str(tmp_path / "out"), "cmake --build out --target clean")]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="no such names there")
+def test_the_name_of_a_cmake_folder_is_shown_as_text(tmp_path):
+    fill(tmp_path / "a\x1b[2Kb" / "CMakeCache.txt")
+    (_, how), = disk_cmd.find(str(tmp_path), time.monotonic() + LATER)
+    assert how == "cmake --build 'a [2Kb' --target clean"
+
+
 def test_the_cache_of_zig(tmp_path):
     """It only grows."""
     fill(tmp_path / "build.zig", 1)

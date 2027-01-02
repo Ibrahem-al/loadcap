@@ -355,7 +355,7 @@ loadcap_prompt() { RPROMPT="${$(loadcap status --line)%% · *}" }
 add-zsh-hook precmd loadcap_prompt
 ```
 
-**Bash** (tried with Git Bash 5.2.37 on Windows), in `~/.bashrc` after you set `PS1`:
+**Bash** (tried with 5.2.21 on Ubuntu, 3.2.57 on macOS and Git Bash 5.2.37 on Windows), in `~/.bashrc` after you set `PS1`:
 
 ```bash
 loadcap_prompt() {

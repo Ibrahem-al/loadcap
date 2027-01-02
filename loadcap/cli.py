@@ -148,7 +148,7 @@ def _fan_line(st):
         status = "no_readings"
     return "Fan limit: %s. Now: %s%s" % (
         "off" if not rpm else "%s (%s RPM)" % (name, rpm) if name in ("quiet", "balanced") else "%s RPM" % rpm,
-        FANS.get(status, status), " (%s)" % heat["action"] if heat.get("action") and status != "ok" else "")
+        FANS.get(status) or run_wait.plain(status), " (%s)" % run_wait.plain(heat["action"], 200) if heat.get("action") and status != "ok" else "")
 
 
 def _about(j, state, position, reason, st):
@@ -214,7 +214,8 @@ def cmd_status(args):
     for j, state, position, reason in active:
         about = _about(j, state, position, reason, st)
         pid = "-" if j.get("exited") else str(j.get("pid") or "-")      # (an exited job's last pid may belong to someone else now)
-        print("  %s  %-14s  pid=%-6s  %s%s%s" % (j["id"], job_words.shown(j, state), pid, run_wait.plain(j["label"], 200),
+        jid, shown = run_wait.plain(j["id"]), run_wait.plain(job_words.shown(j, state))
+        print("  %s  %-14s  pid=%-6s  %s%s%s" % (jid, shown, pid, run_wait.plain(j["label"], 200),
                                                  where[j["id"]], " [%s]" % ", ".join(about) if about else ""))
     for line in run_nested.status_lines(st):
         print(line)

@@ -14,7 +14,7 @@ To try a change to the copy here, put `src/loadcap` into the `.devcontainer` fol
 
 | Option | Default | |
 |---|---|---|
-| `version` | `latest` | the newest release, a release such as `0.8.0`, or `main`: the newest state of the main branch |
+| `version` | `latest` | the newest release, a release such as `0.8.1`, or `main`: the newest state of the main branch |
 
 It needs Python 3.9 or newer. If there is none, it installs the system's with `apt-get`, `apk` or `dnf`.
 

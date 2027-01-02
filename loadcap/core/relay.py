@@ -6,7 +6,7 @@ import sqlite3
 
 from .config import (LOG, RELAY_SEQ_RESET_S)
 from .procs import now
-from .validate import (ApiError, fnum)
+from .validate import (ApiError, fnum, text)
 
 
 class RelayMixin(object):
@@ -113,6 +113,28 @@ class RelayMixin(object):
         self.job_flag(j, "quarantine", "a report from '%s' could not be stored and was set aside (the rest was applied)" % j["label"],
                       cooldown=3600, private=True)
 
+    def _relayed_runs(self, j):
+        """-> f(run): the run under which a number that this job sent over the relay is kept. Its own label, or a name that is no other
+        job's label and that only jobs of the same session and tab have used. Else the job's id is added to it: nothing is lost, and
+        the other job's curve stays as it is."""
+        mine = (j["id"], j["session_id"] or "", j["session_id"] or "", j["tab_id"] or "")
+        labels, names = {r["label"] for r in self.db.q("SELECT label FROM jobs WHERE id!=?", mine[:1])}, {}
+
+        def name(run):
+            run = text(run or j["label"], 1000)
+            if run not in names:
+                taken = run != j["label"] and (run in labels or self.db.one(
+                    "SELECT 1 AS x FROM metrics WHERE run=? AND COALESCE(job_id,'')!=? "
+                    "AND (?='' OR COALESCE(session_id,'')!=? OR COALESCE(tab_id,'')!=?) LIMIT 1", (run,) + mine))
+                names[run] = "%s (%s)" % (run[:900], j["id"]) if taken else run
+            return names[run]
+        return name
+
+    @staticmethod
+    def _relayed_name(name):
+        """The dashboard knows a curve as "<run>|<name>": a name with a | in it could be taken for the curve of another job."""
+        return text(name, 1000).replace("|", "/")
+
     def apply_relay_item(self, jid, item):
         """One buffered progress item from a cloud job (via the Vercel relay)."""
         kind = item.get("kind", "progress")
@@ -122,11 +144,12 @@ class RelayMixin(object):
         if kind == "event":
             self.job_event(j, item.get("msg", ""), item.get("level", "info"), private=bool(item.get("private")))
         elif kind == "metrics":
+            run = self._relayed_runs(j)
             for m in item.get("metrics") or []:
                 if not isinstance(m, dict) or m.get("name") is None:
                     continue
-                m = dict(m, session_id=j["session_id"], tab_id=j["tab_id"], job_id=jid)
-                m.setdefault("run", j["label"])
+                m = dict(m, session_id=j["session_id"], tab_id=j["tab_id"], job_id=jid, run=run(m.get("run")), source="agent",
+                         name=self._relayed_name(m["name"]))
                 if item.get("private"):         # the item is private: so is every metric in it
                     m["private"] = True
                 try:

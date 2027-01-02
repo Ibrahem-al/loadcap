@@ -622,7 +622,7 @@ $queue npm test
 
 ## Tab completion
 
-In **Bash** (tried with Git Bash 5.2.37 on Windows), run these lines from the root of the loadcap checkout:
+In **Bash** (tried with 5.2.21 on Ubuntu, 3.2.57 on macOS and Git Bash 5.2.37 on Windows), run these lines from the root of the loadcap checkout:
 
 ```bash
 mkdir -p ~/.local/share/loadcap

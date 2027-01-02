@@ -750,6 +750,7 @@ async def r_settings():
 @app.put("/settings")
 async def r_settings_put(request: Request):
     patch = await body(request, nan=float("nan"))        # (null means something for some settings: the default)
+    check_relay(patch)
     s, unknown = core.update_settings(patch), settings_table.ignored(patch)
     return jresp(dict(s, ignored=unknown) if unknown else s)
 
@@ -837,6 +838,44 @@ def site():
     return core.settings()["public_site_url"]
 
 
+def relay_moved(url):
+    """Why the relay token may not go to this address, or None. Any program here can change public_site_url, so the token stays
+    with the first address that it was used for, until the user names another one in config.json."""
+    ours = core_mod.USER_CONFIG.get("relay_url") or db.kv_get("relay_url")
+    if not ours or url == (ours.strip().rstrip("/") if isinstance(ours, str) else None):
+        return None
+    return ("public_site_url: your relay token belongs to another address (%s). Only the user may change that: set \"relay_url\" to the "
+            "new address in %s, then run loadcap shutdown and loadcap start, and set public_site_url again" % (ours, core_mod.USER_CONFIG_PATH))
+
+
+def relay_keep(url):
+    """From now on the token belongs to this address."""
+    if url and url != db.kv_get("relay_url"):
+        db.kv_set("relay_url", url)
+
+
+def token_for(url):
+    """The relay token for a request to url, or None."""
+    token = get_token()
+    if not token or relay_moved(url):
+        return None
+    relay_keep(url)
+    return token
+
+
+def check_relay(patch):
+    """Before a PUT /settings is carried out."""
+    if isinstance(patch, dict) and "public_site_url" in patch:
+        url = settings_table.clean("public_site_url", patch["public_site_url"], None)
+        if relay_token() and not relay_moved(site()):
+            relay_keep(site())          # (set, but not used yet)
+        why = url and relay_moved(url)
+        if why:
+            raise core_mod.ApiError(403, why)
+        if relay_token():
+            relay_keep(url)             # (now, and not at the first use: relay_url may be taken out of config.json again before that)
+
+
 _publish_lock = threading.Lock()    # one snapshot at a time, from building it to the relay's answer
 
 
@@ -908,8 +947,12 @@ def relay_error(e):
 async def publish_now():
     """-> {ok: True, bytes, rev} | {ok: False, error, status}. `status` is the HTTP
     status POST /publish answers with. Built and sent in a worker thread, one publish at a time."""
-    url, token = site(), await asyncio.to_thread(get_token)
-    p = core.publish
+    url = site()
+    token, p = await asyncio.to_thread(token_for, url), core.publish
+    if url and relay_moved(url):
+        p.update(last_ok=False, last_error=relay_moved(url))
+        core.changed()
+        return {"ok": False, "error": p["last_error"], "status": 403}
     if not url or not token:
         p.update(last_ok=False, last_error="not configured: set the relay URL (public_site_url) and the relay token (see docs/relay.md)")
         core.changed()
@@ -1004,7 +1047,7 @@ async def relay_push(force_mac=False):
         core.relay_dirty.update(j["id"] for j in core.active_jobs(cloud=True))
     if not core.relay_dirty and not _relay_mac(force_mac)[1]:
         return True
-    token = await asyncio.to_thread(get_token)
+    token = await asyncio.to_thread(token_for, url)
     if not token:
         _relay["push_failed"] = time.monotonic()
         return False
@@ -1032,7 +1075,7 @@ async def relay_drain():
     if not url:
         core.drain_pass(False)      # a drain that cannot run: what earlier drains showed says nothing about now
         return
-    token = await asyncio.to_thread(get_token)
+    token = await asyncio.to_thread(token_for, url)
     if not token:
         core.drain_pass(False)
         return

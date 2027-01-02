@@ -34,7 +34,7 @@ Run `loadcap --version` first. If the command and the coordinator are both old, 
 - On Windows, `where.exe loadcap` lists the copies. The first one counts.
 - If you installed a Git tag such as `@v0.4.0`, pipx and uv keep that version when you ask them to upgrade.
   To follow the default branch, use the command for your installer.
-  To pin a newer release instead, add its tag at the end of the URL, for example `@v0.8.0`.
+  To pin a newer release instead, add its tag at the end of the URL, for example `@v0.8.1`.
 
   - pipx — `pipx install --force git+https://github.com/Ibrahem-al/loadcap`
   - uv — `uv tool install --force git+https://github.com/Ibrahem-al/loadcap`
@@ -46,6 +46,8 @@ Check `loadcap --version` again. Then run `loadcap doctor` and follow its instru
 Your history, learned sizes and older settings stay, and running commands go on. An earlier version lacks later security repairs
 ([changelog](../CHANGELOG.md)). Best do it while no command waits (`loadcap status`): after a minute without loadcap, waiting commands start
 without the queue, and one with `--slot` (with Homebrew also `--max-ram`) isn't started (exit code 69).
+
+**From 0.8.1 to 0.8.0:** the same four lines as below, with `@v0.8.0`. It lacks the security repairs of 0.8.1 and names `relay_url` in `config.json` as unknown.
 
 **From 0.8.0 to 0.7.1** on macOS or Linux. With Homebrew, run `brew uninstall loadcap` before the second line:
 
@@ -448,7 +450,7 @@ commits name them. The maintainer's answers and reviews on GitHub are written wi
   doesn't say how many use it. If you do, [one sentence](https://github.com/Ibrahem-al/loadcap/discussions/103) helps.
 - **What checks it:** automatic tests on macOS, Linux and Windows. The maintainer reviews what others send. The maintainer's own changes are
   merged without a second person looking at them. [Nobody from outside has audited it](SECURITY_REVIEW.md).
-- **Why there are so many releases:** there were 13 on five days (UTC) from 13 December 2026 to 1 January 2027. Some repaired what the one before had missed. 0.5.0, 0.5.1, 0.6.2 and 0.8.0
+- **Why there are so many releases:** there were 14 on six days (UTC) from 13 December 2026 to 2 January 2027. Some repaired what the one before had missed. 0.5.0, 0.5.1, 0.6.2, 0.8.0 and 0.8.1
   closed [security problems](https://github.com/Ibrahem-al/loadcap/security/advisories). Expect faults, and changes between versions.
 - **If it is given up one day:** your projects don't depend on it. Without `loadcap run --` in front, a command is what it was.
   [Uninstalling](../README.md#uninstall) takes a few commands, and the license (Apache-2.0) lets anyone go on with it.

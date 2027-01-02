@@ -127,6 +127,7 @@ def _number(version):
 
 def other_version(running):
     """What to do when the coordinator that runs has another version than this command."""
+    running = run_wait.plain(running)
     if _number(running) > _number(__version__):       # (`init` would put the older one in its place)
         return "loadcap %s is running, but this command is an older one, %s (%s): upgrade or remove it. To go back to %s: %s" % (
             running, __version__, os.path.abspath(sys.argv[0]), __version__, service.how_to_restart())

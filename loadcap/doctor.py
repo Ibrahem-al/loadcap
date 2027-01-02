@@ -180,6 +180,7 @@ def check_relay():
     url = str((_settings() or {}).get("public_site_url") or "").strip()
     if not url:
         return None
+    url = run_wait.plain(url, 300)
     address = (OK, "its address is %s" % url) if url.lower().startswith("https://") else \
         (TODO, "%s is not https, and the token is sent there: use an https:// address" % url)
     return [(state, name, words) for name, (state, words) in (("relay", address), ("relay token", _relay_token()))]

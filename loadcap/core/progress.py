@@ -344,8 +344,9 @@ class ProgressMixin(object):
         if f.get("pid") and f["pid"] != j["pid"]:
             self.command_started(jid, asked)
         if isinstance(b.get("metrics"), dict):
-            run = b.get("run") or j["label"]
+            run = self._relayed_runs(j)(b.get("run")) if via_relay else b.get("run") or j["label"]
             for name, value in b["metrics"].items():
+                name = self._relayed_name(name) if via_relay else name
                 self.insert_metric({"session_id": j["session_id"], "tab_id": j["tab_id"], "job_id": jid,
                                     "run": run, "step": f.get("step", j["step"]), "name": name, "value": value,
                                     "source": "agent", "private": bool(b.get("private"))})

@@ -1,6 +1,6 @@
 {
   "name": "loadcap",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Heavy commands of parallel Kilo sessions wait until their CPU and RAM fit. Needs the free loadcap command.",
   "type": "module",
   "license": "Apache-2.0",

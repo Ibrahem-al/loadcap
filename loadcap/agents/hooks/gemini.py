@@ -39,11 +39,22 @@ def gemini_home():
 
 
 # ---------------------------------------------------------------------------- the user's own permission rules
+SYSTEM = "/Library/Application Support/GeminiCli" if sys.platform == "darwin" else "/etc/gemini-cli"
+
+
 def _texts(cwd, *pattern):
-    system = "/Library/Application Support/GeminiCli" if sys.platform == "darwin" else "/etc/gemini-cli"
-    for d in [gemini_home(), system] + [os.path.join(p, ".gemini") for p in hook._rule_dirs(cwd)]:
+    for d in [gemini_home(), SYSTEM] + [os.path.join(p, ".gemini") for p in hook._rule_dirs(cwd)]:
         for path in glob.glob(os.path.join(glob.escape(d), *pattern)):
             yield read_text(path)
+
+
+def _settings(cwd):
+    """Each settings.json, and the two files of an administrator, which variables can name."""
+    yield from _texts(cwd, "settings.json")
+    path = os.environ.get("GEMINI_CLI_SYSTEM_SETTINGS_PATH") or os.path.join(SYSTEM, "settings.json")
+    for p in (path, os.environ.get("GEMINI_CLI_SYSTEM_DEFAULTS_PATH") or os.path.join(os.path.dirname(path), "system-defaults.json")):
+        if os.path.exists(p):
+            yield read_text(p)
 
 
 def _toml_strings(text, key):
@@ -65,7 +76,7 @@ def prefix_rules(cwd, queued=False):
     """`run_shell_command(npm run)` in settings.json, and commandPrefix in policy files. queued: instead those that name
     `loadcap run`, also regular expressions. (Gemini CLI compares a rule with each command and with the whole line: `cd web && cargo`
     is one for that.)"""
-    for text in _texts(cwd, "settings.json"):       # (may hold comments: read as text)
+    for text in _settings(cwd):       # (may hold comments: read as text)
         for m in re.finditer(r'"(?:run_shell_command|ShellTool)\(((?:[^"\\]|\\.)*)\)"', text):
             rule = hook.pattern_rule(json.loads('"%s"' % m.group(1)))
             if (hook.behind_loadcap(rule) is not None) == queued:
@@ -103,7 +114,7 @@ def regex_rule(cwd, commands, line, new):
 
 def rules_elsewhere(cwd):
     """Does a settings.json name policy files in other places? Those are not looked up, so any command could have a rule."""
-    return any(re.search(r'"(?:policyPaths|adminPolicyPaths)"\s*:\s*\[[^\]]*"', text) for text in _texts(cwd, "settings.json"))
+    return any(re.search(r'"(?:policyPaths|adminPolicyPaths)"\s*:\s*\[[^\]]*"', text) for text in _settings(cwd))
 
 
 def rules_in_flags():

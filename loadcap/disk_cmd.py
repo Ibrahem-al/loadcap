@@ -72,7 +72,7 @@ def advice(name, beside, path, root):
         here, source = (os.path.normcase(os.path.realpath(p)) for p in (path, m.group(1).strip() if m else os.sep))
         return (source + os.sep).startswith(here + os.sep)
     if inside("CMakeCache.txt") and not inside("CMakeLists.txt") and not holds_its_source():
-        return "cmake --build %s --target clean" % system.command_line([name])
+        return "cmake --build %s --target clean" % run_wait.plain(system.command_line([name]), 300)
     if name in MADE_BY:
         return next((how for f, how in MADE_BY[name] if f in beside), None)
     if name == "node_modules":

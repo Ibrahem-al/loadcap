@@ -307,7 +307,7 @@ class Run(object):
         """-> the lease, granted or queued"""
         if system.in_no_folder(self.cmd[0]):        # (it would wait for its turn, only to say this)
             e = FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), self.cmd[0])
-            raise NotRun(_not_started(self.cmd, e), end_reason="not_started", reason=why_not_started(self.cmd, e))
+            raise NotRun(_not_started(self.cmd, e), end_reason="not_started", reason=reason(self.cmd, e))
         args, cpu, memory, limit = self.args, self.cpu, self.memory, self.limit
         program = run_workers.sizing_program(self.about.get("size_name", ""), self.cwd)
         self.sizes = sizes = run_sizes.choose(
@@ -457,7 +457,7 @@ class Run(object):
         try:
             self.proc = memory.popen(self.cmd, env, first=self.guard.naming(self.jid, service.url() if self.box is None else None, self.own))
         except (OSError, run_memory.CannotLimit) as e:
-            raise NotRun(_not_started(self.cmd, e), end_reason="not_started", reason=why_not_started(self.cmd, e))
+            raise NotRun(_not_started(self.cmd, e), end_reason="not_started", reason=reason(self.cmd, e))
         # (only now: where a script protects the command from Ctrl-C, it has started that way. npm listens for it all the same. At once:
         # a Ctrl-C between the two lines is lost there)
         signal.signal(signal.SIGINT, self.on_signal)
@@ -643,6 +643,11 @@ def why_not_started(cmd, e):
     return "cannot run %s: %s" % (cmd[0], e.strerror or e)
 
 
+def reason(cmd, e):
+    """why_not_started() for the history, which names the command as its label does."""
+    return why_not_started([shown(cmd[:1])], e)
+
+
 SCRIPTS = {".sh": "bash", ".ps1": "powershell -File"}      # what Windows doesn't start by itself (error 193: no program)
 
 
@@ -682,7 +687,7 @@ def _call(cmd, memory, started=None):
     try:
         return memory.ended(run_retry.call(cmd, memory.popen, started))
     except (OSError, run_memory.CannotLimit) as e:
-        memory.not_started = why_not_started(cmd, e)
+        memory.not_started = reason(cmd, e)
         return _not_started(cmd, e)
     except run_max_wait.NotConfirmed as e:
         memory.not_started = "%s can't be confirmed" % " and ".join(e.args[0])

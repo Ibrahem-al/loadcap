@@ -9,6 +9,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `--max-wait` and `--max-time` accept times like `1h30m` and `2m30s`. `awake -m` and `--est` accept `1h30m` too. Thanks to @JoelObinnaEze (#356).
 - `loadcap pause`, `resume`, `stop`, `cancel` and `stop-after-save` take several jobs: `loadcap cancel ID ID`. Thanks to @alessiocapelli9-max (#267).
 - VS Code extension: a project with Maven's wrapper is built with `./mvnw` instead of `mvn`, which may not be installed. Thanks to @liu-yanhwr (#269).
 - `loadcap run --est` reads `90m` and `1.5h` too, as `--max-time` does. Thanks to @h55n (#273).
@@ -19,14 +20,23 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap kill ID`, `rm ID` and seven others name the command that loadcap has for it: `loadcap stop ID`. Thanks to @JoelObinnaEze (#299).
 - `loadcap doctor --json` prints the report for scripts. Thanks to @JoelObinnaEze (#301).
 - `loadcap disk` also finds the build folders of Elixir, OCaml, Dart, Angular and Haskell. Thanks to @JoelObinnaEze (#306).
+- `loadcap limits when` takes hours with am and pm: `9am-5pm`. Thanks to @JoelObinnaEze (#314).
 - `/loadcap-queue` in Claude Code 2.1.287 or newer: loadcap's plugin shows [beside the chat](docs/look.md#beside-the-chat-in-claude-code-loadcap-queue) what builds, what waits and why, and what agents left running (#292).
 - Windows: `loadcap awake` works, and a command of `loadcap run` keeps the computer from going to sleep by itself while it runs, as on macOS. A closed lid, and on battery many newer laptops, still sleep (#291).
 - Windows: `loadcap leftovers` works. It lists the dev servers, MCP servers, test runs and browsers that agents left running, and `--stop ID` ends one. Windows can't ask a program to end, so it [ends at once](docs/architecture.md#leftovers) (#291). Thanks to @JoelObinnaEze for trying it in a virtual environment (#321).
 - `loadcap leftovers` also knows React Router, Vercel, Netlify, Trunk, Zola, Quarto and Laravel. Thanks to @JoelObinnaEze (#320).
+- `loadcap awake --off` says so when the computer wasn't kept awake. Thanks to @JoelObinnaEze (#323).
+- Waybar: a paused job says in words who paused it, such as `by hand` or `by the memory guard`. Thanks to @infokabir0616 (#329).
+- Waybar: jobs of the same name in different folders show their folder. Thanks to @NamanGarg2075 (#331).
+- `loadcap run --disk` and `loadcap limits --keep-disk` read terabytes too: `1TB`. Thanks to @Udbhaw08 (#345).
+- Tab completion [for Bash](docs/run.md#tab-completion): commands, options, job IDs, and the command behind `loadcap run --`. Thanks to @Udbhaw08 (#348).
+- The docs have lines that show the queue [in a Bash prompt](docs/look.md#one-line-for-a-status-bar-or-prompt-loadcap-status---line). Thanks to @Udbhaw08 (#347).
+- The dashboard has an icon in the browser tab. Thanks to @vishnuvarma07 (#349).
 - The website [measures how much memory eight coding agents take](https://ibrahem-al.github.io/loadcap/memory-of-coding-agents/) over 300 commands, with the script and the raw data.
 
 ### Changed
 
+- `loadcap run --priority` and `loadcap priority` explain what 1, 2 and 3 mean if you give an invalid value. Thanks to @JoelObinnaEze (#355).
 - `loadcap init` ends with a command to try, and says more briefly what happens where a build asks for more memory than is free.
 
 ### Fixed
@@ -43,6 +53,29 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Windows: a command of `loadcap run` sometimes started two seconds late, and `loadcap resume` or `cancel` could fail on a busy computer: the coordinator's answer was lost when
   it came before the whole request had arrived.
 - The pages say how to get a release with mise on its first day, and how to run the shared queue for containers with Podman.
+
+## [0.8.1] - 2027-01-02
+
+Only security repairs. What to do after the upgrade:
+
+- **Everybody:** `loadcap shutdown`, then `loadcap start`.
+- **If you have [a relay](docs/relay.md) of your own:** look at its address in `loadcap doctor`. 0.8.1 keeps the one that it finds. If it isn't yours, [set yours](docs/relay.md#configuring-loadcap) with `relay_url` and change the token.
+- **If you use loadcap's extension in Gemini CLI:** `gemini extensions update loadcap`, then start Gemini CLI again.
+
+The first three have [an advisory](https://github.com/Ibrahem-al/loadcap/security/advisories) that says who is affected.
+
+### Security
+
+- The relay token stays with the address of your relay. Before, a program on your computer could have it sent to another one. To move your relay, also set
+  [`relay_url`](docs/relay.md#configuring-loadcap) in `config.json`.
+- Numbers of a cloud job no longer go into the curve of another job. A name that is another job's label, or that another session or tab uses, gets the job's id added.
+  [To go on with a curve](docs/training-client.md), give the new job the same label. A `|` in the name of a cloud job's metric becomes a `/`.
+- Gemini CLI: loadcap's extension reads an administrator's settings also where `GEMINI_CLI_SYSTEM_SETTINGS_PATH` and `GEMINI_CLI_SYSTEM_DEFAULTS_PATH` say they are, and in
+  `system-defaults.json`. A rule in there now holds for commands that loadcap would queue.
+- The database and the logs are for you alone, also when `LOADCAP_HOME` names a folder that others can read. The first start closes those that are there already. `~/.loadcap` itself was private before.
+  On Windows nothing changes: files there have the rights of the folder.
+- `loadcap status`, `start`, `doctor` and `leftovers` show what other programs and file names give them as plain text, so that none can change what your terminal shows.
+- The reason of a job that couldn't start hides credentials as its label does. Reasons that are in the history already stay as they are.
 
 ## [0.8.0] - 2027-01-01
 

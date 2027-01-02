@@ -36,7 +36,9 @@ Nobody from outside has audited loadcap. This page says what the code does and w
 On a computer that you share with people you don't trust, don't run loadcap.
 [Locked limits](configuration.md#lock-your-limits-limits_locked) can't be loosened over the API, but a program with your rights can edit the file.
 
-**Files.** `~/.loadcap` can be read by you alone (mode 700). A folder that `LOADCAP_HOME` names and that was there before keeps its mode.
+**Files.** `~/.loadcap` can be read by you alone (mode 700). A folder that `LOADCAP_HOME` names and that was there before keeps its mode;
+on macOS and Linux the database and the folder with the logs in it are still yours alone. On Windows all files have the rights of their folder:
+`~\.loadcap` is in your own, but choose another place for `LOADCAP_HOME` with care.
 
 <a id="signal-safety-and-pid-reuse"></a><a id="nothing-left-stopped"></a>
 ## Signals
@@ -186,9 +188,9 @@ Only if you have set up [a relay](relay.md).
 |---|---|
 | Something private is published | A snapshot is sent only when you press Publish. It has [fixed fields](API.md#public-snapshot), no settings, folders or commands, and nothing that is private or belongs to a private or deleted session, tab or job. |
 | A path, name or key in a text | Replaced where it has a usual shape. **That is no guarantee:** look at `GET /publish/preview` first, and mark what must stay secret as private. |
-| The relay token gets out | It is sent only to an `https://` address and never follows a redirect. |
+| The relay token gets out | It is sent only to an `https://` address and never follows a redirect. It stays with the first address that it was used for: [another one](relay.md#configuring-loadcap) needs your `config.json`. |
 | An old snapshot replaces a newer one | Each has a higher number, and the relay takes no lower one. |
-| One cloud job reads or writes another's data | Each has a token of its own. The relay stores only its hash. |
+| One cloud job reads or writes another's data | Each has a token of its own. The relay stores only its hash. It can't add to a curve that has another job's label, or that is from another session or tab, unless you gave it the same label. What it sent under a name before another job took that as its label stays there. |
 
 **What remains.** Anyone with the address can read the snapshot. The relay doesn't limit how often it is asked; that costs your quota. It sees what cloud jobs report
 ([all of it](relay.md#what-the-relay-can-see)).

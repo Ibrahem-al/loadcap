@@ -58,7 +58,7 @@ def _backends(v, old):
 def _https(v, old):
     v = v.strip().rstrip("/") if isinstance(v, str) else None
     # the publish token is sent to this address: https only, so it never travels in clear
-    return v if v == "" or v and re.match(r"https://[^\s/?#@]+(?:/[^\s?#]*)?$", v, re.I) else _NO
+    return v if v == "" or v and v.isprintable() and re.match(r"https://[^\s/?#@]+(?:/[^\s?#]*)?$", v, re.I) else _NO
 
 
 class Setting(object):
