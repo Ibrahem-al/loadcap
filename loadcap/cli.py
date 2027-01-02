@@ -943,7 +943,7 @@ def _amount(option):
 
 
 # A plain number is minutes, as for awake. (For --max-time and --max-wait it is seconds.)
-_minutes = _number("expected a time for --est, for example 90, 90m or 1.5h", _parse_minutes)
+_minutes = _number("expected a time for --est, for example 90, 90m, 1.5h or 1h30m", _parse_minutes)
 
 
 def _cores(text):
@@ -1080,7 +1080,7 @@ def build_parser(only_run=False):
                            "for. A check before the command starts, not a limit on what it writes. Can't be checked: exit code %d"
                            % run_max_wait.EX_NO_QUEUE)
     rare.add_argument("--est", type=_minutes, metavar="TIME",
-                      help="how long it will take, for whoever looks at the queue (90 or 90m, 1.5h)")
+                      help="how long it will take, for whoever looks at the queue (90 or 90m, 1.5h, 1h30m)")
 
     r.add_argument("--priority", type=_priority, default=2, metavar="1|2|3",
                    help="1 = someone is waiting, 2 = normal, 3 = background")
@@ -1158,7 +1158,7 @@ def build_parser(only_run=False):
 
     f = sub.add_parser("fan", help="slow the jobs until the fans are quieter",
                        description="Slows the jobs until the fans are quieter. Needs fan readings.")
-    f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM, or full for no limit; without it: what is set, and what it does now")
+    f.add_argument("value", nargs="?", help="quiet, balanced, a speed in RPM (3000 or 3000rpm), or full for no limit; without it: what is set, and what it does now")
     f.set_defaults(fn=cmd_fan)
 
     for act, helptext, more in (("pause", "pause jobs", "Pauses one or more jobs. --all takes every job that runs or waits now, whoever started it; "
@@ -1205,8 +1205,8 @@ def build_parser(only_run=False):
     lo.set_defaults(fn=cmd_leftovers)
 
     aw = sub.add_parser("awake", help="keep the computer from going to sleep by itself")
-    aw.add_argument("--minutes", "-m", type=_number("expected a positive time such as 90, 90m or 1.5h", _parse_minutes, zero=False),
-                    default=60.0, help="how long in minutes or hours, e.g. 90, 90m or 1.5h (default 60 minutes)")
+    aw.add_argument("--minutes", "-m", type=_number("expected a positive time such as 90, 90m, 1.5h or 1h30m", _parse_minutes, zero=False),
+                    default=60.0, help="how long in minutes or hours, e.g. 90, 90m, 1.5h or 1h30m (default 60 minutes)")
     aw.add_argument("--off", action="store_true", help="release the hold now")
     aw.add_argument("--status", action="store_true", help="show minutes left")
     aw.add_argument("cmd", nargs=argparse.REMAINDER, help="optional: -- <command> keeps awake while it runs")

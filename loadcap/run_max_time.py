@@ -22,12 +22,12 @@ def seconds(text):
     try:
         return run_max_wait.seconds(text)
     except argparse.ArgumentTypeError:
-        raise argparse.ArgumentTypeError("%r is not a time such as 90, 40m or 1.5h" % text)
+        raise argparse.ArgumentTypeError("%r is not a time such as 90, 40m, 1.5h or 1h30m" % text)
 
 
 def add_option(parser):
     parser.add_argument(OPTION, type=seconds, default=None, metavar="TIME",
-                        help="end the command and everything it started when it still runs after this time (90 or 90s, 40m, 1.5h), "
+                        help="end the command and everything it started when it still runs after this time (90 or 90s, 40m, 1.5h, 1h30m), "
                              "with exit code %d. Waiting and pauses don't count (default: %s in config.json, else none)" % (EXIT, KEY))
 
 

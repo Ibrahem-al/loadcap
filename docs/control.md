@@ -65,6 +65,18 @@ computer. On a busy one the jobs crawl, at about a fifth of their speed. On macO
 Setting one kind replaces the other. Only a [rule by situation](configuration.md#limits-by-situation) can add the other kind, and then the stricter one counts.
 `loadcap cap` shows both and how to remove them.
 
+## The fans get loud
+
+Slow jobs whenever the fans go above a speed, and let them speed up again once the computer cools down:
+
+```bash
+loadcap fan quiet      # 2000 RPM (balanced: 3500 RPM)
+loadcap fan 3000rpm    # or 3000: any speed from 1500 to 7000 RPM
+loadcap fan full       # off
+```
+
+It [needs fan readings](faq.md#why-is-my-fan-still-loud-after-loadcap-fan-quiet). Without them, `loadcap cap 30 --jobs-only` keeps the jobs quieter instead.
+
 ## Start nothing while my other programs need the CPU
 
 New jobs wait while other programs use more than 70% of the CPU. Those that run go on.

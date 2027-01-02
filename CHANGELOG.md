@@ -9,6 +9,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `loadcap fan` accepts RPM units too, such as `3000rpm` or `3000 RPM`. Thanks to @infokabir0616 (#332).
+- The dashboard shows each job's id in its local details. Thanks to @h55n (#358).
 - `--max-wait` and `--max-time` accept times like `1h30m` and `2m30s`. `awake -m` and `--est` accept `1h30m` too. Thanks to @JoelObinnaEze (#356).
 - `loadcap pause`, `resume`, `stop`, `cancel` and `stop-after-save` take several jobs: `loadcap cancel ID ID`. Thanks to @alessiocapelli9-max (#267).
 - VS Code extension: a project with Maven's wrapper is built with `./mvnw` instead of `mvn`, which may not be installed. Thanks to @liu-yanhwr (#269).
@@ -50,6 +52,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `loadcap disk` finds CMake's build folders whatever their name is, such as CLion's `cmake-build-debug`. Thanks to @Sinchu-xD (#278).
 - VS Code extension: in a package of a monorepo, the build line names the package manager whose lock file is nearest, not always npm. Thanks to @4onv (#279).
 - `loadcap shims` on Windows names a command that works.
+- Windows: `loadcap leftovers` no longer hides a program that reused the process id of an ended console (#354).
 - Windows: a command of `loadcap run` sometimes started two seconds late, and `loadcap resume` or `cancel` could fail on a busy computer: the coordinator's answer was lost when
   it came before the whole request had arrived.
 - The pages say how to get a release with mise on its first day, and how to run the shared queue for containers with Podman.

@@ -25,7 +25,7 @@ fi
 case $VERSION in
     latest)     # GitHub sends this address on to .../releases/tag/v<newest>
         ref=$(python3 -c 'import urllib.request as u; print(u.urlopen("https://github.com/Ibrahem-al/loadcap/releases/latest", timeout=60).url.split("/tag/")[1])') ||
-            fail "couldn't find out the newest release. Is github.com reachable? Else name one, for example \"version\": \"0.8.0\"" ;;
+            fail "couldn't find out the newest release. Is github.com reachable? Else name one, for example \"version\": \"0.8.1\"" ;;
     [0-9]*.*) ref=v$VERSION ;;
     *) ref=$VERSION ;;          # (a tag, a branch or a commit)
 esac

@@ -208,7 +208,7 @@ loadcap run: time limit: 'npm' still ran after 40 min (--max-time), so it was en
 
 - **The clock starts with the command,** not while it waits. While somebody has paused the job, it stands still.
 - The command gets SIGTERM and 10 seconds to clean up, then everything it started is killed. On Windows it ends at once.
-- `90` and `90s` are seconds. `40m` and `1.5h` work too.
+- `90` and `90s` are seconds. `40m`, `1.5h`, `1h30m` and `2m30s` work too.
 - **For every run,** also those that the hook of your agents starts: [`"job_max_minutes": 40`](configuration.md#a-time-limit-for-every-run-job_max_minutes) in
   `~/.loadcap/config.json`. Off unless you set it. `--max-time 2h` gives one run more, `--max-time 0` lifts it.
 - **It holds without the coordinator** too. Only a job that [Resume starts again](configuration.md#relaunch-allow_relaunch) has none, and one that goes on
@@ -366,7 +366,7 @@ counts as a [turn](architecture.md#held-back-taking-turns). The kept place holds
 - Each agent session has its own place. Subagents of one session share it.
 - The time also runs while the computer sleeps or the job is paused.
 - Take at least 40 seconds. With less it gives up before the 30 seconds above are over.
-- A number alone means seconds. `90s`, `5m` and `1.5h` work too.
+- A number alone means seconds. `90s`, `5m`, `1.5h`, `1h30m` and `2m30s` work too.
 - For all commands: `export LOADCAP_MAX_WAIT=90`, [in Codex](codex.md#variables) in its `config.toml`. `--max-wait 0` lifts it for one.
 - It doesn't end a command that runs: that is [`--max-time`](#a-time-limit).
 
@@ -622,14 +622,16 @@ $queue npm test
 
 ## Tab completion
 
-In **Bash** (tried with 5.2.21 on Ubuntu, 3.2.57 on macOS and Git Bash 5.2.37 on Windows), run these lines from the root of the loadcap checkout:
+In **Bash** (tried with 5.2.21 on Ubuntu, 3.2.57 on macOS and Git Bash 5.2.37 on Windows), save [loadcap.bash](../packaging/integrations/shell/loadcap.bash) and source it:
 
 ```bash
 mkdir -p ~/.local/share/loadcap
-cp packaging/integrations/shell/loadcap.bash ~/.local/share/loadcap/
+curl -fsSL https://raw.githubusercontent.com/Ibrahem-al/loadcap/main/packaging/integrations/shell/loadcap.bash \
+  -o ~/.local/share/loadcap/loadcap.bash
 source ~/.local/share/loadcap/loadcap.bash
 ```
 
+From a local checkout of loadcap, you can copy `packaging/integrations/shell/loadcap.bash` instead of downloading it.
 For new shells, add the `source` line to `~/.bashrc`. Type `loadcap limi` and press Tab to complete `limits`.
 After `loadcap run`, type a space and `--max`, then press Tab twice to see the matching options.
 Bash reads each help page once per shell. After `loadcap cancel` and a space, Tab asks for the current job IDs.
