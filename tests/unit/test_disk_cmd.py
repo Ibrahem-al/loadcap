@@ -32,8 +32,8 @@ def knows(*jobs):
     return lambda *_: {"folders": list(jobs), "days": 30, "keep_disk_gb": 0}
 
 
-def run(api, seconds=LATER):
-    assert disk_cmd.main(SimpleNamespace(seconds=seconds), api) == 0
+def run(api, seconds=LATER, json=False):
+    assert disk_cmd.main(SimpleNamespace(seconds=seconds, json=json), api) == 0
 
 
 @pytest.fixture
@@ -354,3 +354,52 @@ def test_it_does_not_go_to_the_background_of_macos():
            "disk_cmd.gently(); disk_cmd.gently()"
     before, after, nice = map(int, subprocess.run([sys.executable, "-c", code], stdout=subprocess.PIPE, check=True).stdout.split())
     assert after == before and nice >= 10       # (1 before: the tests are at background priority themselves)
+
+
+def test_disk_json_reports_all_folders_and_notes(places, capsys):
+    import json
+
+    app = places / "app"
+    fill(app / "Cargo.toml", 1)
+    for i in range(12):
+        fill(app / "target" / ("xx%d" % i), 10)
+    args = cli.build_parser().parse_args(["disk", "--json"])
+    assert disk_cmd.main(args, knows(job(app))) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == 1 and data["complete"] is True
+    assert len(data["folders"]) == 1
+    folder = data["folders"][0]
+    assert folder["kind"] == "build"
+    assert folder["path"] == str(app / "target")
+    assert folder["bytes"] >= 120 * KB
+    assert folder["whole"] is True
+    assert folder["written"] > 0 and folder["last_job"] == 1000.0
+    assert folder["running"] is False and folder["how"] == "cargo clean"
+    assert data["notes"] == []
+
+
+def test_disk_json_reports_null_last_job(places, capsys):
+    import json
+
+    app = places / "app"
+    fill(app / "Cargo.toml", 1)
+    fill(app / "target" / "x", 10)
+    args = cli.build_parser().parse_args(["disk", "--json"])
+    assert disk_cmd.main(args, knows(job(app, last_at=0))) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == 1 and data["complete"] is True
+    assert any(f["last_job"] is None and f["how"] == "cargo clean" for f in data["folders"])
+
+
+def test_disk_json_marks_incomplete_when_time_is_up(places, capsys):
+    import json
+
+    app = places / "app"
+    fill(app / "Cargo.toml", 1)
+    fill(app / "target" / "x", 10)
+    args = cli.build_parser().parse_args(["disk", "--json", "--seconds", "0.001"])
+    assert disk_cmd.main(args, knows(job(app))) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema"] == 1 and data["complete"] is False
+    assert isinstance(data["folders"], list)
+    assert any("The time was up" in n for n in data["notes"])

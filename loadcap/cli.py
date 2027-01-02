@@ -1192,6 +1192,7 @@ def build_parser(only_run=False):
                         description="Shows the free space, and what takes most where loadcap jobs ran lately: worktrees, temporary "
                                     "copies and build folders (target, node_modules, .next, ...). It deletes nothing.")
     dk.add_argument("--seconds", type=_seconds, default=20.0, metavar="N", help="look for at most this long (default 20)")
+    dk.add_argument("--json", action="store_true", help="print JSON, for scripts")
     dk.set_defaults(fn=cmd_disk)
 
     lo = sub.add_parser("leftovers", help="what coding agents left running, and end it",

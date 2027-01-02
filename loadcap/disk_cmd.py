@@ -5,6 +5,7 @@ It deletes nothing and has no option that would. It looks at names and sizes onl
 low priority and for a limited time; it follows no link and stays on the volume of the project. A build folder is
 listed only when something beside or in it shows which tool made it: people also call folders of their own `build`."""
 import http.client
+import json
 import os
 import re
 import subprocess
@@ -359,16 +360,22 @@ def show(title, found, home, about):
         print("  and %d more, together %s" % (len(found) - SHOWN, disk.size(sum(f["bytes"] for f in found[SHOWN:]) / disk.GB)))
 
 
-def incomplete(found, skipped, until):
-    """Says why sizes or folders are missing. -> was it the time?"""
+def incomplete(found, skipped, until, notes=None):
+    """Says why sizes or folders are missing. -> was it the time? notes (when given) collects the lines instead of printing."""
+    lines = []
     if any(f["closed"] for f in found):
-        print("\n" + CLOSED)
+        lines.append(CLOSED)
     cut = any(not f["whole"] and not f["closed"] for f in found)
     up = bool(cut or skipped or time.monotonic() > until)
     if up:
-        print("\nThe time was up%s%s. `--seconds 120` looks longer." % (
+        lines.append("The time was up%s%s. `--seconds 120` looks longer." % (
             "; > means at least" if cut else "",
             "; %d folder%s not looked at to the end" % (skipped, "" if skipped == 1 else "s") if skipped else ""))
+    if notes is None:
+        for line in lines:
+            print("\n" + line)
+    else:
+        notes.extend(lines)
     return up
 
 
@@ -394,8 +401,10 @@ def known_folders(api):
 def main(args, api):
     home = os.path.realpath(os.path.expanduser("~"))
     folders, days, keep, notes = known_folders(api)
-    for line in volumes([home, os.getcwd()] + [f["path"] for f in folders], keep) + notes:
-        print(line)
+    as_json = getattr(args, "json", False)
+    if not as_json:
+        for line in volumes([home, os.getcwd()] + [f["path"] for f in folders], keep) + notes:
+            print(line)
     sys.stdout.flush()
     until = time.monotonic() + args.seconds
     roots = gather(folders, home, until)
@@ -405,6 +414,15 @@ def main(args, api):
 
     def about(f):
         return used(f, builds, days), "a loadcap job is running in this project: leave it" if f["running"] else f.get("how")
+    if as_json:
+        rows = [dict(f, kind="copy", last_job=f["last_at"] or None, how=None) for f in copies]
+        rows += [dict(f, kind="build", last_job=f["last_at"] or None) for f in builds]
+        for f in rows:
+            for key in ("closed", "last_at"):
+                f.pop(key, None)
+        up = incomplete(copies + builds, skipped, until, notes)
+        print(json.dumps({"schema": 1, "complete": not up, "folders": rows, "notes": notes}, indent=2))
+        return 0
     show("Worktrees and temporary copies %s (with their build folders):" % ("of the projects " + where if days else where), copies, home, about)
     if copies:
         print("  `git worktree remove` deletes ignored files such as .env without asking.")
